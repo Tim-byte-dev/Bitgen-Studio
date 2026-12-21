@@ -158,7 +158,7 @@
           if (j.error || !id) { if (window.H3Install) window.H3Install.end(b, false, j.error || "could not start"); else b.disabled = false; say(j.error || "could not start", "lbad"); return; }
           say("⚙ installing " + eng + " - the full log is in the Queue (it takes a while)", "lok");
           S.inst = { eng: eng, id: id };
-          if (window.H3Install) window.H3Install.job(b, id, { doing: "Installing " + eng + "…", done: eng + " installed", after: function () { S.inst = null; load(); } });
+          if (window.H3Install) window.H3Install.job(b, id, { doing: "Installing " + eng + "…", done: eng + " installed", after: function () { S.inst = null; say(""); load(); } });   // 3.496.1: the "installing" line went on after the install ended
         });
       };
     }
@@ -313,16 +313,24 @@
     if (j && isFt(s.kind) && (s.method !== j.settings.method || (s.objective || "sft") !== (j.settings.objective || "sft"))) s.lr = 0;   // 2.585.0: preferences want a smaller rate
     return postSettings(s);
   }
-  function newJob() {
+  /** ＋ New job -> Promise<the job's name | null>. stay = keep the tab that is open (a Dataset button made it) */
+  function newJob(stay, why) {
     // the app's own question box (static/floatpanels.js) - Electron has no window.prompt
-    var ask = root.H3Panels && H3Panels.ask ? H3Panels.ask("New training job", "A name for it (letters, digits, _ -) - then pick its Type in the Job tab:", "my_lora") : Promise.resolve(window.prompt ? prompt("A name for the job:", "my_lora") : "my_lora");
-    Promise.resolve(ask).then(function (n) {
-      if (!n) return;
-      jsend("POST", "/api/loratrain/job", { settings: { name: n } }).then(function (r) {
-        if (r.error) { say(r.error, "lbad"); return; }
-        S.job = r.settings.name; S.st.jobs = r.jobs; S.tab = "job"; paint(); loadDs(); say("＋ " + S.job + " - pick its Type and base model, then add the Dataset", "lok");
+    var ask = root.H3Panels && H3Panels.ask ? H3Panels.ask("New training job", (why ? why + " " : "") + "A name for it (letters, digits, _ -) - then pick its Type in the Job tab:", "my_lora") : Promise.resolve(window.prompt ? prompt("A name for the job:", "my_lora") : "my_lora");
+    return Promise.resolve(ask).then(function (n) {
+      if (!n) return null;
+      return jsend("POST", "/api/loratrain/job", { settings: { name: n } }).then(function (r) {
+        if (r.error) { say(r.error, "lbad"); return null; }
+        S.job = r.settings.name; S.st.jobs = r.jobs; if (stay !== true) S.tab = "job"; paint(); loadDs(); say("＋ " + S.job + " - pick its Type and base model, then add the Dataset", "lok");
+        return S.job;
       });
     });
+  }
+  /** 3.496.1 (Tim, 22 Dec: "the add pictures button to dataset is not working"): with NO job yet, ＋ Pictures / 🖼 From the gallery /
+   *  ✨ Caption did nothing at all. Now they make the job first (its name asked), then do what was clicked. */
+  function withJob(fn) {
+    if (S.job) { fn(); return; }
+    newJob(true, "Pictures go into a training job - there is none yet.").then(function (n) { if (n) fn(); });
   }
   function delJob() {
     if (!S.job) return;
@@ -366,14 +374,36 @@
     var nc = S.ds.filter(function (d) { return !d.caption.trim(); }).length;
     $("ltDsInfo").textContent = S.ds.length + " pictures" + (nc ? " · " + nc + " without a caption" : " · all captioned");
   }
+  /** 3.496.1: what the dataset takes as it is (the server: png / jpg / webp / clips); a .jfif is a JPEG under another name; other
+   *  pictures the browser can draw (bmp, gif, avif, ico, tif on some systems) become PNG; anything else -> its reason */
+  var TAKE = /\.(png|jpe?g|webp|mp4|mov|webm|mkv)$/i, JPEGNAME = /\.(jfif|jpe|pjpeg|pjp)$/i;
+  function prepFile(f) {
+    if (TAKE.test(f.name)) return Promise.resolve({ file: f, name: f.name });
+    if (JPEGNAME.test(f.name)) return Promise.resolve({ file: f, name: f.name.replace(JPEGNAME, ".jpg") });
+    if (!/^image\//.test(f.type) && !/\.(bmp|gif|avif|ico|tiff?|heic|heif)$/i.test(f.name)) return Promise.resolve({ why: "not a picture or a clip" });
+    if (typeof createImageBitmap !== "function") return Promise.resolve({ why: "this picture type cannot be read here - save it as PNG or JPG" });
+    return createImageBitmap(f).then(function (bm) {
+      var c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+      c.getContext("2d").drawImage(bm, 0, 0);
+      return new Promise(function (res) { c.toBlob(function (bl) { res(bl ? { file: bl, name: f.name.replace(/\.[^.]+$/, "") + ".png", conv: true } : { why: "could not be turned into a PNG" }); }, "image/png"); });
+    }, function () { return { why: "this picture type cannot be read here - save it as PNG or JPG" }; });
+  }
   function uploadFiles(files) {
-    var list = [].slice.call(files || []).filter(function (f) { return /^(image|video)\//.test(f.type) || /\.mkv$/i.test(f.name); });   // 3.496.0: clips for a video model
-    var i = 0;
+    var list = [].slice.call(files || []), i = 0, added = 0, conv = 0, bad = [];
+    if (!list.length) return;
     var next = function () {
-      if (i >= list.length) { say("＋ " + list.length + " file(s) added", "lok"); loadDs(); load(); return; }
+      if (i >= list.length) {
+        say((added ? "＋ " + added + " added" + (conv ? " (" + conv + " turned into PNG)" : "") : "nothing added") + (bad.length ? " · ✗ " + bad.join(" · ") : ""), bad.length ? (added ? "lwarn" : "lbad") : "lok");
+        loadDs(); load(); return;
+      }
       var f = list[i++]; say("adding " + f.name + " (" + i + " / " + list.length + ")");
-      fetch("/api/loratrain/dataset/" + E(S.job) + "/add?file=" + E(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f })
-        .then(function () { next(); }, function () { next(); });
+      prepFile(f).then(function (p) {
+        if (!p.file) { bad.push(f.name + ": " + p.why); return next(); }
+        return fetch("/api/loratrain/dataset/" + E(S.job) + "/add?file=" + E(p.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: p.file })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok && j.file) { added++; if (p.conv) conv++; } else bad.push(f.name + ": " + (j.error || "HTTP " + r.status)); }); },
+            function (e) { bad.push(f.name + ": " + ((e && e.message) || "could not send")); })
+          .then(next);
+      });
     };
     next();
   }
@@ -491,7 +521,7 @@
       + '<div class="ltabs"><button type="button" class="ghost" data-ltab="job">Job</button><button type="button" class="ghost" data-ltab="dataset">Dataset</button><button type="button" class="ghost" data-ltab="run">Run & samples</button></div>'
       + '<div class="lnote" id="ltMsg" aria-live="polite"></div>'
       + '<div class="lpane" id="ltP_job"></div>'
-      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mkv" multiple hidden>'
+      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
       + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><span class="lnote" id="ltDsInfo"></span></div>'
       + '<div class="lpick" id="ltPick" style="display:none"></div><div class="lgrid" id="ltDsGrid"></div></div>'
@@ -509,13 +539,13 @@
   }
   function wire() {
     $("ltJob").onchange = function (e) { S.job = e.target.value || null; S.runJob = null; paint(); loadDs(); };
-    $("ltNew").onclick = newJob; $("ltDel").onclick = delJob;
+    $("ltNew").onclick = function () { newJob(); }; $("ltDel").onclick = delJob;
     document.querySelectorAll(".ltd [data-ltab]").forEach(function (b) { b.onclick = function () { if (S.tab === "job" && b.dataset.ltab !== "job") save(); S.tab = b.dataset.ltab; paintTabs(); if (S.tab === "run") { paintRun(); load(); } }; });   // the Run tab reads the counts again (answers typed since)
-    $("ltAdd").onclick = function () { if (S.job) $("ltFile").click(); };
+    $("ltAdd").onclick = function () { withJob(function () { $("ltFile").click(); }); };
     $("ltFile").onchange = function (e) { uploadFiles(e.target.files); e.target.value = ""; };
-    $("ltGal").onclick = function () { if (S.job) pickGallery(); };
-    $("ltCap").onclick = function () { if (S.job) autoCaption(false); };
-    $("ltCapAll").onclick = function () { if (S.job) autoCaption(true); };
+    $("ltGal").onclick = function () { withJob(pickGallery); };
+    $("ltCap").onclick = function () { if (S.job) autoCaption(false); else say("add pictures first - ＋ Pictures… makes the job", "lwarn"); };
+    $("ltCapAll").onclick = function () { if (S.job) autoCaption(true); else say("add pictures first - ＋ Pictures… makes the job", "lwarn"); };
     var grid = $("ltDsGrid");
     grid.addEventListener("change", function (e) {
       if (!e.target.hasAttribute("data-cap")) return;
@@ -576,7 +606,7 @@
     // pictures dropped on the dataset
     var ds = $("ltP_dataset");
     ds.addEventListener("dragover", function (e) { if (e.dataTransfer && [].slice.call(e.dataTransfer.types || []).indexOf("Files") >= 0) e.preventDefault(); });
-    ds.addEventListener("drop", function (e) { if (!S.job || !e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); uploadFiles(e.dataTransfer.files); });
+    ds.addEventListener("drop", function (e) { if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); var fl = [].slice.call(e.dataTransfer.files); withJob(function () { uploadFiles(fl); }); });
   }
   function paintDsInfo() { var nc = S.ds.filter(function (d) { return !d.caption.trim(); }).length; $("ltDsInfo").textContent = S.ds.length + " pictures" + (nc ? " · " + nc + " without a caption" : " · all captioned"); }
   function start() {

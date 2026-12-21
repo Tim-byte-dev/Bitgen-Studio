@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.496.1", "lt-addpics", "test-ltadd496-ui (6, with the mouse: no jobs, ＋ Pictures… makes the job, bitGen's Open dialog, 6 files of 6 kinds)");
   M("3.496.0", "aitk-found", "test-aitk496 (28 - ai-toolkit's own model table parsed, every base model's arch known to ai-toolkit, the finder, the env) + test-aitk496-ui (7, with the mouse, a stand-in ai-toolkit with its own .venv); on Tim's PC with his real ai-toolkit - for a person");
   M("3.496.0", "aitk-install", "the manager path ran here up to the PyTorch download (blocked in the sandbox; its doctor printed into the log) - a real install on Windows is for a person");
   M("3.496.0", "lora-check", "test-aitk496-ui 🩺 Check; the probe was run against a REAL ai-toolkit (8aec173) on all 64 base models' configs - 0 refused; ▶ Start stopped on ✗ before any download");
