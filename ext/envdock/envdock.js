@@ -18,11 +18,12 @@
   const cap = (t) => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
   /** the list for a tab, the class filter and the find box (pure) */
   function filterOf(S, tab, find, cls) {
-    const f = String(find || "").toLowerCase().trim(), L = tab === "asset" ? (S.assets || []).filter((a) => !cls || a.cls === cls) : S.locations || [];
+    const f = String(find || "").toLowerCase().trim(), L = tab === "npc" ? S.npcs || [] : tab === "asset" ? (S.assets || []).filter((a) => !cls || a.cls === cls) : S.locations || [];
     return L.filter((e) => !f || (e.name + " " + (e.description || "") + " " + (e.cls || "")).toLowerCase().includes(f));
   }
   /** a card's line (pure): a location's parts and pictures; an asset's class and where it is */
   function subOf(e, S) {
+    if (e.met) { const owns = (S.locations || []).filter((l) => l.owner === "npc:" + e.id).map((l) => l.name); return (owns.length ? "owns " + owns.join(", ") : "NPC") + (e.met.length ? " · met by " + [...new Set(e.met.map((m) => m.by).filter(Boolean))].join(", ") : ""); }   // 3.485.0
     if (!e.subs) {
       const at = []; for (const l of S.locations || []) for (const s of l.subs) if ((s.assets || []).includes(e.id)) at.push(l.name + " ▸ " + s.name);
       return cap(e.cls) + (S.movable && S.movable.includes(e.cls) ? " (movable)" : "") + " · " + (at.length ? at.slice(0, 2).join(", ") + (at.length > 2 ? " +" + (at.length - 2) : "") : "not placed yet");
@@ -56,21 +57,47 @@
     if (j.assigned && j.assigned.length) st.assigned = j.assigned;   // 3.484.0: named for a character -> theirs
     return j;
   }
-  const loc = (id) => (st.S.locations || []).find((e) => e.id === id) || null, asset = (id) => (st.S.assets || []).find((e) => e.id === id) || null;
+  const loc = (id) => (st.S.locations || []).find((e) => e.id === id) || null, asset = (id) => (st.S.assets || []).find((e) => e.id === id) || null, npc = (id) => (st.S.npcs || []).find((e) => e.id === id) || null;
   async function refresh() { try { await api("/api/env"); } catch (e) { note("⚠ " + e.message); } paint(); }
-  const run = async (fn, ok) => { st.assigned = null; try { await fn(); if (ok) note(ok + (st.assigned ? " · 🏠 " + st.assigned.join(", ") + "'s home now (by its name - 👤 Assign to change)" : "")); } catch (e) { note("⚠ " + e.message); } paint(); };
+  const run = async (fn, ok) => { st.assigned = null; try { await fn(); if (ok) note(ok + (st.assigned ? " · 🏠 " + st.assigned.join(", ") + " now (by its name - Belongs to changes it)" : "")); } catch (e) { note("⚠ " + e.message); } paint(); };
 
-  /** 3.484.0: 👤 Assign - pick the character this location belongs to (it becomes their home; their old one is let go) */
-  async function assign() {
+  /** 3.485.0 (Tim: "a dropdown of characters to the top of the location being added or edited, with list of names belongs to, add "public"
+   *  for all character ownership, "unknown" for an unknown character"): 🌐 Public · ❓ Unknown · the characters · 👥 the NPCs · ＋ a new NPC */
+  function ownerRow(l, homes, mine, byName) {
+    const o = l.owner || "", N = st.S.npcs || [], isHome = ["house", "apartment"].includes(l.kind);
+    const opt = (v, t) => `<option value="${esc(v)}"${v === o ? " selected" : ""}>${esc(t)}</option>`;
+    let info = "";
+    if (o === "public") info = "anyone can be there";
+    else if (o === "unknown") info = "a character who meets the owner there names them - they join 👥 NPCs";
+    else if (/^char:/.test(o)) info = isHome && mine.some((h) => "char:" + h.name === o) ? `🏠 ${o.slice(5)}'s home - "home" and its rooms in their shots` : isHome ? "" : `${o.slice(5)}'s ${l.kind}`;
+    else if (/^npc:/.test(o)) { const n = N.find((x) => "npc:" + x.id === o); info = n ? `👥 ${n.name}${n.description ? " - " + n.description : ""}` : ""; }
+    else if (byName.length) info = `🏠 ${byName.map((h) => h.name).join(", ")}'s by its name - pick them to make it sure`;
+    else if (mine.length) info = `🏠 ${mine.map((h) => h.name).join(", ")}'s home`;
+    return `<div class="evdrow evdowner" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px"><b>👤 Belongs to</b> <select id="evdOwner" aria-label="Belongs to" title="Who this place belongs to">`
+      + opt("", "— not said") + opt("public", "🌐 Public - everyone's") + opt("unknown", "❓ Unknown - someone not met yet")
+      + (homes.length ? `<optgroup label="Characters">${homes.map((h) => opt("char:" + h.name, h.name)).join("")}</optgroup>` : "")
+      + (N.length ? `<optgroup label="👥 NPCs">${N.map((n) => opt("npc:" + n.id, n.name)).join("")}</optgroup>` : "")
+      + `<option value="__newnpc">＋ a new NPC…</option></select> <span class="dim" style="font-size:11px">${esc(info)}</span></div>`;
+  }
+  async function setOwner(v) {
     const l = loc(st.sel); if (!l) return;
-    const homes = st.S.homes || [], names = homes.map((h) => h.name);
-    if (!names.length) { note("⚠ no characters yet - make one in the ✨ quick prompt's 🎭 first"); return; }
-    const guess = (homes.find((h) => h.named_home === l.id) || homes.find((h) => h.home_location === l.id) || {}).name || names[0];
-    const pick = root.askText ? await root.askText("👤 Assign " + l.name, "It belongs to (it becomes their home - \"home\" and its rooms in their pictures and videos):", guess, names) : await root.H3Ask.text("👤 Assign " + l.name, "It belongs to:", guess);
-    const who = String(pick || "").trim(); if (!who) return;
-    const h = homes.find((x) => x.name.toLowerCase() === who.toLowerCase()); if (!h) { note("⚠ no character called " + who); return; }
-    const was = h.home_location && h.home_location !== l.id ? ((st.S.locations || []).find((x) => x.id === h.home_location) || {}).name : "";
-    return run(() => api("/api/env/do", { do: "home", loc: l.id, name: h.name }), "🏠 " + l.name + " is " + h.name + "'s home now" + (was ? " (was " + was + ")" : ""));
+    if (v === "__newnpc") {
+      const name = await root.H3Ask.text("＋ A new NPC", "Their name (the owner of " + l.name + "):", ""); if (!name || !String(name).trim()) { paint(); return; }
+      const desc = await root.H3Ask.text("＋ A new NPC", "Who they are, how they look (one line - optional):", "");
+      return run(async () => { const j = await api("/api/env/npc", { name: String(name).trim(), description: desc || "" }); await api("/api/env/do", { do: "owner", loc: l.id, owner: "npc:" + j.npc.id }); }, `👥 ${String(name).trim()} owns ${l.name}`);
+    }
+    const who = v === "public" ? "public" : v === "unknown" ? "the owner unknown" : /^char:/.test(v) ? v.slice(5) + "'s" : /^npc:/.test(v) ? ((npc(v.slice(4)) || {}).name || "an NPC") + "'s" : "not said";
+    return run(() => api("/api/env/do", { do: "owner", loc: l.id, owner: v }), `👤 ${l.name}: ${who}`);
+  }
+  /** 👥 an NPC: name, who they are, the places they own, who has met them */
+  function paintNpc(E, n) {
+    if (!n) { E.innerHTML = `<div class="dim" style="padding:8px">👥 The people your characters meet - a location's owner when it was ❓ Unknown (its character names them when they meet), or ＋ New. Pick one on the left.</div>`; return; }
+    const owns = (st.S.locations || []).filter((l) => l.owner === "npc:" + n.id);
+    E.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:20px">👥</span><input id="evdName" type="text" value="${esc(n.name)}" style="flex:1;min-width:140px;font-weight:600" aria-label="Name">`
+      + `<button class="ghost gbtn" id="evdSave" type="button" title="Save the name and who they are">💾 Save</button><button class="ghost gbtn" id="evdDel" type="button" title="Delete the NPC - the places they own go back to ❓ Unknown">🗑</button></div>`
+      + `<textarea id="evdNotes" rows="2" placeholder="who they are, how they look - a cheerful woman in her fifties, grey bob, green apron…" aria-label="Who they are">${esc(n.description || "")}</textarea>`
+      + `<div class="evdrow"><b>Owns</b> ${owns.length ? owns.map((l) => `<span class="envchip">📍 ${esc(l.name)}</span>`).join(" ") : '<span class="dim">nothing - 👤 Belongs to on a location</span>'}</div>`
+      + `<div class="evdrow"><b>Met</b> ${(n.met || []).length ? n.met.map((m) => `<span class="envchip">${esc(m.by)}${m.where ? " at " + esc(m.where) : ""} <span class="dim">${esc(String(m.at || "").slice(0, 10))}</span></span>`).join(" ") : '<span class="dim">not yet</span>'}</div>`;
   }
   function paint() {
     for (const b of doc.querySelectorAll("#evdTabs [data-tab]")) b.classList.toggle("on", b.dataset.tab === st.tab);
@@ -80,9 +107,9 @@
     L.innerHTML = items.length ? items.map((e) => {
       const m = e.subs ? e.subs.flatMap((s) => (s.media || []).filter((x) => x.type === "image").map((x) => ({ x, q: `loc=${encodeURIComponent(e.id)}&sub=${encodeURIComponent(s.id)}` })))[0] : (e.media || []).filter((x) => x.type === "image").map((x) => ({ x, q: `asset=${encodeURIComponent(e.id)}` }))[0];
       return `<div class="envcard${e.id === st.sel ? " on" : ""}" data-id="${esc(e.id)}" title="${esc(e.description || e.name)}">`
-        + (m ? `<img src="/api/env/file?${m.q}&file=${encodeURIComponent(m.x.file)}" alt="">` : `<span class="noimg">${e.subs ? "📍" : "🎒"}</span>`)
+        + (m ? `<img src="/api/env/file?${m.q}&file=${encodeURIComponent(m.x.file)}" alt="">` : `<span class="noimg">${e.subs ? "📍" : e.met ? "👥" : "🎒"}</span>`)
         + `<div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc(subOf(e, st.S))}</div></div></div>`;
-    }).join("") : `<div class="dim" style="padding:6px">No ${st.tab === "asset" ? "assets" : "locations"} yet - ＋ New.</div>`;
+    }).join("") : `<div class="dim" style="padding:6px">No ${st.tab === "asset" ? "assets" : st.tab === "npc" ? "NPCs - a character adds the owner it meets at a place whose owner is ❓ Unknown, or ＋ New" : "locations"} yet${st.tab === "npc" ? "" : " - ＋ New"}.</div>`;
     paintEdit();
   }
   function assetOpts(skip) {
@@ -92,19 +119,16 @@
   function paintEdit() {
     const E = $("evdEdit"); if (!E) return;
     if (st.tab === "asset") return paintAsset(E, asset(st.sel));
+    if (st.tab === "npc") return paintNpc(E, npc(st.sel));   // 3.485.0
     const l = loc(st.sel);
     if (!l) { E.innerHTML = `<div class="dim" style="padding:8px">Pick a location on the left, or ＋ New. Each location has its parts (kitchen, backyard …) - add their pictures with a description each, put the fixed assets in them and ✨ Build pictures with the assets in. A character there is shot with the picture that fits.</div>`; return; }
     const homes = (st.S.homes || []), mine = homes.filter((h) => h.home_location === l.id), byName = homes.filter((h) => h.named_home === l.id);   // 3.484.0
-    E.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:20px">📍</span>`
+    E.innerHTML = ownerRow(l, homes, mine, byName) + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:20px">📍</span>`
       + `<input id="evdName" type="text" value="${esc(l.name)}" style="flex:1;min-width:140px;font-weight:600" aria-label="Name">`
       + `<select id="evdKind" aria-label="Kind" title="What kind of place">${(st.S.kinds || []).map((k) => `<option value="${k}"${k === l.kind ? " selected" : ""}>${esc(cap(k))}</option>`).join("")}</select>`
       + `<button class="ghost gbtn" id="evdSave" type="button" title="Save the name, kind and description">💾 Save</button>`
-      + `<button class="ghost gbtn" id="evdAssign" type="button" title="👤 Assign - this location belongs to a character: it is their home (&quot;home&quot; and its rooms in their pictures and videos are this place)">👤 Assign</button>`
       + `<button class="ghost gbtn" id="evdDel" type="button" title="Delete the location - its folder, pictures and videos">🗑</button></div>`
       + `<textarea id="evdNotes" rows="2" placeholder="what it is like - a weatherboard house in the hills, big windows, timber floors…" aria-label="Description">${esc(l.description || "")}</textarea>`
-      + `<div class="evdrow"><b>🏠 Home of</b> ${mine.map((h) => `<span class="envchip" data-name="${esc(h.name)}">${esc(h.name)} <button class="ghost evdunhome" type="button" title="Not their home any more" style="padding:0 4px">✕</button></span>`).join("")}${byName.map((h) => `<span class="envchip" data-name="${esc(h.name)}" title="Theirs by the location's name - 📌 makes it sure (a second location with their name would leave them with neither)">${esc(h.name)} <span class="dim">(by its name)</span> <button class="ghost evdpinhome" type="button" title="📌 Assign it to ${esc(h.name)}" style="padding:0 4px">📌</button></span>`).join("")}${mine.length || byName.length ? "" : '<span class="dim">nobody - 👤 Assign</span>'}`
-      + ` <select id="evdHome" aria-label="Make it a character's home"><option value="">＋ a character's home…</option>${homes.filter((h) => h.home_location !== l.id).map((h) => `<option value="${esc(h.name)}">${esc(h.name)}</option>`).join("")}</select>`
-      + ` <span class="dim" style="font-size:11px">- "home" and its rooms are this place for them</span></div>`
       + loraHtml(l)
       + l.subs.map((s) => {
         const q = `loc=${encodeURIComponent(l.id)}&sub=${encodeURIComponent(s.id)}`, th = (s.assets || []).map(asset).filter(Boolean);
@@ -185,13 +209,16 @@
     $("evdFind").addEventListener("input", (ev) => { st.find = ev.target.value; paint(); });
     $("evdCls").addEventListener("change", (ev) => { st.cls = ev.target.value; paint(); });
     $("evdNew").addEventListener("click", async () => {
+      if (st.tab === "npc") { const nm = await root.H3Ask.text("＋ New NPC", "Their name", ""); if (!nm || !String(nm).trim()) return; return run(async () => { const j = await api("/api/env/npc", { name: String(nm).trim() }); st.sel = j.npc.id; }, "＋ added"); }   // 3.485.0
       const name = await root.H3Ask.text(st.tab === "asset" ? "＋ New asset" : "＋ New location", "Its name", ""); if (!name || !String(name).trim()) return;
       await run(async () => { const j = st.tab === "asset" ? await api("/api/env/asset", { name: String(name).trim(), cls: st.cls || "furniture" }) : await api("/api/env/location", { name: String(name).trim(), kind: "house" }); st.sel = (j.asset || j.location).id; }, "＋ added");
     });
     $("evdList").addEventListener("click", (ev) => { const c = ev.target.closest(".envcard"); if (!c) return; st.sel = c.dataset.id; paint(); });
     const E = $("evdEdit");
     E.addEventListener("click", async (ev) => {
-      const tg = ev.target, isA = st.tab === "asset";
+      const tg = ev.target, isA = st.tab === "asset", isN = st.tab === "npc";
+      if (isN && tg.id === "evdSave") return run(() => api("/api/env/npc", { id: st.sel, name: $("evdName").value, description: $("evdNotes").value }), "💾 saved");   // 3.485.0
+      if (isN && tg.id === "evdDel") { const nm = (npc(st.sel) || {}).name; if (!(await root.H3Ask.ok(`Delete ${nm}? The places they own go back to ❓ Unknown.`, "🗑 Delete"))) return; return run(async () => { await api("/api/env/do", { do: "remove-npc", id: st.sel }); st.sel = ""; }, "🗑 deleted"); }
       if (tg.id === "evdSave") return run(() => isA ? api("/api/env/asset", { id: st.sel, name: $("evdName").value, cls: $("evdCls2").value, description: $("evdNotes").value }) : api("/api/env/location", { id: st.sel, name: $("evdName").value, kind: $("evdKind").value, description: $("evdNotes").value }), "💾 saved");
       if (tg.id === "evdDel") {
         const nm = ((isA ? asset(st.sel) : loc(st.sel)) || {}).name;
@@ -206,14 +233,12 @@
       if (sd && tg.classList.contains("evdsubdel")) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub); if (!(await root.H3Ask.ok(`Remove ${s.name} - its folder, pictures and videos?`, "🗑 Remove"))) return; return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, do: "remove" }), "🗑 removed"); }
       if (sd && tg.classList.contains("evdbuild")) { note("✨ building…"); try { const p = await build(st.sel, sd.dataset.sub); note("✨ " + p.why + " - queued; the picture lands here when it is done"); } catch (er) { note("⚠ " + er.message); } return; }
       if (sd && tg.classList.contains("evdout")) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub), id = tg.closest(".envchip").dataset.id; return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, assets: (s.assets || []).filter((x) => x !== id) })); }
-      if (tg.classList.contains("evdunhome")) return run(() => api("/api/env/do", { do: "home", loc: "", name: tg.closest(".envchip").dataset.name }));
-      if (tg.classList.contains("evdpinhome")) { const n = tg.closest(".envchip").dataset.name; return run(() => api("/api/env/do", { do: "home", loc: st.sel, name: n }), "🏠 " + n + "'s home"); }
-      if (tg.id === "evdAssign") return assign();
       const m = tg.closest(".evdm"), w = m && whose(m);
       if (m && w && tg.classList.contains("evdun")) return run(() => api("/api/env/do", Object.assign({ do: "unmedia", file: m.dataset.file }, w)));
       if (m && w && tg.classList.contains("evdlook")) { note("👁 looking…"); return run(() => api("/api/env/do", Object.assign({ do: "look", file: m.dataset.file }, w)), "👁 described"); }
     });
     E.addEventListener("change", async (ev) => {
+      if (ev.target.id === "evdOwner") return setOwner(ev.target.value);   // 3.485.0
       const tg = ev.target, sd = tg.closest(".evdsub");
       const lr = tg.closest(".evdlora");
       if (lr) {
@@ -222,7 +247,6 @@
         if (!body.path) { note("pick the LoRA file"); return; }
         return run(() => api("/api/env/lora", body), "🧬 saved");
       }
-      if (tg.id === "evdHome" && tg.value) return run(() => api("/api/env/do", { do: "home", loc: st.sel, name: tg.value }), "🏠 " + tg.value + "'s home");
       if (tg.id === "evdCls2" && tg.value === "__new") { const c = await root.H3Ask.text("＋ Another class", "The class (garage, toys, art…)", ""); if (c && String(c).trim()) return run(() => api("/api/env/asset", { id: st.sel, cls: String(c).trim() }), "💾 saved"); paint(); return; }
       if (sd && tg.classList.contains("evdaddasset") && tg.value) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub); return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, assets: (s.assets || []).concat(tg.value) })); }
       if (sd && (tg.classList.contains("evdsubname") || tg.classList.contains("evdsubdesc"))) return run(() => api("/api/env/sub", { loc: st.sel, id: sd.dataset.sub, name: sd.querySelector(".evdsubname").value, description: sd.querySelector(".evdsubdesc").value }), "💾 saved");

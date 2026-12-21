@@ -46,7 +46,7 @@ const made = [];
     check("👤 Assign (setHome): the flat is her home now; the house no longer is (assigned wins over a name)", E.homeFor(C.readProfile(NAME)).loc.id === flat.id && E.locationFor("home", C.readProfile(NAME)).loc.id === flat.id);
     const R = fs.readFileSync(path.join(ROOT, "routes", "envLibrary.js"), "utf8"), DK = fs.readFileSync(path.join(ROOT, "ext", "envdock", "envdock.js"), "utf8");
     check("routes/envLibrary.js: a saved location is auto-assigned (assigned in the answer); homes carry named_home", /const assigned = E\(\)\.autoAssign\(l\)/.test(R) && /named_home: h && h\.by === "name"/.test(R));
-    check("the 🌍 dock: 👤 Assign beside 💾 Save (a pick of the characters), a by-name owner shown with 📌 to make it sure", /id="evdAssign"/.test(DK) && /askText\("👤 Assign "/.test(DK) && /\(by its name\)/.test(DK) && /evdpinhome/.test(DK));
+    check("the 🌍 dock: 👤 Belongs to (3.485.0 - replaced 3.484.0's 👤 Assign button) with a by-name owner said beside it", /id="evdOwner"/.test(DK) && /by its name - pick them to make it sure/.test(DK));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   finally {
     for (const n of made) { try { fs.rmSync(M.mindDir(n), { recursive: true, force: true }); } catch (e) { /* left */ } try { C.remove && C.remove(n); } catch (e) { /* left */ } }

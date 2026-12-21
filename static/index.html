@@ -9797,7 +9797,8 @@ function askText(title, label, value = "", choices = null) {
     };
     $("ask_ok").onclick = () => done($("ask_input").value.trim() || null);
     $("ask_cancel").onclick = () => done(null);
-    dlg.onclose = () => resolve(null);      // Esc
+    // 3.485.0: the LAST box's close event arrives after this one opens (it is queued) - it must not cancel this one; a real Esc leaves it shut
+    dlg.onclose = () => { if (dlg.open) return; dlg.onclose = null; resolve(null); };      // Esc
     dlg.showModal();
     $("ask_input").focus();
     $("ask_input").select();

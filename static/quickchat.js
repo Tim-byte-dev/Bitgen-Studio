@@ -389,7 +389,8 @@
   }
   /** 3.407.0: "↪ over to Kevin" under a reply that passed Tim on; "🎨 designing: …" under the designer's reply that started a design */
   function extra(m) {
-    return (m.handoff ? `<div class="qphand dim" style="font-size:11.5px;margin-top:3px">↪ over to ${esc(m.handoff.speaks || m.handoff.to)}</div>` : "")
+    return (m.npcs && m.npcs.length ? `<div class="qpnpc dim" style="font-size:11.5px;margin-top:3px">👥 ${m.npcs.map((n) => `met ${esc(n.name)}${n.owns ? ", who owns " + esc(n.owns) : ""}`).join(" · ")} - added to 🌍 ▸ 👥 NPCs</div>` : "")   // 3.485.0
+      + (m.handoff ? `<div class="qphand dim" style="font-size:11.5px;margin-top:3px">↪ over to ${esc(m.handoff.speaks || m.handoff.to)}</div>` : "")
       + (m.design ? `<div class="qpdesign dim" style="font-size:11.5px;margin-top:3px">🎨 designing in bitGen: ${esc(m.design.brief)}${m.design.summary ? "<br>" + esc(m.design.summary) : " - the plan is in the prompt chat"}</div>` : "");
   }
   function bubble(m, i) {
@@ -497,6 +498,7 @@
     S.busy = false; if (key === convo()) paint();
     if (j && j.ok && st.spoke && root.H3TalkStream) { const rest = root.H3TalkStream.sentences(st.last + "\n", st.said).said.join(" "); if (rest && voicedQ()) root.H3CharVoice.say(name, rest); j.spoken = true; }   // 3.447.0
     if (j && j.ok && root.H3Roleplay) root.H3Roleplay.react(j.name || name, j);   // 3.421.0: 🎭 its voice + its sounds
+    if (j && j.ok && j.npcs && j.npcs.length) { me.npcs = j.npcs; paint(); }   // 3.485.0: 👥 met someone (🌍 ▸ 👥 NPCs)
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
     else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it
     else if (j && j.ok && j.photos) photos(me, j);               // 3.420.0: 🖼 photos for a website - the window to pick them

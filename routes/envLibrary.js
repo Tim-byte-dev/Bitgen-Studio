@@ -18,7 +18,7 @@ function mount(app) {
   const E = () => require("../lib/envLibrary");
   const fail = (res, e) => res.status(e.status || 500).json({ ok: false, error: String((e && e.message) || e) });
   const strip = (x) => { const { dir, ...j } = x; return j; };
-  const all = (extra) => Object.assign({ ok: true, locations: E().locations().map(strip), assets: E().assets().map(strip), kinds: E().KINDS, subs: E().SUBS,
+  const all = (extra) => Object.assign({ ok: true, npcs: require("../lib/envOwners").npcs(), locations: E().locations().map(strip), assets: E().assets().map(strip), kinds: E().KINDS, subs: E().SUBS,
     classes: E().CLASSES, movable: [...E().MOVABLE], homes: homes() }, extra || {});
   // the characters and the location each one's home is (profile.home_location) - for 🏠 Home of
   // 3.484.0: + named_home = the location named for them ("Riley's house") while none is assigned - it is theirs for their shots
@@ -28,6 +28,7 @@ function mount(app) {
   app.get("/api/env", (_req, res) => { try { res.json(all()); } catch (e) { fail(res, e); } });
   app.post("/api/env/location", J, (req, res) => { try { const l = E().saveLocation(req.body || {}); const assigned = E().autoAssign(l); res.json(all({ location: strip(l), assigned })); } catch (e) { fail(res, e); } });   // 3.484.0: named for a character -> theirs
   app.post("/api/env/sub", J, (req, res) => { try { const b = req.body || {}; E().saveSub(b.loc, b); res.json(all()); } catch (e) { fail(res, e); } });
+  app.post("/api/env/npc", J, (req, res) => { try { const n = require("../lib/envOwners").saveNpc(req.body || {}); res.json(all({ npc: n })); } catch (e) { fail(res, e); } });   // 3.485.0: 👥
   app.post("/api/env/asset", J, (req, res) => { try { const a = E().saveAsset(req.body || {}); res.json(all({ asset: strip(a) })); } catch (e) { fail(res, e); } });
   app.post("/api/env/do", J, async (req, res) => {
     const b = req.body || {};
@@ -38,7 +39,9 @@ function mount(app) {
       else if (b.do === "desc") E().setMedia(who(b), b.file, { desc: b.desc });
       else if (b.do === "look") await E().look(require("../lib/core"), who(b));
       else if (b.do === "home") E().setHome(b.loc, b.name);
-      else throw Object.assign(new Error("do: remove-location | remove-asset | unmedia | desc | look | home"), { status: 400 });
+      else if (b.do === "owner") require("../lib/envOwners").setOwner(String(b.loc || ""), b.owner);   // 3.485.0: 🌍 Belongs to
+      else if (b.do === "remove-npc") require("../lib/envOwners").removeNpc(b.id);
+      else throw Object.assign(new Error("do: remove-location | remove-asset | unmedia | desc | look | home | owner | remove-npc"), { status: 400 });
       res.json(all());
     } catch (e) { fail(res, e); }
   });
