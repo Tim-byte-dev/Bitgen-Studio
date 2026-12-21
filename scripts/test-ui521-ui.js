@@ -74,6 +74,7 @@ const J = { llm: "e2e_ft_llm", vis: "e2e_ft_vis", ck: "e2e_ft_ck", lo: "e2e_ft_l
       `open(os.path.join(out, 'samples', '1730000000__000000050_0.png'), 'wb').write(base64.b64decode('${PNG.toString("base64")}'))`,
       "print('done training')", ""].join("\n"));
     fs.writeFileSync(path.join(AT, ".bitgen-installed"), "{}");
+    require("./fixtures/aitk-standin.js").stub(AT);   // 3.496.0: the start check imports torch + toolkit.job
   }
   if (made.av) { fs.mkdirSync(path.join(AV, "bin"), { recursive: true }); fs.symlinkSync(FX.py3, path.join(AV, "bin", "python")); fs.writeFileSync(path.join(AV, "pyvenv.cfg"), "home = " + path.dirname(FX.py3) + "\n"); }
   const LLMDIR = path.join(ROOT, ((cfg0.llm || {}).dir) || "llm-models");
@@ -81,6 +82,8 @@ const J = { llm: "e2e_ft_llm", vis: "e2e_ft_vis", ck: "e2e_ft_ck", lo: "e2e_ft_l
   const visRoot = ((cfg0.captioner || {}).dir) ? cfg0.captioner.dir : path.join(absLlm, "vision");
   const madeFiles = [];
 
+  const AR = await require("./fixtures/aitk-standin.js").waitReady(api);   // 3.496.0: the app checks ai-toolkit in the background
+  if (!AR || AR.state !== "ready") console.log("NOTE: ai-toolkit is " + (AR && AR.state) + " - " + (AR && AR.why));
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1900, height: 1150 } }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
@@ -163,8 +166,9 @@ const J = { llm: "e2e_ft_llm", vis: "e2e_ft_vis", ck: "e2e_ft_ck", lo: "e2e_ft_l
     /* ---- 🧱 checkpoint fine-tune */
     await newJob(J.ck, "ckpt");
     const f3 = await ev(() => ({ pre: [...document.querySelectorAll("#ltPre option")].map((o) => o.value), opt: document.getElementById("ltOpt").disabled, swap: !!document.getElementById("ltSwap"), rank: !!document.getElementById("ltRank") }));
-    check("Type -> 🧱 Checkpoint fine-tune: Lumina 2 / Flex.1 / FLUX.2 klein / SDXL full presets; adafactor (fixed); parameter swapping; no LoRA rank",
-      f3.pre.join() === "lumina2_ft,flex1_ft,flux2_klein_4b_ft,sdxl_ft" && f3.opt && f3.swap && !f3.rank, f3);
+    // 3.496.0: FLUX.2 klein first (it lands in ComfyUI as one file), SDXL (a whole checkpoint), Flex.1, Lumina 2 (ComfyUI cannot read its save)
+    check("Type -> 🧱 Checkpoint fine-tune: FLUX.2 klein / SDXL / Flex.1 / Lumina 2 full presets; adafactor (fixed); parameter swapping; no LoRA rank",
+      f3.pre.join() === "flux2_klein_4b_ft,sdxl_ft,flex1_ft,lumina2_ft" && f3.opt && f3.swap && !f3.rank, f3);
     await p.fill("#ltSteps", "100"); await p.click("#ltSaveBtn"); await p.waitForTimeout(600);
     const y3 = await api("/api/loratrain/yaml/" + J.ck);
     check("its YAML has no network block, saves in diffusers format, trains with adafactor", !/network:/.test(y3.yaml || "") && /save_format: "diffusers"/.test(y3.yaml || "") && /optimizer: "adafactor"/.test(y3.yaml || ""), (y3.yaml || "").slice(0, 300));

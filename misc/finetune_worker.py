@@ -158,12 +158,60 @@ def http_json(url, payload=None, timeout=30):
             return {"error": f"HTTP {e.code}"}
 
 
+# 3.496.0: ComfyUI's model lists hold its OWN names - on Windows "trained\\me.safetensors", never "trained/me.safetensors" - and a
+# name not in the list is refused ("Value not in list"). Each file name in the bake graph is matched against ComfyUI's list.
+NAME_INPUTS = {"LoraLoader": "lora_name", "LoraLoaderModelOnly": "lora_name", "CheckpointLoaderSimple": "ckpt_name", "UNETLoader": "unet_name"}
+
+
+def comfy_list(base, cls, inp):
+    """the names ComfyUI offers for a loader's file input"""
+    info = http_json(f"{base}/object_info/{cls}", timeout=30) or {}
+    req = ((info.get(cls) or {}).get("input") or {}).get("required") or {}
+    spec = req.get(inp) or []
+    vals = spec[0] if spec and isinstance(spec[0], list) else ((spec[1] or {}).get("options") if len(spec) > 1 and isinstance(spec[1], dict) else [])
+    return [str(v) for v in (vals or [])]
+
+
+def match_name(want, names):
+    """a file name as ComfyUI lists it (either slash, any case) - None when it is not there"""
+    w = str(want).replace("\\", "/").lower()
+    for n in names:
+        if n.replace("\\", "/").lower() == w:
+            return n
+    return None
+
+
+def fix_names(base, graph):
+    """every loader's file name -> ComfyUI's own spelling; a file ComfyUI does not list -> the reason"""
+    for node in graph.values():
+        inp = NAME_INPUTS.get(node.get("class_type"))
+        if not inp:
+            continue
+        want = node["inputs"][inp]
+        try:
+            names = comfy_list(base, node["class_type"], inp)
+        except Exception as e:                                    # noqa: BLE001
+            say(f"[bake] could not read ComfyUI's {node['class_type']} list ({e}) - sending the name as it is")
+            continue
+        if not names:
+            continue                                              # ComfyUI gave no list - send it as it is
+        got = match_name(want, names)
+        if not got:
+            return f"ComfyUI does not list {want} for {node['class_type']} - if the file was just added, restart ComfyUI (or press its Refresh) and bake again"
+        node["inputs"][inp] = got
+    return None
+
+
 def bake(F):
     base = F["comfy_url"].rstrip("/")
     try:
         http_json(base + "/system_stats", timeout=8)
     except Exception as e:                                        # noqa: BLE001
         say(f"[bake] ComfyUI does not answer at {base} ({e}) - start it first")
+        return 1
+    why = fix_names(base, F["graph"])
+    if why:
+        say("[bake] " + why)
         return 1
     t0 = time.time()
     res = http_json(base + "/prompt", {"prompt": F["graph"], "client_id": uuid.uuid4().hex}, timeout=60)

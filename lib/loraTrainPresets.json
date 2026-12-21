@@ -1,306 +1,272 @@
 {
-  "_comment": "bitGen Studio — the LoRA trainer's base models (lib/loraTrain.js -> an ai-toolkit config). model = ai-toolkit's model: block (arch / name_or_path / flags); train / sample = what differs from the defaults. vram_gb = what it needs to train (the trainer's own guidance, an estimate). family = the Model manager's type for the finished LoRA. checked = the keys were read from ai-toolkit's own examples / its issue tracker; the others are best knowledge - the YAML stays editable in the docker before a run. 2.521.0: full = a full (checkpoint) fine-tune - no network block, every weight trained, saved in diffusers format and joined into one .safetensors for ComfyUI's diffusion_models; note = what the docker shows under it.",
+  "_comment": "bitGen Studio — the LoRA trainer's base models (lib/loraTrain.js). 3.496.0: each one names ai-toolkit's own model (aitk = its name in ai-toolkit's model table, extensions_built_in/diffusion_models/ui.tsx - lib/aitkModels.js reads it), so the job gets exactly the model / train / sample settings ai-toolkit's own trainer page would give it; model / train / sample here are what bitGen changes on top. vram_gb = an estimate shown to the user; family = the Model manager's family of the result; gated = the weights need a Hugging Face licence accepted with the token's account; full = a full (checkpoint) fine-tune - no network block, every weight trained; comfy = the ComfyUI models folder the result goes to (checkpoints = a whole checkpoint, diffusion_models = the model alone, \"\" = ComfyUI cannot read it - kept in the job); save_format = ai-toolkit's save.save_format (a full fine-tune: diffusers unless set). Any other picture / video model in ai-toolkit's table is offered too (\"aitk:<name>\").",
   "presets": [
     {
       "id": "zimage_turbo",
+      "aitk": "zimage:turbo",
       "label": "Z-Image Turbo (pictures - the easiest start)",
       "family": "z-image",
       "vram_gb": 16,
       "kind": "image",
-      "checked": true,
-      "model": {
-        "arch": "zimage:turbo",
-        "name_or_path": "Tongyi-MAI/Z-Image-Turbo",
-        "assistant_lora_path": "ostris/zimage_turbo_training_adapter",
-        "quantize": true,
-        "qtype": "qfloat8",
-        "quantize_te": true,
-        "qtype_te": "qfloat8"
-      },
+      "rec": true,
       "train": {
-        "noise_scheduler": "flowmatch",
-        "timestep_type": "sigmoid",
         "lr": 0.0001,
         "steps": 3000
       },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 1,
-        "sample_steps": 8
+      "note": "Trains on Turbo with ostris's training adapter, so the LoRA works on the fast 8-step Turbo."
+    },
+    {
+      "id": "flux3_klein",
+      "aitk": "flux3",
+      "label": "FLUX.3 Klein (pictures - gated on Hugging Face)",
+      "family": "flux3",
+      "vram_gb": 24,
+      "kind": "image",
+      "gated": true,
+      "train": {
+        "lr": 0.0001,
+        "steps": 2000
+      },
+      "note": "Trains on the Klein BASE model; use the LoRA with FLUX 3 Klein. Accept its licence on Hugging Face with the account of your token (Settings ▸ Hugging Face)."
+    },
+    {
+      "id": "krea2_turbo",
+      "aitk": "krea2:turbo",
+      "label": "Krea 2 Turbo (pictures - gated on Hugging Face)",
+      "family": "krea",
+      "vram_gb": 24,
+      "kind": "image",
+      "gated": true,
+      "train": {
+        "lr": 0.0001,
+        "steps": 2000
+      },
+      "note": "With ostris's Krea 2 Turbo training adapter. Accept its licence on Hugging Face with your token's account."
+    },
+    {
+      "id": "qwen_image_2",
+      "aitk": "qwen_image_2",
+      "label": "Qwen-Image 2.1 (pictures + text in pictures)",
+      "family": "qwen",
+      "vram_gb": 24,
+      "kind": "image",
+      "train": {
+        "lr": 0.0001,
+        "steps": 3000
       }
     },
     {
       "id": "flux2_klein_4b",
+      "aitk": "flux2_klein_4b",
       "label": "FLUX.2 klein base 4B (pictures - Apache 2.0, fast to learn)",
       "family": "flux2",
-      "vram_gb": 24,
+      "vram_gb": 16,
       "kind": "image",
-      "checked": true,
-      "model": {
-        "arch": "flux2_klein_4b",
-        "name_or_path": "black-forest-labs/FLUX.2-klein-base-4B"
-      },
       "train": {
-        "noise_scheduler": "flowmatch",
         "lr": 0.0001,
         "steps": 1800
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 25
       },
       "note": "BFL's own guide: 15-40 pictures, ~1800 steps, the best checkpoint is usually at 750-1500 - pick it by its samples. Use the LoRA with the distilled FLUX.2 klein 4B (4 steps)."
     },
     {
+      "id": "minimax_h3",
+      "aitk": "minimax_h3",
+      "label": "MiniMax H3 (video + sound - 32 GB+)",
+      "family": "h3",
+      "vram_gb": 32,
+      "kind": "video",
+      "train": {
+        "lr": 0.0001,
+        "steps": 2000
+      },
+      "note": "Short video clips (with their sound) + a caption each in the dataset - pictures work too. ostris's H3 training adapter is used. Slow: start with ~20 clips."
+    },
+    {
+      "id": "ideogram46",
+      "aitk": "ideogram4.6",
+      "label": "Ideogram 4.6 (pictures, words in pictures - gated, non-commercial)",
+      "family": "ideogram",
+      "vram_gb": 24,
+      "kind": "image",
+      "gated": true,
+      "train": {
+        "lr": 0.0001,
+        "steps": 2000
+      },
+      "note": "ai-toolkit marks it experimental. The weights' licence is non-commercial (under US$1M) - accept it on Hugging Face with your token's account."
+    },
+    {
       "id": "zimage",
+      "aitk": "zimage",
       "label": "Z-Image base (pictures)",
       "family": "z-image",
       "vram_gb": 16,
       "kind": "image",
-      "checked": true,
-      "model": {
-        "arch": "zimage",
-        "name_or_path": "Tongyi-MAI/Z-Image",
-        "quantize": true,
-        "qtype": "qfloat8",
-        "quantize_te": true,
-        "qtype_te": "qfloat8"
-      },
       "train": {
-        "noise_scheduler": "flowmatch",
-        "timestep_type": "weighted",
         "lr": 0.0001,
         "steps": 3000
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 30
       }
     },
     {
       "id": "flux_dev",
+      "aitk": "flux",
       "label": "FLUX.1 dev (pictures - gated on Hugging Face)",
       "family": "flux",
       "vram_gb": 24,
       "kind": "image",
-      "checked": true,
+      "gated": true,
       "model": {
-        "name_or_path": "black-forest-labs/FLUX.1-dev",
-        "is_flux": true,
-        "quantize": true
+        "name_or_path": "black-forest-labs/FLUX.1-dev"
       },
       "train": {
-        "noise_scheduler": "flowmatch",
         "lr": 0.0001,
         "steps": 2000
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 20
       }
     },
     {
       "id": "flux_schnell",
+      "aitk": "flux",
       "label": "FLUX.1 schnell (pictures, Apache licence)",
       "family": "flux",
       "vram_gb": 24,
       "kind": "image",
-      "checked": true,
       "model": {
         "name_or_path": "black-forest-labs/FLUX.1-schnell",
-        "assistant_lora_path": "ostris/FLUX.1-schnell-training-adapter",
-        "is_flux": true,
-        "quantize": true
+        "assistant_lora_path": "ostris/FLUX.1-schnell-training-adapter"
       },
       "train": {
-        "noise_scheduler": "flowmatch",
         "lr": 0.0001,
         "steps": 2000
       },
       "sample": {
-        "sampler": "flowmatch",
         "guidance_scale": 1,
         "sample_steps": 4
       }
     },
     {
       "id": "qwen_image",
+      "aitk": "qwen_image",
       "label": "Qwen-Image (pictures + text in pictures)",
       "family": "qwen",
       "vram_gb": 24,
       "kind": "image",
-      "checked": false,
-      "model": {
-        "arch": "qwen_image",
-        "name_or_path": "Qwen/Qwen-Image",
-        "quantize": true,
-        "qtype": "qfloat8",
-        "quantize_te": true,
-        "qtype_te": "qfloat8",
-        "low_vram": true
-      },
       "train": {
-        "noise_scheduler": "flowmatch",
-        "timestep_type": "weighted",
         "lr": 0.0001,
-        "steps": 3000,
-        "cache_text_embeddings": true
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 25
+        "steps": 3000
       }
     },
     {
       "id": "sdxl",
+      "aitk": "sdxl",
       "label": "SDXL (pictures - 12 GB cards)",
       "family": "sdxl",
       "vram_gb": 12,
       "kind": "image",
-      "checked": false,
-      "model": {
-        "arch": "sdxl",
-        "name_or_path": "stabilityai/stable-diffusion-xl-base-1.0",
-        "is_xl": true
-      },
       "train": {
-        "noise_scheduler": "ddpm",
         "lr": 0.0001,
         "steps": 2000
-      },
-      "sample": {
-        "sampler": "ddpm",
-        "guidance_scale": 7,
-        "sample_steps": 30
       }
     },
     {
       "id": "sd15",
+      "aitk": "sd15",
       "label": "SD 1.5 (pictures - 8 GB cards)",
       "family": "sd15",
       "vram_gb": 8,
       "kind": "image",
-      "checked": false,
       "model": {
-        "arch": "sd15",
-        "name_or_path": "stable-diffusion-v1-5/stable-diffusion-v1-5"
+        "arch": "sd1"
       },
       "train": {
-        "noise_scheduler": "ddpm",
         "lr": 0.0001,
         "steps": 2000
-      },
-      "sample": {
-        "sampler": "ddpm",
-        "guidance_scale": 7,
-        "sample_steps": 30,
-        "width": 512,
-        "height": 512
       }
     },
     {
       "id": "chroma",
+      "aitk": "chroma",
       "label": "Chroma (pictures)",
       "family": "chroma",
       "vram_gb": 24,
       "kind": "image",
-      "checked": false,
-      "model": {
-        "arch": "chroma",
-        "name_or_path": "lodestones/Chroma1-HD",
-        "quantize": true
-      },
       "train": {
-        "noise_scheduler": "flowmatch",
         "lr": 0.0001,
         "steps": 2000
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 25
+      }
+    },
+    {
+      "id": "wan22_14b",
+      "aitk": "wan22_14b:t2v",
+      "label": "Wan 2.2 14B (video - 24 GB+, slow)",
+      "family": "wan",
+      "vram_gb": 24,
+      "kind": "video",
+      "train": {
+        "lr": 0.0001,
+        "steps": 2000
       }
     },
     {
       "id": "wan21_14b",
+      "aitk": "wan21:14b",
       "label": "Wan 2.1 14B (video - 24 GB+, slow)",
       "family": "wan",
       "vram_gb": 24,
       "kind": "video",
-      "checked": false,
-      "model": {
-        "arch": "wan21",
-        "name_or_path": "Wan-AI/Wan2.1-T2V-14B-Diffusers",
-        "quantize": true,
-        "qtype": "qfloat8",
-        "quantize_te": true,
-        "low_vram": true
-      },
       "train": {
-        "noise_scheduler": "flowmatch",
-        "timestep_type": "sigmoid",
         "lr": 0.0001,
-        "steps": 2000,
-        "cache_text_embeddings": true
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 5,
-        "sample_steps": 25,
-        "num_frames": 41,
-        "fps": 16
+        "steps": 2000
       }
     },
     {
-      "id": "lumina2_ft",
+      "id": "flux2_klein_4b_ft",
+      "aitk": "flux2_klein_4b",
       "full": true,
-      "label": "Lumina-Image 2.0 - full fine-tune (24 GB+)",
-      "family": "lumina2",
-      "vram_gb": 24,
+      "label": "FLUX.2 klein base 4B - full fine-tune (~32 GB)",
+      "family": "flux2",
+      "vram_gb": 32,
       "kind": "image",
-      "checked": true,
-      "model": {
-        "name_or_path": "Alpha-VLLM/Lumina-Image-2.0",
-        "is_lumina2": true,
-        "quantize_te": true
-      },
+      "comfy": "diffusion_models",
       "train": {
-        "noise_scheduler": "flowmatch",
-        "timestep_type": "lumina2_shift",
         "optimizer": "adafactor",
-        "lr": 3e-05,
+        "lr": 2e-05,
         "steps": 2000
       },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 25
+      "note": "ai-toolkit saves the trained model as ONE ComfyUI file (Load Diffusion Model ▸ trained/). Not one of ai-toolkit's published examples - watch the samples."
+    },
+    {
+      "id": "sdxl_ft",
+      "aitk": "sdxl",
+      "full": true,
+      "label": "SDXL - full fine-tune (24 GB)",
+      "family": "sdxl",
+      "vram_gb": 24,
+      "kind": "image",
+      "comfy": "checkpoints",
+      "save_format": "safetensors",
+      "train": {
+        "optimizer": "adafactor",
+        "lr": 1e-05,
+        "steps": 3000
       },
-      "note": "ai-toolkit's own full fine-tune example (24 GB). Every weight of the model is trained - a new checkpoint, not an add-on."
+      "note": "Saved as a whole checkpoint (the model, its text encoders and VAE) in checkpoints/trained - Load Checkpoint reads it like any SDXL model."
     },
     {
       "id": "flex1_ft",
+      "aitk": "flex1",
       "full": true,
       "label": "Flex.1-alpha (FLUX-type, Apache 2.0) - full fine-tune (48 GB, less with parameter swapping)",
       "family": "flux",
       "vram_gb": 48,
       "kind": "image",
-      "checked": true,
+      "comfy": "diffusion_models",
       "model": {
-        "name_or_path": "ostris/Flex.1-alpha",
-        "is_flux": true,
-        "quantize_te": true,
         "only_if_contains": [
           "transformer.transformer_blocks.",
           "transformer.single_transformer_blocks."
         ]
       },
       "train": {
-        "noise_scheduler": "flowmatch",
         "timestep_type": "sigmoid",
         "bypass_guidance_embedding": true,
         "optimizer": "adafactor",
@@ -311,64 +277,24 @@
           "ema_decay": 0.99
         }
       },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 25
-      },
-      "note": "ai-toolkit's own full fine-tune example (48 GB). Parameter swapping trains part of the weights each step and needs much less VRAM (a RunPod pod otherwise)."
+      "note": "ai-toolkit's own full fine-tune example (48 GB). Parameter swapping trains part of the weights each step and needs much less VRAM."
     },
     {
-      "id": "flux2_klein_4b_ft",
+      "id": "lumina2_ft",
+      "aitk": "lumina2",
       "full": true,
-      "label": "FLUX.2 klein base 4B - full fine-tune (experimental, ~32 GB)",
-      "family": "flux2",
-      "vram_gb": 32,
-      "kind": "image",
-      "checked": false,
-      "model": {
-        "arch": "flux2_klein_4b",
-        "name_or_path": "black-forest-labs/FLUX.2-klein-base-4B",
-        "quantize_te": true
-      },
-      "train": {
-        "noise_scheduler": "flowmatch",
-        "optimizer": "adafactor",
-        "lr": 2e-05,
-        "steps": 2000
-      },
-      "sample": {
-        "sampler": "flowmatch",
-        "guidance_scale": 4,
-        "sample_steps": 25
-      },
-      "note": "ai-toolkit trains klein LoRAs; a full fine-tune of it is not one of its published examples - experimental."
-    },
-    {
-      "id": "sdxl_ft",
-      "full": true,
-      "label": "SDXL - full fine-tune (experimental, 24 GB)",
-      "family": "sdxl",
+      "label": "Lumina-Image 2.0 - full fine-tune (24 GB+) - not readable by ComfyUI yet",
+      "family": "other",
       "vram_gb": 24,
       "kind": "image",
-      "checked": false,
-      "model": {
-        "arch": "sdxl",
-        "name_or_path": "stabilityai/stable-diffusion-xl-base-1.0",
-        "is_xl": true
-      },
+      "comfy": "",
       "train": {
-        "noise_scheduler": "ddpm",
+        "timestep_type": "lumina2_shift",
         "optimizer": "adafactor",
-        "lr": 1e-05,
-        "steps": 3000
+        "lr": 3e-05,
+        "steps": 2000
       },
-      "sample": {
-        "sampler": "ddpm",
-        "guidance_scale": 7,
-        "sample_steps": 30
-      },
-      "note": "Not one of ai-toolkit's published full fine-tune examples - experimental."
+      "note": "ai-toolkit's own example, but it saves Lumina 2 in a form ComfyUI cannot load - the result stays in the job's output folder."
     }
   ]
 }

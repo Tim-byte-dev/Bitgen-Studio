@@ -30,6 +30,7 @@
   "use strict";
   function fitText(pre, gpu) {
     if (!pre) return "";
+    if (!pre.vram_gb) return "how much VRAM it needs is not known (ai-toolkit gives no figure) - 🩺 Check compares it with your card";
     if (!gpu || !gpu.vram_gb) return "needs about " + pre.vram_gb + " GB of VRAM (no NVIDIA card found here - Export the job for a bigger machine)";
     return gpu.vram_gb >= pre.vram_gb ? "needs about " + pre.vram_gb + " GB - your " + gpu.name + " has " + gpu.vram_gb + " GB ✓"
       : "needs about " + pre.vram_gb + " GB - your " + gpu.name + " has " + gpu.vram_gb + " GB: try Low VRAM, or Export the job for a bigger machine";
@@ -56,10 +57,26 @@
     if (!inst || !inst.file) return "";
     if (kind === "llm") return "✓ the model is in the LLM folder: " + inst.file + " - Settings -> LLM picks it for the assistant";
     if (kind === "vision") return "✓ the vision model is in " + inst.file + (inst.mmproj ? " (+ its mmproj)" : " - no mmproj was made") + " - Settings -> LLM -> Vision model picks it";
-    if (kind === "ckpt") return "✓ the fine-tuned model is in ComfyUI: " + inst.file + " - Load Diffusion Model";
+    if (kind === "ckpt") return inst.cat === "checkpoints" ? "✓ the fine-tuned checkpoint is in ComfyUI: " + inst.file + " - Load Checkpoint"
+      : inst.cat === "" ? "✓ trained: " + inst.file + " (ComfyUI cannot read this model's format yet)" : "✓ the fine-tuned model is in ComfyUI: " + inst.file + " - Load Diffusion Model";
     return "✓ the LoRA is in ComfyUI: " + inst.file;
   }
-  var pure = { fitText: fitText, stepText: stepText, lossOf: lossOf, KINDS: KINDS, isFt: isFt, kindOf: kindOf, presetsOf: presetsOf, chatToJsonl: chatToJsonl, doneText: doneText };
+  /** 3.496.0: the ai-toolkit line - found how, checked, or why not (a = /api/loratrain's aitk, lib/aitkFind.js) */
+  function aitkText(a) {
+    if (!a) return { cls: "lwarn", text: "ai-toolkit: unknown" };
+    var pr = a.probe || {};
+    if (a.state === "ready") return { cls: "lok", text: "ai-toolkit ✓ " + (pr.torch ? "PyTorch " + pr.torch : "") + (pr.gpu ? " · " + pr.gpu : "") + (a.how ? " · " + a.how : "") + (pr.warn ? " ⚠ " + pr.warn : "") };
+    if (a.state === "checking") return { cls: "lwarn", text: "ai-toolkit found (" + (a.how || a.python) + ") - checking that it starts…" };
+    if (a.state === "broken") return { cls: "lbad", text: "ai-toolkit is here (" + (a.how || a.python) + ") but " + a.why };
+    if (a.state === "no-python") return { cls: "lwarn", text: a.why };
+    return { cls: "lwarn", text: "ai-toolkit is not installed" + (a.dir ? " (looked in " + a.dir + ")" : "") };
+  }
+  /** 🩺 the checks as lines */
+  function checkLines(r) {
+    var mark = { ok: "✓", warn: "⚠", bad: "✗" };
+    return ((r && r.checks) || []).map(function (c) { return { cls: c.level === "ok" ? "lok" : c.level === "bad" ? "lbad" : "lwarn", text: (mark[c.level] || "·") + " " + c.what + (c.detail ? ": " + c.detail : "") }; });
+  }
+  var pure = { aitkText: aitkText, checkLines: checkLines, fitText: fitText, stepText: stepText, lossOf: lossOf, KINDS: KINDS, isFt: isFt, kindOf: kindOf, presetsOf: presetsOf, chatToJsonl: chatToJsonl, doneText: doneText };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   var CSS = ".ltd{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0;font-size:.76rem}"
@@ -118,9 +135,21 @@
     // while the install job runs the button is disabled with its status beside it (and this line is left alone)
     var eng = ft ? "Unsloth" : "ai-toolkit", ready = ft ? u.ready : a.ready;
     if (!(S.inst && S.inst.eng === eng && $("ltInstall"))) {
-      $("ltAitk").innerHTML = (ready ? '<span class="lok">' + eng + " ✓</span>" + (ft && !u.convert ? ' <span class="lwarn">(no GGUF converter - ⟳ Reinstall)</span>' : "") : '<span class="lwarn">' + eng + " is not installed</span>")
+      var at = aitkText(a);
+      $("ltAitk").innerHTML = (ft ? (ready ? '<span class="lok">' + eng + " ✓</span>" + (!u.convert ? ' <span class="lwarn">(no GGUF converter - ⟳ Reinstall)</span>' : "") : '<span class="lwarn">' + eng + " is not installed</span>")
+          : '<span class="' + at.cls + '">' + esc(at.text) + "</span>")
+        + (ft ? "" : ' <button class="ghost" id="ltAitkDir" type="button" title="An ai-toolkit you installed yourself (its own installer, run_windows.bat, an easy-install script…) - pick its folder (the one with run.py)">📁 Use my own…</button>'
+          + (a.state === "broken" || a.state === "ready" ? ' <button class="ghost" id="ltAitkRe" type="button" title="Check again that it starts (after you fixed or updated it yourself)">⟳ Check again</button>' : ""))
         + ' <button class="ghost" id="ltInstall" type="button" title="' + (ft ? "A queue job: Unsloth in its own Python (uv, PyTorch for your card) + llama.cpp\'s GGUF converter (~8 GB)" : "A queue job: the ai-toolkit repo, its own Python with PyTorch for your card, its requirements (~10 GB)") + '">⚙ Install ' + eng + "</button>";
       if (window.H3Install) window.H3Install.set($("ltInstall"), !!ready);
+      if ($("ltAitkDir")) $("ltAitkDir").onclick = function () {
+        H3Ask.text("Use my own ai-toolkit", "Its folder - the one with run.py (empty = bitGen's own, next to the app)", a.dir || "").then(function (d) {
+          if (d === null) return;
+          jsend("POST", "/api/loratrain/aitk", { dir: d }).then(function (r) { if (r.error) say(r.error, "lbad"); else { say("ai-toolkit: " + (r.how || r.dir) + " - checking that it starts…", "lok"); load(); } });
+        });
+      };
+      if ($("ltAitkRe")) $("ltAitkRe").onclick = function () { jsend("POST", "/api/loratrain/aitk/recheck", {}).then(function () { say("checking ai-toolkit again…", "lok"); load(); }); };
+      if (!ft && a.state === "checking") { clearTimeout(S.pollAitk); S.pollAitk = setTimeout(function () { if (!S.inst) load(); }, 4000); }
       $("ltInstall").onclick = function () {
         var b = $("ltInstall"), en = ft ? "unsloth" : "aitoolkit";
         if (window.H3Install) window.H3Install.start(b, "Starting the " + eng + " install…"); else b.disabled = true;
@@ -157,7 +186,9 @@
     return '<label for="ltKind">Type</label><select id="ltKind" class="wide" title="What this job trains">' + opt(KINDS, k) + "</select>";
   }
   function preOpts(list, v) {
-    return list.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === v ? " selected" : "") + ">" + (p.rec ? "★ " : "") + esc(p.label) + " - " + p.vram_gb + " GB" + (p.checked === false ? " (check its config)" : "") + "</option>"; }).join("");
+    var one = function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === v ? " selected" : "") + ">" + (p.rec ? "★ " : "") + (p.gated ? "🔒 " : "") + esc(p.label) + (p.vram_gb ? " - " + p.vram_gb + " GB" : "") + "</option>"; };
+    var main = list.filter(function (p) { return !p.generic; }), more = list.filter(function (p) { return p.generic; });
+    return main.map(one).join("") + (more.length ? '<optgroup label="More of ai-toolkit\'s own models">' + more.map(one).join("") + "</optgroup>" : "");
   }
   function paintForm() {
     var host = $("ltP_job"); if (!host || !S.st) return;
@@ -171,8 +202,8 @@
     host.innerHTML = '<div class="lform">'
       + "<h5>Model</h5>" + kindRow(k)
       + '<label for="ltPre">Base model</label><select id="ltPre" class="wide">' + preOpts(list, s.preset) + "</select>"
-      + '<span></span><span class="lnote ' + (S.st.gpu && S.st.gpu.vram_gb >= pre.vram_gb ? "lok" : "lwarn") + '" style="grid-column:2/-1">' + esc(fitText(pre, S.st.gpu)) + (pre.checked ? "" : " · its ai-toolkit keys are best knowledge - check 📄 YAML") + (pre.note ? "<br>" + esc(pre.note) : "") + "</span>"
-      + '<label for="ltPath">Model path</label><input id="ltPath" class="wide" placeholder="' + esc(pre.model.name_or_path) + ' (blank = this; a Hugging Face repo or a local folder)" value="' + esc(s.model_path) + '">'
+      + '<span></span><span class="lnote ' + (S.st.gpu && S.st.gpu.vram_gb >= pre.vram_gb ? "lok" : "lwarn") + '" style="grid-column:2/-1">' + esc(fitText(pre, S.st.gpu)) + (pre.gated ? " · 🔒 gated: accept its licence on Hugging Face with your token's account" : "") + (pre.note ? "<br>" + esc(pre.note) : "") + "</span>"
+      + '<label for="ltPath">Model path</label><input id="ltPath" class="wide" placeholder="' + esc(pre.repo || (pre.model || {}).name_or_path || "") + ' (blank = this; a Hugging Face repo or a local folder)" value="' + esc(s.model_path) + '">'
       + '<label for="ltTrig">Trigger word</label><input id="ltTrig" placeholder="' + (full ? "optional - a word that calls up what it learns" : "e.g. t1m_style (a made-up word)") + '" value="' + esc(s.trigger) + '">'
       + '<label title="On ▶ Start, every caption without it gets it in front"><input type="checkbox" id="ltTic"' + (s.trigger_in_captions ? " checked" : "") + "> into every caption</label><span></span>"
       + (full ? "<h5>Full fine-tune</h5>"
@@ -327,7 +358,8 @@
     if (!S.job) { host.innerHTML = '<div class="lnote">Pick or make a job first.</div>'; return; }
     var vis = kindOf(cur()) === "vision";
     host.innerHTML = S.ds.length ? S.ds.map(function (d) {
-      return '<div class="lim" data-file="' + esc(d.file) + '"><img loading="lazy" alt="" src="/api/loratrain/img/' + E(S.job) + "/" + E(d.file) + "?s=" + d.size + '">'
+      var src = "/api/loratrain/img/" + E(S.job) + "/" + E(d.file) + "?s=" + d.size;
+      return '<div class="lim" data-file="' + esc(d.file) + '">' + (/\.(mp4|mov|webm|mkv)$/i.test(d.file) ? '<video muted loop preload="metadata" src="' + src + '" title="a clip - a video model trains on it with its sound"></video>' : '<img loading="lazy" alt="" src="' + src + '">')
         + '<button class="ghost lx" type="button" data-rm title="Take it out of the dataset">✕</button>'
         + '<textarea data-cap placeholder="' + (vis ? "the answer the vision model should give for this picture" : "caption - what is in the picture (the trigger word is added at ▶ Start)") + '">' + esc(d.caption) + "</textarea></div>";
     }).join("") : '<div class="lnote" style="grid-column:1/-1">' + (vis ? "No pictures yet. Add pictures and write, under each, the answer you want for the job's instruction (Job tab) - 50-500 pictures teach a captioning style." : "No pictures yet. 10-30 varied pictures of the subject / style (different angles, light, backgrounds) train best.") + "</div>";
@@ -335,10 +367,10 @@
     $("ltDsInfo").textContent = S.ds.length + " pictures" + (nc ? " · " + nc + " without a caption" : " · all captioned");
   }
   function uploadFiles(files) {
-    var list = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type); });
+    var list = [].slice.call(files || []).filter(function (f) { return /^(image|video)\//.test(f.type) || /\.mkv$/i.test(f.name); });   // 3.496.0: clips for a video model
     var i = 0;
     var next = function () {
-      if (i >= list.length) { say("＋ " + list.length + " picture(s) added", "lok"); loadDs(); load(); return; }
+      if (i >= list.length) { say("＋ " + list.length + " file(s) added", "lok"); loadDs(); load(); return; }
       var f = list[i++]; say("adding " + f.name + " (" + i + " / " + list.length + ")");
       fetch("/api/loratrain/dataset/" + E(S.job) + "/add?file=" + E(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f })
         .then(function () { next(); }, function () { next(); });
@@ -387,9 +419,12 @@
     var lines = rj ? (rj.log || []).slice(-14) : [];
     var prog = rj && rj.progress ? rj.progress : null;
     host.innerHTML = '<div class="lbar"><button type="button" id="ltStart"' + (a.ready && have && !live ? "" : " disabled") + ' title="' + esc(!a.ready ? "Install " + eng + " first" : !have ? "Add " + what + " first" : "Queue the training run") + '">▶ Start ' + (k === "lora" ? "training" : "the fine-tune") + "</button>"
+      + (ft ? "" : '<button type="button" class="ghost" id="ltCheck" title="Asks the installed ai-toolkit itself: does it start, does it accept this job\'s settings and know this model, can the weights be downloaded with your token (gated ones need their licence accepted), is there room on the disk, is the dataset captioned - before a run that may download tens of GB"' + (a.ready ? "" : " disabled") + ">🩺 Check</button>")
       + (live ? '<button type="button" class="ghost" id="ltStop">⏹ Stop</button>' : "")
       + '<a class="ghost" href="/api/loratrain/export/' + E(j.name) + '" download style="text-decoration:none;padding:3px 8px;border:1px solid var(--line,#444);border-radius:5px;color:inherit" title="config.yaml + the dataset as a .zip - run it with ai-toolkit on another machine (a RunPod pod)">⤓ Export job</a>'
       + '<span class="lnote">' + esc((ft ? (j.settings.max_steps ? j.settings.max_steps + " steps" : j.settings.epochs + " epochs") + " · " + j.settings.method : j.settings.steps + " steps") + " · " + have + " " + what + " · " + ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).label || "")) + "</span></div>"
+      + (S.checks && S.checks[j.name] ? '<div class="lchecks" style="margin-top:6px">' + (S.checks[j.name].busy ? '<span class="lnote">🩺 asking ai-toolkit… (it loads PyTorch first - a few seconds)</span>'
+        : checkLines(S.checks[j.name]).map(function (l) { return '<div class="' + l.cls + '">' + esc(l.text) + "</div>"; }).join("")) + "</div>" : "")
       + (rj ? '<div style="margin-top:6px"><b>' + esc(rj.status) + "</b> " + esc(stepText(prog ? { step: prog.step, total: prog.total } : null)) + (lossOf(lines) != null ? " · loss " + lossOf(lines) : "")
         + '<div class="lprog"><i style="width:' + (prog && prog.pct != null ? prog.pct : rj.status === "done" ? 100 : 0) + '%"></i></div><div class="llog">' + esc(lines.join("\n")) + "</div></div>" : "")
       + (r.installed ? '<div class="lok" style="margin-top:6px">' + esc(doneText(k, r.installed)) + (ft ? "" : ' - <a href="#" id="ltOpenMm">🧩 the Model manager</a>') + "</div>" : "")
@@ -405,6 +440,15 @@
       save().then(function () { return jsend("POST", "/api/loratrain/start/" + E(j.name)); }).then(function (res) {
         if (res.error) { say(res.error, "lbad"); return; }
         S.runJob = res.job; say("▶ queued - " + (res.custom_yaml ? "with your YAML" : "the config made from the form"), "lok"); follow(); paintRun();
+      });
+    };
+    if ($("ltCheck")) $("ltCheck").onclick = function () {
+      S.checks = S.checks || {};
+      var nm = j.name;
+      S.checks[nm] = { busy: true }; paintRun();
+      save().then(function () { return jsend("POST", "/api/loratrain/check/" + E(nm)); }).then(function (r) {
+        S.checks[nm] = r && r.checks ? r : { checks: [{ level: "bad", what: "the check", detail: (r && r.error) || "no answer" }] };
+        say(r && r.ok ? "🩺 ready to train" : "🩺 something to fix first - see the ✗ lines", r && r.ok ? "lok" : "lbad"); paintRun();
       });
     };
     if ($("ltStop")) $("ltStop").onclick = function () { jsend("POST", "/api/jobs/" + E(rj.id) + "/cancel").then(function () { follow(); }); };
@@ -447,7 +491,7 @@
       + '<div class="ltabs"><button type="button" class="ghost" data-ltab="job">Job</button><button type="button" class="ghost" data-ltab="dataset">Dataset</button><button type="button" class="ghost" data-ltab="run">Run & samples</button></div>'
       + '<div class="lnote" id="ltMsg" aria-live="polite"></div>'
       + '<div class="lpane" id="ltP_job"></div>'
-      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/png,image/jpeg,image/webp" multiple hidden>'
+      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mkv" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
       + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><span class="lnote" id="ltDsInfo"></span></div>'
       + '<div class="lpick" id="ltPick" style="display:none"></div><div class="lgrid" id="ltDsGrid"></div></div>'

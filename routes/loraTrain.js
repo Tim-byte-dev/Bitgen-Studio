@@ -12,6 +12,8 @@
 //   GET    /api/loratrain/yaml/:name             {yaml, custom}       POST /api/loratrain/yaml/:name {yaml} ("" = back to generated)
 //   POST   /api/loratrain/start/:name            queue the run -> {job}     POST /api/loratrain/install -> {job}
 //   GET    /api/loratrain/export/:name           the job as a .zip (config.yaml + dataset) for another machine
+//   3.496.0: POST /api/loratrain/check/:name -> {ok, checks} (🩺 the job read by the installed ai-toolkit itself) ·
+//   POST /api/loratrain/aitk {dir} ("" = <app>/ai-toolkit) · POST /api/loratrain/aitk/recheck (lib/aitkFind.js)
 //   2.521.0 FINE-TUNES (lib/fineTune.js): POST /api/loratrain/install {engine: "unsloth"} · GET/POST /api/loratrain/chat/:name
 //   [{messages}] (an LLM job's examples) · POST /api/loratrain/chat/:name/import?file=&replace=1  body = JSONL / JSON / CSV text
 //   · 2.585.0 GET / DELETE /api/loratrain/prefs/:name  an LLM job's preference pairs (DPO / ORPO)
@@ -30,13 +32,13 @@ function mount(app) {
   app.get("/api/loratrain", wrap((_req, res) => {
     let gpu = null;
     try { const p = require("../lib/setupGpu").detect(); gpu = p.main ? { name: p.main.name, vram_gb: p.vram_gb } : null; } catch { gpu = null; }
-    res.json({ presets: LT.PRESETS, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), jobs: LT.list(), captioning: LT.captionState(),
+    res.json({ presets: LT.allPresets(), table_from: require("../lib/aitkModels").load(require("../lib/aitkFind").dirFast()).from, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), jobs: LT.list(), captioning: LT.captionState(),
       loras_dir: LT.lorasDir(), gpu, kinds: LT.KINDS, ft: FTM.FT, quants: FTM.QUANTS, unsloth: FTM.unsloth(), vision_instruction: FTM.VISION_INSTRUCTION });
   }));
   app.post("/api/loratrain/job", wrap((req, res) => res.json({ ok: true, settings: LT.save((req.body || {}).settings || {}), jobs: LT.list() })));
   app.delete("/api/loratrain/job/:name", wrap((req, res) => res.json({ ok: LT.remove(req.params.name), jobs: LT.list() })));
   app.get("/api/loratrain/dataset/:name", wrap((req, res) => res.json(LT.dataset(req.params.name))));
-  app.post("/api/loratrain/dataset/:name/add", express.raw({ type: () => true, limit: "64mb" }),
+  app.post("/api/loratrain/dataset/:name/add", express.raw({ type: () => true, limit: "512mb" }),   // 3.496.0: clips
     wrap((req, res) => res.json({ ok: true, file: LT.addImage(req.params.name, String(req.query.file || "image.png"), req.body) })));
   app.post("/api/loratrain/dataset/:name/from", wrap((req, res) => {
     const b = req.body || {}, added = [];
@@ -57,7 +59,7 @@ function mount(app) {
   app.get("/api/loratrain/captioning", wrap((_req, res) => res.json(LT.captionState())));
   app.get("/api/loratrain/img/:name/:file", wrap((req, res) => {
     const f = path.join(LT.jobDir(req.params.name), "dataset", path.basename(req.params.file));
-    if (!LT.IMG_EXT.test(f) || !fs.existsSync(f)) return res.status(404).end();
+    if (!LT.MEDIA_EXT.test(f) || !fs.existsSync(f)) return res.status(404).end();
     res.sendFile(f);
   }));
   app.get("/api/loratrain/sample/:name/:file", wrap((req, res) => {
@@ -69,6 +71,9 @@ function mount(app) {
   app.get("/api/loratrain/yaml/:name", wrap((req, res) => res.json(LT.yamlFor(req.params.name, { generated: req.query.generated === "1" }))));
   app.post("/api/loratrain/yaml/:name", wrap((req, res) => res.json({ ok: true, custom: LT.setYaml(req.params.name, (req.body || {}).yaml) })));
   app.post("/api/loratrain/start/:name", wrap((req, res) => res.json(LT.start(req.params.name))));
+  app.post("/api/loratrain/check/:name", wrap(async (req, res) => res.json(await LT.check(req.params.name))));
+  app.post("/api/loratrain/aitk", wrap((req, res) => res.json(require("../lib/aitkFind").setDir((req.body || {}).dir))));
+  app.post("/api/loratrain/aitk/recheck", wrap((_req, res) => res.json(require("../lib/aitkFind").recheck())));
   app.post("/api/loratrain/install", wrap((req, res) => res.json(LT.install(String((req.body || {}).engine || "")))));
   app.get("/api/loratrain/chat/:name", wrap((req, res) => res.json(FTM.readChat(LT.jobDir(req.params.name)))));
   app.post("/api/loratrain/chat/:name", express.json({ limit: "64mb" }), wrap((req, res) => {

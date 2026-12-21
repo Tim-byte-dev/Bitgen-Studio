@@ -17,11 +17,14 @@ const PY = process.platform === "win32" ? "python" : "python3";
 const ids = LT.PRESETS.map((p) => p.id);
 check("presets: Z-Image Turbo first (the default), FLUX dev/schnell, Qwen-Image, SDXL, SD 1.5, Chroma, Wan 2.1",
   ids[0] === "zimage_turbo" && ["zimage", "flux_dev", "flux_schnell", "qwen_image", "sdxl", "sd15", "chroma", "wan21_14b"].every((i) => ids.includes(i)) && LT.DEFAULTS.preset === "zimage_turbo", ids);
-check("every preset has a label, a VRAM figure, a model path and the train/sample settings",
-  LT.PRESETS.every((p) => p.label && p.vram_gb > 0 && p.model && p.model.name_or_path && p.train && p.train.lr > 0 && p.train.steps > 0 && p.sample), LT.PRESETS.filter((p) => !(p.model && p.model.name_or_path)).map((p) => p.id));
+// 3.496.0: a preset names ai-toolkit's own model (aitk) - the model path / arch / flags come from ai-toolkit's table (lib/aitkModels.js)
+const BP = (id, kind) => LT.buildConfig({ name: "t", preset: id, kind: kind || "lora" }, { dataset: "d", training_folder: "o" }).config.process[0];
+check("every preset has a label, a VRAM figure, ai-toolkit's model name, its train settings - and its built config has a model path",
+  LT.PRESETS.every((p) => p.label && p.vram_gb > 0 && p.aitk && p.train && p.train.lr > 0 && p.train.steps > 0 && BP(p.id, p.full ? "ckpt" : "lora").model.name_or_path),
+  LT.PRESETS.filter((p) => !(p.aitk && BP(p.id, p.full ? "ckpt" : "lora").model.name_or_path)).map((p) => p.id));
 const zt = LT.PRESETS.find((p) => p.id === "zimage_turbo");
-check("Z-Image Turbo trains with ostris' training adapter (the de-distill assistant LoRA)", /zimage_turbo_training_adapter/.test(JSON.stringify(zt.model)), zt.model);
-check("FLUX.1 presets set is_flux", LT.PRESETS.filter((p) => /^flux_/.test(p.id)).every((p) => p.model.is_flux === true)   /* 2.521.0: flux2_klein_* is not FLUX.1 */);
+check("Z-Image Turbo trains with ostris' training adapter (the de-distill assistant LoRA, its v2 file)", /zimage_turbo_training_adapter\/zimage_turbo_training_adapter_v2\.safetensors$/.test(BP("zimage_turbo").model.assistant_lora_path), BP("zimage_turbo").model);
+check("FLUX.1 presets are ai-toolkit's flux arch", LT.PRESETS.filter((p) => /^flux_/.test(p.id)).every((p) => BP(p.id).model.arch === "flux"));
 
 /* ---- normalize */
 const n0 = LT.normalize({});
@@ -47,7 +50,7 @@ check("buildConfig: job extension, one sd_trainer process, forward slashes in pa
 check("buildConfig: network lora rank/alpha, save, trigger_word, flip, steps", pr.network.type === "lora" && pr.network.linear === 32 && pr.network.linear_alpha === 16
   && pr.trigger_word === "t1m" && pr.datasets[0].flip_x === true && pr.train.steps === 1200 && pr.save.max_step_saves_to_keep === 4 && pr.datasets[0].caption_ext === "txt", pr);
 check("buildConfig: sample prompts keep [trigger] (ai-toolkit fills it from trigger_word)", pr.sample.prompts[0] === "[trigger] portrait", pr.sample);
-const cte = LT.PRESETS.find((p) => p.train.cache_text_embeddings);
+const cte = LT.PRESETS.find((p) => !p.full && BP(p.id).train.cache_text_embeddings);
 if (cte) {
   const c2 = LT.buildConfig({ name: "x", preset: cte.id, trigger: "zz", sample_prompts: ["[trigger] dog"] }, paths).config.process[0];
   check(`buildConfig (${cte.id}, cached text embeddings): no trigger_word (ai-toolkit refuses both) - the prompts get the word itself`, c2.trigger_word === undefined && c2.sample.prompts[0] === "zz dog", c2);

@@ -27,9 +27,11 @@ const py = (code, ...args) => spawnSync(PY, ["-c", "import sys,json; sys.dont_wr
     L.concat(V).every((p) => p.model && ["language", "model", "vision"].includes(p.loader) && p.vram_gb > 0 && p.methods.includes(p.method) && p.licence) && L.some((p) => p.rec) && V.some((p) => p.rec));
   check("Qwen3.5 trains in 16-bit (no QLoRA - Unsloth's advice); Gemma 4 31B only as QLoRA", L.filter((p) => p.family === "qwen3.5").every((p) => !p.methods.includes("qlora")) && L.find((p) => p.id === "gemma4_31b").methods.join() === "qlora");
   const PRE = LT.PRESETS;
-  check("picture full fine-tune presets: Lumina 2 (checked), Flex.1 (checked), FLUX.2 klein 4B + SDXL (experimental, flagged)",
-    ["lumina2_ft", "flex1_ft"].every((i) => PRE.find((p) => p.id === i && p.full && p.checked)) && ["flux2_klein_4b_ft", "sdxl_ft"].every((i) => PRE.find((p) => p.id === i && p.full && p.checked === false)), PRE.filter((p) => p.full).map((p) => [p.id, p.checked]));
-  check("a FLUX.2 klein base 4B LoRA preset (arch flux2_klein_4b, BFL's repo, 1e-4, ~1800 steps)", (() => { const k = PRE.find((p) => p.id === "flux2_klein_4b"); return k && !k.full && k.model.arch === "flux2_klein_4b" && k.model.name_or_path === "black-forest-labs/FLUX.2-klein-base-4B" && k.train.lr === 0.0001 && k.train.steps === 1800; })());
+  // 3.496.0: the full fine-tunes say which ComfyUI folder the result goes to (Lumina 2: none - ComfyUI cannot read ai-toolkit's save)
+  check("picture full fine-tune presets: FLUX.2 klein 4B + Flex.1 (-> diffusion_models), SDXL (-> a whole checkpoint), Lumina 2 (kept in the job)",
+    PRE.find((p) => p.id === "flux2_klein_4b_ft" && p.full && p.comfy === "diffusion_models") && PRE.find((p) => p.id === "flex1_ft" && p.full && p.comfy === "diffusion_models")
+    && PRE.find((p) => p.id === "sdxl_ft" && p.full && p.comfy === "checkpoints" && p.save_format === "safetensors") && PRE.find((p) => p.id === "lumina2_ft" && p.full && p.comfy === ""), PRE.filter((p) => p.full).map((p) => [p.id, p.comfy]));
+  check("a FLUX.2 klein base 4B LoRA preset (ai-toolkit's flux2_klein_4b, BFL's repo, 1e-4, ~1800 steps)", (() => { const k = PRE.find((p) => p.id === "flux2_klein_4b"); const m = LT.buildConfig({ name: "k", preset: "flux2_klein_4b" }, {}).config.process[0].model; return k && !k.full && m.arch === "flux2_klein_4b" && m.name_or_path === "black-forest-labs/FLUX.2-klein-base-4B" && k.train.lr === 0.0001 && k.train.steps === 1800; })());
 
   /* ---- normalize */
   const n0 = FTM.normalizeFt({}, "llm");
@@ -40,7 +42,7 @@ const py = (code, ...args) => spawnSync(PY, ["-c", "import sys,json; sys.dont_wr
   check("normalizeFt: a full fine-tune starts from a small learning rate (2e-5)", n2.method === "full" && n2.lr === 0.00002, n2);
   check("normalizeFt(vision): the instruction defaults to a describe question", FTM.normalizeFt({}, "vision").instruction === FTM.VISION_INSTRUCTION && FTM.normalizeFt({ instruction: "  Caption it  " }, "vision").instruction === "Caption it");
   check("loraTrain.normalize: kind llm / vision goes to fineTune; ckpt picks a full preset; lora never a full one",
-    LT.normalize({ kind: "llm" }).preset === "qwen35_4b" && LT.normalize({ kind: "vision" }).preset === "qwen35_4b_vl" && LT.normalize({ kind: "ckpt" }).preset === "lumina2_ft"
+    LT.normalize({ kind: "llm" }).preset === "qwen35_4b" && LT.normalize({ kind: "vision" }).preset === "qwen35_4b_vl" && LT.normalize({ kind: "ckpt" }).preset === "flux2_klein_4b_ft"   /* 3.496.0: the first full preset */
     && LT.normalize({ kind: "lora", preset: "flex1_ft" }).preset === "zimage_turbo" && LT.normalize({ kind: "nope" }).kind === "lora");
   check("ckpt: the optimizer is the preset's (adafactor), parameter swapping only for a full preset", LT.normalize({ kind: "ckpt", optimizer: "adamw8bit" }).optimizer === "adafactor" && LT.normalize({ kind: "lora", param_swap: true }).param_swap === false);
 
@@ -63,9 +65,9 @@ const py = (code, ...args) => spawnSync(PY, ["-c", "import sys,json; sys.dont_wr
   if (hasYaml) {
     const ok = PRE.filter((p) => p.full).every((p) => {
       fs.writeFileSync(path.join(T, "f.yaml"), LT.toYaml(LT.buildConfig({ kind: "ckpt", preset: p.id }, { dataset: "d", training_folder: "o" })));
-      return spawnSync(PY, ["-c", "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); p=d['config']['process'][0]; assert 'network' not in p and p['save']['save_format']=='diffusers' and isinstance(p['train']['lr'], float)", path.join(T, "f.yaml")]).status === 0;
+      return spawnSync(PY, ["-c", "import yaml,sys; d=yaml.safe_load(open(sys.argv[1])); p=d['config']['process'][0]; assert 'network' not in p and p['save']['save_format']==sys.argv[2] and isinstance(p['train']['lr'], float)", path.join(T, "f.yaml"), p.save_format || "diffusers"]).status === 0;
     });
-    check("every full fine-tune config parses in PyYAML (lr a number, no network)", ok);
+    check("every full fine-tune config parses in PyYAML (lr a number, no network, the preset's save format - SDXL a whole checkpoint)", ok);
   }
 
   /* ---- importing chats */
@@ -235,7 +237,7 @@ print(d.hex())
   /* ---- wiring */
   const CORE = read("lib", "core.js"), R = read("routes", "loraTrain.js"), SRV = read("misc/server.js"), U = read("lib", "usageLog.js");
   check("core: install_unsloth / ft_llm / ft_vision / lora_merge are tool modes run by finetune_worker.py; the Unsloth install skips the preset wait",
-    /"install_unsloth", "ft_llm", "ft_vision", "lora_merge"\]/.test(CORE) && /install_unsloth: "finetune_worker\.py", ft_llm: "finetune_worker\.py", ft_vision: "finetune_worker\.py", lora_merge: "finetune_worker\.py"/.test(CORE) && /"install_aitoolkit", "install_unsloth"\]\.includes/.test(CORE));
+    /"install_unsloth", "ft_llm", "ft_vision", "lora_merge",/.test(CORE) && /install_unsloth: "finetune_worker\.py", ft_llm: "finetune_worker\.py", ft_vision: "finetune_worker\.py", lora_merge: "finetune_worker\.py"/.test(CORE) && /"install_aitoolkit", "install_unsloth"\]\.includes/.test(CORE));
   check("routes: chat get / import, bases, merge, install {engine}; not server.js", ["/api/loratrain/chat/:name\"", "/api/loratrain/chat/:name/import", "/api/loratrain/bases", "/api/loratrain/merge/:name"].every((u) => R.includes(u)) && /LT\.install\(String\(\(req\.body \|\| \{\}\)\.engine/.test(R) && !/fineTune/.test(SRV));
   check("the import route reads TEXT (not the 100 kb JSON parser) - big chat files fit", /express\.text\(\{ type: \(\) => true, limit: "64mb" \}\)/.test(R));
   check("the usage log names them (Fine-tune / Bake)", /"Fine-tune "/.test(U) && /"Bake "/.test(U));

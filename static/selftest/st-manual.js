@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.496.0", "aitk-found", "test-aitk496 (28 - ai-toolkit's own model table parsed, every base model's arch known to ai-toolkit, the finder, the env) + test-aitk496-ui (7, with the mouse, a stand-in ai-toolkit with its own .venv); on Tim's PC with his real ai-toolkit - for a person");
+  M("3.496.0", "aitk-install", "the manager path ran here up to the PyTorch download (blocked in the sandbox; its doctor printed into the log) - a real install on Windows is for a person");
+  M("3.496.0", "lora-check", "test-aitk496-ui 🩺 Check; the probe was run against a REAL ai-toolkit (8aec173) on all 64 base models' configs - 0 refused; ▶ Start stopped on ✗ before any download");
+  M("3.496.0", "lora-models", "a real training run needs a card - for a person");
+  M("3.496.0", "ckpt-bake", "test-bakenames496 (4 - the real worker functions against a stand-in ComfyUI with Windows names) + test-ui521-ui (17); a real bake - for a person");
   M("3.495.0", "nodes-expanders", "test-expand495 (11 - the three expanders, their checks, the register-level code, the wiring with addresses / INT / the 595 chain, simulated), test-nodes493-cc compiles every expander (g++), test-expand495-ui (5, with the mouse); the real chips - for a person");
   M("3.494.0", "nodes-sim", "test-nodesim494 (13 - the chip's rules: waits block, polling misses a short press in a Wait, an interrupt does not, C++ types, flash through a power cycle, stuck loops) and test-nodesim494-ui (9, with the mouse); the same graph on a real board - for a person");
   M("3.493.0", "code-nodes", "test-nodes493 (the library, the power checks, the C++ + wiring, the PCB router: no crossings on 10 random boards), test-nodes493-cc (the generated C++ through g++) and test-nodes493-ui (14, with the mouse); a real board ✓ Verify + flash - for a person");

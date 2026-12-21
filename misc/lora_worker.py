@@ -15,6 +15,13 @@ Tim (verbatim): "build a lora floating docker for creating lora's like ai toolki
     joins the transformer / unet shards into ONE .safetensors (merge_safetensors - pure Python, no torch) in ComfyUI's
     diffusion_models/trained/<name>.safetensors (+ its card + preview) - ComfyUI's UNETLoader reads diffusers keys
 
+    3.496.0 (Tim: "ai toolkit won't install in bitgen or it is giving me the install button even after it is installed" +
+    "refine the lora creator and checkpoint creator"): the install is ai-toolkit's OWN manager (python -m manager install /
+    update - its .venv, the PyTorch for the card, its requirements pinned, FFmpeg for torchcodec on Windows), then
+    misc/aitk_probe.py checks it starts; before every run the same probe checks the JOB (the config read by ai-toolkit's own
+    classes, the arch known, the weights reachable with the token, the disk, the dataset) and a ✗ stops it before a long
+    download. Output is UTF-8 (Windows stopped at the first character its code page lacks).
+
     python lora_worker.py job.json
 """
 import json
@@ -29,6 +36,15 @@ import zipfile
 from datetime import date
 
 IS_WIN = os.name == "nt"
+
+# 3.496.0: Windows - a pipe's output is in the old code page and print() STOPS at the first character it lacks (a progress
+# bar's block, an emoji in ai-toolkit's log). bitGen reads this output as UTF-8.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def say(msg):
@@ -176,29 +192,111 @@ def flat_requirements(aitk, have_git):
     return dst
 
 
+def clean_env():
+    """ai-toolkit's own rule: no stray PYTHONPATH / conda / pip settings leak into its installs"""
+    env = dict(os.environ)
+    for k in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTHONUSERBASE", "PIP_CONFIG_FILE", "VIRTUAL_ENV", "CONDA_PREFIX",
+              "CONDA_DEFAULT_ENV", "PYENV_ROOT", "PYENV_VERSION"):
+        env.pop(k, None)
+    env.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1"})
+    return env
+
+
+def get_code(aitk):
+    """ai-toolkit's code into aitk (git clone, else its zip) - a half-made folder from an earlier try is moved aside first"""
+    if os.path.exists(os.path.join(aitk, "run.py")):
+        return True
+    if os.path.isdir(aitk) and os.listdir(aitk):
+        aside = aitk + ".unfinished-" + time.strftime("%Y%m%d-%H%M%S")
+        say("[lora] " + aitk + " is there but has no run.py (an earlier install stopped) - moved aside to " + aside)
+        os.rename(aitk, aside)
+    git = shutil.which("git")
+    if git:
+        if run([git, "clone", "--depth", "1", "https://github.com/ostris/ai-toolkit.git", aitk], env=clean_env()) != 0:
+            say("[lora] git clone failed - the lines above say why")
+            return False
+        run([git, "submodule", "update", "--init", "--recursive"], cwd=aitk, env=clean_env())
+    else:
+        say("[lora] no git here - downloading ai-toolkit's zip")
+        tmp = aitk + ".zip"
+        urllib.request.urlretrieve("https://github.com/ostris/ai-toolkit/archive/refs/heads/main.zip", tmp)
+        with zipfile.ZipFile(tmp) as z:
+            z.extractall(os.path.dirname(aitk))
+        os.remove(tmp)
+        src = os.path.join(os.path.dirname(aitk), "ai-toolkit-main")
+        if os.path.isdir(src) and not os.path.exists(aitk):
+            os.rename(src, aitk)
+    return os.path.exists(os.path.join(aitk, "run.py"))
+
+
+def find_python(aitk, legacy_venv):
+    """the Python that runs ai-toolkit: its own .venv / venv (its manager / README), else bitGen's older venvs/aitoolkit"""
+    for v in (os.path.join(aitk, ".venv"), os.path.join(aitk, "venv"), legacy_venv or ""):
+        if v and os.path.exists(venv_python(v)):
+            return venv_python(v)
+    return ""
+
+
+def probe(py, aitk, job=None, vram=0):
+    """misc/aitk_probe.py with ai-toolkit's Python -> its JSON (or {ok: False, error})"""
+    cmd = [py, "-u", os.path.join(HERE, "aitk_probe.py"), aitk] + (["--job", job, "--vram", str(vram or 0)] if job else [])
+    try:
+        out = subprocess.run(cmd, cwd=aitk, capture_output=True, timeout=600, env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"))
+    except Exception as e:
+        return {"ok": False, "error": "the check did not run: %s" % e}
+    lines = [x for x in out.stdout.decode("utf-8", "replace").splitlines() if x.startswith("{")]
+    try:
+        return json.loads(lines[-1])
+    except Exception:
+        tail = out.stderr.decode("utf-8", "replace").strip().splitlines()[-3:]
+        return {"ok": False, "error": " ".join(tail)[:600] or "the check printed nothing (exit %s)" % out.returncode}
+
+
 def install(L):
+    """3.496.0: ai-toolkit installed by ITS OWN manager (python -m manager install - the way its README recommends): a uv
+    Python, the PyTorch build its spec picks for this card (cu130 for Blackwell), its requirements pinned against the torch,
+    FFmpeg's libraries for torchcodec on Windows, Windows triton - in <ai-toolkit>/.venv. An ai-toolkit too old to have the
+    manager falls back to bitGen's own steps (install_legacy). Then the check (aitk_probe.py) - the marker only when it starts."""
     aitk, venv = L["aitk_dir"], L["venv"]
-    if not os.path.exists(os.path.join(aitk, "run.py")):
-        git = shutil.which("git")
-        if git:
-            code = run([git, "clone", "--depth", "1", "https://github.com/ostris/ai-toolkit.git", aitk])
-            if code != 0:
-                say("[lora] git clone failed")
-                return 1
-        else:
-            say("[lora] no git here - downloading ai-toolkit's zip")
-            tmp = aitk + ".zip"
-            urllib.request.urlretrieve("https://github.com/ostris/ai-toolkit/archive/refs/heads/main.zip", tmp)
-            with zipfile.ZipFile(tmp) as z:
-                z.extractall(os.path.dirname(aitk))
-            os.remove(tmp)
-            src = os.path.join(os.path.dirname(aitk), "ai-toolkit-main")
-            if os.path.isdir(src) and not os.path.exists(aitk):
-                os.rename(src, aitk)
-        sub = shutil.which("git")
-        if sub and os.path.isdir(os.path.join(aitk, ".git")):
-            run([sub, "submodule", "update", "--init", "--recursive"], cwd=aitk)
+    if not get_code(aitk):
+        return 1
     say("[lora] ai-toolkit is in " + aitk)
+    if os.path.isfile(os.path.join(aitk, "manager", "__main__.py")):
+        again = bool(find_python(aitk, ""))
+        cmd = [sys.executable, "-m", "manager", "update" if again else "install"] + (["--auto"] if again else []) + ([] if L.get("cuda") else ["--cpu"])
+        say("[lora] ai-toolkit's own installer " + ("brings it up to date" if again else "sets it up") + " (its Python, PyTorch for your card, its requirements) - this takes a while")
+        code = run(cmd, cwd=aitk, env=clean_env())
+        if code != 0:
+            say("[lora] ai-toolkit's installer stopped (exit %d) - its own diagnosis follows:" % code)
+            run([sys.executable, "-m", "manager", "doctor"], cwd=aitk, env=clean_env())
+            return 1
+    else:
+        code = install_legacy(L)
+        if code != 0:
+            return code
+    py = find_python(aitk, venv)
+    if not py:
+        say("[lora] the install finished but left no Python environment in " + aitk)
+        return 1
+    say("[lora] checking that ai-toolkit starts with " + py)
+    r = probe(py, aitk)
+    rec = dict(r, py_version=r.get("python"), python=py, pyMtime=int(round(os.stat(py).st_mtime * 1000)), when=time.strftime("%Y-%m-%dT%H:%M:%S"))
+    with open(os.path.join(aitk, ".bitgen-probe.json"), "w", encoding="utf-8") as f:
+        json.dump(rec, f, indent=2)
+    if not r.get("ok"):
+        say("[lora] ai-toolkit is installed but does not start: " + str(r.get("error")))
+        return 1
+    if r.get("warn"):
+        say("[lora] note: " + r["warn"])
+    with open(os.path.join(aitk, ".bitgen-installed"), "w") as f:
+        f.write(json.dumps({"when": time.strftime("%Y-%m-%d %H:%M:%S"), "python": py, "torch": r.get("torch")}))
+    say("[lora] ai-toolkit is ready - PyTorch %s%s - the LoRA trainer can start" % (r.get("torch"), (" on " + r["gpu"]) if r.get("gpu") else ""))
+    return 0
+
+
+def install_legacy(L):
+    """bitGen's own steps (before ai-toolkit had its manager): a Python 3.10-3.12 venv, PyTorch, the requirements"""
+    aitk, venv = L["aitk_dir"], L["venv"]
     py = venv_python(venv)
     if not make_venv(venv, os.path.dirname(os.path.abspath(aitk))):   # 3.452.0: a Python 3.10 - 3.12
         say("[lora] could not make ai-toolkit's environment - see above")
@@ -213,13 +311,19 @@ def install(L):
     if code != 0:
         say("[lora] PyTorch did not install")
         return 1
-    code = run([py, "-m", "pip", "install", "-r", flat_requirements(aitk, bool(shutil.which("git")))], cwd=aitk)   # 3.452.0
+    # 3.496.0: pin the torch just installed, so a requirement cannot swap it for PyPI's CPU-only build (Windows)
+    pins = subprocess.run([py, "-c", "import torch, torchvision, torchaudio as a; print(torch.__version__); print(torchvision.__version__); print(a.__version__)"],
+                          capture_output=True, text=True)
+    cons = os.path.join(aitk, "constraints.bitgen.txt")
+    if pins.returncode == 0:
+        v = pins.stdout.split()
+        with open(cons, "w", encoding="utf8") as fh:
+            fh.write("torch==%s\ntorchvision==%s\ntorchaudio==%s\n" % (v[0], v[1], v[2]))
+    extra = ["-c", cons] + (["--extra-index-url", "https://download.pytorch.org/whl/" + idx] if L.get("cuda") and idx else []) if pins.returncode == 0 else []
+    code = run([py, "-m", "pip", "install", "-r", flat_requirements(aitk, bool(shutil.which("git")))] + extra, cwd=aitk)   # 3.452.0
     if code != 0:
         say("[lora] ai-toolkit's requirements did not install - see above")
         return 1
-    with open(os.path.join(aitk, ".bitgen-installed"), "w") as f:
-        f.write(json.dumps({"when": time.strftime("%Y-%m-%d %H:%M:%S"), "torch": idx}))
-    say("[lora] ai-toolkit is ready - the LoRA trainer can start")
     return 0
 
 
@@ -351,7 +455,8 @@ def finish_full(L):
                              "released": date.today().isoformat(), "category": "image",
                              "description": f"Fine-tuned (every weight) in bitGen Studio's trainer (ai-toolkit) from {L.get('base', '')}: "
                                             f"{L.get('images', 0)} pictures, {L.get('steps', 0)} steps"
-                                            + (f", trigger word \"{L['trigger']}\"" if L.get("trigger") else "") + ". Load it with Load Diffusion Model (diffusion_models/trained)."}}
+                                            + (f", trigger word \"{L['trigger']}\"" if L.get("trigger") else "")
+                                            + (". Load it with Load Checkpoint (checkpoints/trained)." if L.get("comfy_cat") == "checkpoints" else ". Load it with Load Diffusion Model (diffusion_models/trained).")}}
     with open(os.path.join(dest_dir, name + ".bitgen.json"), "w", encoding="utf-8") as f:
         json.dump(card, f, indent=2)
     sd = os.path.join(out, "samples")
@@ -362,9 +467,15 @@ def finish_full(L):
     if samples:
         ext = os.path.splitext(samples[-1])[1].lower().replace(".jpg", ".jpeg")
         shutil.copy2(os.path.join(sd, samples[-1]), os.path.join(dest_dir, name + ".preview" + ext))
+    cat = L.get("comfy_cat") if L.get("models_dir") else ""
     with open(os.path.join(L["job_dir"], "installed.json"), "w") as f:
-        json.dump({"file": dest, "from": frm, "kind": "checkpoint", "when": time.strftime("%Y-%m-%d %H:%M:%S")}, f)
-    say(f"[lora] the fine-tuned model is in ComfyUI's diffusion_models folder: trained/{name}.safetensors (the Model manager's models)")
+        json.dump({"file": dest, "from": frm, "kind": "checkpoint", "cat": cat, "when": time.strftime("%Y-%m-%d %H:%M:%S")}, f)
+    if cat == "checkpoints":
+        say(f"[lora] the fine-tuned checkpoint is in ComfyUI's checkpoints folder: trained/{name}.safetensors (Load Checkpoint)")
+    elif cat:
+        say(f"[lora] the fine-tuned model is in ComfyUI's {cat} folder: trained/{name}.safetensors (Load Diffusion Model)")
+    else:
+        say(f"[lora] the fine-tuned model is in {dest} - ComfyUI cannot read this model's format yet")
     return dest
 
 
@@ -375,7 +486,20 @@ def train(L):
         return 1
     env = dict(os.environ)
     env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
     env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    # 3.496.0: 🩺 the same check as the trainer window's, before a run that may first download tens of GB
+    say("[lora] checking the job before it starts…")
+    r = probe(py, aitk, L["config"], L.get("vram") or 0)
+    for c in r.get("checks") or []:
+        mark = {"ok": "✓", "warn": "⚠", "bad": "✗"}.get(c.get("level"), "·")
+        say(f"[lora] {mark} {c.get('what')}: {c.get('detail', '')}")
+    if r.get("error"):
+        say("[lora] ⚠ the check itself did not run: " + str(r["error"]))
+    if r.get("checks") and not r.get("ok"):
+        say("[lora] not started - fix the ✗ lines above (🩺 Check in the trainer window shows the same)")
+        return 1
     say(f"[lora] training {L['name']} - {L.get('images', 0)} pictures, {L.get('steps', 0)} steps on {L.get('base', '')}"
         + (" (your own YAML)" if L.get("custom_yaml") else ""))
     code = run([py, "run.py", L["config"]], cwd=aitk, env=env, progress=True)

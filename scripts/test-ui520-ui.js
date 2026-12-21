@@ -53,6 +53,7 @@ const JOB = "e2e_ui520";
       `open(os.path.join(out, 'samples', '1730000000__000000050_0.png'), 'wb').write(base64.b64decode('${PNG.toString("base64")}'))`,
       "print('done training')", ""].join("\n"));
     fs.writeFileSync(path.join(AT, ".bitgen-installed"), "{}");
+    require("./fixtures/aitk-standin.js").stub(AT);   // 3.496.0: the start check imports torch + toolkit.job
   }
   if (madeV) {
     const py = execSync(process.platform === "win32" ? "where python" : "command -v python3", { encoding: "utf8" }).split(/\r?\n/)[0].trim();
@@ -68,6 +69,8 @@ const JOB = "e2e_ui520";
   const RURL = "http://127.0.0.1:" + srv.address().port;
 
   await fetch(URL_ + "api/remotegen/enabled", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) }).catch(() => {});   // 2.754.0: the tab shows its parts only with Use remote generation ticked
+  const AR = await require("./fixtures/aitk-standin.js").waitReady(api);   // 3.496.0: the app checks ai-toolkit in the background
+  if (!AR || AR.state !== "ready") console.log("NOTE: ai-toolkit is " + (AR && AR.state) + " - " + (AR && AR.why));
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1900, height: 1150 }, acceptDownloads: true }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];

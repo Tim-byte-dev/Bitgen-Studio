@@ -1,0 +1,1799 @@
+{
+ "_comment": "ai-toolkit's own model table (extensions_built_in/diffusion_models/ui.tsx) - the PICKED defaults of each model. Written by scripts/aitk-models-snapshot.js; read by lib/aitkModels.js when the installed ai-toolkit has no table of its own.",
+ "commit": "8aec173",
+ "date": "2026-12-20",
+ "models": [
+  {
+   "name": "anima",
+   "label": "Anima",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "circlestone-labs/Anima-Base-v1.0-Diffusers",
+    "config.process[0].model.quantize": false,
+    "config.process[0].model.quantize_te": false,
+    "config.process[0].model.qtype": "",
+    "config.process[0].model.qtype_te": "",
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].sample.neg": "worst quality, low quality, score_1, score_2, score_3, blurry, jpeg artifacts, sepia, signature, artist name"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "flux",
+   "label": "FLUX.1",
+   "group": "image",
+   "gate": "https://huggingface.co/black-forest-labs/FLUX.1-dev",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "black-forest-labs/FLUX.1-dev",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "flux_kontext",
+   "label": "FLUX.1-Kontext-dev",
+   "group": "instruction",
+   "gate": "https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "black-forest-labs/FLUX.1-Kontext-dev",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "flex1",
+   "label": "Flex.1",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ostris/Flex.1-alpha",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.bypass_guidance_embedding": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "chroma",
+   "label": "Chroma",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "lodestones/Chroma1-Base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "zeta_chroma",
+   "label": "Zeta Chroma",
+   "group": "experimental",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "lodestones/Zeta-Chroma/zeta-chroma-base-x0-pixel-dino-distance.safetensors",
+    "config.process[0].model.extras_name_or_path": "Tongyi-MAI/Z-Image-Turbo",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan21:1b",
+   "label": "Wan 2.1 (1.3B)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    "config.process[0].model.quantize": false,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 41,
+    "config.process[0].sample.fps": 16,
+    "config.process[0].datasets[x].fps": 16
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan21_i2v:14b480p",
+   "label": "Wan 2.1 I2V (14B-480P)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 41,
+    "config.process[0].sample.fps": 16,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].datasets[x].fps": 16
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan21_i2v:14b",
+   "label": "Wan 2.1 I2V (14B-720P)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Wan-AI/Wan2.1-I2V-14B-720P-Diffusers",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 41,
+    "config.process[0].sample.fps": 16,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].datasets[x].fps": 16
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan21:14b",
+   "label": "Wan 2.1 (14B)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Wan-AI/Wan2.1-T2V-14B-Diffusers",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 41,
+    "config.process[0].sample.fps": 16,
+    "config.process[0].datasets[x].fps": 16
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan22_14b:t2v",
+   "label": "Wan 2.2 (14B)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ai-toolkit/Wan2.2-T2V-A14B-Diffusers-bf16",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 41,
+    "config.process[0].sample.fps": 16,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].datasets[x].fps": 16,
+    "config.process[0].model.model_kwargs": {
+     "train_high_noise": true,
+     "train_low_noise": true
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan22_14b_i2v",
+   "label": "Wan 2.2 I2V (14B)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ai-toolkit/Wan2.2-I2V-A14B-Diffusers-bf16",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 41,
+    "config.process[0].sample.fps": 16,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].datasets[x].fps": 16,
+    "config.process[0].model.model_kwargs": {
+     "train_high_noise": true,
+     "train_low_noise": true
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "wan22_5b",
+   "label": "Wan 2.2 TI2V (5B)",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 121,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].datasets[x].do_i2v": true,
+    "config.process[0].datasets[x].fps": 24
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "lumina2",
+   "label": "Lumina2",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Alpha-VLLM/Lumina-Image-2.0",
+    "config.process[0].model.quantize": false,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "qwen_image",
+   "label": "Qwen-Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Qwen/Qwen-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "qwen_image:2512",
+   "label": "Qwen-Image-2512",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Qwen/Qwen-Image-2512",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "qwen_image_edit",
+   "label": "Qwen-Image-Edit",
+   "group": "instruction",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Qwen/Qwen-Image-Edit",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "qwen_image_edit_plus",
+   "label": "Qwen-Image-Edit-2509",
+   "group": "instruction",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Qwen/Qwen-Image-Edit-2509",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "qwen_image_edit_plus:2511",
+   "label": "Qwen-Image-Edit-2511",
+   "group": "instruction",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Qwen/Qwen-Image-Edit-2511",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "qwen_image_2",
+   "label": "Qwen-Image-2.1",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/Qwen-Image-2.1",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].model.model_kwargs": {
+     "rgba": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "qwen_image_2:turbo",
+   "label": "Qwen-Image-2.1 Turbo (w/ Training Adapter)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/Qwen-Image-2.1/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.assistant_lora_path": "ostris/qwen_image_2_turbo_training_adapter/qwen_image_2_turbo_training_adapter_v1.safetensors",
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 8,
+    "config.process[0].model.model_kwargs": {
+     "turbo": true,
+     "rgba": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "ming_image",
+   "label": "Ming-Image 0.1 Design (w/ Training Adapter)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/Ming-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.assistant_lora_path": "ostris/ming_image_training_adapter/ming_image_01_design_training_adapter_v1.safetensors",
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 12,
+    "config.process[0].model.model_kwargs": {
+     "rgba": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "hidream",
+   "label": "HiDream",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "HiDream-ai/HiDream-I1-Full",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.lr": 0.0002,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "ff_i.experts",
+     "ff_i.gate"
+    ]
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "hidream_e1",
+   "label": "HiDream E1",
+   "group": "instruction",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "HiDream-ai/HiDream-E1-1",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.lr": 0.0001,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "ff_i.experts",
+     "ff_i.gate"
+    ]
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "sdxl",
+   "label": "SDXL",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "stabilityai/stable-diffusion-xl-base-1.0",
+    "config.process[0].model.quantize": false,
+    "config.process[0].model.quantize_te": false,
+    "config.process[0].sample.sampler": "ddpm",
+    "config.process[0].train.noise_scheduler": "ddpm",
+    "config.process[0].sample.guidance_scale": 6
+   },
+   "skipped": [],
+   "disable": [
+    "model.quantize",
+    "train.timestep_type"
+   ]
+  },
+  {
+   "name": "sd15",
+   "label": "SD 1.5",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+    "config.process[0].sample.sampler": "ddpm",
+    "config.process[0].train.noise_scheduler": "ddpm",
+    "config.process[0].sample.width": 512,
+    "config.process[0].sample.height": 512,
+    "config.process[0].sample.guidance_scale": 6
+   },
+   "skipped": [],
+   "disable": [
+    "model.quantize",
+    "train.timestep_type"
+   ]
+  },
+  {
+   "name": "omnigen2",
+   "label": "OmniGen2",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "OmniGen2/OmniGen2",
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].model.quantize": false,
+    "config.process[0].model.quantize_te": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "flux2",
+   "label": "FLUX.2",
+   "group": "image",
+   "gate": "https://huggingface.co/black-forest-labs/FLUX.2-dev",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "black-forest-labs/FLUX.2-dev",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "zimage:turbo",
+   "label": "Z-Image Turbo (w/ Training Adapter)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Tongyi-MAI/Z-Image-Turbo",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].model.assistant_lora_path": "ostris/zimage_turbo_training_adapter/zimage_turbo_training_adapter_v2.safetensors",
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 9
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "zimage",
+   "label": "Z-Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Tongyi-MAI/Z-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].sample.sample_steps": 30
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "zimage:deturbo",
+   "label": "Z-Image De-Turbo (De-Distilled)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ostris/Z-Image-De-Turbo",
+    "config.process[0].model.extras_name_or_path": "Tongyi-MAI/Z-Image-Turbo",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].sample.sample_steps": 25
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "minimax_h3",
+   "label": "MiniMax-H3",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/MiniMax-H3",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "nvfp4",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.cache_text_embeddings": true,
+    "config.process[0].model.assistant_lora_path": "ostris/minimax_h3_training_adapter/minimax_h3_training_adapter_v3.safetensors",
+    "config.process[0].network.linear": 16,
+    "config.process[0].network.linear_alpha": 16,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "adaln_proj"
+    ],
+    "config.process[0].sample.num_frames": 107,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 28,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].datasets[x].do_i2v": false,
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].cache_latents_to_disk": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].num_frames": 39,
+    "config.process[0].datasets[x].auto_frame_count": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "minimax_h3_ref2va",
+   "label": "MiniMax-H3 Ref2V",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/MiniMax-H3",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "nvfp4",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.cache_text_embeddings": true,
+    "config.process[0].model.assistant_lora_path": "ostris/minimax_h3_training_adapter/minimax_h3_ref2va_training_adapter_v2.safetensors",
+    "config.process[0].network.linear": 16,
+    "config.process[0].network.linear_alpha": 16,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "adaln_proj"
+    ],
+    "config.process[0].sample.num_frames": 107,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 28,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].cache_latents_to_disk": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].num_frames": 39,
+    "config.process[0].datasets[x].auto_frame_count": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "p_h3_image",
+   "label": "PrunaAI P-H3-Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "PrunaAI/P-H3-Image-Comfy",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.cache_text_embeddings": true,
+    "config.process[0].model.assistant_lora_path": "ostris/minimax_h3_training_adapter/p_h3_image_training_adapter_v1.safetensors",
+    "config.process[0].network.linear": 16,
+    "config.process[0].network.linear_alpha": 16,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "adaln_proj"
+    ],
+    "config.process[0].sample.width": 2048,
+    "config.process[0].sample.height": 2048,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 8,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].datasets[x].cache_latents_to_disk": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "minimax_h3_image",
+   "label": "MiniMax-H3-Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/MiniMax-H3-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "nvfp4",
+    "config.process[0].model.low_vram": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.cache_text_embeddings": true,
+    "config.process[0].model.assistant_lora_path": "ostris/minimax_h3_training_adapter/minimax_h3_image_training_adapter_v1.safetensors",
+    "config.process[0].network.linear": 16,
+    "config.process[0].network.linear_alpha": 16,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "adaln_proj"
+    ],
+    "config.process[0].sample.width": 2048,
+    "config.process[0].sample.height": 2048,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 6,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].datasets[x].cache_latents_to_disk": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "minimax_h3_omni",
+   "label": "FastH3 Omni",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "FastVideo/FastH3-Omni-Comfy",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "nvfp4",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.cache_text_embeddings": true,
+    "config.process[0].model.assistant_lora_path": "ostris/minimax_h3_training_adapter/fastvideo_fasth3_omni_training_adapter_v1.safetensors",
+    "config.process[0].network.linear": 16,
+    "config.process[0].network.linear_alpha": 16,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "adaln_proj"
+    ],
+    "config.process[0].sample.num_frames": 107,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 8,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].cache_latents_to_disk": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].num_frames": 39,
+    "config.process[0].datasets[x].auto_frame_count": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "minimax_h3_vsa",
+   "label": "FastH3 8-Step V2",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "FastVideo/FastVideo-FastH3-Comfy",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "nvfp4",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.cache_text_embeddings": true,
+    "config.process[0].model.assistant_lora_path": "ostris/minimax_h3_training_adapter/fastvideo_fasth3_8step_v2_training_adapter_v1.safetensors",
+    "config.process[0].network.linear": 16,
+    "config.process[0].network.linear_alpha": 16,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "adaln_proj"
+    ],
+    "config.process[0].sample.num_frames": 107,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 8,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].cache_latents_to_disk": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].num_frames": 39,
+    "config.process[0].datasets[x].auto_frame_count": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "ltx2",
+   "label": "LTX-2",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Lightricks/LTX-2",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 121,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].datasets[x].do_i2v": false,
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].auto_frame_count": false
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "ltx2.3",
+   "label": "LTX-2.3",
+   "group": "video",
+   "gate": "",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Lightricks/LTX-2.3/ltx-2.3-22b-dev.safetensors",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 121,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].datasets[x].cache_latents_to_disk": true,
+    "config.process[0].datasets[x].do_i2v": false,
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].auto_frame_count": false
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "ltx2.5",
+   "label": "LTX-2.5",
+   "group": "video",
+   "gate": "https://huggingface.co/Lightricks/LTX-2.5",
+   "video": true,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Lightricks/LTX-2.5",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.num_frames": 121,
+    "config.process[0].sample.fps": 24,
+    "config.process[0].sample.width": 768,
+    "config.process[0].sample.height": 768,
+    "config.process[0].train.audio_loss_multiplier": 1,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].datasets[x].cache_latents_to_disk": true,
+    "config.process[0].datasets[x].do_i2v": false,
+    "config.process[0].datasets[x].do_audio": true,
+    "config.process[0].datasets[x].fps": 24,
+    "config.process[0].datasets[x].auto_frame_count": false
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "flux3",
+   "label": "FLUX.3 Image Klein (base)",
+   "group": "image",
+   "gate": "https://huggingface.co/black-forest-labs/flux-3-image-klein-base",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "black-forest-labs/flux-3-image-klein-base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 3.5,
+    "config.process[0].sample.sample_steps": 28,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": true
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "moss_image",
+   "label": "MOSS-Image SFT",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "OpenMOSS-Team/MOSS-Image-SFT",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.model_kwargs": {
+     "uncond_skip_layers": [
+      22
+     ]
+    },
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "layers.22."
+    ]
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "moss_image:base",
+   "label": "MOSS-Image Base",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "OpenMOSS-Team/MOSS-Image-Base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.model_kwargs": {
+     "uncond_skip_layers": [
+      22
+     ]
+    },
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "layers.22."
+    ]
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "moss_image:edit",
+   "label": "MOSS-Image SFT [Edit Training]",
+   "group": "experimental",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "OpenMOSS-Team/MOSS-Image-SFT",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.model_kwargs": {
+     "edit": true,
+     "kv_cache": true,
+     "match_target_res": true,
+     "uncond_skip_layers": [
+      22
+     ]
+    },
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "layers.22."
+    ]
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "moss_image:base_edit",
+   "label": "MOSS-Image Base [Edit Training]",
+   "group": "experimental",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "OpenMOSS-Team/MOSS-Image-Base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].model.model_kwargs": {
+     "edit": true,
+     "kv_cache": true,
+     "match_target_res": true,
+     "uncond_skip_layers": [
+      22
+     ]
+    },
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "layers.22."
+    ]
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "fibo2",
+   "label": "Fibo 2.0 Dev",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/Fibo-2.0",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 5,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": true
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "sensenova_u16",
+   "label": "SenseNova-U1.6-8B-MoT",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Comfy-Org/SenseNova-U1",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 4,
+    "config.process[0].sample.sample_steps": 50,
+    "config.process[0].train.timestep_type": "sigmoid",
+    "config.process[0].train.unload_text_encoder": false
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "ostris_mgit",
+   "label": "Ostris MGIT (preview)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ostris/ostris_mgit_preview",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "float8",
+    "config.process[0].model.quantize_te": false,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].sample.width": 1024,
+    "config.process[0].sample.height": 1024,
+    "config.process[0].sample.guidance_scale": 3.5,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].model.model_kwargs": {
+     "max_text_tokens": 256,
+     "timestep_shift": 1,
+     "first_timestep_chance": 0.1,
+     "code_siglip_loss_weight": 1,
+     "siglip_loss_cutoff": 0.2,
+     "sample_temperature": 1,
+     "sample_temperature_end": 0.2,
+     "use_as_control_chance": 0
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "model.quantize_te",
+    "train.timestep_type",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "flux2_klein_4b",
+   "label": "FLUX.2-klein-base-4B",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "black-forest-labs/FLUX.2-klein-base-4B",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "ernie_image",
+   "label": "ERNIE-Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "baidu/ERNIE-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8"
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "flux2_klein_9b",
+   "label": "FLUX.2-klein-base-9B",
+   "group": "image",
+   "gate": "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "black-forest-labs/FLUX.2-klein-base-9B",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].sample.sampler": "flowmatch",
+    "config.process[0].train.noise_scheduler": "flowmatch",
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].model.qtype": "qfloat8",
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "nucleus_image",
+   "label": "Nucleus-Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "NucleusAI/Nucleus-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "img_mlp.experts",
+     "img_mlp.gate"
+    ],
+    "config.process[0].network.linear": 128,
+    "config.process[0].network.linear_alpha": 128
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "hidream_o1",
+   "label": "HiDream-O1",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "HiDream-ai/HiDream-O1-Image",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": false,
+    "config.process[0].train.timestep_type": "weighted",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].train.max_loss": 1,
+    "config.process[0].network.network_kwargs.ignore_if_contains": [
+     "lm_head",
+     "patch_embed",
+     "visual"
+    ],
+    "config.process[0].network.transformer_only": false,
+    "config.process[0].sample.width": 2048,
+    "config.process[0].sample.height": 2048,
+    "config.process[0].model.model_kwargs": {
+     "noise_scale_inference": 8,
+     "noise_scale": 8
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "model.quantize_te",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "zimage_l2p",
+   "label": "Z-Image L2P (pixel space)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "zhen-nan/L2P/model-1k-merge.safetensors",
+    "config.process[0].model.extras_name_or_path": "Tongyi-MAI/Z-Image-Turbo",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "ideogram4",
+   "label": "Ideogram4",
+   "group": "experimental",
+   "gate": "https://huggingface.co/ideogram-ai/ideogram-4-fp8",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ideogram-ai/ideogram-4-fp8",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].model.unconditional_lora_path": "ostris/ideogram_4_unconditional_lora/ideogram_4_unconditional_lora_r16.safetensors"
+   },
+   "skipped": [
+    "config.process[0].sample"
+   ],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "ideogram4.6",
+   "label": "Ideogram 4.6",
+   "group": "experimental",
+   "gate": "https://huggingface.co/ideogram-ai/Ideogram-4.6-dev",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "ideogram-ai/Ideogram-4.6-dev",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].model.assistant_lora_path": "ostris/ideogram_4_training_adapter/ideogram46_training_adapter_v1.safetensors",
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 12
+   },
+   "skipped": [
+    "config.process[0].sample"
+   ],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "prx_pixel",
+   "label": "PRXPixel (pixel space)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Photoroom/prxpixel-t2i",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "iris3b",
+   "label": "Iris-3B (pixel space)",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "speridlabs/iris-3b",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].model.qtype": "convrot8",
+    "config.process[0].model.qtype_te": "convrot8",
+    "config.process[0].train.timestep_type": "shift",
+    "config.process[0].sample.guidance_scale": 3,
+    "config.process[0].sample.sample_steps": 30,
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "krea2",
+   "label": "Krea 2 (raw)",
+   "group": "image",
+   "gate": "https://huggingface.co/krea/Krea-2-Raw",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "krea/Krea-2-Raw",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "krea2:turbo",
+   "label": "Krea 2 Turbo (w/ Training Adapter)",
+   "group": "image",
+   "gate": "https://huggingface.co/krea/Krea-2-Turbo",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "krea/Krea-2-Turbo",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].model.assistant_lora_path": "ostris/krea2_turbo_training_adapter/krea2_turbo_training_adapter_v1.safetensors",
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 9
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "krea2:o_edit",
+   "label": "Krea 2 (raw) [Edit Training]",
+   "group": "experimental",
+   "gate": "https://huggingface.co/krea/Krea-2-Raw",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "krea/Krea-2-Raw",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].model.model_kwargs": {
+     "edit": true,
+     "match_target_res": true,
+     "kv_cache": true
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "krea2:o_edit_turbo",
+   "label": "Krea 2 Turbo (w/ Training Adapter) [Edit Training]",
+   "group": "experimental",
+   "gate": "https://huggingface.co/krea/Krea-2-Turbo",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "krea/Krea-2-Turbo",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].model.assistant_lora_path": "ostris/krea2_turbo_training_adapter/krea2_turbo_training_adapter_v1.safetensors",
+    "config.process[0].sample.guidance_scale": 1,
+    "config.process[0].sample.sample_steps": 8,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].model.model_kwargs": {
+     "edit": true,
+     "match_target_res": true,
+     "kv_cache": true
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "mageflow",
+   "label": "Mage-Flow",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "microsoft/Mage-Flow-Base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.guidance_scale": 4,
+    "config.process[0].sample.sample_steps": 25
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "mageflow_edit",
+   "label": "Mage-Flow Edit",
+   "group": "instruction",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "microsoft/Mage-Flow-Edit-Base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].sample.guidance_scale": 4,
+    "config.process[0].sample.sample_steps": 25,
+    "config.process[0].train.unload_text_encoder": false
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  },
+  {
+   "name": "boogu_image",
+   "label": "Boogu Image",
+   "group": "image",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Boogu/Boogu-Image-0.1-Base",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv"
+   ]
+  },
+  {
+   "name": "boogu_image_edit",
+   "label": "Boogu Image Edit",
+   "group": "instruction",
+   "gate": "",
+   "video": false,
+   "defaults": {
+    "config.process[0].model.name_or_path": "Boogu/Boogu-Image-0.1-Edit",
+    "config.process[0].model.quantize": true,
+    "config.process[0].model.quantize_te": true,
+    "config.process[0].train.timestep_type": "linear",
+    "config.process[0].network.conv": {
+     "$remove": true
+    },
+    "config.process[0].network.conv_alpha": {
+     "$remove": true
+    },
+    "config.process[0].model.low_vram": true,
+    "config.process[0].train.unload_text_encoder": false,
+    "config.process[0].model.model_kwargs": {
+     "match_target_res": false
+    }
+   },
+   "skipped": [],
+   "disable": [
+    "network.conv",
+    "train.unload_text_encoder"
+   ]
+  }
+ ]
+}
