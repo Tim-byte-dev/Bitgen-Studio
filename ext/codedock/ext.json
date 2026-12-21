@@ -3,5 +3,15 @@
   "name": "Code",
   "order": 75,
   "html": "dock.html",
-  "scripts": ["cdblueprint.js", "codedock.js", "cdboards.js", "cdarduino.js", "cdmonitor.js", "cdlibs.js", "cdsketchai.js"]
+  "scripts": [
+    "cdblueprint.js",
+    "codedock.js",
+    "cdboards.js",
+    "cdarduino.js",
+    "cdmonitor.js",
+    "cdlibs.js",
+    "cdsketchai.js",
+    "cdwiring.js",
+    "cdwiringui.js"
+  ]
 }

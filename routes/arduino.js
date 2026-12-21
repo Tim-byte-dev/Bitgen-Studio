@@ -13,6 +13,8 @@
 //   3.264.0 GET /api/arduino/libs (installed) · GET libs/search?q= · GET libs/provides?h=Foo.h · POST libs/install {name, version?} (job)
 //           POST libs/uninstall {name} (job) · POST libs/example {lib, example, name?} -> the new sketch
 //           POST /api/arduino/ai {mode fix | write, name, fqbn, profile, problems, log, ask} -> the job (result {files, why, libraries})
+//   3.483.0 GET /api/arduino/wiring?name= {name, wiring, errors} · POST /api/arduino/wiring {name, wiring} (null = none)
+//           POST /api/arduino/ai/new {ask, fqbn, profile} -> the job (result {mode "new", name, files, wiring, why, libraries})
 //   GET  /api/arduino/job              the job {id, kind, state, lines, result, error}
 "use strict";
 const express = require("express");
@@ -47,6 +49,11 @@ function mount(app) {
     const o = { fqbn: b.fqbn ? String(b.fqbn) : "", profile: b.profile ? String(b.profile) : null, problems: Array.isArray(b.problems) ? b.problems.slice(0, 40) : [], log: String(b.log || "").slice(-4000), ask: String(b.ask || "") };
     return b.mode === "write" ? AI().write(String(b.name || ""), o) : AI().fix(String(b.name || ""), o);
   }));
+  // 3.483.0: 🔌 a sketch's wiring (lib/arduinoWiring.js - wiring.json in its folder) + ✨ a new project from a description
+  const WR = () => require("../lib/arduinoWiring");
+  app.get("/api/arduino/wiring", wrap((_b, req) => WR().read(String(req.query.name || ""))));
+  app.post("/api/arduino/wiring", json, wrap((b) => WR().write(String(b.name || ""), b.wiring)));
+  app.post("/api/arduino/ai/new", json, wrap((b) => AI().newProject({ ask: String(b.ask || ""), fqbn: b.fqbn ? String(b.fqbn) : "", profile: b.profile ? String(b.profile) : null })));
   app.get("/api/arduino/job", wrap(() => A.job() || {}));
 }
 

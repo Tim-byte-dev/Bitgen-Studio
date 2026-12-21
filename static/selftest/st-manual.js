@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.483.0", "wiring-new-project", "test-wiring483 + test-wiring483-ui drive it with a stand-in LLM; whether a real model writes good wiring - for a person");
+  M("3.483.0", "wiring-links", "test-wiring483-ui hovers / clicks the wires and moves the caret; how it feels - for a person");
+  M("3.483.0", "wiring-chat", "test-wiring483-ui feeds the Code view an answer; a real model's answer - for a person");
   M("3.482.0", "video-dressed-first", "test-videofull481 + test-dressfirst482 + test-450-ui check the pictures, words and the two Queue rows; whether the video keeps her clothes - for a person");
   M("3.481.0", "video-clothes-place", "test-videofull481 checks the pictures and words; whether the video shows them - for a person");
   M("3.480.0", "refmod-video-pics", "test-refmodvid480-ui runs 🎥 / 📹 through the page queue to POST /api/generate - her face goes; the render itself - for a person");

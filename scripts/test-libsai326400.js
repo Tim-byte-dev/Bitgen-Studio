@@ -127,7 +127,7 @@ process.exit(2);
   const RA = read("routes", "arduino.js"), EX = JSON.parse(read("ext", "codedock", "ext.json")), LA = read("lib", "llmAgent.js"), SV = read("misc", "server.js"), CD = read("ext", "codedock", "cdarduino.js");
   check("wiring: the libs + ai endpoints in routes/arduino.js; llmAgent adds the arduino tools with 🧰 + on(); cdlibs.js then cdsketchai.js after cdmonitor.js; 📚 / ✨ in the panel; the busy pill in startJob; nothing in server.js",
     ["/api/arduino/libs\"", "/api/arduino/libs/search", "/api/arduino/libs/provides", "/api/arduino/libs/install", "/api/arduino/libs/uninstall", "/api/arduino/libs/example", "/api/arduino/ai"].every((u) => RA.includes(u))
-    && /o\.files && ARD\(\)\.on\(\) \? ARD\(\)\.TOOLS/.test(LA) && EX.scripts.slice(-3).join() === "cdmonitor.js,cdlibs.js,cdsketchai.js" && /id="cdaLibsBtn"/.test(CD) && /id="cdaAiBtn"/.test(CD) && /B\.begin\(words\)/.test(CD) && !/arduinoLibs|arduinoAi/.test(SV));
+    && /o\.files && ARD\(\)\.on\(\) \? ARD\(\)\.TOOLS/.test(LA) && EX.scripts.join().includes("cdmonitor.js,cdlibs.js,cdsketchai.js")   /* 3.483.0: cdwiring.js + cdwiringui.js after them */ && /id="cdaLibsBtn"/.test(CD) && /id="cdaAiBtn"/.test(CD) && /B\.begin\(words\)/.test(CD) && !/arduinoLibs|arduinoAi/.test(SV));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

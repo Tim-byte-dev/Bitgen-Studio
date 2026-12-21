@@ -94,6 +94,30 @@
           #codedock #cdaOtaHost { width: 190px; max-width: 100%; }
           #codedock #cdaOtaBtn.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
           #codedock .cdaask { font-size: 12px; padding: 3px 8px; background: rgba(255,213,79,.12); border-left: 3px solid #ffd54f; }
+          /* 3.483.0: ⚡ Wiring beside the editor (cdwiringui.js) + the ✨ preview's wiring (cdsketchai.js) */
+          #codedock .cdasplit { flex: 1; min-height: 120px; display: flex; flex-wrap: wrap; gap: 6px; }   /* side by side when there is room, else stacked */
+          #codedock .cdasplit > .cdaedit { flex: 1 1 340px; min-width: 0; }
+          #codedock .cdawire { flex: 1 1 420px; min-width: 0; max-height: 900px; overflow: auto; border: 1px solid var(--line, #333); border-radius: 4px; background: #14171c; padding: 4px; display: flex; flex-direction: column; gap: 4px; }
+          #codedock .cdawire[style*="display: none"] { display: none !important; }
+          #codedock .cdwbar, #codedock .cdwtabs, #codedock .cdiwm { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+          #codedock .cdwbar .on, #codedock .cdwtabs .on, #codedock .cdiwm .on, #codedock #cdaWireBtn.on { background: #2a4b78; color: #fff; }
+          #codedock .cdwsvg, #codedock .cdiwsvg { overflow: auto; max-height: 520px; border-radius: 4px; }
+          #codedock .cdwsvg svg, #codedock .cdiwsvg svg { max-width: 100%; height: auto; display: block; }
+          #codedock .cdwsvg.zoomed svg { max-width: none; }
+          #codedock .wwire { cursor: pointer; }
+          #codedock .wwire:hover .wcore, #codedock .wwire.hot .wcore { stroke-width: 5; filter: drop-shadow(0 0 4px #fff8); }
+          #codedock .wtable { border-collapse: collapse; width: 100%; font-size: 11.5px; }
+          #codedock .wtable td, #codedock .wtable th { border-bottom: 1px solid #2a2f37; padding: 2px 5px; text-align: left; }
+          #codedock .wtable tr.hot td, #codedock .wchecks li.hot { background: #24364d; }
+          #codedock .wsw { display: inline-block; width: 18px; height: 5px; border-radius: 3px; vertical-align: middle; }
+          #codedock .wdim { color: #8792a0; }
+          #codedock .wbom, #codedock .wchecks, #codedock .wnotes { margin: 2px 0; padding-left: 18px; font-size: 11.5px; }
+          #codedock .wchecks .werror { color: #ff8a80; } #codedock .wchecks .wwarn { color: #ffcc80; } #codedock .wchecks .wnote { color: #9fb0c4; }
+          #codedock .wok { color: #8bd48b; font-size: 11.5px; }
+          #codedock .cdwempty { color: #9aa4b0; padding: 18px 10px; text-align: center; line-height: 1.6; }
+          #codedock .cdwedit textarea { width: 100%; min-height: 180px; font: 11.5px/1.4 ui-monospace, Consolas, monospace; background: #101215; color: #ddd; border: 1px solid #333; }
+          #codedock .cdiwcols { display: flex; gap: 10px; flex-wrap: wrap; } #codedock .cdiwcols > div { flex: 1 1 240px; }
+          #codedock .cdagutter .wl { background: #2a4b78; color: #fff; border-radius: 2px; }
           #codedock .cdaedit { flex: 1; min-height: 120px; display: flex; border: 1px solid var(--line, #333); border-radius: 4px; background: #151515; overflow: hidden; }
           #codedock .cdagutter { margin: 0; padding: 6px 4px; width: 3.4em; text-align: right; color: #666; font: 12px/1.45 ui-monospace, Consolas, monospace; overflow: hidden; user-select: none; }
           #codedock #cdaText { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #ddd; padding: 6px 8px; font: 12px/1.45 ui-monospace, Consolas, monospace; tab-size: 2; white-space: pre; }
@@ -115,6 +139,7 @@
           <button class="ghost" id="cdPreview" type="button" title="Run the web app here (index.html with its style / script files put in) - in a sandboxed frame">▶ Preview</button>
           <button class="ghost" id="cdRunUe" type="button" title="Run this Unreal Python in the open Unreal Editor (the bitGen Bridge 1.6.0+) - one Ctrl+Z in Unreal undoes it">▶ Run in Unreal</button>
           <button class="ghost" id="cdCopyT3d" type="button" title="Copy the graph as Unreal's node text - open the Blueprint's graph in Unreal and press Ctrl+V">🧩 Copy for Unreal</button>
+          <button class="ghost" id="cdToSketch" type="button" title="📝 Open this answer's Arduino / ESP32 sketch (.ino, .h, .cpp) and its ⚡ wiring as a sketch - then ✓ Verify / ⬆ Upload" style="display:none">📝 Open as a sketch</button>
           <button class="ghost" id="cdCopy" type="button" title="Copy the file's text">📋</button>
           <button class="ghost" id="cdSave" type="button" title="Save all the files of this answer into the 🧰 folder (asks for a folder name inside it; changed files are backed up first)">💾 Save…</button>
           <button class="ghost" id="cdClear" type="button" title="Forget the code shown here (the chat keeps it)">🗑</button>

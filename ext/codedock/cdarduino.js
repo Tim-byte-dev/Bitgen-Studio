@@ -129,7 +129,7 @@
         <span style="flex:1"></span>
         <label title="The board it is compiled for - the Freenove ESP32-S3 Lite's ports with its own settings, or another board (its id)">for <select id="cdaTarget"></select></label>
         <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3" title="Another board: its id (FQBN), or from 🔌 ✓ Use">
-        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaOtaBtn" title="📡 Upload over Wi-Fi - to a board on the network running ArduinoOTA (no cable)">📡</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button><button type="button" class="ghost" id="cdaLibsBtn" title="📚 Libraries - search, install, examples">📚</button><button type="button" class="ghost" id="cdaAiBtn" title="✨ The AI writes the sketch from what you describe, or fixes it from the compile errors">✨</button></div>
+        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaOtaBtn" title="📡 Upload over Wi-Fi - to a board on the network running ArduinoOTA (no cable)">📡</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button><button type="button" class="ghost" id="cdaLibsBtn" title="📚 Libraries - search, install, examples">📚</button><button type="button" class="ghost" id="cdaAiBtn" title="✨ The AI writes the sketch from what you describe, or fixes it from the compile errors">✨</button><button type="button" class="ghost" id="cdaWireBtn" title="⚡ Wiring - the board and what is wired to it, beside the code (hover a wire = its lines in the sketch)">⚡ Wiring</button></div>
       <div class="cdainfo" id="cdaInfo"></div><div class="cdapins" id="cdaPins" style="display:none"></div>
       <div class="cdlibs" id="cdLibs" style="display:none"></div><div class="cdai" id="cdAi" style="display:none"></div>
       <div class="cdaota" id="cdaOta" style="display:none">📡 <b>Over Wi-Fi</b> to <input id="cdaOtaHost" list="cdaOtaList" placeholder="bitgen-synth.local or 192.168.1.50" title="The board's name on the network (….local) or its IP (🖥 prints it when it joins the Wi-Fi)"><datalist id="cdaOtaList"></datalist>
@@ -139,7 +139,7 @@
         <div class="cdbdim">The board must already run a sketch with ArduinoOTA (the first upload is over the cable) and be on this PC's Wi-Fi; this PC's firewall must let espota take the board's connection.</div></div>
       <div class="cdatabs"><span id="cdaTabs" title="Ctrl+Tab / Ctrl+PageDown = the next tab · middle-click or ✕ = close"></span><button type="button" class="ghost" id="cdaAddFile" title="＋ A new file in this sketch (config.h, helpers.cpp …)">＋</button><select id="cdaMore" title="Open a file of this sketch you closed" style="display:none"></select><span style="flex:1"></span><button type="button" class="ghost" id="cdaDelFile" title="🗑 Remove this file from the sketch (deletes it - never the .ino)">🗑</button></div>
       <div class="cdaask" id="cdaAsk" style="display:none"></div>
-      <div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div>
+      <div class="cdasplit"><div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div><div class="cdawire" id="cdaWire" style="display:none"></div></div>
       <div class="cdaprobs" id="cdaProbs"></div><div class="cdaout" id="cdaOut"></div><div class="cdmon" id="cdMon" style="display:none"></div>`;
     $("cdaPick").onchange = () => openSketch($("cdaPick").value);
     $("cdaNew").onclick = newSketch;
@@ -177,6 +177,7 @@
     };
     $("cdaProbs").onclick = (e) => { const d = e.target.closest(".cdaprob"); if (d && lastJob && lastJob.result) go(lastJob.result.problems[+d.dataset.i]); };
     $("cdaSetup").onclick = (e) => { const b = e.target.closest("[data-act]"); if (!b) return; if (b.dataset.act === "cli") startJob("/api/arduino/install-cli", {}); else if (b.dataset.act === "core") startJob("/api/arduino/install-core", { id: b.dataset.id }); };
+    if (root.H3WiringUi) root.H3WiringUi.wire();   // 3.483.0: ⚡ Wiring beside the editor
   }
   /* ---- 3.262.0: the board pick ---- */
   const TKEY = "h3.codedock.target";
@@ -212,7 +213,12 @@
     box.style.display = pinsOn && T.P ? "" : "none";
     if (pinsOn && T.P) box.innerHTML = pinsHtml(T.P, sk ? usedPins(sk.files.map((f) => f.text).join("\n")) : []);
   }
-  function gutter() { const n = (($("cdaText").value.match(/\n/g) || []).length) + 1; let s = ""; for (let i = 1; i <= n; i++) s += i + "\n"; $("cdaGutter").textContent = s; }
+  function gutter() {
+    const n = (($("cdaText").value.match(/\n/g) || []).length) + 1, M = root.H3WiringUi;   // 3.483.0: the lines of the wire under the mouse marked
+    if (!M) { let s = ""; for (let i = 1; i <= n; i++) s += i + "\n"; $("cdaGutter").textContent = s; return; }
+    let s = ""; for (let i = 1; i <= n; i++) s += M.gutterMark(i) ? `<span class="wl">${i}</span>\n` : i + "\n";
+    $("cdaGutter").innerHTML = s;
+  }
   /* ---- 3.268.0: the tabs ---- */
   function keepTabs() { try { root.localStorage.setItem(TABS, JSON.stringify({ open, act })); } catch (e) { /* fine */ } }
   function tabs() {
@@ -261,6 +267,7 @@
   function show() {
     const ta = $("cdaText"), f = sk && sk.files[cur];
     ta.value = f ? f.text : ""; ta.disabled = !f; tabs(); gutter(); pins();
+    if (root.H3WiringUi) root.H3WiringUi.paint();   // 3.483.0
     if (f && f.pos) { ta.setSelectionRange(f.pos[0], f.pos[1]); ta.scrollTop = f.pos[2]; $("cdaGutter").scrollTop = ta.scrollTop; }
     const a = $("cdaAsk");
     if (a) { a.style.display = f && f.ask ? "" : "none"; a.innerHTML = f && f.ask ? `✎ <b>${esc(f.name)}</b> needs your own values - ${esc(f.ask)} (type them in the quotes), then 💾` : ""; }
@@ -495,7 +502,7 @@
   }
   /** a problem -> its file's tab, the line selected and scrolled to */
   function go(p) {
-    const s = (jobSketch && sks.get(jobSketch)) || sk;
+    const s = (!(p && p.here) && jobSketch && sks.get(jobSketch)) || sk;   // 3.483.0: here = the sketch shown (⚡ Wiring), not the last job's
     if (!p || !p.own || !s) return false;
     if (!s.files.some((f) => f.name === p.file)) return false;
     if (!(sk === s && s.files[cur] && s.files[cur].name === p.file)) openTab(s.name, p.file);
@@ -524,6 +531,7 @@
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, runJob: startJob, say, apply, panel, sketch: () => sk, refreshSketches: refresh,
     openTab, closeTab, activate, addFile, delFile,   // 3.268.0
+    gutter,   // 3.483.0 (⚡ Wiring marks lines)
     ota, uploadOta, findOta,   // 3.269.0
     state: () => ({ on, st, sk, cur, dirty: isDirty(sk), lastJob, profiles, pinsOn, tabs: open.map((t) => t.s + "/" + t.f), act, sketches: [...sks.keys()] }) }, api);
 })(typeof window !== "undefined" ? window : globalThis);
