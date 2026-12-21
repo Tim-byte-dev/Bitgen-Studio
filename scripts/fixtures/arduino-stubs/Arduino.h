@@ -18,6 +18,8 @@
 #define RISING 0x01
 #define CHANGE 0x03
 #define IRAM_ATTR
+#define MSBFIRST 1
+void shiftOut(uint8_t, uint8_t, uint8_t, uint8_t);
 using std::min; using std::max;
 template <class T, class L, class H> T constrain(T x, L a, H b) { return x < a ? a : (x > b ? b : x); }
 long map(long x, long a, long b, long c, long d);

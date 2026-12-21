@@ -14,9 +14,53 @@
 (function (root) {
   "use strict";
   const MARK = "// Made by bitGen 🧩 Nodes";
+  // 3.495.0: the expanders' code - register level, no libraries (Wire only)
+  const MCP_CLASS = [
+    "/** 🔢 an MCP23017 on I²C: pins 0-7 = GPA0-7, 8-15 = GPB0-7 (kept in shadow registers) */",
+    "class BgMcp23017 {",
+    " public:",
+    "  explicit BgMcp23017(uint8_t a) : addr(a) {}",
+    "  void begin() { reg(0x0A, 0x44); w16(0x00, dir); w16(0x0C, pull); w16(0x14, out); }   // IOCON: INT A + B together, open drain",
+    "  void mode(uint8_t p, uint8_t m) { uint16_t b = 1u << p; if (m == OUTPUT) dir &= ~b; else dir |= b; if (m == INPUT_PULLUP) pull |= b; else pull &= ~b; w16(0x00, dir); w16(0x0C, pull); }",
+    "  void set(uint8_t p, uint8_t v) { uint16_t b = 1u << p; if (v) out |= b; else out &= ~b; w16(0x14, out); }",
+    "  int get(uint8_t p) { return (dir & (1u << p)) ? ((r16(0x12) >> p) & 1) : ((out >> p) & 1); }",
+    "  void watch(uint8_t p) { ien |= (1u << p); w16(0x08, 0); w16(0x04, ien); r16(0x12); }   // INT on any change of p",
+    " private:",
+    "  uint8_t addr; uint16_t dir = 0xFFFF, pull = 0, out = 0, ien = 0;",
+    "  void reg(uint8_t r, uint8_t v) { Wire.beginTransmission(addr); Wire.write(r); Wire.write(v); Wire.endTransmission(); }",
+    "  void w16(uint8_t r, uint16_t v) { Wire.beginTransmission(addr); Wire.write(r); Wire.write(v & 0xFF); Wire.write(v >> 8); Wire.endTransmission(); }",
+    "  uint16_t r16(uint8_t r) { Wire.beginTransmission(addr); Wire.write(r); Wire.endTransmission(false); if (Wire.requestFrom((int)addr, 2) != 2) return 0xFFFF; uint16_t lo = Wire.read(); return lo | ((uint16_t)Wire.read() << 8); }",
+    "};"].join("\n");
+  const PCF_CLASS = [
+    "/** 🔢 a PCF8574 on I²C: 8 quasi-bidirectional pins (an input is a pin written HIGH) */",
+    "class BgPcf8574 {",
+    " public:",
+    "  explicit BgPcf8574(uint8_t a) : addr(a) {}",
+    "  void begin() { push(); }",
+    "  void mode(uint8_t p, uint8_t m) { if (m != OUTPUT) set(p, HIGH); }",
+    "  void set(uint8_t p, uint8_t v) { if (v) out |= (1 << p); else out &= ~(1 << p); push(); }",
+    "  int get(uint8_t p) { if (Wire.requestFrom((int)addr, 1) != 1) return (out >> p) & 1; return (Wire.read() >> p) & 1; }",
+    "  void watch(uint8_t) { get(0); }   // its INT goes LOW on any input change, until it is read",
+    " private:",
+    "  uint8_t addr, out = 0xFF;",
+    "  void push() { Wire.beginTransmission(addr); Wire.write(out); Wire.endTransmission(); }",
+    "};"].join("\n");
+  const SR_CLASS = [
+    "/** 🔢 74HC595s in a chain: pins 0-7 = the first chip's Q0-Q7 (nearest the board), 8-15 the next … */",
+    "class BgShift595 {",
+    " public:",
+    "  BgShift595(int d, int c, int l, uint8_t chips) : dp(d), cp(c), lp(l), n(chips) {}",
+    "  void begin() { pinMode(dp, OUTPUT); pinMode(cp, OUTPUT); pinMode(lp, OUTPUT); push(); }",
+    "  void mode(uint8_t, uint8_t) {}",
+    "  void set(uint8_t p, uint8_t v) { if (p >= n * 8) return; if (v) bits[p / 8] |= (1 << (p % 8)); else bits[p / 8] &= ~(1 << (p % 8)); push(); }",
+    "  int get(uint8_t p) { return p < n * 8 ? (bits[p / 8] >> (p % 8)) & 1 : 0; }",
+    " private:",
+    "  int dp, cp, lp; uint8_t n; uint8_t bits[8] = {0};",
+    "  void push() { digitalWrite(lp, LOW); for (int i = n - 1; i >= 0; i--) shiftOut(dp, cp, MSBFIRST, bits[i]); digitalWrite(lp, HIGH); }",
+    "};"].join("\n");
   const KINDS = {
     exec: { label: "order", layer: 0, w: 3 }, pin: { label: "copper", layer: 0, w: 3 }, pwr: { label: "power", layer: 0, w: 5 },
-    i2c: { label: "I²C bus", layer: 1, w: 6 }, spi: { label: "SPI bus", layer: 1, w: 6 },
+    i2c: { label: "I²C bus", layer: 1, w: 6 }, spi: { label: "SPI bus", layer: 1, w: 6 }, sr: { label: "shift-register bus", layer: 1, w: 6 },
     num: { label: "number", layer: 1, w: 2.4 }, bool: { label: "true / false", layer: 1, w: 2.4 }, text: { label: "text", layer: 1, w: 2.4 },
     dev: { label: "device", layer: 1, w: 2.4 }, var: { label: "variable", layer: 1, w: 2.4 },
   };
@@ -72,7 +116,8 @@
   def("print", { title: "🖨 Serial print", cat: "Serial", color: "#263238", ins: [P_("in", "exec", ""), P_("value", "text", "print")], outs: [P_("then", "exec", "then")], props: [{ id: "value", kind: "text", label: "print", def: "hello" }] });
   // ---- the board
   def("board", { title: "ESP32-S3", cat: "Board", color: "#1a237e", board: true,
-    props: [{ id: "sda", kind: "gpio", label: "I²C SDA", def: 8 }, { id: "scl", kind: "gpio", label: "I²C SCL", def: 9 }, { id: "sck", kind: "gpio", label: "SPI SCK", def: 12 }, { id: "mosi", kind: "gpio", label: "SPI MOSI", def: 11 }, { id: "miso", kind: "gpio", label: "SPI MISO", def: 13 }],
+    props: [{ id: "sda", kind: "gpio", label: "I²C SDA", def: 8 }, { id: "scl", kind: "gpio", label: "I²C SCL", def: 9 }, { id: "sck", kind: "gpio", label: "SPI SCK", def: 12 }, { id: "mosi", kind: "gpio", label: "SPI MOSI", def: 11 }, { id: "miso", kind: "gpio", label: "SPI MISO", def: 13 },
+      { id: "srd", kind: "gpio", label: "595 DATA", def: 16 }, { id: "src", kind: "gpio", label: "595 CLOCK", def: 17 }, { id: "srl", kind: "gpio", label: "595 LATCH", def: 18 }],
     help: "The board: its pads (GPIO) to wire hardware to, its I²C and SPI buses (one wide trace each), 5 V in, 3V3 out. Ground is shared." });
   def("rgb", { title: "🌈 Board RGB LED", cat: "Board", color: "#1a237e", ins: [P_("in", "exec", ""), P_("r", "num", "red"), P_("g", "num", "green"), P_("b", "num", "blue")], outs: [P_("then", "exec", "then")],
     props: [{ id: "r", kind: "num", label: "red 0-255", def: 0 }, { id: "g", kind: "num", label: "green", def: 40 }, { id: "b", kind: "num", label: "blue", def: 0 }] });
@@ -98,6 +143,16 @@
   def("scrText", { title: "🖥 Screen: write", cat: "Hardware", color: "#bf360c", ins: [P_("in", "exec", ""), P_("dev", "dev", "screen"), P_("text", "text", "text")], outs: [P_("then", "exec", "then")],
     props: [{ id: "text", kind: "text", label: "text", def: "Hello" }, { id: "x", kind: "num", label: "x", def: 10 }, { id: "y", kind: "num", label: "y", def: 10 }, { id: "size", kind: "num", label: "size", def: 2 }, { id: "colour", kind: "select", label: "colour", def: "white", opts: COLOURS }, { id: "bg", kind: "select", label: "behind", def: "black", opts: COLOURS }] });
   def("scrFill", { title: "🖥 Screen: fill", cat: "Hardware", color: "#bf360c", ins: [P_("in", "exec", ""), P_("dev", "dev", "screen")], outs: [P_("then", "exec", "then")], props: [{ id: "colour", kind: "select", label: "colour", def: "black", opts: COLOURS }] });
+  // ---- expanders (3.495.0 - Tim: "standard gpio are not very many pins … 1 line into board and 1 line to the registers board"): one bus
+  // trace to the chip, its own pads for the hardware, its INT wire to a board pad (a button on it set to "interrupt" uses it)
+  const pads = (n, lab) => Array.from({ length: n }, (_, i) => P_("P" + i, "pin", lab(i)));
+  const ADDRS = ["0x20", "0x21", "0x22", "0x23", "0x24", "0x25", "0x26", "0x27"];
+  def("mcp23017", { title: "🔢 MCP23017 (16 pins, I²C)", cat: "Expanders", color: "#4a148c", hw: true, expander: 16, ins: [P_("bus", "i2c", "I²C"), P_("int", "pin", "INT → a pad")], outs: pads(16, (i) => (i < 8 ? "GPA" : "GPB") + (i % 8)),
+    props: [nameProp("io"), { id: "addr", kind: "select", label: "address", def: "0x20", opts: ADDRS }], help: "16 more pins on the I²C bus (8 of these on one bus: 0x20 - 0x27, set by its A0 - A2). Inputs and outputs; its INT tells the board an input changed." });
+  def("pcf8574", { title: "🔢 PCF8574 (8 pins, I²C)", cat: "Expanders", color: "#4a148c", hw: true, expander: 8, ins: [P_("bus", "i2c", "I²C"), P_("int", "pin", "INT → a pad")], outs: pads(8, (i) => "P" + i),
+    props: [nameProp("io"), { id: "addr", kind: "select", label: "address", def: "0x20", opts: [...ADDRS, "0x38", "0x39", "0x3A", "0x3B", "0x3C", "0x3D", "0x3E", "0x3F"] }], help: "8 more pins on the I²C bus (0x20 - 0x27; the PCF8574A 0x38 - 0x3F). Weak outputs - fine for LEDs, buttons, relay modules' inputs." });
+  def("hc595", { title: "🔢 74HC595 (8 outputs)", cat: "Expanders", color: "#4a148c", hw: true, expander: 8, outputsOnly: true, ins: [P_("bus", "sr", "from the board / the 595 before")], outs: [...pads(8, (i) => "Q" + i), P_("next", "sr", "next 595 →")],
+    props: [nameProp("outs")], help: "A shift register: 8 OUTPUTS from 3 board pins (data, clock, latch - one trace). Chain more: its 'next 595 →' into the next one's input (8 more each)." });
   // ---- power
   def("battery", { title: "🔋 Battery", cat: "Power", color: "#b71c1c", hw: true, outs: [P_("out", "pwr", "+")], props: [nameProp("battery"), { id: "volts", kind: "num", label: "volts", def: 7.4 }, { id: "what", kind: "text", label: "what", def: "2 x 18650 (2S)" }] });
   def("usb5", { title: "🔌 USB 5 V", cat: "Power", color: "#b71c1c", hw: true, outs: [P_("out", "pwr", "5 V")], props: [nameProp("usb_5v")] });
@@ -108,7 +163,7 @@
   def("ldo", { title: "⎓ Voltage regulator (LDO)", cat: "Power", color: "#b71c1c", hw: true, ins: [P_("in", "pwr", "in")], outs: [P_("out", "pwr", "out")], props: [nameProp("ldo"), { id: "vout", kind: "num", label: "out (V)", def: 3.3 }, { id: "drop", kind: "num", label: "dropout (V)", def: 1.1 }, { id: "part", kind: "text", label: "part", def: "AMS1117-3.3" }],
     help: "A linear regulator: simple and quiet, but it burns the difference as heat (in - out) x current." });
 
-  const CATS = ["Start", "Flow", "Variables", "Logic", "Storage", "Serial", "Board", "Hardware", "Power"];
+  const CATS = ["Start", "Flow", "Variables", "Logic", "Storage", "Serial", "Board", "Hardware", "Expanders", "Power"];
 
   /* ------------------------------------------------------------------ the board's pads, from its profile */
   function boardPorts(P) {
@@ -119,7 +174,7 @@
       else if (p === "5V") ins.push(P_("v5", "pwr", "5V in", { side }));
       else if (p === "3V3") outs.push(P_("v33", "pwr", "3V3 out", { side }));
     }
-    outs.push(P_("i2c", "i2c", "I²C bus"), P_("spi", "spi", "SPI bus"));
+    outs.push(P_("i2c", "i2c", "I²C bus"), P_("spi", "spi", "SPI bus"), P_("sr", "sr", "⇶ 595 bus"));
     return { ins, outs };
   }
   /** a node's ports (the board's come from its profile) */
@@ -185,14 +240,27 @@
       const t = T[n.type]; if (!t) { say("error", `an unknown node (${n.type})`, n.id); continue; }
       if (t.hw) for (const p of t.ins) {
         const l = into(n.id, p.id);
-        if (!l && (p.kind === "pin" || p.kind === "i2c" || p.kind === "spi")) say("error", `${propOf(n, "name") || t.title}: its ${p.label} is not wired to the board`, n.id);
-        if (l && p.kind === "pin") { const g0 = byId.get(l.from.node); if (g0 && g0.type === "board") { const k = l.from.port; if (used.has(k)) say("warn", `GPIO${k.slice(1)} is wired to both ${used.get(k)} and ${propOf(n, "name")}`, n.id); else used.set(k, propOf(n, "name") || t.title); } }
+        if (!l && (p.kind === "pin" || p.kind === "i2c" || p.kind === "spi" || p.kind === "sr") && !(t.expander && p.id === "int")) say("error", `${propOf(n, "name") || t.title}: its ${p.label} is not wired to the board`, n.id);
+        if (l && p.kind === "pin") { const g0 = byId.get(l.from.node);
+          if (g0 && g0.type === "board") { const k = l.from.port; if (used.has(k)) say("warn", `GPIO${k.slice(1)} is wired to both ${used.get(k)} and ${propOf(n, "name")}`, n.id); else used.set(k, propOf(n, "name") || t.title); }
+          else if (g0 && T[g0.type] && T[g0.type].expander) { const k = g0.id + ":" + l.from.port, xn = propOf(g0, "name"); if (used.has(k)) say("warn", `${xn} ${l.from.port} is wired to both ${used.get(k)} and ${propOf(n, "name")}`, n.id); else used.set(k, propOf(n, "name") || t.title);
+            if (T[g0.type].outputsOnly && (n.type === "button" || n.type === "lcd")) say("error", `${propOf(n, "name")}: a 74HC595 only drives OUTPUTS - put an input on a board pad or an MCP23017 / PCF8574`, n.id);
+            if (n.type === "pot") say("error", `${propOf(n, "name")}: a potentiometer needs an ADC pad on the board (an expander has no analog input)`, n.id);
+            if (n.type === "lcd") say("error", `${propOf(n, "name")}: the screen's CS / DC must be board pads`, n.id); } }
       }
       // inputs a node needs
       for (const p of t.ins) {
         if (p.kind === "exec" || p.kind === "pwr" || p.kind === "pin" || p.kind === "i2c" || p.kind === "spi") continue;
         if ((p.kind === "dev" || p.kind === "var") && !into(n.id, p.id)) say("error", `${t.title}: nothing wired into "${p.label}"`, n.id);
       }
+    }
+    // expanders: one address each on the I²C bus; PWM through one only switches; a button there set to interrupt needs the INT wire
+    const addrs = new Map();
+    for (const n of g.nodes) if (n.type === "mcp23017" || n.type === "pcf8574") { const a = String(propOf(n, "addr")); if (addrs.has(a)) say("error", `${propOf(n, "name")} and ${addrs.get(a)} are both at ${a} on the I²C bus - set another address (its A0 - A2 pins)`, n.id); else addrs.set(a, propOf(n, "name")); if (a === "0x68" || a === "0x69") say("error", `${a} is the accelerometer's address`, n.id); }
+    const viaX = (d) => { const l = d && into(d.id, "pin"), s0 = l && byId.get(l.from.node); return s0 && T[s0.type] && T[s0.type].expander ? s0 : null; };
+    for (const n of g.nodes) {
+      if (n.type === "level") { const l = into(n.id, "dev"), d = l && byId.get(l.from.node), x = viaX(d); if (x) say("warn", `🔆 ${propOf(d, "name")} is on ${propOf(x, "name")} (an expander) - no PWM there: it only switches on / off`, n.id); }
+      if (n.type === "change" && propOf(n, "how") === "interrupt") { const l = into(n.id, "dev"), d = l && byId.get(l.from.node), x = viaX(d); if (x && !into(x.id, "int")) say("error", `⚡ ${propOf(d, "name")} is on ${propOf(x, "name")}: wire its INT to a board pad for an interrupt (or use polling)`, n.id); }
     }
     // the board's bus pins must not also be pads in use
     const B = g.nodes.find((n) => n.type === "board");
@@ -202,6 +270,7 @@
       const busPins = [];
       if (busUsed("i2c")) busPins.push(["sda", "I²C SDA"], ["scl", "I²C SCL"]);
       if (busUsed("spi")) busPins.push(["sck", "SPI SCK"], ["mosi", "SPI MOSI"], ["miso", "SPI MISO"]);
+      if (busUsed("sr")) busPins.push(["srd", "595 DATA"], ["src", "595 CLOCK"], ["srl", "595 LATCH"]);
       for (const [k, lab] of busPins) { const gp = "G" + propOf(B, k); if (used.has(gp)) say("error", `GPIO${propOf(B, k)} is the ${lab} and also wired to ${used.get(gp)}`, B.id); }
       const v5 = V.inV(B.id, "v5");
       if (v5 != null && v5 > 5.5) say("error", `${v5} V into the board's 5V pad - it takes 4.5 - 5.5 V (put a ⬇ buck converter between)`, B.id);
@@ -238,7 +307,7 @@
   function generate(g, P) {
     const { byId, into, outOf } = idx(g), checks = check(g, P);
     const B = g.nodes.find((n) => n.type === "board");
-    const inc = new Set(["Arduino.h"]), libs = new Set(), globals = [], helpers = [], setupHw = [], setupLate = [], loopTop = [];
+    const inc = new Set(["Arduino.h"]), libs = new Set(), globals = [], helpers = [], setupHw = [], setupLate = [], loopTop = [], classes = [];
     const once = new Set(), add = (k, fn) => { if (once.has(k)) return; once.add(k); fn(); };
     const order = [...g.nodes].sort((a, b) => a.y - b.y || a.x - b.x);
     // names: each hardware node / variable gets a C++ name (unique)
@@ -246,16 +315,56 @@
     const nameOf = (n) => { if (names.has(n.id)) return names.get(n.id); let base = ident(propOf(n, "name") || n.type, n.type), s = base, i = 2; while (taken.has(s.toLowerCase())) s = base + i++; taken.add(s.toLowerCase()); names.set(n.id, s); return s; };
     const PIN = (n, port) => { const l = into(n.id, port || "pin"); const b = l && byId.get(l.from.node); return b && b.type === "board" ? +l.from.port.slice(1) : null; };
     const pinConst = (n, port, suffix) => nameOf(n).toUpperCase() + (suffix || "_PIN");
+    // 3.495.0: a part's pin - a board pad {b: true, gpio} or an expander's {b: false, x: the expander, pin}
+    const ref = (n, port) => { const l = into(n.id, port || "pin"); const s0 = l && byId.get(l.from.node); if (!s0) return null;
+      if (s0.type === "board") return { b: true, gpio: +l.from.port.slice(1) };
+      if (T[s0.type] && T[s0.type].expander && /^P\d+$/.test(l.from.port)) return { b: false, x: s0, pin: +l.from.port.slice(1) };
+      return null; };
+    const chainPos = new Map();   // a 74HC595 -> its place in the chain (0 = nearest the board)
+    const ioObj = (x) => (x.type === "hc595" ? "shift595" : nameOf(x));
+    const pinNo = (r) => (r.x.type === "hc595" ? (chainPos.get(r.x.id) || 0) * 8 + r.pin : r.pin);
+    /** how the code reaches a part's pin: board -> digitalWrite / digitalRead; expander -> its object's set / get */
+    const IO = (d) => { const r = d && ref(d); if (!r) return null;
+      if (r.b) { const c = pinConst(d); return { b: true, c, wr: (v) => `digitalWrite(${c}, ${v});`, rd: `digitalRead(${c})` }; }
+      const o = ioObj(r.x), c = nameOf(d).toUpperCase() + "_IO"; return { b: false, c, o, x: r.x, wr: (v) => `${o}.set(${c}, ${v});`, rd: `${o}.get(${c})` }; };
     const wantSerial = () => add("serial", () => setupHw.unshift("Serial.begin(115200);"));
     const wantWire = () => add("wire", () => { inc.add("Wire.h"); globals.unshift(`const int I2C_SDA = ${propOf(B, "sda")};   // the I²C bus`, `const int I2C_SCL = ${propOf(B, "scl")};`); setupHw.push("Wire.begin(I2C_SDA, I2C_SCL);"); });
     const wantSpi = () => add("spi", () => { inc.add("SPI.h"); globals.unshift(`const int SPI_SCK = ${propOf(B, "sck")};   // the SPI bus`, `const int SPI_MISO = ${propOf(B, "miso")};`, `const int SPI_MOSI = ${propOf(B, "mosi")};`); setupHw.push("SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);"); });
     const wantPrefs = () => add("prefs", () => { inc.add("Preferences.h"); globals.push("Preferences flash;   // 💾 values kept through power-offs"); setupHw.push(`flash.begin("bitgen", false);`); });
     const str = (s) => JSON.stringify(String(s == null ? "" : s));
     const num = (v) => { const x = Number(v); return Number.isFinite(x) ? String(x) : "0"; };
+    // ---- the expanders first (their pins are set up after them)
+    const hasClass = (k, code) => add("class-" + k, () => classes.push(code));
+    for (const n of order) {
+      if (n.type !== "mcp23017" && n.type !== "pcf8574") continue;
+      wantWire();
+      const nm = nameOf(n), a = propOf(n, "addr");
+      if (n.type === "mcp23017") hasClass("mcp", MCP_CLASS); else hasClass("pcf", PCF_CLASS);
+      globals.push(`${n.type === "mcp23017" ? "BgMcp23017" : "BgPcf8574"} ${nm}(${a});   // 🔢 ${propOf(n, "name")} - ${n.type === "mcp23017" ? "MCP23017" : "PCF8574"} at ${a}`);
+      setupHw.push(`${nm}.begin();`);
+      const ip = PIN(n, "int"); if (ip != null) { globals.push(`const int ${nm.toUpperCase()}_INT_PIN = ${ip};   // its INT (open drain, LOW = an input changed)`); setupHw.push(`pinMode(${nm.toUpperCase()}_INT_PIN, INPUT_PULLUP);`); }
+    }
+    { // 74HC595 chains: from the board's ⇶ bus, each 'next 595 →' to the one after
+      const head = g.nodes.find((n) => n.type === "hc595" && (() => { const l = into(n.id, "bus"); const s0 = l && byId.get(l.from.node); return s0 && s0.type === "board"; })());
+      if (head) {
+        let k = 0, cur = head; const seen = new Set();
+        while (cur && !seen.has(cur.id) && k < 8) { seen.add(cur.id); chainPos.set(cur.id, k++); const nx = outOf(cur.id, "next")[0]; cur = nx ? byId.get(nx.to.node) : null; if (cur && cur.type !== "hc595") cur = null; }
+        hasClass("595", SR_CLASS);
+        globals.push(`const int SR_DATA_PIN = ${propOf(B, "srd")};   // ⇶ the 74HC595 bus`, `const int SR_CLOCK_PIN = ${propOf(B, "src")};`, `const int SR_LATCH_PIN = ${propOf(B, "srl")};`, `BgShift595 shift595(SR_DATA_PIN, SR_CLOCK_PIN, SR_LATCH_PIN, ${k});   // ${k} chip${k > 1 ? "s" : ""}, ${k * 8} outputs`);
+        setupHw.push("shift595.begin();");
+      }
+    }
     // ---- the hardware's own setup
     for (const n of order) {
-      const t = T[n.type]; if (!t || !t.hw) continue;
-      const nm = nameOf(n), p = PIN(n);
+      const t = T[n.type]; if (!t || !t.hw || t.expander) continue;
+      const nm = nameOf(n), p = PIN(n), xr = ref(n);
+      if (xr && !xr.b && (n.type === "led" || n.type === "button" || n.type === "relay" || n.type === "transistor")) {   // on an expander's pin
+        const o = ioObj(xr.x), c = nm.toUpperCase() + "_IO", pn = pinNo(xr), where = `${propOf(xr.x, "name")} ${xr.x.type === "hc595" ? "Q" + xr.pin : T[xr.x.type].outs.find((q) => q.id === "P" + xr.pin).label}`;
+        globals.push(`const uint32_t ${c} = ${pn};   // ${T[n.type].title} ${propOf(n, "name")} - on ${where}`);
+        if (n.type === "button") setupHw.push(`${o}.mode(${c}, INPUT_PULLUP);`);
+        else { if (n.type === "relay") setupHw.push(`${o}.set(${c}, ${/^LOW/.test(propOf(n, "low")) ? "HIGH" : "LOW"});   // off first`); setupHw.push(`${o}.mode(${c}, OUTPUT);`); }
+        continue;
+      }
       if (n.type === "led" && p != null) { globals.push(`const int ${pinConst(n)} = ${p};   // 💡 ${propOf(n, "name")}`); setupHw.push(`pinMode(${pinConst(n)}, OUTPUT);`); }
       if (n.type === "button" && p != null) { globals.push(`const int ${pinConst(n)} = ${p};   // 🔘 ${propOf(n, "name")} (to GND)`); setupHw.push(`pinMode(${pinConst(n)}, INPUT_PULLUP);`); }
       if (n.type === "pot" && p != null) globals.push(`const int ${pinConst(n)} = ${p};   // 🎛 ${propOf(n, "name")}`);
@@ -325,7 +434,7 @@
         case "millis": return "millis()";
         case "random": return `random(${num(propOf(n, "lo"))}, ${num(propOf(n, "hi"))})`;
         case "load": wantPrefs(); return `flash.getFloat(${str(propOf(n, "key"))}, ${num(propOf(n, "def"))})`;
-        case "button": return `(digitalRead(${pinConst(n)}) == LOW)`;
+        case "button": { const io = IO(n); return io ? `(${io.rd} == LOW)` : "false"; }
         case "pot": return port === "pct" ? `(analogRead(${pinConst(n)}) * 100L / 4095)` : `analogRead(${pinConst(n)})`;
         case "accel": { const per = [16384, 8192, 4096, 2048][Math.max(0, ["±2 g", "±4 g", "±8 g", "±16 g"].indexOf(propOf(n, "range")))]; return `mpuAccel(${nm().toUpperCase()}_ADDR, ${{ x: 0, y: 1, z: 2 }[port] || 0}, ${per}.0f)`; }
         case "lcd": return port === "touched" ? `${nm()}Touch.touched()` : port === "tx" ? `${nm()}TouchX()` : `${nm()}TouchY()`;
@@ -344,10 +453,9 @@
     }
     function onoffLine(d, on) {
       if (!d) return "// ⏻: nothing wired into it";
-      const c = pinConst(d);
-      if (d.type === "relay") { const low = /^LOW/.test(propOf(d, "low")); return on === "toggle" ? `digitalWrite(${c}, !digitalRead(${c}));` : `digitalWrite(${c}, ${on ? (low ? "LOW" : "HIGH") : (low ? "HIGH" : "LOW")});`; }
-      if (d.type === "led" || d.type === "transistor") return on === "toggle" ? `digitalWrite(${c}, !digitalRead(${c}));` : `digitalWrite(${c}, ${on ? "HIGH" : "LOW"});`;
-      return `// ⏻: ${T[d.type].title} cannot be turned on / off`;
+      const io = IO(d); if (!io || !/^(relay|led|transistor)$/.test(d.type)) return `// ⏻: ${T[d.type] ? T[d.type].title : d.type} cannot be turned on / off`;
+      const low = d.type === "relay" && /^LOW/.test(propOf(d, "low"));
+      return on === "toggle" ? io.wr(`!${io.rd}`) : io.wr(on ? (low ? "LOW" : "HIGH") : (low ? "HIGH" : "LOW"));
     }
     function stmt(n, guard) {
       const L = [];
@@ -371,9 +479,10 @@
             "}"].join("\n")));
           L.push(`boardRgb(${val(n, "r", "num")}, ${val(n, "g", "num")}, ${val(n, "b", "num")});`); break;
         case "onoff": { const d = devOf(n), how = propOf(n, "on"); const on = into(n.id, "on") ? null : how === "on" ? true : how === "off" ? false : "toggle";
-          if (on === null && d) { const c = pinConst(d), low = d.type === "relay" && /^LOW/.test(propOf(d, "low")); L.push(`digitalWrite(${c}, (${val(n, "on", "bool")}) ? ${low ? "LOW" : "HIGH"} : ${low ? "HIGH" : "LOW"});`); }
+          if (on === null && d && IO(d)) { const io = IO(d), low = d.type === "relay" && /^LOW/.test(propOf(d, "low")); L.push(io.wr(`(${val(n, "on", "bool")}) ? ${low ? "LOW" : "HIGH"} : ${low ? "HIGH" : "LOW"}`)); }
           else L.push(onoffLine(d, on)); break; }
-        case "level": { const d = devOf(n); L.push(d && (d.type === "led" || d.type === "transistor") ? `analogWrite(${pinConst(d)}, constrain((int)(${val(n, "level", "num")}), 0, 255));` : "// 🔆: wire an LED or a ⚙ transistor into it"); break; }
+        case "level": { const d = devOf(n), io = d && (d.type === "led" || d.type === "transistor") ? IO(d) : null;
+          L.push(!io ? "// 🔆: wire an LED or a ⚙ transistor into it" : io.b ? `analogWrite(${io.c}, constrain((int)(${val(n, "level", "num")}), 0, 255));` : io.wr(`((int)(${val(n, "level", "num")}) > 0) ? HIGH : LOW`) + "   // an expander has no PWM - on / off"); break; }
         case "scrText": { const d = devOf(n); if (!d || d.type !== "lcd") { L.push("// 🖥 write: wire a touch screen into it"); break; } const s = nameOf(d);
           L.push(`${s}.setCursor(${num(propOf(n, "x"))}, ${num(propOf(n, "y"))});`, `${s}.setTextSize(${num(propOf(n, "size"))});`, `${s}.setTextColor(${ILI[propOf(n, "colour")] || "ILI9341_WHITE"}, ${ILI[propOf(n, "bg")] || "ILI9341_BLACK"});`, `${s}.print(${val(n, "text", "text")});`); break; }
         case "scrFill": { const d = devOf(n); L.push(d && d.type === "lcd" ? `${nameOf(d)}.fillScreen(${ILI[propOf(n, "colour")] || "ILI9341_BLACK"});` : "// 🖥 fill: wire a touch screen into it"); break; }
@@ -396,8 +505,19 @@
       } else if (n.type === "change") {
         const d = devOf(n), edge = propOf(n, "edge");
         if (!d) { loopBody.push(`// ⚡ When pressed: nothing wired into it`); continue; }
-        const isNow = d.type === "lcd" ? `${nameOf(d)}Touch.touched()` : `(digitalRead(${pinConst(d)}) == LOW)`;
-        if (propOf(n, "how") === "interrupt" && d.type === "button") {
+        const dio = d.type === "button" ? IO(d) : null;
+        const isNow = d.type === "lcd" ? `${nameOf(d)}Touch.touched()` : dio ? `(${dio.rd} == LOW)` : "false";
+        if (propOf(n, "how") === "interrupt" && d.type === "button" && dio && !dio.b) {
+          // on an expander: its INT pad's interrupt sets the flag; loop() reads the pin, sees the edge (reading clears the INT)
+          const xi = dio.x, ip = xi && PIN(xi, "int"), INTC = nameOf(xi).toUpperCase() + "_INT_PIN";
+          if (ip == null) { loopBody.push(`// ⚡ ${nameOf(d)}: wire ${propOf(xi, "name")}'s INT to a board pad for an interrupt`); continue; }
+          const cond = edge === "pressed" ? `now_${n.id}` : edge === "released" ? `!now_${n.id}` : "true";
+          globals.push(`volatile bool f_${n.id} = false;   // ⚡ ${propOf(xi, "name")}'s INT went LOW`, `bool w_${n.id} = false;`, `uint32_t d_${n.id} = 0;`);
+          helpers.push(`void IRAM_ATTR isr_${n.id}() { f_${n.id} = true; }`);
+          setupLate.push(`${dio.o}.watch(${dio.c});`, `attachInterrupt(digitalPinToInterrupt(${INTC}), isr_${n.id}, FALLING);`);
+          loopBody.push(`// ⚡ When ${nameOf(d)} is ${edge === "both" ? "pressed or released" : edge} (${propOf(xi, "name")}'s INT, 30 ms debounce)`, `if (f_${n.id}) {`, `  f_${n.id} = false;`, `  bool now_${n.id} = ${isNow};   // reading it clears the INT`,
+            `  if (now_${n.id} != w_${n.id} && millis() - d_${n.id} > 30) {`, `    w_${n.id} = now_${n.id};`, `    d_${n.id} = millis();`, `    if (${cond}) {`, ...ind(body, 3), "    }", "  }", "}");
+        } else if (propOf(n, "how") === "interrupt" && d.type === "button") {
           const mode = edge === "pressed" ? "FALLING" : edge === "released" ? "RISING" : "CHANGE";
           globals.push(`volatile bool f_${n.id} = false;   // ⚡ set by the interrupt`, `uint32_t d_${n.id} = 0;`);
           helpers.push(`void IRAM_ATTR isr_${n.id}() { f_${n.id} = true; }`);
@@ -413,7 +533,7 @@
     // ---- the file
     const incs = [...inc].map((h) => `#include <${h}>`);
     const head = [MARK + " - change the nodes, not this file (it is written again from them).", `// Board: ${(P && (P.short || P.name)) || g.board}` + (libs.size ? ` · libraries: ${[...libs].join(", ")}` : "")];
-    const code = [...head, ...incs, "", ...globals, ...(helpers.length ? ["", ...helpers] : []), "", "void setup() {", ...ind([...setupHw, ...setupLate, ...setupBody], 1), "}", "", "void loop() {", ...ind([...loopTop, ...loopBody], 1), "}", ""].join("\n");
+    const code = [...head, ...incs, "", ...(classes.length ? [...classes, ""] : []), ...globals, ...(helpers.length ? ["", ...helpers] : []), "", "void setup() {", ...ind([...setupHw, ...setupLate, ...setupBody], 1), "}", "", "void loop() {", ...ind([...loopTop, ...loopBody], 1), "}", ""].join("\n");
     return { code, wiring: wiringOf(g, P), libraries: [...libs], checks };
   }
 
@@ -422,9 +542,14 @@
     const { byId, into, outOf } = idx(g), parts = [], wires = [], notes = [];
     const B = g.nodes.find((n) => n.type === "board"); if (!B) return null;
     const w = (a, b) => wires.push({ from: a, to: b });
+    const once2 = new Set(), add2 = (k, fn) => { if (!once2.has(k)) { once2.add(k); fn(); } };
     const ids = new Map(); const pid = (n) => { if (ids.has(n.id)) return ids.get(n.id); let base = ident(propOf(n, "name") || n.type, "p").toLowerCase(), s = base, i = 2; while ([...ids.values()].includes(s)) s = base + i++; ids.set(n.id, s); return s; };
-    const boardPin = (n, port) => { const l = into(n.id, port); const b = l && byId.get(l.from.node); return b && b.type === "board" ? "board.GPIO" + l.from.port.slice(1) : null; };
-    const pwrEnd = { battery: { out: "+" }, usb5: { out: "5V" }, buck: { in: "IN+", out: "OUT+" }, boost: { in: "VIN+", out: "VOUT+" }, ldo: { in: "VIN", out: "VOUT" }, relay: { pwr: "VCC" }, lcd: { pwr: "VCC" }, transistor: { pwr: "VIN+", load: "OUT+" }, load: { pwr: "+" }, board: { v5: "5V", v33: "3V3" } };
+    const boardPin = (n, port) => { const l = into(n.id, port); const b = l && byId.get(l.from.node); if (!b) return null;
+      if (b.type === "board") return "board.GPIO" + l.from.port.slice(1);
+      if (T[b.type] && T[b.type].expander && /^P\d+$/.test(l.from.port)) { const k = +l.from.port.slice(1); return pid(b) + "." + (b.type === "mcp23017" ? (k < 8 ? "GPA" : "GPB") + (k % 8) : b.type === "hc595" ? "Q" + k : "P" + k); }   // 3.495.0: an expander's pin
+      return null; };
+    const fromBoard = (n, port) => { const l = into(n.id, port); const b = l && byId.get(l.from.node); return b && b.type === "board" ? "board.GPIO" + l.from.port.slice(1) : null; };
+    const addrPins = (a, base) => { const v = parseInt(a, 16) - base; return [0, 1, 2].map((i) => ((v >> i) & 1 ? "board.3V3" : "board.GND")); };    const pwrEnd = { battery: { out: "+" }, usb5: { out: "5V" }, buck: { in: "IN+", out: "OUT+" }, boost: { in: "VIN+", out: "VOUT+" }, ldo: { in: "VIN", out: "VOUT" }, relay: { pwr: "VCC" }, lcd: { pwr: "VCC" }, transistor: { pwr: "VIN+", load: "OUT+" }, load: { pwr: "+" }, board: { v5: "5V", v33: "3V3" } };
     const endName = (n, port) => n.type === "board" ? "board." + pwrEnd.board[port] : pid(n) + "." + ((pwrEnd[n.type] || {})[port] || port);
     for (const n of g.nodes) {
       const t = T[n.type]; if (!t || !t.hw) continue;
@@ -447,6 +572,20 @@
         case "buck": parts.push({ id, type: "module", label: `${label} - ${propOf(n, "part")} set to ${propOf(n, "vout")} V`, pins: ["IN+", "IN-", "OUT+", "OUT-"] }); w(id + ".IN-", "board.GND"); w(id + ".OUT-", "board.GND"); notes.push(`${label}: set its output to ${propOf(n, "vout")} V with a meter BEFORE connecting it`); break;
         case "boost": parts.push({ id, type: "module", label: `${label} - ${propOf(n, "part")} set to ${propOf(n, "vout")} V`, pins: ["VIN+", "VIN-", "VOUT+", "VOUT-"] }); w(id + ".VIN-", "board.GND"); w(id + ".VOUT-", "board.GND"); notes.push(`${label}: set its output to ${propOf(n, "vout")} V with a meter BEFORE connecting it`); break;
         case "ldo": parts.push({ id, type: "module", label: `${label} - ${propOf(n, "part")}`, pins: ["VIN", "GND", "VOUT"] }); w(id + ".GND", "board.GND"); break;
+        case "mcp23017": case "pcf8574": { const mcp = n.type === "mcp23017", a = String(propOf(n, "addr")), ap = addrPins(a, /^0x3/.test(a) ? 0x38 : 0x20);
+          const io = mcp ? [...Array(8)].map((_, i) => "GPA" + i).concat([...Array(8)].map((_, i) => "GPB" + i)) : [...Array(8)].map((_, i) => "P" + i);
+          parts.push({ id, type: "module", label: `${label} - ${mcp ? "MCP23017" : "PCF8574"} at ${a}`, pins: [mcp ? "VDD" : "VCC", mcp ? "VSS" : "GND", "SDA", "SCL", "A0", "A1", "A2", ...(mcp ? ["RESET", "INTA"] : ["INT"]), ...io] });
+          w(id + (mcp ? ".VDD" : ".VCC"), "board.3V3"); w(id + (mcp ? ".VSS" : ".GND"), "board.GND"); w(id + ".SDA", "board.GPIO" + propOf(B, "sda")); w(id + ".SCL", "board.GPIO" + propOf(B, "scl"));
+          ap.forEach((to, i) => w(id + ".A" + i, to)); if (mcp) w(id + ".RESET", "board.3V3");
+          const ip = fromBoard(n, "int"); if (ip) w(id + (mcp ? ".INTA" : ".INT"), ip);
+          add2("i2cpull", () => notes.push("I²C: SDA and SCL need pull-ups (4.7 kΩ to 3V3) - most expander and sensor modules have them on board."));
+          break; }
+        case "hc595": { parts.push({ id, type: "module", label: `${label} - 74HC595`, pins: ["VCC", "GND", "DS", "SHCP", "STCP", "OE", "MR", ...[...Array(8)].map((_, i) => "Q" + i), "Q7S"] });
+          w(id + ".VCC", "board.3V3"); w(id + ".GND", "board.GND"); w(id + ".OE", "board.GND"); w(id + ".MR", "board.3V3");
+          w(id + ".SHCP", "board.GPIO" + propOf(B, "src")); w(id + ".STCP", "board.GPIO" + propOf(B, "srl"));
+          const l = into(n.id, "bus"), src = l && byId.get(l.from.node);
+          if (src && src.type === "board") w(id + ".DS", "board.GPIO" + propOf(B, "srd")); else if (src && src.type === "hc595") w(pid(src) + ".Q7S", id + ".DS");
+          break; }
       }
     }
     // the power wires: each pwr link

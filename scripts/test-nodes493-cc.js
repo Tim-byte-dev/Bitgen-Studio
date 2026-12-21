@@ -25,6 +25,7 @@ if (!gpp) { console.log("SKIP: no g++ here"); console.log("\nRESULT: 0 passed, 0
 const cases = {
   "the demo graph (most node types)": require(path.join(__dirname, "fixtures", "nodes-demo.js")),
   "a new graph (the starter)": N.starter(P),
+  "3.495.0 - every expander (an MCP23017 with its INT, a PCF8574, two chained 74HC595s) and parts on their pins": require(path.join(__dirname, "fixtures", "nodes-expanders.js")),
   "every math / compare / logic option, map, random, time, flash load": G([
     { id: "s", type: "loop", x: 0, y: 0 }, { id: "v", type: "var", x: 0, y: 100, props: { name: "x", type: "decimal", init: "1.5" } },
     ...["+", "-", "×", "÷", "remainder", "min", "max"].map((op, i) => ({ id: "m" + i, type: "math", x: 100, y: i * 50, props: { op, b: 3 } })),

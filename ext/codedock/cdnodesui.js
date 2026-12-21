@@ -14,7 +14,7 @@
   const A = () => root.H3Arduino, N = () => root.H3Nodes, R = () => root.H3Pcb;
   const OKEY = "h3.codedock.nodeson";
   const HEAD = 26, ROW = 20, PADS = 20,   /* ports at HEAD + 9 + 20 i: on the router's cell centres (no jog) */ PROWS = 3, PR = 15, W0 = 214, WB = 300, GRID = 10;   // pads every 2 grid cells: each its own lane
-  const KCOL = { exec: "#e8e8e8", num: "#7cd67c", bool: "#ff7b7b", text: "#ff9de0", dev: "#b39dff", var: "#ffd54f", pin: "#e0904a", pwr: "#ff5252", i2c: "#e6c35c", spi: "#e6c35c" };
+  const KCOL = { exec: "#e8e8e8", num: "#7cd67c", bool: "#ff7b7b", text: "#ff9de0", dev: "#b39dff", var: "#ffd54f", pin: "#e0904a", pwr: "#ff5252", i2c: "#e6c35c", spi: "#e6c35c", sr: "#e6c35c" };
   let on = false, g = null, name = "", view = { x: 40, y: 40, k: 0.8 }, sel = null, selLink = -1, traces = [], drag = null, saveT = 0, routeT = 0, undo = [], P = null, loaded = "";
   try { on = root.localStorage.getItem(OKEY) === "1"; } catch (e) { /* fine */ }
   const sk = () => (A() && A().sketch && A().sketch()) || null;
@@ -59,7 +59,7 @@
       const tx = q.dir < 0 ? q.x + 10 : q.x - 10, anchor = q.dir < 0 ? "start" : "end";
       const linked = g.links.some((l) => (isIn ? l.to.node === n.id && l.to.port === q.p.id : l.from.node === n.id && l.from.port === q.p.id));
       s += q.p.kind === "exec" ? `<path class="cdnpad exec${linked ? " on" : ""}" d="M${q.x - 5} ${q.y - 6} L${q.x + 5} ${q.y} L${q.x - 5} ${q.y + 6} Z" data-port="${isIn ? "in" : "out"}" data-n="${esc(n.id)}" data-p="${esc(q.p.id)}" style="--k:${kc}"/>`
-        : `<circle class="cdnpad${linked ? " on" : ""}${q.p.kind === "pwr" || q.p.kind === "i2c" || q.p.kind === "spi" ? " big" : ""}" cx="${q.x}" cy="${q.y}" r="${q.p.kind === "i2c" || q.p.kind === "spi" ? 7 : q.p.kind === "pwr" ? 6 : 5}" data-port="${isIn ? "in" : "out"}" data-n="${esc(n.id)}" data-p="${esc(q.p.id)}" style="--k:${kc}"/>`;
+        : `<circle class="cdnpad${linked ? " on" : ""}${q.p.kind === "pwr" || q.p.kind === "i2c" || q.p.kind === "spi" || q.p.kind === "sr" ? " big" : ""}" cx="${q.x}" cy="${q.y}" r="${q.p.kind === "i2c" || q.p.kind === "spi" || q.p.kind === "sr" ? 7 : q.p.kind === "pwr" ? 6 : 5}" data-port="${isIn ? "in" : "out"}" data-n="${esc(n.id)}" data-p="${esc(q.p.id)}" style="--k:${kc}"/>`;
       s += `<text class="cdnpl" x="${tx}" y="${q.y + 4}" text-anchor="${anchor}">${esc(lab)}</text>`;
     }
     if (!isB) { const sp = shownProps(n), rows = Math.max(N().portsOf(n, P).ins.length, N().portsOf(n, P).outs.length); sp.forEach((p, i) => { s += `<text class="cdnprop" x="${n.x + 10}" y="${n.y + HEAD + rows * ROW + 12 + i * PR}">${esc(propText(n, p).slice(0, 30))}</text>`; }); }
