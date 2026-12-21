@@ -417,6 +417,15 @@
         const vi = root.PPNodes.nodeAt(M(), snapAt(ev, {}).p, ctx.group());
         if (vi >= 0) { const before = ctx.snapshot(); st = {}; V.preview({}); const r = root.PPNodes.removeNode(M(), vi, ctx.group()); commit("delete node", before); ctx.setSel({ f: [], e: [], k: [], p: [] }); ctx.status("╱ node deleted" + (r.faces ? " - " + r.faces + " face" + (r.faces > 1 ? "s" : "") + " one corner less" : "") + (r.lines === 1 ? " - its two lines joined" : "")); return; }
       }
+      // 3.488.0 (Tim: "double click on an edge will add a vertex to that edge on the point the mouse cursor is pointing"): ➤ Select or ╱ Line
+      // (no line started) - a drawn line / a face's border under the pointer gets a node there (ppgeo insertOnEdge: every face and line on it)
+      if ((tool === "select" || (tool === "line" && st.node == null && (!st.pts || st.pts.length <= 1))) && !Object.keys(st).filter((k) => k !== "node" && k !== "pts").length) {
+        const pe = V.pick(ev, { group: ctx.group() });
+        if (pe && pe.edge && pe.point && (pe.grp || null) === (ctx.group() || null) && !(pe.grp && root.PPSolid && root.PPSolid.solidByGroup && root.PPSolid.solidByGroup(M(), pe.grp))) {
+          const before = ctx.snapshot(), n0 = M().v.length, vi = g.insertOnEdge(M(), pe.point);
+          if (vi >= 0 && M().v.length > n0) { commit("add vertex", before); ctx.setSel({ f: [], e: [], k: [], p: [] }); V.preview({ pts: [M().v[vi]] }); ctx.status("• a vertex added on the line - ╱ Line: drag it to move it, double-click it to delete it"); return; }
+        }
+      }
       // 2.624.0 (Tim: "when user double clicks empty space deselect everything ang go into orbit mode")
       if (TT && TT.owns(tool)) { TT.dbl(ev); return; }                  // 2.653.0: a contour line ends (never Orbit)
       if ((tool === "move" || tool === "rotate") && autoSel && !st.base && !st.c) { use("select"); dbl(ev); if (tool === "select" && hasSel()) toMove(true); return; }   // 3.199.0: a double-click = ➤ Select's (the whole solid, inside a group …)

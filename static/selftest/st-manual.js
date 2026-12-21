@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.488.0", "fillet-live", "test-edgekeys488-ui changes the radius 10 times - the previews built along the way; how smooth it feels on a real machine - for a person");
+  M("3.488.0", "edge-keys", "test-edgekeys488-ui presses F / C / Shift+C; test-chamfer488 builds the two-distance chamfer in OpenCascade");
+  M("3.488.0", "edge-vertex", "test-edgekeys488-ui double-clicks a square's edge");
   M("3.487.0", "layer-play", "test-layerplay487-ui clicks the buttons; how it sounds - for a person");
   M("3.486.0", "npc-pictures", "test-npcpics486 checks the shot's references and words; how she looks in the render - for a person");
   M("3.486.0", "npc-promote", "test-npcpics486 + test-owner485-ui click it through");

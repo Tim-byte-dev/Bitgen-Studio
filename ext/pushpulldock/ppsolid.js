@@ -285,7 +285,7 @@
     if (f.type === "sweep") return ICON.sweep + " " + f.name + " - along its path" + (+f.twist ? ", twist " + f.twist + "°" : "") + ((f.scaleX && +f.scaleX !== 100) || (f.scaleY && +f.scaleY !== 100) ? ", end " + (f.scaleX === f.scaleY ? f.scaleX : f.scaleX + "×" + f.scaleY) + " %" : "");
     const eds = (x) => (x.edges === "picked" ? (x.refs || []).length + " picked edge" + ((x.refs || []).length === 1 ? "" : "s") : x.edges);   // 3.165.0
     if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + eds(f) + ")";
-    if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + " (" + eds(f) + ")";
+    if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + (f.dist2 != null ? " × " + fmt(f.dist2) : "") + " (" + eds(f) + ")";   // 3.488.0: two distances
     if (f.type === "pushface") return ICON.pushface + " " + f.name + " - " + fmt(f.dist);
     if (f.type === "facesweep") return ICON.facesweep + " " + f.name + " - " + fmt(f.dist) + (+f.angle ? ", bent " + f.angle + "°" : "") + (+f.scaleX !== 100 || +f.scaleY !== 100 ? ", end " + f.scaleX + " × " + f.scaleY + " %" : "");   // 3.170.0
     if (f.type === "offsetface") return ICON.offsetface + " " + f.name + " - inset " + fmt(f.inset) + (+f.depth ? ", " + fmt(f.depth) + " deep" : "");
@@ -480,10 +480,16 @@
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
+  /* 3.488.0 (Tim: "fillet works in sketcher, but it doesn't show the changes in realtime"): the preview was only rebuilt 220 ms after the
+     LAST change - while a handle was dragged or a size typed, nothing showed until it stopped. Now it rebuilds as it goes: one build
+     at a time, the newest value next as soon as one is done (a build that is not the newest any more is not waited for). */
   function preview() {
     const s = U.sess; if (!s) return;
     clearTimeout(s.t);
+    if (s.mesh && U.busy) { s.again = true; return; }                   // one building: the newest goes next
+    const wait = s.mesh ? Math.max(0, 60 - (Date.now() - (s.lastRun || 0))) : 0;
     s.t = setTimeout(() => {
+      s.lastRun = Date.now(); s.again = false;
       const seq = ++U.seq, key = JSON.stringify(s.d);
       let a; try { a = applyDraft(s, false); } catch (e) { U.err = errText(e, s.type); paint(); return; }
       U.busy = true; U.err = ""; paint();
@@ -496,8 +502,8 @@
         const st = ST(); st.M = a.M; s.M = a.M; s.sid0 = a.so.id;
         P().commit("solid preview", null);
         selectSolid(a.so);
-      }).catch((e) => { if (seq === U.seq) U.err = errText(e, s.type); }).finally(() => { if (seq === U.seq) { U.busy = false; paint(); } });
-    }, s.mesh ? 220 : 0);
+      }).catch((e) => { if (seq === U.seq) U.err = errText(e, s.type); }).finally(() => { if (seq === U.seq) { U.busy = false; paint(); if (s.again && U.sess === s) preview(); } });
+    }, wait);
   }
   function selectSolid(so) { const st = ST(); if (!st || !so) return; P().setSel({ f: st.M.f.filter((F) => F.grp === so.gid).map((F) => F.id) }); }
   /** ✓ OK: the last preview made final (rebuilt only if the draft changed since) - one undo step */
@@ -814,7 +820,9 @@
     b.appendChild(el("div", "sh", (isPipe ? "⊚" : ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (isPipe ? "Pipe" : NAMES[T] || T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
     const row = (label, input, title) => { const r = el("label", "sr"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
     const set = (k, v) => { setD(s, k, v); preview(); };
-    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmtIn(d[k]); i.dataset.k = k; i.onchange = () => { let v = lenVal(i.value); if (v == null && root.PPParams) v = root.PPParams.exprNow(i.value);   // 3.303.0: or a ƒx name / formula, kept as typed
+    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmtIn(d[k]); i.dataset.k = k;
+      if (/^(fillet|chamfer)$/.test(T)) i.oninput = () => { const v = lenVal(i.value); if (v != null && +v > 0 && v !== d[k]) { setD(s, k, v); preview(); } };   // 3.488.0: as you type - no Enter needed
+      i.onchange = () => { let v = lenVal(i.value); if (v == null && root.PPParams) v = root.PPParams.exprNow(i.value);   // 3.303.0: or a ƒx name / formula, kept as typed
       if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c|spacing|spacing2|ox|oy|strength|off1|off2)$/.test(k) && +v <= 0 && !(k === "wall" && +v === 0))) { i.value = fmtIn(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmtIn(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft … - or a ƒx name / formula (width / 2)"); };
     const numIn = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || v === 0) { i.value = d[k]; return; } if (String(v) !== d[k]) set(k, String(v)); }; return row(label, i, title); };
     const selIn = (label, k, opts, title) => { const x = el("select"); x.dataset.k = k; opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = d[k]; x.onchange = () => { set(k, x.value); paint(); }; return row(label, x, title); };
@@ -851,7 +859,10 @@
     }
     const EDG = d.edges === "picked" ? [["picked", "Picked (" + (d.refs || []).length + ")"]].concat(EDGES) : EDGES;   // 3.165.0
     if (T === "fillet") { lenIn("Radius", "radius"); selIn("Edges", "edges", EDG, "top = the side the solid grew toward"); }
-    if (T === "chamfer") { lenIn("Distance", "dist"); selIn("Edges", "edges", EDG); }
+    if (T === "chamfer" && d.dist2 != null) {                       // 3.488.0: C = two distances (Shift+C / the menu: one, equal)
+      lenIn("Distance", "dist", "along the face nearer the top (⇄ swaps) - metres, or 6mm, 1cm …"); lenIn("Distance 2", "dist2", "along the edge's other face");
+      chkIn("⇄ Swap sides", "flip", "measure Distance along the other face instead"); selIn("Edges", "edges", EDG);
+    } else if (T === "chamfer") { lenIn("Distance", "dist", "the same along both faces (equal distance)"); selIn("Edges", "edges", EDG); }
     if (T === "pushface") lenIn("Distance", "dist", "out of the face (a minus = into it, a pocket) - metres, or 250mm, 30cm …");
     if (T === "faceoffset") { lenIn("Offset", "dist", "how far the face moves out along its normal (a minus = in) - the faces round it stretch to follow; a round face's radius changes"); b.appendChild(el("div", "sh", (d.refs || []).length + " face" + ((d.refs || []).length === 1 ? "" : "s"))); }   // 3.215.0
     if (T === "offsetface") { lenIn("Inset", "inset", "how far the new outline sits inside the face's edge"); lenIn("Depth", "depth", "push the inner face in (a minus) or out - 0 = only split the face"); }

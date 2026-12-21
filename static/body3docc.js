@@ -539,6 +539,18 @@
     finally { args.delete(); tl.delete(); sp.delete(); }
   }
   /** 3.146.0: the edges picked on the canvas, found again (the nearest edge to each picked middle) -> an EdgeFinder filter */
+  /** 3.488.0: a chamfer with two distances - Distance along the face nearest "up" (the side the solid grew toward; ⇄ flip = the other
+   *  face), the second distance along the other face of each edge (OpenCascade's two-distance chamfer - each edge measured from one face) */
+  function twoDistChamfer(R, body, op, sel) {
+    const ef = sel(new R.EdgeFinder()), faces = body.faces;
+    const nz = (f) => { try { const n = f.normalAt(); return Array.isArray(n) ? n[2] : n.z; } catch (e) { return 0; } };
+    return body.chamfer((edge) => {
+      if (!ef.shouldKeep(edge)) return null;
+      const adj = faces.filter((f) => f.edges.some((x) => x.isSame(edge))); if (adj.length < 2) return op.dist;   // an edge with one face: equal
+      const s = adj.slice(0, 2).sort((a, b) => nz(b) - nz(a)), face = op.flip ? s[1] : s[0];
+      return { distances: [op.dist, op.dist2], selectedFace: (ff) => ff.inList([face]) };
+    });
+  }
   function pickedEdges(R, body, refs) {
     const bb = body.boundingBox.bounds, tol = Math.max(1e-3, Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2e-3), list = [];
     for (const r of refs || []) { const hit = nearest(R, body.edges, r.p); if (hit.shape && hit.d < tol && !list.some((e) => e.isSame(hit.shape))) list.push(hit.shape); }
@@ -1579,7 +1591,7 @@
         else if (op.op === "fillet" || op.op === "chamfer") {
           // 3.163.0: a round / bevel that changed nothing (no edges of that kind, or OpenCascade gave the solid back) - said so
           const v0 = R.measureVolume(body), sel = op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body);
-          const out = op.op === "fillet" ? body.fillet(op.radius, sel) : body.chamfer(op.dist, sel);
+          const out = op.op === "fillet" ? body.fillet(op.radius, sel) : op.dist2 != null ? twoDistChamfer(R, body, op, sel) : body.chamfer(op.dist, sel);   // 3.488.0
           if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error("no " + (op.edges === "all" ? "" : op.edges + " ") + "edges were " + (op.op === "fillet" ? "rounded" : "bevelled") + " - pick other edges");
           body = out;
         }

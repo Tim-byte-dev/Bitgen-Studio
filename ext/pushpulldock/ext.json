@@ -66,6 +66,7 @@
     "ppoutline.js",
     "ppbrowser.js",
     "ppmarking.js",
+    "ppedgekeys.js",
     "pppicpick.js",
     "ppdazlib.js",
     "ppdazpose.js",
