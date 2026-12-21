@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.491.0", "assist-alive", "test-alive491 (the wait starts again on each heartbeat, a quiet page is given up) and test-888; a real slow model's ✨ Assistant - for a person");
   M("3.490.0", "refs-seen", "test-refdocker490 (+ a talk with a stand-in LLM) and test-refdocker490-ui; whether a real model uses them well - for a person");
   M("3.489.0", "steps-hidden", "test-steps489 + test-steps472-ui + test-450-ui check the marks, the chat and the Gallery list");
   M("3.488.0", "fillet-live", "test-edgekeys488-ui changes the radius 10 times - the previews built along the way; how smooth it feels on a real machine - for a person");

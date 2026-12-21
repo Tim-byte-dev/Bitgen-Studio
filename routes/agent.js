@@ -20,6 +20,7 @@ function mount(app) {
   app.get("/api/agent/settings", wrap(() => A().view()));
   app.post("/api/agent/settings", wrap((req) => A().save(req.body || {})));
   app.get("/api/agent/asks", (_req, res) => res.json({ asks: A().asks() }));
+  app.post("/api/agent/alive", wrap((req) => ({ ok: A().alive((req.body || {}).id) })));   // 3.491.0: an app action still being done - its wait starts again
   app.post("/api/agent/answer", wrap((req) => { const b = req.body || {}; return { ok: A().answer(b.id, b.ok === true, b.all === true, { result: b.result == null ? undefined : String(b.result).slice(0, 2000), state: b.state && typeof b.state === "object" ? b.state : undefined, why: b.why }) }; }));
   // 2.888.0: 🎛 skills (lib/skills.js) - the built-in ones and yours (Settings ▸ General ▸ 🎛 Skills)
   const SK = () => require("../lib/skills");

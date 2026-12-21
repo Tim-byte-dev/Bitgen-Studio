@@ -51,8 +51,10 @@ async function chatTurn(core, opts) {
     if (!s.folder || !s.exists || A.folderProblem(s.folder)) o.files = false;
     else Object.assign(o, { folder: s.folder, timeout: s.timeout, ask: (d) => A.ask(d) });
   }
-  // 2.888.0: 🎛 the app's own actions - done by the page (ptagent.js answers each one with what happened; 60 s each)
-  if (o.app) o.appRun = (d) => require("../lib/agentTools").ask(d, 60000);
+  // 2.888.0: 🎛 the app's own actions - done by the page (ptagent.js answers each one with what happened)
+  // 3.491.0: 5 minutes of SILENCE, as a 🎯 goal's (lib/goalAgent.js APP_WAIT) - the page says "still working" while it works (it was 60 s
+  // flat: Kevin's job gave up on the ✨ Assistant while it was still writing on his 27B model)
+  if (o.app) o.appRun = (d) => require("../lib/agentTools").ask(d, 5 * 60000);
   // 3.154.0: 🎮 Unreal - its ue_python waits for the page's yes like a folder command (agentTools.ask kind "ue_python")
   if (o.ue && !o.ask) o.ask = (d) => require("../lib/agentTools").ask(d);
   // 3.335.0: the 🖼 editor's hardware commands (printing, a machine) wait for the page's yes too (agentTools.ask kind "hardware")

@@ -25,8 +25,14 @@
     try { if (typeof root.mountImageEditor === "function") root.mountImageEditor(); } catch (e) { /* fine */ }
     for (let i = 0; i < 50 && !(root.PCAgent && typeof root.PCAgent.act === "function"); i++) await new Promise((r) => root.setTimeout(r, 100));
   }
-  /** one ask from the server: do it here, say what happened */
+  /** 3.491.0: while an action is being done here, the server is told every 15 s that it is still going (POST /api/agent/alive) - a slow
+   *  model writing in the ✨ Assistant never looks like a page that stopped answering */
   async function run(a) {
+    const beat = root.setInterval(() => { post("/api/agent/alive", { id: a.id }).catch(() => {}); }, 15000);
+    try { return await run0(a); } finally { root.clearInterval(beat); }
+  }
+  /** one ask from the server: do it here, say what happened */
+  async function run0(a) {
     const act = a.action || {};
     if (/^editor_/.test(String(act.do || ""))) {                       // 3.335.0: 🖼 the image editor does it (ext/imageeditdock/pcagent.js)
       if (/^editor_(design|new)$/.test(String(act.do))) await showEditor();   // 3.349.0 (Tim: "open image-editor if it is not open")
