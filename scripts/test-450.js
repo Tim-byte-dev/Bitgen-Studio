@@ -29,12 +29,15 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
   const D = new Date(2026, 11, 17, 15, 0);
   try {
     CM.save(dir, { video_style: styleId("FastH3 Omni") });
-    const a = await S.prompt(core, { name: NM, kind: "video", now: D, complete });
+    const a = await S.prompt(core, { name: NM, kind: "video", now: D, complete, noDress: true });
     ok(a.ok && a.chain === false && !a.frame && !a.frameRefs && a.videoStyle === styleId("FastH3 Omni"), "their video style FastH3 Omni: no photo first (chain false, no FRAME) - its pictures go in as references", { chain: a.chain, frame: a.frame, vs: a.videoStyle });
+    // 3.482.0: noDress above = a picture style with no slots; with one, the reference model's video first makes ONE picture of them dressed
+    const a2 = await S.prompt(core, { name: NM, kind: "video", now: D, complete });
+    ok(a2.ok && a2.dressFirst === true && a2.chain === true && /plain light grey studio background/.test(a2.frame || "") && (a2.videoRefs || [])[0] && a2.videoRefs[0].role === "person", "3.482.0: FastH3 Omni with a picture style that takes pictures: their picture dressed first, then that picture as image 1 of the video", { chain: a2.chain, dressFirst: a2.dressFirst, videoRefs: a2.videoRefs });
     const b = await S.prompt(core, { name: NM, kind: "video", now: D, complete, override: true, video_style: styleId("pi-H3 (2 steps)") });
     ok(b.chain === true && /beach/.test(b.frame || ""), "Basic Settings' Override on + the docker on pi-H3: the photo first again (the docker's style decides)", { chain: b.chain });
     CM.save(dir, { video_style: "" });
-    const c = await S.prompt(core, { name: NM, kind: "video", now: D, complete, video_style: styleId("FastH3 Omni") });
+    const c = await S.prompt(core, { name: NM, kind: "video", now: D, complete, video_style: styleId("FastH3 Omni"), noDress: true });
     ok(c.chain === false, "no style of their own + the prompt docker on FastH3 Omni: no photo first", c.chain);
     const d = await S.prompt(core, { name: NM, kind: "video", now: D, complete });
     ok(d.chain === true && !!d.frame, "no style anywhere: the photo first (3.437.0)", d.chain);
@@ -53,7 +56,7 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
     ok(pi.things.some((t) => t.id === openId) && pi.refs.some((r) => r.url.includes(encodeURIComponent(openId)) && r.role === "object") && pi.refs.filter((r) => r.role === "person").length <= 1,
       "you say \"open the fridge\" (its prompt only says kitchen): a PHOTO gets HER open fridge's picture - one of her, then the fridge", pi.refs);
     CM.save(dir, { video_style: styleId("FastH3 Omni") });
-    const pv = await S.prompt(core, { name: NM, kind: "video", now: D, complete: kitchen, turns });
+    const pv = await S.prompt(core, { name: NM, kind: "video", now: D, complete: kitchen, turns, noDress: true });
     ok(pv.chain === false && pv.refs.some((r) => r.url.includes(encodeURIComponent(openId))), "…a VIDEO on FastH3 Omni: its open fridge among the references", pv.refs);
     CM.save(dir, { video_style: styleId("pi-H3 (2 steps)") });
     const pf = await S.prompt(core, { name: NM, kind: "video", now: D, complete: kitchen, turns });

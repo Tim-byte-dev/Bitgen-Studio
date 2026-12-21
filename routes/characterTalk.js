@@ -71,7 +71,9 @@ function mount(app) {
   app.post("/api/characters/selfie", async (req, res) => {
     const b = req.body || {};
     try {
-      const r = await require("../lib/characterSelfie").prompt(core(), { video_style: b.video_style ? String(b.video_style).slice(0, 120) : "", override: !!b.override, yours: Array.isArray(b.yours) ? b.yours.slice(0, 6) : [], name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", shot: b.shot === "photo" ? "photo" : "selfie", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", own: b.own === true });   // 3.439.0: own = its own choice
+      const r = await require("../lib/characterSelfie").prompt(core(), { video_style: b.video_style ? String(b.video_style).slice(0, 120) : "", override: !!b.override, yours: Array.isArray(b.yours) ? b.yours.slice(0, 6) : [], name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", shot: b.shot === "photo" ? "photo" : "selfie", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", own: b.own === true,
+        // 3.482.0: 🪜 steps (3.472.0 - the page sent it, this route dropped it) and noDress (the picture style takes no pictures - no dressed picture first)
+        steps: b.steps === true, noDress: b.noDress === true });   // 3.439.0: own = its own choice
       if (r.ok) { try { const Q = require("../lib/quickChat"); Q.decide(r.name, r.shot === "photo" ? (r.kind === "video" ? "📹 (you film them)" : "📷 (you take their photo)") : r.kind === "video" ? "🎥 (a video selfie, please)" : "🤳 (a selfie, please)", "user"); Q.decide(r.name, r.say, "assistant"); } catch (e) { /* the selfie still goes */ } }
       res.json(r);
     } catch (e) { send(res, e); }

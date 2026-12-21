@@ -59,13 +59,15 @@ const part = async (n, f) => { try { await f(); } catch (e) { fail++; console.lo
       BU.set({ video_model: true, video_loras: true });
       let v = await S.prompt(core, { name: N, kind: "video", turns: [{ role: "user", content: "send me a 15 second video at the fridge in your red dress" }], complete: async () => said });
       const vr = (v.refs || []).map((r) => r.role);
-      check("3 🎥 their FastH3 Omni (no photo first) with their RefMod: their face picture (3.480.0 - ref2va needs one), then only the described pictures - the dress and the fridge", v.chain === false && v.refmodOnly === true && vr[0] === "person" && vr.filter((x) => x === "person").length === 1 && vr.includes("clothing") && vr.includes("object"), { chain: v.chain, vr });
+      // 3.482.0 (Tim: "create a picture of her with her clothes, then add that picture and the location picture and the assets picture"): on their FastH3 Omni (an H3 reference model) the video makes her picture dressed first
+      const fr0 = (v.frameRefs || []).map((r) => r.role), vr0 = (v.videoRefs || []).map((r) => r.role);
+      check("3 🎥 their FastH3 Omni with their RefMod (3.482.0): her picture DRESSED first (face, body, the dress), then the video from it + her fridge", v.dressFirst === true && v.chain === true && fr0.join() === "person,person,clothing" && vr0[0] === "person" && vr0.includes("object"), { fr0, vr0 });
       check("3 🎥 …15 s as asked (not the line's)", v.speech && v.speech.seconds === 15 && v.speech.asked === true, v.speech);
       v = await S.prompt(core, { name: N, kind: "video", override: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => said });
       const ovrModel = v.chain;
       BU.set({ video_model: false });
       v = await S.prompt(core, { name: N, kind: "video", override: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => said });
-      check("3 🎥 Override + ☑ Use model = not their style (photo first); + ☐ Use model = their FastH3 Omni", ovrModel === true && v.chain === false, { ovrModel, theirs: v.chain });
+      check("3 🎥 Override + ☑ Use model = not their style (photo first); + ☐ Use model = their FastH3 Omni (3.482.0: its dressed picture first)", ovrModel === true && v.chain === true && v.dressFirst === true && v.videoStyle && /fast|omni/i.test(String(require("../lib/styles").byId(core.STYLES_DIR, v.videoStyle).name || "")), { ovrModel, theirs: v.chain, dress: v.dressFirst });
       BU.set({ video_model: true });
     });
     // ---------- 4 🎨 Kevin's job ----------

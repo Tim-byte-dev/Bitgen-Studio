@@ -53,6 +53,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForTimeout(800);
     // Basic Settings' ☑ Override puts ITS style in place of the docker's (this install's: a Krea 2 style - no pictures at all): off for this test
     ovr0 = await ev(() => { const el = document.getElementById("ovrStyle"); const was = !!(el && el.checked); if (el && el.checked) { el.checked = false; el.dispatchEvent(new Event("change", { bubbles: true })); } return was; });
+    // 3.482.0: the last session's styles are picked again after the page opens (static/stylebasic.js start, and index.html uiModelRestore
+    // again at 2.5 s) - wait for both, or they put the last style back over the Klein edit this test picks (it failed 4/6 when that was Anima)
+    await p.waitForFunction(() => window.H3StyleBasic && window.H3StyleBasic.ready(), null, { timeout: 15000 });
+    await p.waitForTimeout(2800);
     style0 = await ev(() => document.getElementById("styleSel").value);
     const klein = await ev(() => { const o = [...document.getElementById("styleSel").options].find((x) => x.textContent.trim() === "FLUX 3 Klein edit"); return o ? o.value : ""; });
     check("the fixture: the FLUX 3 Klein edit style is in the list", !!klein);

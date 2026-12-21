@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.482.0", "video-dressed-first", "test-videofull481 + test-dressfirst482 + test-450-ui check the pictures, words and the two Queue rows; whether the video keeps her clothes - for a person");
   M("3.481.0", "video-clothes-place", "test-videofull481 checks the pictures and words; whether the video shows them - for a person");
   M("3.480.0", "refmod-video-pics", "test-refmodvid480-ui runs 🎥 / 📹 through the page queue to POST /api/generate - her face goes; the render itself - for a person");
   M("3.479.0", "h3-singularity", "test-singularity479 (+ -ui) check the graph, the style and the add-on; whether it is better than H3's own - for a person comparing takes");

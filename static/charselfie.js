@@ -94,7 +94,7 @@
     const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
     let j = pre;
     if (!j) try {
-      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow(), yours: yoursNow(), steps: stepsOn() }) });
+      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow(), yours: yoursNow(), steps: stepsOn(), noDress: k === "video" && (await slotsNow(name)) < 1 }) });   // 3.482.0: a picture style that takes no pictures can not dress her - the video straight from her pictures
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     } catch (e) { dropAll(e.message || String(e)); throw e; }
@@ -245,7 +245,7 @@
       root.H3GenOnce = { character: j.name, ref: first, refs: vr, selfie: "video", mode: "ref2va", charVoice: true, from: pic, seconds: j.speech ? j.speech.seconds : undefined, asked: !!(j.speech && j.speech.asked) };
       root.H3GenInto = row;
       try { await root.generateFrom("video", vp, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
-      if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now - the photo as the person, the place and the pose (ref2va, its RefMod and voice)`); } catch (e) { /* fine */ } }
+      if (x.onNote) { try { x.onNote(j.dressFirst ? `${icon} ${who}: the video now - her picture in her clothes as the person, the place, her things and the pose (ref2va, its RefMod and voice)` : `${icon} ${who}: the video now - the photo as the person, the place and the pose (ref2va, its RefMod and voice)`); } catch (e) { /* fine */ } }   // 3.482.0
     };
     const step2 = async (pic) => {
       if (row && !H.alive(row)) return;

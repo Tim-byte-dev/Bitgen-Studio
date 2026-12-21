@@ -3,7 +3,9 @@
  * videos are not being made,i set the character video model to fast omni … i think it is just making another picture".
  *   Riley's own video style is FastH3 Omni (reference pictures, no first frame): 🎥 in her chat -> the REAL lib/characterSelfie.js says
  *   no photo first -> no /api/genimage, the video straight to /api/generate as ref2va with her pictures, her prompt and her name; the
- *   chat shows the video. (A first-frame style keeps 3.437.0's photo first - test-chain437-ui.) */
+ *   chat shows the video. (A first-frame style keeps 3.437.0's photo first - test-chain437-ui.)
+ * 3.482.0 (Tim: "wouldn't it be better if we create a picture of her with her clothes, then add that picture and the location picture and the
+ *   assets picture?"): on an H3 reference model the video now makes ONE picture of her dressed first (/api/genimage), then ref2va from it. */
 "use strict";
 const path = require("path");
 const fs = require("fs");
@@ -42,6 +44,8 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.route("**/api/comfy/status", (r) => r.abort());
     await p.route(/\/api\/(genimage|generate)$/, async (r) => { const u = r.request().url().replace(/^.*\/api\//, ""), bb = r.request().postDataBuffer();
       sent.push({ u, body: bb ? bb.toString("latin1") : "" }); await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, id: u === "genimage" ? "ui450ph" : "ui450vid" }) }); });
+    const PHOTO = "ui450_dressed_" + process.pid + ".png"; fs.writeFileSync(path.join(core.pDir("output"), PHOTO), PNG);
+    await p.route("**/api/jobs/ui450ph", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "ui450ph", status: "done", outputs: [PHOTO], output: PHOTO }) }));
     await p.route("**/api/jobs/ui450vid", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "ui450vid", status: "done", outputs: ["ui450_video.mp4"], output: "ui450_video.mp4" }) }));
     await p.route("**/api/characters/album/add", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }));
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
@@ -65,7 +69,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     check("🎥 asks with the prompt docker's video style and Basic Settings' Override", asked && "video_style" in asked && "override" in asked, asked);
     const rows = await ev(() => GQ.items.map((x) => ({ mode: x.mode, status: x.status, text: x.text })));
     const vid = sent.find((x) => x.u === "generate");
-    check("her video style is FastH3 Omni: NO photo first - nothing to /api/genimage, the photo row gone (3.450.2: out of the queue, not a red \"failed\")", !sent.some((x) => x.u === "genimage") && !rows.some((x) => x.mode === "image") && rows.length === 1, { sent: sent.map((x) => x.u), rows });
+    check("3.482.0: her video style is FastH3 Omni (an H3 reference model): her picture DRESSED first (/api/genimage), then the video", sent.map((x) => x.u).join() === "genimage,generate" && rows.some((x) => x.mode === "image" && x.status === "done") && /A full-length photo of the woman/.test(sent[0].body), { sent: sent.map((x) => x.u), rows });
     const field = (n) => { const m = new RegExp('name="' + n + '"\\r\\n\\r\\n([^\\r]*)').exec(vid ? vid.body : ""); return m ? m[1] : null; };
     const files = vid ? [...vid.body.matchAll(/name="references"; filename="([^"]+)"/g)].map((m) => m[1]) : [];
     const ph = (/name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(vid ? vid.body : "") || [])[1] || "";
@@ -73,8 +77,8 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     check("…as ITS OWN subject - hers \"<subject 1> is in <Picture 1>\", yours \"<subject 2> is in <Picture n>\" after hers (3.468.0 order)", /<subject 1> is in <Picture 1>/.test(ph) && new RegExp("<subject 2> is in <Picture " + files.length + ">").test(ph) && !new RegExp("<subject 1> is in <Picture " + files.length + ">").test(ph), ph.slice(0, 300));
     check("…and her LLM is told about it (\"TIM'S OWN PICTURES … <Picture 1>: my sofa\") so her prompt puts it in the scene", asked && Array.isArray(asked.yours) && asked.yours[0] && asked.yours[0].name === "my_sofa_4503.png" && /TIM'S OWN PICTURES[\s\S]*<Picture 1>: my sofa/.test(askSeen), { yours: asked && asked.yours, ask: askSeen.slice(-300) });
     check("…your picture's subject back as you set it afterwards (1) - her pictures shown beside it (3.468.0)", await ev(() => { const y = refs.filter((r) => !r.charShot); return y.length === 1 && y[0].subject === 1; }));
-    check("3.468.0: hers first, then YOUR picture from the reference images (was yours first, 3.431.0)", files[0] === "riley.png" && files[files.length - 1] === "my_sofa_4503.png", files);
-    check("the video straight away (/api/generate): ref2va, HER pictures as the references, her prompt, her name", !!vid && field("mode") === "ref2va" && files.includes("riley.png") && field("character") === NAME && /rainy window/.test(vid.body), { mode: field("mode"), files, character: field("character"), prompt: field("prompt") });
+    check("3.482.0: her dressed picture first (the person), then YOUR picture from the reference images", files[0] === PHOTO && files[files.length - 1] === "my_sofa_4503.png", files);
+    check("the video (/api/generate): ref2va from her dressed picture, her prompt, her name (her RefMod rides on it)", !!vid && field("mode") === "ref2va" && files[0] === PHOTO && field("character") === NAME && /rainy window/.test(vid.body), { mode: field("mode"), files, character: field("character"), prompt: field("prompt") });
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "VIDEO"), null, { timeout: 15000 });
     console.log("   prompt sent: " + JSON.stringify((/name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(vid ? vid.body : "") || [])[1] || "").slice(0, 300));
     check("the chat shows the video", await ev(() => [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "VIDEO" && /ui450_video\.mp4/.test(e.getAttribute("src") || ""))));
@@ -82,6 +86,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   try { await ev(() => { H3Talk.set(""); const i = refs.findIndex((x) => x.file && x.file.name === "my_sofa_4503.png"); if (i >= 0) refs.splice(i, 1); renderTray(); }); } catch (e) { /* fine */ }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* gone */ }
+  try { for (const f of fs.readdirSync(core.pDir("output"))) if (/^ui450_dressed_/.test(f)) fs.unlinkSync(path.join(core.pDir("output"), f)); } catch (e) { /* gone */ }
   { const PD = path.join(ROOT, "projects", "default"), MINE = /^my_sofa_4503/;
     for (const d of ["images", "Assets", path.join("reference", "images")]) { try { for (const f of fs.readdirSync(path.join(PD, d))) if (MINE.test(f)) fs.rmSync(path.join(PD, d, f), { force: true }); } catch (e) { /* none */ } }
     try { const al = path.join(PD, "asset_links.json"), j = JSON.parse(fs.readFileSync(al, "utf8")); for (const [k, v] of Object.entries(j)) if (MINE.test(k.replace(/^p:/, "")) || MINE.test(String(v))) delete j[k]; fs.writeFileSync(al, JSON.stringify(j, null, 1)); } catch (e) { /* none */ } }

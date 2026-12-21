@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-/* 3.481.0 - Tim (21 Dec): "the video selfie is only showing the face, not the clothes or location".
+/* 3.481.0 - Tim (21 Dec): "the video selfie is only showing the face, not the clothes or location". 3.482.0: "wouldn't it be better if we
+ * create a picture of her with her clothes, then add that picture and the location picture and the assets picture?" - on MiniMax H3 the
+ * video first makes one picture of her dressed, then ref2va from it + the place + her things.
  * A reference-model video (MiniMax H3 / FastH3 Omni - no photo first) took only the pictures its prompt DESCRIBED (3.454.3) - the LLM rarely
  * names her clothes or the room in a video prompt, so only her face went (3.480.0). Now what she has on and where she is always go
  * (lib/characterSelfie.js refsFor, kind video), RefMod or not, numbered in the words. */
@@ -37,11 +39,16 @@ async function make(name, refmod) {
     const go = (name, vs) => S.prompt(core, { name, kind: "video", video_style: vs, turns: [{ role: "user", content: "send me a video selfie at the Ocean Grill in your blue jeans and red shirt" }], complete: async () => ({ ok: true, text: llm }) });
     for (const [vs, nm] of [[FAST, "FastH3 Omni"], [REF, "H3_Video_Ref"]]) {
       const j = await go(NAME, vs), r = roles(j);
-      check(nm + ", her RefMod, a prompt that names nothing: her face, BOTH pieces she has on, the Ocean Grill - no guitar (not described)", j.chain === false && j.refmodOnly === true && r.join() === "person:its face,clothing:Blue jeans,clothing:Red shirt,environment:Ocean Grill", r);
-      check("…the words: wearing the jeans in image ⟦2⟧ and the shirt in image ⟦3⟧, the location sentence for image ⟦4⟧", /in image \u27e62\u27e7/.test(j.prompt) && /in image \u27e63\u27e7/.test(j.prompt) && /The location is Ocean Grill - Entrance \(a glass door under a neon sign\) in image \u27e64\u27e7/.test(j.prompt), j.prompt);
+      // 3.482.0 (Tim: "wouldn't it be better if we create a picture of her with her clothes, then add that picture and the location picture and the assets picture?")
+      const fr = (j.frameRefs || []).map((x) => x.role + ":" + String(x.why || "").replace(/^what it has on - /, "").split(" - ")[0]), vr = (j.videoRefs || []).map((x) => x.role + ":" + x.subject);
+      check(nm + " (3.482.0): first ONE picture of her dressed - her face, her body, both pieces she has on - nothing else", j.chain === true && j.dressFirst === true && j.refAfter === true && fr.join() === "person:its face,person:its body,clothing:Blue jeans,clothing:Red shirt" && !j.steps, fr);
+      check("…its words: the woman (face 1, body 2) wearing the blue jeans in image ⟦3⟧ and the red shirt in image ⟦4⟧, a plain background", /^A full-length photo of the woman \(face in image \u27e61\u27e7, body in image \u27e62\u27e7\) wearing the blue jeans in image \u27e63\u27e7 and the red shirt in image \u27e64\u27e7, standing and facing the camera, against a plain light grey studio background/.test(j.frame), j.frame);
+      check("…then the video from THAT picture (the person, subject 1) + the Ocean Grill (subject 2): ref2va, numbered", vr.join() === "person:1,environment:2" && /in image \u27e61\u27e7/.test(j.prompt) && /The location is Ocean Grill - Entrance \(a glass door under a neon sign\) in image \u27e62\u27e7/.test(j.prompt), { vr, prompt: j.prompt });
     }
-    const j2 = await go(NAME2, FAST), r2 = roles(j2);
-    check("no RefMod: her face AND body, both pieces, the place (a thing not in the shot stays out)", j2.refmodOnly !== true && r2.join() === "person:its face,person:its body,clothing:Blue jeans,clothing:Red shirt,environment:Ocean Grill", r2);
+    const j2 = await S.prompt(core, { name: NAME2, kind: "video", video_style: FAST, turns: [{ role: "user", content: "play me something on your guitar at the Ocean Grill" }], complete: async () => ({ ok: true, text: "NOW: smiling\nSAY: Listen!\nPICS: guitar\nPROMPT: a young woman plays her guitar and sings" }) });
+    check("her guitar in the shot: the video gets the dressed picture, the place AND the guitar (subject 3)", (j2.videoRefs || []).map((x) => x.role + ":" + x.subject).join() === "person:1,environment:2,object:3" && /guitar in image \u27e63\u27e7/i.test(j2.prompt), { vr: (j2.videoRefs || []).map((x) => x.role + ":" + x.subject), p: j2.prompt });
+    const j3 = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, noDress: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: llm }) });
+    check("noDress (3.481.0's way kept): no picture first - face, both pieces, the place straight to the video", j3.chain === false && roles(j3).join() === "person:its face,clothing:Blue jeans,clothing:Red shirt,environment:Ocean Grill", roles(j3));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   finally {
     for (const n of [NAME, NAME2]) { try { fs.rmSync(M.mindDir(n), { recursive: true, force: true }); } catch (e) { /* left */ } try { C.remove(n); } catch (e) { /* left */ } }

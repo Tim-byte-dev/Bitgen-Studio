@@ -16,7 +16,8 @@ const NAME = "VRefs4543 Riley " + process.pid;
 const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");
 const styleId = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, "styles", "video", file + ".json"), "utf8")).id;
 const said = "NOW: at home in the kitchen opening the fridge, in my red dress\nSAY: Look what's in here!\nFRAME: a woman in a long red satin dress opening a tall silver fridge in her kitchen\nPROMPT: a woman in a long red satin dress opens a tall silver fridge in her kitchen";
-const ask = (vs, extra) => S.prompt(core, Object.assign({ name: NAME, kind: "video", video_style: vs, turns: [{ role: "user", content: "open the fridge in your kitchen, wear your red dress" }], complete: async () => ({ ok: true, text: said }) }, extra || {}));
+// 3.482.0: H3 reference models now make her dressed picture first - these checks are the direct path, kept as noDress
+const ask = (vs, extra) => S.prompt(core, Object.assign({ name: NAME, kind: "video", video_style: vs, noDress: true, turns: [{ role: "user", content: "open the fridge in your kitchen, wear your red dress" }], complete: async () => ({ ok: true, text: said }) }, extra || {}));
 const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || "").split(" - ")[0].split(",")[0]);
 (async () => {
   try {
@@ -38,13 +39,13 @@ const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || ""
     check("the same on H3_Video_Ref (a reference model too)", j.chain === false && j.refmodOnly === true && roles(j).filter((x) => /^person/.test(x)).length === 1 && roles(j).length === 4, roles(j));
     // its prompt names the fridge only: the dress stays out; 3.461.0 (Tim: "the environment/location is still random"): the place it IS in
     // (its day - the kitchen) is said in the prompt and its picture goes too
-    j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "open the fridge in your kitchen" }], complete: async () => ({ ok: true, text: "NOW: opening the fridge\nSAY: Snacks!\nPROMPT: a woman opens a tall silver fridge and smiles" }) });
+    j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, noDress: true, turns: [{ role: "user", content: "open the fridge in your kitchen" }], complete: async () => ({ ok: true, text: "NOW: opening the fridge\nSAY: Snacks!\nPROMPT: a woman opens a tall silver fridge and smiles" }) });
     check("3.481.0: its prompt names only the fridge -> her face, the red dress she HAS ON (described or not), the kitchen she is in, the fridge (+ the RefMod)", roles(j).join() === "person:its face,clothing:what it has on,environment:Kitchen,object:Fridge" && /wearing the red dress in image \u27e62\u27e7/.test(j.prompt) && /The location is the kitchen in image \u27e63\u27e7/.test(j.prompt), { roles: roles(j), prompt: j.prompt });
     // the LLM picked the kitchen by its tag (PICS: kitchen) - described by it even when the prompt's words do not name it
-    j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "show me where you cook" }], complete: async () => ({ ok: true, text: "NOW: cooking\nSAY: Dinner soon!\nPICS: kitchen\nPROMPT: a woman stirs a pot at the stove" }) });
+    j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, noDress: true, turns: [{ role: "user", content: "show me where you cook" }], complete: async () => ({ ok: true, text: "NOW: cooking\nSAY: Dinner soon!\nPICS: kitchen\nPROMPT: a woman stirs a pot at the stove" }) });
     check("a picture its LLM picked by tag (PICS: kitchen): there, after her face and her dress", roles(j).join() === "person:its face,clothing:what it has on,environment:Kitchen", roles(j));
     // nothing described -> no pictures at all
-    j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
+    j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, noDress: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
     check("its prompt describes none of her pictures -> her face + the dress she has on (3.481.0) (+ the RefMod); no fridge", roles(j).join() === "person:its face,clothing:what it has on" && j.refmodOnly === true, roles(j));
     // no RefMod: as before (the person pictures carry it)
     C.writeProfile(Object.assign(C.readProfile(NAME), { refmod: "" }));
@@ -57,7 +58,7 @@ const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || ""
     // another character with her RefMod but no pictures of things or clothes: as before
     const N2 = NAME + " B"; try { C.writeProfile(Object.assign(C.blank(N2), { name: N2, type: "person", llm_file: "x.gguf", refmod: "vrefs_b_1" }));
       const d2 = C.datasetDir(N2); fs.mkdirSync(d2, { recursive: true }); for (const f of ["a.png", "b.png"]) fs.writeFileSync(path.join(d2, f), PNG);
-      j = await S.prompt(core, { name: N2, kind: "video", video_style: FAST, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
+      j = await S.prompt(core, { name: N2, kind: "video", video_style: FAST, noDress: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
       check("another character with a RefMod and no pictures of things / clothes: its face picture alone (+ its RefMod)", roles(j).length === 1 && /^person/.test(roles(j)[0]) && j.refmodOnly === true, roles(j));
     } finally { try { C.remove(N2); } catch (e) { /* fine */ } }
     const ix = fs.readFileSync(path.join(ROOT, "routes", "index.js"), "utf8");

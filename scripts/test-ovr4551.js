@@ -27,7 +27,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     C.writeProfile(Object.assign(C.blank(NAME), { name: NAME, type: "person", llm_file: "x.gguf" }));
     { const CMo = require(path.join(ROOT, "lib", "characterModel.js")); CMo.save(CMo.dirOf(NAME).dir, { use: true, video_style: fast }); }
     const said = { ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves" };
-    const vid = async (override) => (await S.prompt(core, { name: NAME, kind: "video", override, turns: [{ role: "user", content: "send me a video" }], complete: async () => said })).chain;
+    const vid = async (override) => (await S.prompt(core, { name: NAME, kind: "video", override, noDress: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => said })).chain;   // 3.482.0: noDress - the direct path (no dressed picture first)
     BU.set({ video_model: true }); const a = await vid(true);
     BU.set({ video_model: false }); const b = await vid(true);
     const c = await vid(false);
