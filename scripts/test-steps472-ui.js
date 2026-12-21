@@ -44,6 +44,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const j = await S.prompt(core, { name: NAME, kind: q.kind, shot: q.shot, turns: q.turns || [], yours: q.yours, steps: q.steps, complete: async () => ({ ok: true, text: "NOW: x\nSAY: Hi Tim!\nWEARING: blue-jeans, red-shirt\nPICS: kitchen, fridge\nPROMPT: a selfie of a young woman in the kitchen beside the fridge, holding the mug from <Picture 1>" }) });
     await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) });
   });
+  const stepMarks = []; await p.route("**/api/outputs/steps", (r) => { stepMarks.push(...(JSON.parse(r.request().postData()).names || [])); r.fulfill({ json: { ok: true } }); });   // 3.489.0
   for (let i = 0; i < 4; i++) await p.route("**/api/jobs/j472_" + i, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "j472_" + i, status: "done", outputs: [OUT[i]], output: OUT[i] }) }));
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
@@ -69,6 +70,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("step 4: step 3's picture + her face + YOUR mug (saved at the click) as image 3", g[3].refs[0].name === OUT[2] && g[3].refs[3].name === "mug.png" && /mug in image 4/.test(g[3].t) && !/\u27e6/.test(g.map((x) => x.t).join(" ")), g[3]);
     const media = await ev(() => JSON.stringify(H3QuickPrompt.state().msgs || []));
     check("the chat gets only the last picture", media.includes(OUT[3]) && !media.includes(OUT[0]) && !media.includes(OUT[1]), media.slice(-400));
+    check("3.489.0 (Tim: \"don't show the step pictures in the gallery o chat, only show the final image\"): steps 1-3 marked as steps (out of the Gallery), the final one not",
+      [OUT[0], OUT[1], OUT[2]].every((o) => stepMarks.includes(String(o).split(/[\\/]/).pop())) && !stepMarks.includes(String(OUT[3]).split(/[\\/]/).pop()), stepMarks);
     // 🪜 off from her right-click menu: one render
     await p.locator(`#qpWho`).click(); await p.waitForSelector("#qpWhoPop", { timeout: 4000 }); await p.locator(`#qpWhoPop [data-who="${NAME}"]`).click({ button: "right" });
     await p.waitForSelector('#qpWhoCtx [data-act="steps"]', { timeout: 4000 });

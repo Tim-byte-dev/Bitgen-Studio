@@ -1032,12 +1032,14 @@ function mount(app) {
     const rx = OUT_RX[kind];
     const files = [];
     const seen = new Set();
+    const STEPS = require("../lib/outputSteps");   // 3.489.0: 🪜 a shot's step pictures are not in the Gallery (only the final one)
     for (const where of OUT_DIRS) {
       const dir = outDir(where);
       let names = [];
       try { names = fs.readdirSync(dir); } catch { continue; }
+      const steps = req.query.steps === "1" ? new Set() : STEPS.list(dir);
       for (const f of names) {
-        if (!rx.test(f) || seen.has(f)) continue;
+        if (!rx.test(f) || seen.has(f) || steps.has(f)) continue;
         try {
           const st = fs.statSync(path.join(dir, f));
           seen.add(f);
@@ -1051,6 +1053,12 @@ function mount(app) {
     }
     files.sort((a, b) => b.mtime - a.mtime);
     res.json(files);
+  });
+  // 3.489.0: the page marks a shot's step pictures (static/charselfie.js) - lib/outputSteps.js
+  app.post("/api/outputs/steps", express.json({ limit: "256kb" }), (req, res) => {
+    try { const names = (Array.isArray(req.body && req.body.names) ? req.body.names : []).slice(0, 40); let n = 0;
+      for (const nm of names) { const hit = findOutput(path.basename(String(nm || ""))); if (hit) n += require("../lib/outputSteps").mark(path.dirname(hit.path), [nm]).marked; }
+      res.json({ ok: true, marked: n }); } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.delete("/api/outputs/:name", (req, res) => {
     const hit = findOutput(req.params.name);

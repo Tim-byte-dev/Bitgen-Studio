@@ -190,10 +190,16 @@
       return R.filter((r) => r && r.file && !r.fromSelfie && !r.charShot && !(root.RefRoles && root.RefRoles.isFrame && root.RefRoles.isFrame(r))).slice(0, 8)
         .map((r) => ({ file: r.file, url: URL.createObjectURL(r.file), subject: 3, role: r.role || "object", roleOther: r.roleOther || "", desc: r.desc || "", fromSelfie: true })); } catch (e) { return []; }
   }
+  /** 3.489.0 (Tim: "don't show the step pictures in the gallery o chat, only show the final image in the gallery"): a picture that is only a
+   *  way to the shot (a 🪜 step before the last, a video's picture first) - out of the Gallery (lib/outputSteps.js), never to the chat */
+  function asStep(names) {
+    const L = (Array.isArray(names) ? names : [names]).filter(Boolean).map((n) => String(n).split(/[\\/]/).pop()); if (!L.length) return;
+    try { root.fetch("/api/outputs/steps", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ names: L }) }).then(() => { try { if (typeof root.refreshGallery === "function") root.refreshGallery(); } catch (e) { /* fine */ } }).catch(() => {}); } catch (e) { /* fine */ }
+  }
   /** 3.472.0: one step's picture -> its output name (the queue item into `into`, a held row, or a new place in the queue) */
   function renderStep(j, x, text, list, into, last, kind) {
     return new Promise((ok, no) => {
-      const done = (outs) => { const pic = (outs || []).find((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (!pic) return no(new Error("the step gave no picture")); if (last && kind === "image" && x.onMedia) x.onMedia([pic]); ok(pic); };
+      const done = (outs) => { const pic = (outs || []).find((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (!pic) return no(new Error("the step gave no picture")); if (last && kind === "image" && x.onMedia) x.onMedia([pic]); else asStep(pic); ok(pic); };   // 3.489.0
       pending.push({ text, gm: "image", at: Date.now(), name: last && kind === "image" ? j.name : undefined, shot: last && kind === "image" ? shotOf("image", x.shot) : "", say: j.say, onMedia: done, onFail: (why) => no(new Error(why || "failed")) });
       if (pending.length > 12) pending.shift();
       root.H3GenOnce = { character: j.name, ref: list[0] || null, refs: list, selfie: "image", only: true, step: true, frameOf: kind === "frame" ? "video" : undefined };
@@ -262,13 +268,13 @@
     // 3.472.0 🪜 the video's photo made in steps, then the video from the last one
     if (Array.isArray(j.steps) && j.steps.length > 1) {
       const yoursSnap = yoursCopies(); j.chained = true;
-      runSteps(j, x, j.steps, { first: photoRow, H, icon, yoursSnap, kind: "frame" }).then((pic) => { if (x.onMedia && pic) x.onMedia([pic]); step2(pic); })
+      runSteps(j, x, j.steps, { first: photoRow, H, icon, yoursSnap, kind: "frame" }).then((pic) => { asStep(pic); step2(pic); })   // 3.489.0: the video's picture - not in the chat / Gallery
         .catch((e) => { if (row) H.drop(row, "the photo " + (e.message || "failed") + " - no video"); });
       return j;
     }
     j.frame = numbered(j.frame, refs, false);   // 3.464.3: its photo's pictures by number
     pending.push({ text: j.frame, gm: "image", at: Date.now(), name: j.name, shot: "frame", say: j.say,
-      onMedia: (outs) => { const pics = (outs || []).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (x.onMedia && pics.length) x.onMedia(pics); step2(pics[0] || ""); },
+      onMedia: (outs) => { const pics = (outs || []).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)); asStep(pics); step2(pics[0] || ""); },   // 3.489.0: the video's picture first (or her picture dressed) - only the video goes to the chat / Gallery
       onFail: (why) => { if (row) H.drop(row, "the photo " + (why || "failed") + " - no video"); } });
     if (pending.length > 12) pending.shift();
     root.H3GenOnce = { character: j.name, ref: refs[0] || null, refs, selfie: "image", frameOf: "video" }; root.H3GenInto = photoRow;

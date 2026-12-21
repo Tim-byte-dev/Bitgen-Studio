@@ -82,11 +82,18 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "VIDEO"), null, { timeout: 15000 });
     console.log("   prompt sent: " + JSON.stringify((/name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(vid ? vid.body : "") || [])[1] || "").slice(0, 300));
     check("the chat shows the video", await ev(() => [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "VIDEO" && /ui450_video\.mp4/.test(e.getAttribute("src") || ""))));
+    // 3.489.0 (Tim: "don't show the step pictures in the gallery o chat, only show the final image in the gallery"): her dressed picture is a
+    // step of the video - not in the chat, not in the Gallery's list (/api/outputs?kind=images, the real server)
+    await p.waitForTimeout(800);
+    const st = await ev(async (ph) => ({ chatPic: [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "IMG" && (e.getAttribute("src") || "").includes(ph)),
+      inGallery: (await (await fetch("/api/outputs?kind=images")).json()).some((f) => f.name === ph), all: (await (await fetch("/api/outputs?kind=images&steps=1")).json()).some((f) => f.name === ph) }), PHOTO);
+    check("3.489.0: her dressed picture (a step of the video) - not in the chat, not in the Gallery (the file kept - ?steps=1 lists it)", !st.chatPic && !st.inGallery && st.all, st);
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   try { await ev(() => { H3Talk.set(""); const i = refs.findIndex((x) => x.file && x.file.name === "my_sofa_4503.png"); if (i >= 0) refs.splice(i, 1); renderTray(); }); } catch (e) { /* fine */ }
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* gone */ }
   try { for (const f of fs.readdirSync(core.pDir("output"))) if (/^ui450_dressed_/.test(f)) fs.unlinkSync(path.join(core.pDir("output"), f)); } catch (e) { /* gone */ }
+  try { const sf = path.join(core.pDir("output"), "_steps.json"), j = JSON.parse(fs.readFileSync(sf, "utf8")); j.steps = (j.steps || []).filter((n) => !/^ui450_dressed_/.test(n)); fs.writeFileSync(sf, JSON.stringify(j)); } catch (e) { /* none */ }   // 3.489.0
   { const PD = path.join(ROOT, "projects", "default"), MINE = /^my_sofa_4503/;
     for (const d of ["images", "Assets", path.join("reference", "images")]) { try { for (const f of fs.readdirSync(path.join(PD, d))) if (MINE.test(f)) fs.rmSync(path.join(PD, d, f), { force: true }); } catch (e) { /* none */ } }
     try { const al = path.join(PD, "asset_links.json"), j = JSON.parse(fs.readFileSync(al, "utf8")); for (const [k, v] of Object.entries(j)) if (MINE.test(k.replace(/^p:/, "")) || MINE.test(String(v))) delete j[k]; fs.writeFileSync(al, JSON.stringify(j, null, 1)); } catch (e) { /* none */ } }

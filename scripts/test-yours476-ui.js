@@ -79,7 +79,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { refs.length = 0; renderTray(); });
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
+  // 3.489.0: its mug taken out of the reference images with the tile's ✕ (it was left in the default project - the next tests saw it)
+  try { for (let k = 0; k < 3; k++) { const gone = await ev(() => { const i = refs.findIndex((r) => r.file && r.file.name === "mug.png"); if (i < 0) return true; const xs = document.querySelectorAll("#tray .x"); if (xs[i]) xs[i].click(); return false; }); if (gone) break; await p.waitForTimeout(300); } } catch (e) { /* fine */ }
   try { if (style0) await p.selectOption("#styleSel", style0); } catch (e) { /* fine */ }
+  // 3.489.0: and saved as the app's picture style for good (the page saves it a moment later - wait for it; a Klein edit left behind made
+  // test-outfit469-ui / test-h3video471-ui see a 4-picture style)
+  try { if (style0) { await p.waitForTimeout(1500); await ev(async (v) => { await fetch("/api/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ui: { style: v } }) });
+    await fetch("/api/basic-settings/styles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "last", kind: "image", id: v }) }); }, style0); } } catch (e) { /* fine */ }   // + the last-session style page start puts back
   try { if (ovr0) await ev(() => { const el = document.getElementById("ovrStyle"); el.checked = true; el.dispatchEvent(new Event("change", { bubbles: true })); }); } catch (e) { /* fine */ }
   await b.close();
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* gone */ }
