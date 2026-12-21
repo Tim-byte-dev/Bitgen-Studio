@@ -112,6 +112,46 @@
           #codedock .cdfsvg.zoomed svg { max-width: none; }
           #codedock #cdfPick { max-width: 230px; font-size: 12px; }
           #codedock .cdfhelp { font-size: 11px; opacity: .7; }
+          /* 3.493.0: 🧩 Nodes (cdnodesui.js) - a PCB: green board, copper top layer, blue bottom layer, gold vias */
+          #codedock #cdaNodesBtn.on { background: #2a4b78; color: #fff; }
+          #codedock .cdanodes { display: flex; flex-direction: column; gap: 4px; min-height: 520px; flex: 1; }
+          #codedock .cdanodes[style*="display: none"] { display: none !important; }
+          #codedock .cdnbar { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+          #codedock .cdanodes.big { position: fixed; inset: 28px; z-index: 950; background: #101317; border: 1px solid #4a5563; border-radius: 8px; padding: 8px; box-shadow: 0 10px 60px #000c; }
+          #codedock .cdanodes.big .cdnmain { min-height: 0; } #codedock .cdanodes.big #cdnSvg { min-height: 0; height: calc(100vh - 140px); } #codedock .cdanodes.big .cdnside { max-height: calc(100vh - 140px); }
+          #codedock .cdnbar .on { background: #2a4b78; color: #fff; }
+          #codedock .cdnseg { display: inline-flex; gap: 0; }
+          #codedock .cdnnote { font-size: 12px; color: #ffcc80; }
+          #codedock .cdnnote:empty { display: none; }
+          #codedock .cdnmain { display: flex; gap: 6px; flex: 1; min-height: 480px; }
+          #codedock .cdncanvas { position: relative; flex: 1; min-width: 0; border: 1px solid #1f4a35; border-radius: 6px; overflow: hidden; }
+          #codedock #cdnSvg { width: 100%; height: 100%; min-height: 480px; display: block; cursor: grab; user-select: none; }
+          #codedock .cdnside { width: 250px; flex: 0 0 250px; overflow: auto; max-height: 76vh; font-size: 12px; border: 1px solid var(--line, #333); border-radius: 6px; padding: 6px; background: #14171c; }
+          #codedock .cdnf { display: flex; justify-content: space-between; gap: 6px; align-items: center; margin: 3px 0; }
+          #codedock .cdnf input, #codedock .cdnf select { width: 130px; font-size: 12px; }
+          #codedock .cdnsh { margin-bottom: 6px; } #codedock .cdnacts { margin-top: 6px; display: flex; gap: 4px; }
+          #codedock .cdnch ul { margin: 4px 0; padding-left: 4px; list-style: none; } #codedock .cdnch li { margin: 2px 0; cursor: pointer; }
+          #codedock .cdnch .werror { color: #ff8a80; } #codedock .cdnch .wwarn { color: #ffcc80; } #codedock .cdnch .wnote { color: #9fb0c4; }
+          #codedock .cdnkey { display: inline-flex; align-items: center; gap: 4px; margin: 3px 8px 0 0; } #codedock .cdnkey i { width: 16px; height: 4px; border-radius: 2px; background: var(--k); display: inline-block; }
+          #codedock .cdnkey i.via { width: 9px; height: 9px; border-radius: 50%; background: #c9b27a; box-shadow: inset 0 0 0 2.5px #c9b27a, inset 0 0 0 5px #222; }
+          #codedock .cdnbody { fill: #1d2228; stroke: #3a434e; stroke-width: 1.2; }
+          #codedock .cdnn.sel .cdnbody { stroke: #ffd54f; stroke-width: 2.4; }
+          #codedock .cdnhead { cursor: move; } #codedock .cdnt { fill: #fff; font: 600 12px system-ui, sans-serif; cursor: move; } #codedock .cdnnm { fill: #ffe9a8; font-weight: 400; }
+          #codedock .cdnpl { fill: #c9d3de; font: 11px system-ui, sans-serif; pointer-events: none; } #codedock .cdnprop { fill: #8fa0b3; font: 11px ui-monospace, Consolas, monospace; }
+          #codedock .cdnchip { fill: #15181c; stroke: #59616b; } #codedock .cdnchipt { fill: #9aa6b4; font: 600 13px ui-monospace, monospace; } #codedock .cdnchipt.dim { font-size: 10px; opacity: .7; }
+          #codedock .cdnpad { fill: #222; stroke: var(--k); stroke-width: 2.4; cursor: crosshair; } #codedock .cdnpad.on { fill: var(--k); } #codedock .cdnpad:hover { stroke-width: 4; }
+          #codedock .cdnpad.exec { fill: #222; } #codedock .cdnpad.exec.on { fill: var(--k); }
+          #codedock .cdntr { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; cursor: pointer; }
+          #codedock .cdntr.l0 { stroke: #d9893f; } #codedock .cdntr.l0.k-exec { stroke: #e9e2d2; } #codedock .cdntr.l0.k-pwr { stroke: #e2553f; }
+          #codedock .cdntr.l1 { stroke: #4f8fd1; opacity: .9; } #codedock .cdntr.l1.k-i2c, #codedock .cdntr.l1.k-spi { stroke: #c9a83a; }
+          #codedock .cdntr.curve { stroke: var(--k); opacity: .95; } #codedock .cdntr.live { stroke-dasharray: 6 4; stroke-width: 2.5; pointer-events: none; }
+          #codedock .cdntr.rat { stroke: #ffd54f; stroke-width: 1.4; stroke-dasharray: 5 5; }
+          #codedock .cdntr:hover, #codedock .cdntr.sel { filter: drop-shadow(0 0 3px #fff); } #codedock .cdntr.sel { stroke: #fff !important; }
+          #codedock .cdnvia { fill: #c9b27a; stroke: #6e5c2c; stroke-width: 1; } #codedock .cdnviah { fill: #10241a; }
+          #codedock .cdnsearch { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); width: 300px; max-height: 70%; display: flex; flex-direction: column; background: #1b1f25; border: 1px solid #4a5563; border-radius: 6px; box-shadow: 0 8px 30px #000a; z-index: 5; }
+          #codedock .cdnsearch input { margin: 6px; } #codedock .cdnlist { overflow: auto; padding: 0 4px 6px; }
+          #codedock .cdncat { font-size: 10px; text-transform: uppercase; opacity: .6; margin: 6px 4px 2px; } #codedock .cdnitem { padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+          #codedock .cdnitem:hover, #codedock .cdnitem.hi { background: #2a4b78; }
           #codedock .wwire { cursor: pointer; }
           #codedock .wwire:hover .wcore, #codedock .wwire.hot .wcore { stroke-width: 5; filter: drop-shadow(0 0 4px #fff8); }
           #codedock .wtable { border-collapse: collapse; width: 100%; font-size: 11.5px; }
