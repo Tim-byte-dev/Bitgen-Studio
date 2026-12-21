@@ -58,7 +58,7 @@ function mount(app) {
   app.post("/api/loratrain/dataset/:name/autocaption", wrap(async (req, res) => res.json(await LT.autoCaption(req.params.name, !!(req.body || {}).overwrite))));
   app.get("/api/loratrain/captioning", wrap((_req, res) => res.json(LT.captionState())));
   app.get("/api/loratrain/img/:name/:file", wrap((req, res) => {
-    const f = path.join(LT.jobDir(req.params.name), "dataset", path.basename(req.params.file));
+    const f = path.join(LT.dsDir(req.params.name), path.basename(req.params.file));   // 3.497.0: the dataset the job trains on
     if (!LT.MEDIA_EXT.test(f) || !fs.existsSync(f)) return res.status(404).end();
     res.sendFile(f);
   }));

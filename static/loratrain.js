@@ -90,7 +90,8 @@
     + ".ltd .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}"
     + ".ltd .lim{border:1px solid var(--line,#3a342a);border-radius:7px;overflow:hidden;background:var(--panel,#1b1814);display:flex;flex-direction:column;position:relative}"
     + ".ltd .lim img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111}.ltd .lim textarea{border:0;border-top:1px solid var(--line,#3a342a);min-height:58px;font-size:.7rem;resize:vertical;background:transparent;color:inherit}"
-    + ".ltd .lim .lx{position:absolute;top:3px;right:3px;padding:0 5px;background:rgba(0,0,0,.6)}"
+    + ".ltd .lim .lx{position:absolute;top:3px;right:3px;padding:0 5px;background:rgba(0,0,0,.6)}.ltd .lim [data-view]{cursor:zoom-in}"
+    + ".ltd .lim video{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111}"
     + ".ltd .lprog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.ltd .lprog>i{display:block;height:100%;background:var(--tiger,#f59e2c);width:0}"
     + ".ltd .llog{font:11px/1.35 ui-monospace,monospace;background:#0b0b0b;border:1px solid var(--line,#333);border-radius:6px;max-height:140px;overflow:auto;padding:4px 6px;white-space:pre-wrap}"
     + ".ltd .lsamp{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:4px}.ltd .lsamp img{width:100%;border-radius:5px}"
@@ -100,7 +101,8 @@
     + ".ltd .lchat .lturn{display:grid;grid-template-columns:72px 1fr;gap:4px;align-items:start;margin-top:3px}.ltd .lchat .lturn b{font-size:.66rem;color:var(--dim,#999);padding-top:4px}"
     + ".ltd .lchat textarea{width:100%;min-height:38px;font-size:.72rem;resize:vertical}.ltd .lchat .lx{position:absolute;top:3px;right:3px;padding:0 5px}"
     + ".ltd .lbake{border:1px solid var(--tiger,#f59e2c);border-radius:7px;padding:6px;margin-top:8px}.ltd .lbake select{max-width:340px}";
-  var S = { st: null, job: null, tab: "job", ds: [], chat: [], run: null, runJob: null, timer: null, pick: null, chatT: null, bases: null };
+  var S = { st: null, job: null, tab: "job", ds: [], chat: [], run: null, runJob: null, timer: null, pick: null, chatT: null, bases: null,
+    ref: null, sets: [], caps: [], use: "", capT: null };   // 3.497.0: the dataset open in the Dataset tab (lib/trainSets.js ref), every dataset, the captioners
   function $(id) { return document.getElementById(id); }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function jget(u) { return fetch(u).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; }); }); }
@@ -116,14 +118,18 @@
       S.st = st;
       if (!S.job && st.jobs.length) S.job = st.jobs[0].name;
       if (S.job && !cur()) S.job = st.jobs.length ? st.jobs[0].name : null;
+      if (!S.ref) { var keep = ""; try { keep = localStorage.getItem("h3.lt.ref") || ""; } catch (e) { keep = ""; } S.ref = cur() && kindOf(cur()) !== "llm" ? jobRef(cur()) : keep || null; }
       paint();
-      if (S.job) loadDs();
+      loadDs();
+      loadSets();
     });
   }
   function loadDs() {
-    if (!S.job) { S.ds = []; S.chat = []; paintDs(); return Promise.resolve(); }
-    if (kindOf(cur()) === "llm") return jget("/api/loratrain/chat/" + E(S.job)).then(function (d) { S.chat = Array.isArray(d) ? d : []; S.ds = []; paintDs(); paintTabs(); });
-    return jget("/api/loratrain/dataset/" + E(S.job)).then(function (d) { S.ds = Array.isArray(d) ? d : []; paintDs(); paintTabs(); });
+    if (!S.job && !S.ref) { S.ds = []; S.chat = []; paintDs(); return Promise.resolve(); }
+    if (S.job && kindOf(cur()) === "llm") return jget("/api/loratrain/chat/" + E(S.job)).then(function (d) { S.chat = Array.isArray(d) ? d : []; S.ds = []; paintDs(); paintTabs(); });
+    if (!S.ref) { S.ds = []; paintDs(); paintTabs(); return Promise.resolve(); }
+    var want = S.ref;
+    return jget("/api/trainsets/files?ref=" + E(want)).then(function (d) { if (want !== S.ref) return; S.ds = Array.isArray(d) ? d : []; paintDs(); paintTabs(); paintSets(); });
   }
   function paint() {
     var st = S.st; if (!st || !$("ltBody")) return;
@@ -172,9 +178,9 @@
   function paintTabs() {
     paintPrefInfo();
     ["job", "dataset", "run"].forEach(function (t) { var b = document.querySelector('.ltd [data-ltab="' + t + '"]'); if (b) b.classList.toggle("on", S.tab === t); var p = $("ltP_" + t); if (p) p.classList.toggle("on", S.tab === t); });
-    var b = document.querySelector('.ltd [data-ltab="dataset"]'); if (b) b.textContent = "Dataset (" + (kindOf(cur()) === "llm" ? S.chat.length : S.ds.length) + ")";
+    var b = document.querySelector('.ltd [data-ltab="dataset"]'); if (b) b.textContent = "Dataset (" + (S.job && kindOf(cur()) === "llm" ? S.chat.length : S.ds.length) + ")";
     // the picture tools vs the chat tools
-    var llm = kindOf(cur()) === "llm";
+    var llm = !!S.job && kindOf(cur()) === "llm";
     if ($("ltDsPics")) $("ltDsPics").style.display = llm ? "none" : "";
     if ($("ltDsChat")) $("ltDsChat").style.display = llm ? "" : "none";
     var vis = kindOf(cur()) === "vision";
@@ -305,7 +311,9 @@
       param_swap: $("ltSwap") ? $("ltSwap").checked : false, swap_factor: $("ltSwapF") ? +v("ltSwapF") : 0.9,
       save_every: +v("ltSave"), keep: +v("ltKeep"), sample_every: +v("ltSampEvery"), sample_prompts: v("ltPrompts").split(/\r?\n/), notes: v("ltNotes") };
   }
-  function postSettings(s) { return jsend("POST", "/api/loratrain/job", { settings: s }).then(function (r) { if (r.error) say(r.error, "lbad"); else { S.st.jobs = r.jobs; } return r; }); }
+  function postSettings(s) {
+    var j0 = cur(); if (s && s.dataset === undefined && j0 && j0.name === s.name) s.dataset = j0.settings.dataset || "";   // 3.497.0: the Job form does not carry it
+    return jsend("POST", "/api/loratrain/job", { settings: s }).then(function (r) { if (r.error) say(r.error, "lbad"); else { S.st.jobs = r.jobs; } return r; }); }
   function save() {
     var s = formSettings(); if (!s) return Promise.resolve(null);
     // a new base model starts from its own steps / learning rate
@@ -319,18 +327,61 @@
     var ask = root.H3Panels && H3Panels.ask ? H3Panels.ask("New training job", (why ? why + " " : "") + "A name for it (letters, digits, _ -) - then pick its Type in the Job tab:", "my_lora") : Promise.resolve(window.prompt ? prompt("A name for the job:", "my_lora") : "my_lora");
     return Promise.resolve(ask).then(function (n) {
       if (!n) return null;
-      return jsend("POST", "/api/loratrain/job", { settings: { name: n } }).then(function (r) {
+      return jsend("POST", "/api/loratrain/job", { settings: { name: n, dataset: S.ref && !/^job:/.test(S.ref) ? S.ref : "" } }).then(function (r) {   // 3.497.0: it trains on the dataset open now
         if (r.error) { say(r.error, "lbad"); return null; }
-        S.job = r.settings.name; S.st.jobs = r.jobs; if (stay !== true) S.tab = "job"; paint(); loadDs(); say("＋ " + S.job + " - pick its Type and base model, then add the Dataset", "lok");
+        S.job = r.settings.name; S.st.jobs = r.jobs; if (stay !== true) S.tab = "job"; S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); say("＋ " + S.job + " - pick its Type and base model, then add the Dataset", "lok");
         return S.job;
       });
     });
   }
-  /** 3.496.1 (Tim, 22 Dec: "the add pictures button to dataset is not working"): with NO job yet, ＋ Pictures / 🖼 From the gallery /
-   *  ✨ Caption did nothing at all. Now they make the job first (its name asked), then do what was clicked. */
-  function withJob(fn) {
-    if (S.job) { fn(); return; }
-    newJob(true, "Pictures go into a training job - there is none yet.").then(function (n) { if (n) fn(); });
+  /** 3.497.0 (Tim: "no job yet + pictures should create a dataset not job"): ＋ Pictures… / 🖼 From the gallery / a drop with NO dataset
+   *  open make a DATASET first (its name asked), then do what was clicked. (3.496.1 made a job.) */
+  function withSet(fn) {
+    if (S.ref) { fn(); return; }
+    var ask = root.H3Panels && H3Panels.ask ? H3Panels.ask("New dataset", "Pictures go into a dataset - a name for it (letters, digits, spaces, . _ -). Any training job can then train on it.", "my_dataset") : Promise.resolve("my_dataset");
+    Promise.resolve(ask).then(function (n) {
+      if (!n) return;
+      jsend("POST", "/api/trainsets", { name: n }).then(function (r) {
+        if (r.error) { say(r.error, "lbad"); return; }
+        S.sets = r.sets || S.sets; openSet(r.ref); say("📁 " + n + " - a new dataset", "lok"); fn();
+      });
+    });
+  }
+  /** the job's dataset ref ("" = its own folder -> job:<name>) */
+  function jobRef(j) { return j ? (j.settings.dataset || "job:" + j.name) : null; }
+  function setLabel(ref) { var x = (S.sets || []).find(function (t) { return t.ref === ref; }); return x ? x.label : ref && /^job:/.test(ref) ? "🎓 " + ref.slice(4) + " (the job's own pictures)" : ref || "-"; }
+  function loadSets() {
+    return jget("/api/trainsets").then(function (r) {
+      if (!r || r.error) return;
+      S.sets = r.sets || []; S.caps = r.captioners || []; S.use = r.use || "";
+      paintSets();
+      jget("/api/trainsets/captioning").then(function (c) { if (c && c.busy && !S.capT) pollCap(); });
+    });
+  }
+  function openSet(ref) { if (ref !== S.ref) say(""); S.ref = ref || null; try { localStorage.setItem("h3.lt.ref", S.ref || ""); } catch (e) { /* private window */ } paintSets(); loadDs(); }
+  function paintSets() {
+    var sel = $("ltSet"); if (!sel) return;
+    var list = (S.sets || []).slice();
+    if (S.ref && !list.some(function (t) { return t.ref === S.ref; })) list.unshift({ ref: S.ref, label: setLabel(S.ref), count: S.ds.length });
+    sel.innerHTML = (S.ref ? "" : '<option value="">- no dataset open -</option>') + list.map(function (t) { return '<option value="' + esc(t.ref) + '"' + (t.ref === S.ref ? " selected" : "") + ">" + esc(t.label) + " (" + (t.count || 0) + ")</option>"; }).join("");
+    if ($("ltSetDel")) $("ltSetDel").disabled = !(S.ref && /^ds:/.test(S.ref));
+    var j = cur(), note = "";
+    if (j && kindOf(j) !== "llm") {
+      var jr = jobRef(j);
+      note = jr === S.ref ? "🎓 " + j.name + " trains on this dataset" : "🎓 " + j.name + " trains on " + setLabel(jr);
+      $("ltSetUse").style.display = S.ref && jr !== S.ref ? "" : "none";
+      $("ltSetUse").textContent = "Use this one for " + j.name;
+    } else if ($("ltSetUse")) $("ltSetUse").style.display = "none";
+    $("ltSetNote").textContent = note;
+    var u = $("ltUse");
+    if (u) {
+      var groups = {}, order = [];
+      (S.caps || []).forEach(function (c) { var g = c.group || ""; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(c); });
+      u.innerHTML = order.map(function (g) {
+        var o = groups[g].map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === S.use ? " selected" : "") + (c.disabled ? " disabled" : "") + (c.note ? ' title="' + esc(c.note) + '"' : "") + ">" + esc(c.label) + "</option>"; }).join("");
+        return g ? '<optgroup label="' + esc(g) + '">' + o + "</optgroup>" : o;
+      }).join("");
+    }
   }
   function delJob() {
     if (!S.job) return;
@@ -360,14 +411,21 @@
         .then(function (r) { return r.json(); }).then(function (r) { if (r.error) say(r.error, "lbad"); else { say("💾 " + r.examples + " examples saved", "lok"); var j = cur(); if (j) j.examples = r.examples; paintTabs(); } });
     }, 500);
   }
+  function fileUrl(d) { return "/api/trainsets/file?ref=" + E(S.ref) + "&file=" + E(d.file) + "&s=" + d.size; }
+  /** 3.497.0 (Tim: "when user clicks the picture show it in the picture preview dialog"): the Gallery's preview (lbOpen), ‹ › through the dataset */
+  function view(file) {
+    var items = S.ds.map(function (d) { return { url: fileUrl(d), kind: /\.(mp4|mov|webm|mkv)$/i.test(d.file) ? "video" : "image", name: d.file + (d.caption ? " - " + d.caption.slice(0, 80) : "") }; });
+    var i = Math.max(0, S.ds.findIndex(function (d) { return d.file === file; }));
+    if (typeof root.lbOpen === "function") root.lbOpen(items, i); else root.open(items[i].url, "_blank");
+  }
   function paintDs() {
     if (kindOf(cur()) === "llm") { paintChat(); return; }
     var host = $("ltDsGrid"); if (!host) return;
-    if (!S.job) { host.innerHTML = '<div class="lnote">Pick or make a job first.</div>'; return; }
+    if (!S.ref) { host.innerHTML = '<div class="lnote">Open a dataset above, or ＋ Pictures… - it makes a new dataset first (any training job can then train on it).</div>'; $("ltDsInfo").textContent = ""; return; }
     var vis = kindOf(cur()) === "vision";
     host.innerHTML = S.ds.length ? S.ds.map(function (d) {
-      var src = "/api/loratrain/img/" + E(S.job) + "/" + E(d.file) + "?s=" + d.size;
-      return '<div class="lim" data-file="' + esc(d.file) + '">' + (/\.(mp4|mov|webm|mkv)$/i.test(d.file) ? '<video muted loop preload="metadata" src="' + src + '" title="a clip - a video model trains on it with its sound"></video>' : '<img loading="lazy" alt="" src="' + src + '">')
+      var src = fileUrl(d);
+      return '<div class="lim" data-file="' + esc(d.file) + '">' + (/\.(mp4|mov|webm|mkv)$/i.test(d.file) ? '<video muted loop preload="metadata" src="' + src + '" data-view title="a clip - a video model trains on it with its sound · click: see it in the preview"></video>' : '<img loading="lazy" alt="" src="' + src + '" data-view title="Click: see it in the preview">')
         + '<button class="ghost lx" type="button" data-rm title="Take it out of the dataset">✕</button>'
         + '<textarea data-cap placeholder="' + (vis ? "the answer the vision model should give for this picture" : "caption - what is in the picture (the trigger word is added at ▶ Start)") + '">' + esc(d.caption) + "</textarea></div>";
     }).join("") : '<div class="lnote" style="grid-column:1/-1">' + (vis ? "No pictures yet. Add pictures and write, under each, the answer you want for the job's instruction (Job tab) - 50-500 pictures teach a captioning style." : "No pictures yet. 10-30 varied pictures of the subject / style (different angles, light, backgrounds) train best.") + "</div>";
@@ -394,12 +452,12 @@
     var next = function () {
       if (i >= list.length) {
         say((added ? "＋ " + added + " added" + (conv ? " (" + conv + " turned into PNG)" : "") : "nothing added") + (bad.length ? " · ✗ " + bad.join(" · ") : ""), bad.length ? (added ? "lwarn" : "lbad") : "lok");
-        loadDs(); load(); return;
+        loadDs(); loadSets(); load(); return;
       }
       var f = list[i++]; say("adding " + f.name + " (" + i + " / " + list.length + ")");
       prepFile(f).then(function (p) {
         if (!p.file) { bad.push(f.name + ": " + p.why); return next(); }
-        return fetch("/api/loratrain/dataset/" + E(S.job) + "/add?file=" + E(p.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: p.file })
+        return fetch("/api/trainsets/add?ref=" + E(S.ref) + "&file=" + E(p.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: p.file })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok && j.file) { added++; if (p.conv) conv++; } else bad.push(f.name + ": " + (j.error || "HTTP " + r.status)); }); },
             function (e) { bad.push(f.name + ": " + ((e && e.message) || "could not send")); })
           .then(next);
@@ -419,20 +477,35 @@
       $("ltPickAdd").onclick = function () {
         var names = [].slice.call(box.querySelectorAll("[data-pick]:checked")).map(function (c) { return c.dataset.pick; });
         if (!names.length) return;
-        jsend("POST", "/api/loratrain/dataset/" + E(S.job) + "/from", { names: names }).then(function (r) { say(r.error || "＋ " + (r.added || []).length + " picture(s) from the gallery", r.error ? "lbad" : "lok"); box.style.display = "none"; loadDs(); load(); });
+        jsend("POST", "/api/trainsets/from", { ref: S.ref, names: names }).then(function (r) { say(r.error || "＋ " + (r.added || []).length + " picture(s) from the gallery", r.error ? "lbad" : "lok"); box.style.display = "none"; loadDs(); loadSets(); load(); });
       };
     });
   }
+  /** ✨ 3.497.0: the captioner picked in the dropdown, ⏹ Stop while it runs; a job that trains on this dataset gives its trigger word */
   function autoCaption(all) {
-    jsend("POST", "/api/loratrain/dataset/" + E(S.job) + "/autocaption", { overwrite: !!all }).then(function (r) {
+    if (!S.ref) { say("open a dataset first", "lwarn"); return; }
+    var j = cur(), job = j && jobRef(j) === S.ref ? j.name : "";
+    jsend("POST", "/api/trainsets/autocaption", { ref: S.ref, overwrite: !!all, use: $("ltUse") ? $("ltUse").value : "", job: job }).then(function (r) {
       if (r.error) { say(r.error, "lbad"); return; }
-      var poll = function () {
-        jget("/api/loratrain/captioning").then(function (c) {
-          say("✨ captioning " + c.done + " / " + c.total + (c.error ? " · " + c.error : ""), c.error ? "lwarn" : "");
-          if (c.busy) setTimeout(poll, 1500); else { say("✨ captions written (" + c.done + ")" + (c.error ? " - " + c.error : ""), c.error ? "lwarn" : "lok"); loadDs(); }
-        });
-      };
-      poll();
+      if (!r.total) { say(all ? "no pictures to caption" : "every picture has a caption already - ✨ all writes them again", "lok"); return; }
+      pollCap();
+    });
+  }
+  function pollCap() {
+    clearTimeout(S.capT);
+    jget("/api/trainsets/captioning").then(function (c) {
+      var busy = !!(c && c.busy);
+      if ($("ltCapStop")) { $("ltCapStop").style.display = busy ? "" : "none"; $("ltCapStop").disabled = !!c.stop; $("ltCapStop").textContent = c.stop ? "⏹ stopping…" : "⏹ Stop"; }
+      ["ltCap", "ltCapAll"].forEach(function (id) { if ($(id)) $(id).disabled = busy; });
+      if (busy) {
+        say("✨ captioning " + c.done + " / " + c.total + " with " + (c.label || "Auto") + (c.current ? " · " + c.current : "") + (c.stop ? " · stopping after this one" : "") + (c.error ? " · " + c.error : ""), c.error ? "lwarn" : "");
+        if (c.ref === S.ref && c.done && c.done % 3 === 0) loadDs();
+        S.capT = setTimeout(pollCap, 1200);
+      } else {
+        S.capT = null;
+        if (c && c.total) say((c.stopped ? "⏹ stopped - " : "✨ ") + c.done + " of " + c.total + " captioned" + (c.error ? " - " + c.error : ""), c.error ? "lwarn" : "lok");
+        loadDs(); loadSets();
+      }
     });
   }
 
@@ -452,7 +525,7 @@
       + (ft ? "" : '<button type="button" class="ghost" id="ltCheck" title="Asks the installed ai-toolkit itself: does it start, does it accept this job\'s settings and know this model, can the weights be downloaded with your token (gated ones need their licence accepted), is there room on the disk, is the dataset captioned - before a run that may download tens of GB"' + (a.ready ? "" : " disabled") + ">🩺 Check</button>")
       + (live ? '<button type="button" class="ghost" id="ltStop">⏹ Stop</button>' : "")
       + '<a class="ghost" href="/api/loratrain/export/' + E(j.name) + '" download style="text-decoration:none;padding:3px 8px;border:1px solid var(--line,#444);border-radius:5px;color:inherit" title="config.yaml + the dataset as a .zip - run it with ai-toolkit on another machine (a RunPod pod)">⤓ Export job</a>'
-      + '<span class="lnote">' + esc((ft ? (j.settings.max_steps ? j.settings.max_steps + " steps" : j.settings.epochs + " epochs") + " · " + j.settings.method : j.settings.steps + " steps") + " · " + have + " " + what + " · " + ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).label || "")) + "</span></div>"
+      + '<span class="lnote">' + esc((ft ? (j.settings.max_steps ? j.settings.max_steps + " steps" : j.settings.epochs + " epochs") + " · " + j.settings.method : j.settings.steps + " steps") + " · " + have + " " + what + (k === "llm" ? "" : " in " + setLabel(jobRef(j))) + " · " + ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).label || "")) + "</span></div>"
       + (S.checks && S.checks[j.name] ? '<div class="lchecks" style="margin-top:6px">' + (S.checks[j.name].busy ? '<span class="lnote">🩺 asking ai-toolkit… (it loads PyTorch first - a few seconds)</span>'
         : checkLines(S.checks[j.name]).map(function (l) { return '<div class="' + l.cls + '">' + esc(l.text) + "</div>"; }).join("")) + "</div>" : "")
       + (rj ? '<div style="margin-top:6px"><b>' + esc(rj.status) + "</b> " + esc(stepText(prog ? { step: prog.step, total: prog.total } : null)) + (lossOf(lines) != null ? " · loss " + lossOf(lines) : "")
@@ -521,9 +594,13 @@
       + '<div class="ltabs"><button type="button" class="ghost" data-ltab="job">Job</button><button type="button" class="ghost" data-ltab="dataset">Dataset</button><button type="button" class="ghost" data-ltab="run">Run & samples</button></div>'
       + '<div class="lnote" id="ltMsg" aria-live="polite"></div>'
       + '<div class="lpane" id="ltP_job"></div>'
-      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
+      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><label for="ltSet" class="lnote">Dataset</label><select id="ltSet" title="Open a dataset - yours (📁), a character\'s (👤), a location\'s (🌍) or an older job\'s own pictures (🎓)"></select>'
+      + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
+      + '<button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div>'
+      + '<div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
-      + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><span class="lnote" id="ltDsInfo"></span></div>'
+      + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><button type="button" class="ghost" id="ltCapStop" style="display:none" title="Stop after the picture being described now">⏹ Stop</button>'
+      + '<label for="ltUse" class="lnote">by</label><select id="ltUse" title="Which model looks at each picture and writes its caption"></select><span class="lnote" id="ltDsInfo"></span></div>'
       + '<div class="lpick" id="ltPick" style="display:none"></div><div class="lgrid" id="ltDsGrid"></div></div>'
       // 2.521.0: an LLM job's examples - chats (user / assistant turns), typed here or imported
       + '<div id="ltDsChat" style="display:none"><div class="lbar"><button type="button" id="ltChatAdd">＋ Example</button><button type="button" class="ghost" id="ltChatImp" title="JSONL / JSON ({messages}, ShareGPT conversations, instruction / output, prompt / completion, question / answer) or a CSV with a header row">⤒ Import…</button>'
@@ -538,25 +615,41 @@
     return body;
   }
   function wire() {
-    $("ltJob").onchange = function (e) { S.job = e.target.value || null; S.runJob = null; paint(); loadDs(); };
+    $("ltJob").onchange = function (e) { S.job = e.target.value || null; S.runJob = null; if (cur() && kindOf(cur()) !== "llm") S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); };
     $("ltNew").onclick = function () { newJob(); }; $("ltDel").onclick = delJob;
     document.querySelectorAll(".ltd [data-ltab]").forEach(function (b) { b.onclick = function () { if (S.tab === "job" && b.dataset.ltab !== "job") save(); S.tab = b.dataset.ltab; paintTabs(); if (S.tab === "run") { paintRun(); load(); } }; });   // the Run tab reads the counts again (answers typed since)
-    $("ltAdd").onclick = function () { withJob(function () { $("ltFile").click(); }); };
+    $("ltAdd").onclick = function () { withSet(function () { $("ltFile").click(); }); };
     $("ltFile").onchange = function (e) { uploadFiles(e.target.files); e.target.value = ""; };
-    $("ltGal").onclick = function () { withJob(pickGallery); };
-    $("ltCap").onclick = function () { if (S.job) autoCaption(false); else say("add pictures first - ＋ Pictures… makes the job", "lwarn"); };
-    $("ltCapAll").onclick = function () { if (S.job) autoCaption(true); else say("add pictures first - ＋ Pictures… makes the job", "lwarn"); };
+    $("ltGal").onclick = function () { withSet(pickGallery); };
+    $("ltCap").onclick = function () { autoCaption(false); };
+    $("ltCapAll").onclick = function () { autoCaption(true); };
+    $("ltCapStop").onclick = function () { jsend("POST", "/api/trainsets/autocaption/stop", {}).then(function () { pollCap(); }); };
+    $("ltUse").onchange = function (e) { S.use = e.target.value; jsend("POST", "/api/trainsets/use", { use: S.use }); };
+    $("ltSet").onchange = function (e) { openSet(e.target.value || null); };
+    $("ltSetNew").onclick = function () { S.ref = null; withSet(function () { /* opened */ }); };
+    $("ltSetDel").onclick = function () {
+      if (!S.ref || !/^ds:/.test(S.ref)) return;
+      var nm = S.ref.slice(3), users = ((S.st || {}).jobs || []).filter(function (j) { return j.settings.dataset === S.ref; }).map(function (j) { return j.name; });
+      var c = root.H3Ask && H3Ask.ok ? H3Ask.ok("Remove the dataset " + nm + "? Its folder is moved into datasets/.removed (not deleted)." + (users.length ? " " + users.join(", ") + " train" + (users.length > 1 ? "" : "s") + " on it." : ""), "Remove a dataset") : Promise.resolve(true);
+      Promise.resolve(c).then(function (ok) { if (!ok) return; jsend("POST", "/api/trainsets/remove", { ref: S.ref }).then(function (r) { if (r.error) { say(r.error, "lbad"); return; } S.sets = r.sets || []; openSet(null); say("🗑 " + nm + " moved into datasets/.removed", "lok"); }); });
+    };
+    $("ltSetUse").onclick = function () {
+      var j = cur(); if (!j || !S.ref) return;
+      postSettings(Object.assign({}, j.settings, { dataset: /^job:/.test(S.ref) && S.ref === "job:" + j.name ? "" : S.ref })).then(function (r) { if (!r.error) { say("🎓 " + j.name + " now trains on " + setLabel(S.ref), "lok"); paint(); } });
+    };
     var grid = $("ltDsGrid");
     grid.addEventListener("change", function (e) {
       if (!e.target.hasAttribute("data-cap")) return;
       var f = e.target.closest(".lim").dataset.file;
-      jsend("POST", "/api/loratrain/dataset/" + E(S.job) + "/caption", { file: f, caption: e.target.value }).then(function (r) { if (r.error) say(r.error, "lbad"); else { var d = S.ds.find(function (x) { return x.file === f; }); if (d) d.caption = e.target.value; paintDsInfo(); } });
+      jsend("POST", "/api/trainsets/caption", { ref: S.ref, file: f, caption: e.target.value }).then(function (r) { if (r.error) say(r.error, "lbad"); else { var d = S.ds.find(function (x) { return x.file === f; }); if (d) d.caption = e.target.value; paintDsInfo(); } });
     });
     grid.addEventListener("keydown", function (e) { e.stopPropagation(); });
     grid.addEventListener("click", function (e) {
+      var box = e.target.closest(".lim"); if (!box) return;
+      var f = box.dataset.file;
+      if (e.target.hasAttribute("data-view")) { view(f); return; }
       if (!e.target.hasAttribute("data-rm")) return;
-      var f = e.target.closest(".lim").dataset.file;
-      jsend("DELETE", "/api/loratrain/dataset/" + E(S.job) + "/" + E(f)).then(function () { loadDs(); load(); });
+      jsend("POST", "/api/trainsets/drop", { ref: S.ref, file: f }).then(function (r) { if (r.error) say(r.error, "lbad"); else say("✕ " + f + " is out (kept in the dataset's .removed folder)", "lok"); loadDs(); loadSets(); load(); });
     });
     // 2.521.0: the chat editor
     $("ltChatAdd").onclick = function () { if (!S.job) return; S.chat.unshift({ messages: [{ role: "user", content: "" }, { role: "assistant", content: "" }] }); paintChat(); var t = document.querySelector('#ltChatList textarea'); if (t) t.focus(); };
@@ -606,7 +699,7 @@
     // pictures dropped on the dataset
     var ds = $("ltP_dataset");
     ds.addEventListener("dragover", function (e) { if (e.dataTransfer && [].slice.call(e.dataTransfer.types || []).indexOf("Files") >= 0) e.preventDefault(); });
-    ds.addEventListener("drop", function (e) { if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); var fl = [].slice.call(e.dataTransfer.files); withJob(function () { uploadFiles(fl); }); });
+    ds.addEventListener("drop", function (e) { if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); var fl = [].slice.call(e.dataTransfer.files); withSet(function () { uploadFiles(fl); }); });
   }
   function paintDsInfo() { var nc = S.ds.filter(function (d) { return !d.caption.trim(); }).length; $("ltDsInfo").textContent = S.ds.length + " pictures" + (nc ? " · " + nc + " without a caption" : " · all captioned"); }
   function start() {

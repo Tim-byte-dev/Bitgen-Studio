@@ -47,7 +47,7 @@ check("the projector is never offered as a chat model", !L.models(n2).some((n) =
   const CO = read("lib", "core.js"), CA = read("lib", "captioner.js"), CM = read("static", "community.js");
   check("core: --mmproj beside the model (in the launch signature, the VRAM fit), a start without it when it fails; llmVision exported",
     /\["--mmproj", mmPath\]/.test(CO) && /\|mm:\$\{path\.basename\(mmPath\)\}/.test(CO) && /mmPath \? \[mmPath\] : \[\]/.test(CO) && /concat\(mmPath \? \[\{ a: args, mtp: false, mm: false \}\] : \[\]\)/.test(CO) && /llmVision, ensureLlama/.test(CO));
-  check("captioner.describe: the chat model first (no separate model loaded or unloaded), RunPod / the API source as before", /eyes = await chatEyes\(core\)/.test(CA) && /if \(!remote && !eyes\) await ensure\(core\)/.test(CA) && /if \(eyes\) \{ vlog/.test(CA));
+  check("captioner.describe: the chat model first (no separate model loaded or unloaded), RunPod / the API source as before", /eyes = await chatEyes\(core(, o\.only === "chat")?\)/.test(CA)   /* 3.497.0: the ✨ dropdown can ask for it */ && /if \(!remote && !eyes\) await ensure\(core\)/.test(CA) && /if \(eyes\) \{ vlog/.test(CA));
   check("Community: a 🧪 button in the docker's head (🧪 Releases for an admin) opens Testing + Testers and releases; a non-admin is told who the admins are", /id: "cmTestBtn"/.test(CM) && /function testingView\(\)/.test(CM) && /S\.admin \? "🧪 Releases" : "🧪"/.test(CM) && /config\.php 'admins' list/.test(CM) && (CM.match(/testingSections\(pad\)/g) || []).length === 3);
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

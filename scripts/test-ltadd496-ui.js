@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* bitGen Studio 3.496.1 in a REAL browser: 🎓 LoRA ▸ Dataset ▸ ＋ Pictures… with NO job yet. Tim (22 Dec): "the add pictures button to dataset is
+/* (3.497.0: ＋ Pictures with no job makes a DATASET now, not a job - this test follows it.)
+ * bitGen Studio 3.496.1 in a REAL browser: 🎓 LoRA ▸ Dataset ▸ ＋ Pictures… with NO job yet. Tim (22 Dec): "the add pictures button to dataset is
  * not working" - with no job the button did nothing at all (and a refused file was reported as added). With the mouse: no jobs, Dataset,
  * ＋ Pictures… -> the job's name is asked, then bitGen's Open dialog; pick a .png, a .jpg, a .bmp, a .gif, a .jfif and a .txt -> 5 pictures in
  * the dataset (the bmp / gif turned into PNG, the jfif named .jpg), the .txt refused WITH its reason. The project's jobs are put back. */
@@ -47,18 +48,18 @@ const JOB = "e2e_ltadd496";
     await p.click('.ltd [data-ltab="dataset"]'); await p.waitForTimeout(400);
     const none = await ev(() => document.getElementById("ltJob").textContent);
     check("the trainer with no jobs (Tim's case): the Job list says so", st2.jobs.length === 0 && /no jobs yet/.test(none), { n: st2.jobs.length, none });
-    // the app's own name box answers
-    await ev((n) => { window.H3Panels = Object.assign(window.H3Panels || {}, { ask: () => Promise.resolve(n) }); }, JOB);
+    // the app's own name box answers (3.497.0: it asks for a DATASET name now - Tim: "no job yet + pictures should create a dataset not job")
+    await ev((n) => { window.H3Panels = Object.assign(window.H3Panels || {}, { ask: () => Promise.resolve(n) }); localStorage.removeItem("h3.lt.ref"); }, JOB);
     await p.click("#ltAdd");
     await p.waitForSelector("dialog[open] input.fd-name", { timeout: 15000 }).catch(() => {});
     const opened = await ev(() => !!document.querySelector("dialog[open] input.fd-name"));
-    const after1 = await api("/api/loratrain");
-    check("＋ Pictures… with no job: the job is made (its name asked), then bitGen's Open dialog opens", opened && after1.jobs.some((j) => j.name === JOB), { opened, jobs: after1.jobs.map((j) => j.name) });
+    const after1 = await api("/api/loratrain"), sets1 = await api("/api/trainsets");
+    check("＋ Pictures… with no job: a DATASET is made (its name asked - no job, since 3.497.0), then bitGen's Open dialog opens", opened && !after1.jobs.some((j) => j.name === JOB) && sets1.sets.some((x) => x.ref === "ds:" + JOB), { opened, jobs: after1.jobs.map((j) => j.name), sets: sets1.sets.map((x) => x.ref) });
     await p.fill("dialog[open] input.fd-name", picked.map((f) => '"' + f + '"').join(" "));
     await p.keyboard.press("Enter");
     await p.waitForFunction(() => /added|nothing added/.test(document.getElementById("ltMsg").textContent), null, { timeout: 30000 }).catch(() => {});
     const msg = await ev(() => document.getElementById("ltMsg").textContent);
-    const ds = await api("/api/loratrain/dataset/" + JOB);
+    const ds = await api("/api/trainsets/files?ref=" + encodeURIComponent("ds:" + JOB));
     const names = ds.map((d) => d.file).sort();
     check("the png, jpg, bmp, gif and jfif are in the dataset (bmp / gif turned into PNG, jfif named .jpg) - the txt is NOT",
       names.join() === "a.png,b.jpg,c.png,d.png,e.jpg", names);
@@ -68,6 +69,7 @@ const JOB = "e2e_ltadd496";
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {});
+  await api("/api/trainsets/remove", { ref: "ds:" + JOB }).catch(() => {});
   await b.close();
   fs.rmSync(T, { recursive: true, force: true });
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

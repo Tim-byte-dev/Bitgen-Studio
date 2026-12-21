@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.497.0", "ds-own", "test-trainsets497 (22 - the store: refs, add / caption / remove / sets / drop in a temp folder) + test-trainsets497-ui (13, with the mouse)");
+  M("3.497.0", "ds-preview", "test-trainsets497-ui: a click opens #lb on that picture (2 of 4)");
+  M("3.497.0", "ds-captioner", "test-trainsets497-ui: a stand-in chat service as a Settings ▸ API entry - picked, ✨, ⏹ Stop mid-way; a real vision model - for a person");
   M("3.496.1", "lt-addpics", "test-ltadd496-ui (6, with the mouse: no jobs, ＋ Pictures… makes the job, bitGen's Open dialog, 6 files of 6 kinds)");
   M("3.496.0", "aitk-found", "test-aitk496 (28 - ai-toolkit's own model table parsed, every base model's arch known to ai-toolkit, the finder, the env) + test-aitk496-ui (7, with the mouse, a stand-in ai-toolkit with its own .venv); on Tim's PC with his real ai-toolkit - for a person");
   M("3.496.0", "aitk-install", "the manager path ran here up to the PyTorch download (blocked in the sandbox; its doctor printed into the log) - a real install on Windows is for a person");

@@ -381,6 +381,7 @@ function mount(app) {
   require("./modelFolders").mount(app); // 2.538.0: model_folders.json - where each model type's downloads go (lib/modelFolders.js)
   require("./testPlan").mount(app);     // 2.518.0: the 🧪 Testing docker's checklist + the log to upload (lib/testPlan.js)
   require("./loraTrain").mount(app);    // 2.520.0: the 🎓 LoRA trainer (ai-toolkit - lib/loraTrain.js, lora_worker.py)
+  require("./trainSets").mount(app);    // 3.497.0: its datasets on their own + the ✨ captioner pick (lib/trainSets.js, lib/captionUse.js)
   require("./bugReport").mount(app);    // 2.522.0: the 🐞 Bug report docker (lib/bugReport.js, lib/appLog.js)
   require("./house").mount(app);        // 2.524.0: the 🏠 House builder docker (lib/house.js, static/housegeo.js)
   require("./workspaces").mount(app);   // 2.526.0: the Workspace dropdown's memory (lib/workspaces.js, workspaces.json)
