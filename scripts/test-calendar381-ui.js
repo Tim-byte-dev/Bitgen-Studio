@@ -93,7 +93,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 
     // hide / show a calendar
     // 3.456.0: THIS week (the ⏰ reminder is today) - next Tuesday's dentist was deleted above, so its week could be empty (it failed on a Friday)
-    await ev(() => { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); window.H3Calendar.go(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T09:00`, "week"); });
+    // 3.481.0: the reminder's OWN week (it is 10 minutes ahead - at 23:5x on a Sunday that is next week's Monday: the check failed then)
+    await ev(() => { const d = new Date(Date.now() + 10 * 60000), p2 = (n) => String(n).padStart(2, "0"); window.H3Calendar.go(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T09:00`, "week"); });
     await p.waitForTimeout(500);
     const ours = () => [...document.querySelectorAll("#calView .calblk, #calView .calev")].filter((x) => /UI dentist 381|UI reminder 381/.test(x.textContent)).length;
     const before = await ev(`(${ours.toString()})()`);
