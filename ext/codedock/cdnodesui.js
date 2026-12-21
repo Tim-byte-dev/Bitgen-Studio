@@ -119,6 +119,7 @@
   /* ---------------------------------------------------------------- the side: the picked node's settings + the checks */
   function side() {
     const box = $("cdnSide"); if (!box || !g) return;
+    if (root.H3NodeSimUi && root.H3NodeSimUi.on()) { root.H3NodeSimUi.bench(); return; }   // ▶ the bench has the side while it runs
     const n = sel && byId(sel), checks = N().check(g, P), bad = checks.filter((c) => c.level === "error").length;
     let h = "";
     if (n) {
@@ -151,7 +152,7 @@
     }
   }
   function remember() { undo.push(JSON.stringify(g)); if (undo.length > 60) undo.shift(); }
-  function changed(how) { render(); if (how !== "props") reroute(how === "now"); else reroute(); saveSoon(); }
+  function changed(how) { render(); if (how !== "props") reroute(how === "now"); else reroute(); saveSoon(); if (root.H3NodeSimUi) root.H3NodeSimUi.graphChanged(); }
   function saveSoon() { root.clearTimeout(saveT); saveT = root.setTimeout(save, 700); }
   async function save() {
     const s = sk(); if (!s || !g) return null;
@@ -292,6 +293,7 @@
     box.innerHTML = `<div class="cdnbar"><button type="button" data-act="add" title="＋ A node (or double-click the board)">＋ Add</button><button type="button" class="ghost" data-act="fit" title="All of it in view">⊡</button><button type="button" class="ghost" data-act="big" title="⤢ The whole window (Esc = back)">⤢</button>
       <span class="cdnseg"><button type="button" class="ghost" data-act="style" data-s="pcb" title="PCB traces - two layers, vias">▤ PCB</button><button type="button" class="ghost" data-act="style" data-s="curves" title="Curves (for a crowded board)">〰 Curves</button></span>
       <button type="button" class="ghost" data-act="undo" title="Undo (Ctrl+Z)">↶</button><span class="cdbdim" id="cdnStat"></span><span style="flex:1"></span><span class="cdbdim" id="cdnSaved"></span>
+      <button type="button" class="ghost" data-act="sim" title="▶ Run the graph here - virtual LEDs, buttons, sliders, the screen, Serial (not the real chip)">▶ Simulate</button>
       <button type="button" data-act="make" title="Write the sketch's .ino (and its ⚡ wiring) from the nodes">⚙ Make the code</button></div>
       <div class="cdnnote" id="cdnNote"></div>
       <div class="cdnmain"><div class="cdncanvas"><svg id="cdnSvg" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="cdnGrid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="#2c5a43"/></pattern></defs>
@@ -311,6 +313,7 @@
         else if (a === "style") { remember(); g.style = b.dataset.s; changed("now"); paintBar(); }
         else if (a === "undo") doUndo();
         else if (a === "make") make();
+        else if (a === "sim") { if (root.H3NodeSimUi) root.H3NodeSimUi.toggle(); }
         else if (a === "del" && sel) delNode(sel);
         else if (a === "dup" && sel) { const n = byId(sel), c = addNode(n.type, n.x + 30, n.y + 30); c.props = Object.assign({}, n.props, n.props.name ? { name: c.props.name } : {}); changed("now"); }
         return; }
@@ -319,7 +322,7 @@
       const gt = e.target.closest && e.target.closest("[data-goto]");
       if (gt) { sel = gt.dataset.goto; selLink = -1; render(); const n = byId(sel), r = $("cdnSvg").getBoundingClientRect(); if (n) { view.x = r.width / 2 - n.x * view.k - 100; view.y = r.height / 3 - n.y * view.k; $("cdnView").setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.k})`); } }
     });
-    box.addEventListener("input", (e) => { const f = e.target; if (!f.dataset || !f.dataset.prop || !sel) return; const n = byId(sel); n.props[f.dataset.prop] = f.dataset.num ? (f.value === "" ? "" : +f.value) : f.value; $("cdnNodes").innerHTML = g.nodes.map(nodeSvg).join(""); saveSoon(); root.clearTimeout(box._pt); box._pt = root.setTimeout(() => { reroute(); side(); }, 400); });
+    box.addEventListener("input", (e) => { const f = e.target; if (!f.dataset || !f.dataset.prop || !sel) return; const n = byId(sel); n.props[f.dataset.prop] = f.dataset.num ? (f.value === "" ? "" : +f.value) : f.value; $("cdnNodes").innerHTML = g.nodes.map(nodeSvg).join(""); saveSoon(); root.clearTimeout(box._pt); box._pt = root.setTimeout(() => { reroute(); side(); if (root.H3NodeSimUi) root.H3NodeSimUi.graphChanged(); }, 400); });
     box.addEventListener("change", (e) => { if (e.target.dataset && e.target.dataset.prop) remember(); });
     const inp = box.querySelector("#cdnSearch input");
     inp.addEventListener("input", () => list(inp.value));
@@ -342,6 +345,7 @@
     const box = $("cdaNodes"), btn = $("cdaNodesBtn"), split = doc.querySelector("#cdSketch .cdasplit"); if (!box) return false;
     on = v == null ? !on : !!v; try { root.localStorage.setItem(OKEY, on ? "1" : "0"); } catch (e) { /* fine */ }
     box.style.display = on ? "" : "none"; if (split) split.style.display = on ? "none" : ""; if (btn) btn.classList.toggle("on", on);
+    if (!on && root.H3NodeSimUi && root.H3NodeSimUi.on()) root.H3NodeSimUi.toggle(false);
     if (on) load(); return on;
   }
   function wire() {
@@ -357,5 +361,5 @@
   if (doc) { if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot(); }
   /** a point of the board on the screen (for tests and the docs' pictures) */
   function toScreen(x, y) { const r = $("cdnSvg").getBoundingClientRect(); return { x: r.left + view.x + x * view.k, y: r.top + view.y + y * view.k }; }
-  root.H3NodesUi = { show, load, make, save, fit, big, toScreen, addNode, connect, graph: () => g, traces: () => traces, layoutOf, state: () => ({ on, sel, selLink, name: loaded, style: g ? g.style : "", nodes: g ? g.nodes.length : 0, links: g ? g.links.length : 0 }) };
+  root.H3NodesUi = { show, load, make, save, fit, big, toScreen, side, addNode, connect, graph: () => g, traces: () => traces, layoutOf, state: () => ({ on, sel, selLink, name: loaded, style: g ? g.style : "", nodes: g ? g.nodes.length : 0, links: g ? g.links.length : 0 }) };
 })(typeof window !== "undefined" ? window : globalThis);

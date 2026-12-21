@@ -152,6 +152,17 @@
           #codedock .cdnsearch input { margin: 6px; } #codedock .cdnlist { overflow: auto; padding: 0 4px 6px; }
           #codedock .cdncat { font-size: 10px; text-transform: uppercase; opacity: .6; margin: 6px 4px 2px; } #codedock .cdnitem { padding: 3px 6px; border-radius: 4px; cursor: pointer; }
           #codedock .cdnitem:hover, #codedock .cdnitem.hi { background: #2a4b78; }
+          /* 3.494.0: ▶ Simulate (cdnodesimui.js) - the bench, the traces lit as they run */
+          #codedock .cdntr.hot { stroke: #fff6a8 !important; filter: drop-shadow(0 0 5px #ffe066); }
+          #codedock [data-act="sim"].on { background: #7a2e2e; color: #fff; }
+          #codedock .cdsbar { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; } #codedock .cdsbar select { width: 64px; } #codedock #cdsT { white-space: nowrap; } #codedock .cdsbar .on { background: #2a4b78; color: #fff; }
+          #codedock .cdswarn { color: #ffcc80; margin: 4px 0; } #codedock .cdspart { margin: 6px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+          #codedock .cdsled { width: 14px; height: 14px; border-radius: 50%; background: #ff5a3c; opacity: .15; display: inline-block; }
+          #codedock .cdsbtn { border-radius: 16px; padding: 4px 12px; user-select: none; } #codedock .cdsbtn.down { background: #ffd54f; color: #000; transform: translateY(1px); }
+          #codedock .cdsax { display: flex; gap: 4px; align-items: center; width: 100%; font-size: 11px; } #codedock .cdsax input { flex: 1; }
+          #codedock .cdsscreen { width: 100%; max-width: 236px; border: 3px solid #333; border-radius: 4px; background: #000; cursor: crosshair; image-rendering: pixelated; }
+          #codedock .cdsspin { display: inline-block; } #codedock .cdsspin.spinning { animation: cdsspin .5s linear infinite; } @keyframes cdsspin { to { transform: rotate(360deg); } }
+          #codedock .cdssec { margin-top: 8px; font-weight: 600; } #codedock .cdsser { max-height: 160px; overflow: auto; background: #0b0d10; padding: 4px; font-size: 11px; margin: 2px 0; white-space: pre-wrap; } #codedock .cdsvars { font-size: 12px; }
           #codedock .wwire { cursor: pointer; }
           #codedock .wwire:hover .wcore, #codedock .wwire.hot .wcore { stroke-width: 5; filter: drop-shadow(0 0 4px #fff8); }
           #codedock .wtable { border-collapse: collapse; width: 100%; font-size: 11.5px; }

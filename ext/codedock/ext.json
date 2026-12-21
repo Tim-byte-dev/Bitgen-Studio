@@ -17,6 +17,8 @@
     "cdflowui.js",
     "cdnodes.js",
     "cdpcb.js",
-    "cdnodesui.js"
+    "cdnodesui.js",
+    "cdnodesim.js",
+    "cdnodesimui.js"
   ]
 }

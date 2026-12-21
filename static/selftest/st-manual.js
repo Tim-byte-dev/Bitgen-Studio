@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.494.0", "nodes-sim", "test-nodesim494 (13 - the chip's rules: waits block, polling misses a short press in a Wait, an interrupt does not, C++ types, flash through a power cycle, stuck loops) and test-nodesim494-ui (9, with the mouse); the same graph on a real board - for a person");
   M("3.493.0", "code-nodes", "test-nodes493 (the library, the power checks, the C++ + wiring, the PCB router: no crossings on 10 random boards), test-nodes493-cc (the generated C++ through g++) and test-nodes493-ui (14, with the mouse); a real board ✓ Verify + flash - for a person");
   M("3.492.0", "code-flow", "test-flow492 (the parser + the drawing: no overlaps or lines through boxes, every template) and test-flow492-ui; a big real sketch's chart - for a person");
   M("3.491.0", "assist-alive", "test-alive491 (the wait starts again on each heartbeat, a quiet page is given up) and test-888; a real slow model's ✨ Assistant - for a person");
