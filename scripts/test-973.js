@@ -22,7 +22,7 @@ check("THE FIX: a sound that cannot be read no longer stops ▶ - the rest plays
 check("All / Layer: the dropdown just left of ▶ Play; Layer = the picked layer alone (forced - heard even if muted), nothing picked = all; kept (h3.synth.tl.what)",
   /<select id="syTWhat"[^>]*><option value="all">All<\/option><option value="layer">Layer<\/option><\/select>\s*<button class="ghost" id="syTPlay"/.test(D)
   && /function playOnly\(\) \{ return playWhat\(\) === "layer" && S\.picked && S\.sel >= 0 && S\.sel < TLD\.layers\.length \? S\.sel : null; \}/.test(TJ)
-  && /S\.only = S\.rec \? null : playOnly\(\);/.test(TJ) && /mixInto\(ctx, O\.dest\(\), from, at, bufs, S\.only, S\.only != null\)/.test(TJ) && /mixInto\(ctx, O\.dest\(\), AB\.a, at2, S\.bufs, S\.only, S\.only != null\)/.test(TJ)
+  && /S\.only = S\.rec \? null : (S\.force != null \? S\.force : )?playOnly\(\);/.test(TJ)   /* 3.487.0: or a layer's own ▶ */ && /mixInto\(ctx, O\.dest\(\), from, at, bufs, S\.only, S\.only != null\)/.test(TJ) && /mixInto\(ctx, O\.dest\(\), AB\.a, at2, S\.bufs, S\.only, S\.only != null\)/.test(TJ)
   && /"h3\.synth\.tl\.what"/.test(TJ) && /"Layer \(none picked = all\)"/.test(TJ));
 check("picked = a click on a layer's name or in its lane (or select()); a new / loaded timeline = nothing picked",
   /S\.sel = i; S\.picked = true; paintWhat\(\);/.test(TJ) && /if \(h\.l != null && h\.l >= 0\) \{ S\.picked = true;/.test(TJ) && /S\.picked = false; S\.missing = \{\};/.test(TJ));

@@ -98,6 +98,9 @@
       inp.onchange = function () { l.name = inp.value.replace(/[<>]/g, "").trim().slice(0, 32) || "Layer " + (i + 1); inp.value = l.name; changed(); keyEd(); draw(); };
       inp.addEventListener("keydown", function (e) { e.stopPropagation(); });
       var bs = h.querySelectorAll("button");
+      // 3.487.0 (Tim: "please add a play toggle button in each layer (change to stop when playing that layer)"): ▶ this layer alone, ⏹ while it plays
+      var lp = doc.createElement("button"); lp.type = "button"; lp.className = "ghost sym lplay"; lp.dataset.lplay = i;
+      lp.onclick = function () { layerPlay(i); }; h.querySelector(".sytlh1").insertBefore(lp, bs[0]); paintLayerPlay(lp);
       bs[0].classList.toggle("on", l.mute); bs[1].classList.toggle("on", l.solo);
       bs[0].onclick = function () { l.mute = !l.mute; liveMix(); changed(); heads(); draw(); };
       bs[1].onclick = function () { l.solo = !l.solo; liveMix(); changed(); heads(); draw(); };
@@ -996,7 +999,7 @@
     var ctx = O.ctx(), lp = TLD.loop || {}, looping = !!lp.on && lp.b - lp.a >= 0.02;
     var from = S.rec ? S.ph : (S.ph >= T.end(TLD) && !looping ? 0 : S.ph);
     if (looping && (from >= lp.b || (S.rec && S.rec.loop))) from = lp.a;
-    S.playing = true; S.loopAB = looping ? { a: lp.a, b: lp.b } : null; S.only = S.rec ? null : playOnly(); paintPlay();
+    S.playing = true; S.loopAB = looping ? { a: lp.a, b: lp.b } : null; S.only = S.rec ? null : S.force != null ? S.force : playOnly(); S.force = null; paintPlay();   // 3.487.0: a layer's own ▶
     return buffersFor(looping ? Math.min(from, lp.a) : from, S.only).then(function (bufs) {
       if (!S.playing) return;
       var at = ctx.currentTime + 0.08, m = mixInto(ctx, O.dest(), from, at, bufs, S.only, S.only != null);
@@ -1048,7 +1051,21 @@
   }
   /** ▶ / ■ - ■ while recording ends the recording (the takes) */
   function toggle() { if (S.rec) return endRec(); return play(); }
-  function paintPlay() { var b = $("syTPlay"); if (b) { b.classList.toggle("on", S.playing); b.textContent = S.playing ? "■ Stop" : "▶ Play"; b.setAttribute("aria-pressed", S.playing ? "true" : "false"); } }
+  function paintPlay() { var b = $("syTPlay"); if (b) { b.classList.toggle("on", S.playing); b.textContent = S.playing ? "■ Stop" : "▶ Play"; b.setAttribute("aria-pressed", S.playing ? "true" : "false"); }
+    var hs = $("syTHeads"); if (hs) Array.prototype.forEach.call(hs.querySelectorAll("[data-lplay]"), paintLayerPlay); }
+  /** 3.487.0: a layer's ▶ - ⏹ while that layer is the one playing */
+  function paintLayerPlay(b) {
+    var i = +b.dataset.lplay, on = !!S.playing && S.only === i, nm = (L(i) || {}).name || "this layer";
+    b.textContent = on ? "⏹" : "▶"; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.title = on ? "⏹ Stop " + nm : "▶ Play " + nm + " alone from the playhead (heard even if muted or another layer is soloed)";
+  }
+  /** 3.487.0: ▶ on a layer - that layer alone; ⏹ (or ▶ on the same layer again) stops; ▶ on another layer switches to it */
+  function layerPlay(i) {
+    if (S.rec) { msg("Stop the recording first", true); return; }
+    if (S.playing && S.only === i) { stop(); return; }
+    if (S.playing) stop();
+    S.force = i; play();
+  }
   /** the whole timeline -> {chans, sampleRate, seconds} */
   function render(sr, only) {
     var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!OAC) return Promise.reject(new Error("this browser cannot render sound"));
