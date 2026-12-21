@@ -21,11 +21,12 @@ function mount(app) {
   const all = (extra) => Object.assign({ ok: true, locations: E().locations().map(strip), assets: E().assets().map(strip), kinds: E().KINDS, subs: E().SUBS,
     classes: E().CLASSES, movable: [...E().MOVABLE], homes: homes() }, extra || {});
   // the characters and the location each one's home is (profile.home_location) - for 🏠 Home of
-  const homes = () => { try { return (require("../lib/characters").list() || []).map((p) => ({ name: p.name, home_location: String(p.home_location || "") })); } catch (e) { return []; } };
+  // 3.484.0: + named_home = the location named for them ("Riley's house") while none is assigned - it is theirs for their shots
+  const homes = () => { try { const L = E().locations(); return (require("../lib/characters").list() || []).map((p) => { const h = E().homeFor(p, L); return { name: p.name, home_location: String(p.home_location || ""), named_home: h && h.by === "name" ? h.loc.id : "" }; }); } catch (e) { return []; } };
   const J = express.json({ limit: "1mb" });
   const who = (b) => (b.asset ? { asset: String(b.asset), file: b.file } : { loc: String(b.loc || ""), sub: String(b.sub || ""), file: b.file });
   app.get("/api/env", (_req, res) => { try { res.json(all()); } catch (e) { fail(res, e); } });
-  app.post("/api/env/location", J, (req, res) => { try { const l = E().saveLocation(req.body || {}); res.json(all({ location: strip(l) })); } catch (e) { fail(res, e); } });
+  app.post("/api/env/location", J, (req, res) => { try { const l = E().saveLocation(req.body || {}); const assigned = E().autoAssign(l); res.json(all({ location: strip(l), assigned })); } catch (e) { fail(res, e); } });   // 3.484.0: named for a character -> theirs
   app.post("/api/env/sub", J, (req, res) => { try { const b = req.body || {}; E().saveSub(b.loc, b); res.json(all()); } catch (e) { fail(res, e); } });
   app.post("/api/env/asset", J, (req, res) => { try { const a = E().saveAsset(req.body || {}); res.json(all({ asset: strip(a) })); } catch (e) { fail(res, e); } });
   app.post("/api/env/do", J, async (req, res) => {

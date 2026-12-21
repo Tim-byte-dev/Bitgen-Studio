@@ -53,12 +53,25 @@
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.ok === false) throw new Error(j.error || j.why || "HTTP " + r.status);
     if (j.locations) st.S = j;
+    if (j.assigned && j.assigned.length) st.assigned = j.assigned;   // 3.484.0: named for a character -> theirs
     return j;
   }
   const loc = (id) => (st.S.locations || []).find((e) => e.id === id) || null, asset = (id) => (st.S.assets || []).find((e) => e.id === id) || null;
   async function refresh() { try { await api("/api/env"); } catch (e) { note("⚠ " + e.message); } paint(); }
-  const run = async (fn, ok) => { try { await fn(); if (ok) note(ok); } catch (e) { note("⚠ " + e.message); } paint(); };
+  const run = async (fn, ok) => { st.assigned = null; try { await fn(); if (ok) note(ok + (st.assigned ? " · 🏠 " + st.assigned.join(", ") + "'s home now (by its name - 👤 Assign to change)" : "")); } catch (e) { note("⚠ " + e.message); } paint(); };
 
+  /** 3.484.0: 👤 Assign - pick the character this location belongs to (it becomes their home; their old one is let go) */
+  async function assign() {
+    const l = loc(st.sel); if (!l) return;
+    const homes = st.S.homes || [], names = homes.map((h) => h.name);
+    if (!names.length) { note("⚠ no characters yet - make one in the ✨ quick prompt's 🎭 first"); return; }
+    const guess = (homes.find((h) => h.named_home === l.id) || homes.find((h) => h.home_location === l.id) || {}).name || names[0];
+    const pick = root.askText ? await root.askText("👤 Assign " + l.name, "It belongs to (it becomes their home - \"home\" and its rooms in their pictures and videos):", guess, names) : await root.H3Ask.text("👤 Assign " + l.name, "It belongs to:", guess);
+    const who = String(pick || "").trim(); if (!who) return;
+    const h = homes.find((x) => x.name.toLowerCase() === who.toLowerCase()); if (!h) { note("⚠ no character called " + who); return; }
+    const was = h.home_location && h.home_location !== l.id ? ((st.S.locations || []).find((x) => x.id === h.home_location) || {}).name : "";
+    return run(() => api("/api/env/do", { do: "home", loc: l.id, name: h.name }), "🏠 " + l.name + " is " + h.name + "'s home now" + (was ? " (was " + was + ")" : ""));
+  }
   function paint() {
     for (const b of doc.querySelectorAll("#evdTabs [data-tab]")) b.classList.toggle("on", b.dataset.tab === st.tab);
     const cs = $("evdCls"); if (cs) { cs.style.display = st.tab === "asset" ? "" : "none"; const used = [...new Set((st.S.classes || []).concat((st.S.assets || []).map((a) => a.cls)))]; cs.innerHTML = `<option value="">every class</option>` + used.map((c) => `<option value="${esc(c)}"${c === st.cls ? " selected" : ""}>${esc(cap(c))}</option>`).join(""); }
@@ -81,14 +94,15 @@
     if (st.tab === "asset") return paintAsset(E, asset(st.sel));
     const l = loc(st.sel);
     if (!l) { E.innerHTML = `<div class="dim" style="padding:8px">Pick a location on the left, or ＋ New. Each location has its parts (kitchen, backyard …) - add their pictures with a description each, put the fixed assets in them and ✨ Build pictures with the assets in. A character there is shot with the picture that fits.</div>`; return; }
-    const homes = (st.S.homes || []), mine = homes.filter((h) => h.home_location === l.id);
+    const homes = (st.S.homes || []), mine = homes.filter((h) => h.home_location === l.id), byName = homes.filter((h) => h.named_home === l.id);   // 3.484.0
     E.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:20px">📍</span>`
       + `<input id="evdName" type="text" value="${esc(l.name)}" style="flex:1;min-width:140px;font-weight:600" aria-label="Name">`
       + `<select id="evdKind" aria-label="Kind" title="What kind of place">${(st.S.kinds || []).map((k) => `<option value="${k}"${k === l.kind ? " selected" : ""}>${esc(cap(k))}</option>`).join("")}</select>`
       + `<button class="ghost gbtn" id="evdSave" type="button" title="Save the name, kind and description">💾 Save</button>`
+      + `<button class="ghost gbtn" id="evdAssign" type="button" title="👤 Assign - this location belongs to a character: it is their home (&quot;home&quot; and its rooms in their pictures and videos are this place)">👤 Assign</button>`
       + `<button class="ghost gbtn" id="evdDel" type="button" title="Delete the location - its folder, pictures and videos">🗑</button></div>`
       + `<textarea id="evdNotes" rows="2" placeholder="what it is like - a weatherboard house in the hills, big windows, timber floors…" aria-label="Description">${esc(l.description || "")}</textarea>`
-      + `<div class="evdrow"><b>🏠 Home of</b> ${mine.map((h) => `<span class="envchip" data-name="${esc(h.name)}">${esc(h.name)} <button class="ghost evdunhome" type="button" title="Not their home any more" style="padding:0 4px">✕</button></span>`).join("") || '<span class="dim">nobody</span>'}`
+      + `<div class="evdrow"><b>🏠 Home of</b> ${mine.map((h) => `<span class="envchip" data-name="${esc(h.name)}">${esc(h.name)} <button class="ghost evdunhome" type="button" title="Not their home any more" style="padding:0 4px">✕</button></span>`).join("")}${byName.map((h) => `<span class="envchip" data-name="${esc(h.name)}" title="Theirs by the location's name - 📌 makes it sure (a second location with their name would leave them with neither)">${esc(h.name)} <span class="dim">(by its name)</span> <button class="ghost evdpinhome" type="button" title="📌 Assign it to ${esc(h.name)}" style="padding:0 4px">📌</button></span>`).join("")}${mine.length || byName.length ? "" : '<span class="dim">nobody - 👤 Assign</span>'}`
       + ` <select id="evdHome" aria-label="Make it a character's home"><option value="">＋ a character's home…</option>${homes.filter((h) => h.home_location !== l.id).map((h) => `<option value="${esc(h.name)}">${esc(h.name)}</option>`).join("")}</select>`
       + ` <span class="dim" style="font-size:11px">- "home" and its rooms are this place for them</span></div>`
       + loraHtml(l)
@@ -193,6 +207,8 @@
       if (sd && tg.classList.contains("evdbuild")) { note("✨ building…"); try { const p = await build(st.sel, sd.dataset.sub); note("✨ " + p.why + " - queued; the picture lands here when it is done"); } catch (er) { note("⚠ " + er.message); } return; }
       if (sd && tg.classList.contains("evdout")) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub), id = tg.closest(".envchip").dataset.id; return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, assets: (s.assets || []).filter((x) => x !== id) })); }
       if (tg.classList.contains("evdunhome")) return run(() => api("/api/env/do", { do: "home", loc: "", name: tg.closest(".envchip").dataset.name }));
+      if (tg.classList.contains("evdpinhome")) { const n = tg.closest(".envchip").dataset.name; return run(() => api("/api/env/do", { do: "home", loc: st.sel, name: n }), "🏠 " + n + "'s home"); }
+      if (tg.id === "evdAssign") return assign();
       const m = tg.closest(".evdm"), w = m && whose(m);
       if (m && w && tg.classList.contains("evdun")) return run(() => api("/api/env/do", Object.assign({ do: "unmedia", file: m.dataset.file }, w)));
       if (m && w && tg.classList.contains("evdlook")) { note("👁 looking…"); return run(() => api("/api/env/do", Object.assign({ do: "look", file: m.dataset.file }, w)), "👁 described"); }

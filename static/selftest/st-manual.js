@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.484.0", "location-assign", "test-assign484 + test-assign484-ui check the link, the auto-assign and 👤 Assign; whether her pictures look right - for a person");
   M("3.483.0", "wiring-new-project", "test-wiring483 + test-wiring483-ui drive it with a stand-in LLM; whether a real model writes good wiring - for a person");
   M("3.483.0", "wiring-links", "test-wiring483-ui hovers / clicks the wires and moves the caret; how it feels - for a person");
   M("3.483.0", "wiring-chat", "test-wiring483-ui feeds the Code view an answer; a real model's answer - for a person");
