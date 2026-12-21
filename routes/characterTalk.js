@@ -19,6 +19,8 @@ function talkArgs(b) {
     loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive };
 }
 function mount(app) {
+  // 3.490.0: what every character sees of the reference docker now (lib/refDocker.js - the looks from the cache only, never a model run here)
+  app.get("/api/characters/refdocker", async (req, res) => { try { const RD = require("../lib/refDocker"); const L = await RD.looks(null, RD.list(null, req.query.project || undefined), { describeNone: true }); res.json({ ok: true, pictures: L.map((r) => ({ n: r.n, file: r.file, look: r.look || "", role: r.role })), block: RD.talkBlock(L) }); } catch (e) { res.status(500).json({ ok: false, error: e.message }); } });
   const M = () => require("../lib/characterMind");
   const core = () => require("../lib/core");
   const send = (res, e) => res.status(e.status || 500).json({ ok: false, error: String((e && e.message) || e) });

@@ -14,6 +14,10 @@
  * Pure (Node: scripts/test-mind338.js): optionsHtml(chars, picked), llmOptionsHtml(files, picked).
  */
 (function (root) {
+  /** 3.490.0 (Tim: "please let all characters see whats in the reference docker"): the docker written to the project first (static/refkeep.js -
+   *  it is kept within a second or two of a change; a talk right after a drop must not miss it) - never more than 2.5 s */
+  function refsNow() { try { const K = root.H3RefKeep; if (!K || !K.save) return Promise.resolve(); return Promise.race([Promise.resolve(K.save()).catch(() => {}), new Promise((ok) => root.setTimeout(ok, 2500))]); } catch (e) { return Promise.resolve(); } }
+
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const base = (f) => String(f || "").split(/[\\/]/).pop();
@@ -86,6 +90,7 @@
     const pf = pending; pending = null;
     const body = Object.assign({ name: n, text: t, turns: T.slice(-12), immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }, pf && pf.from ? { from: pf.from } : {});   // 3.421.0: 🎭
     // 3.447.0 (Tim: "yes please build the streaming"): o.onText(the words so far) as the model writes them (static/talkstream.js)
+    await refsNow();   // 3.490.0: the reference docker as it is now - the character sees it
     const go = () => (o && typeof o.onText === "function" && root.H3TalkStream ? root.H3TalkStream.post("/api/characters/talk", body, o.onText) : api("/api/characters/talk", body));
     const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${speaks(n)} is typing`, go) : await go();
     if (j.speaks) SPEAKS[j.name || n] = j.speaks;

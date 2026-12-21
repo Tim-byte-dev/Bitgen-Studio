@@ -71,7 +71,7 @@
   };
   /** 3.457.0: a real picture for a layer / the background - only one bitGen serves (the site's pictures the designer gathered,
    *  /api/design/source - lib/designSources.js) or a data: picture; never an address on the internet (pure) */
-  const srcOf = (v) => { const t = String(v || "").trim(); return /^\/api\/design\/source\?f=[^\s"'<>]+$/.test(t) || /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(t) ? t : ""; };
+  const srcOf = (v) => { const t = String(v || "").trim(); return /^\/api\/design\/source\?f=[^\s"'<>]+$/.test(t) || /^\/projrefs\/images\/[^\s"'<>]+$/.test(t) ||   /* 3.490.0: the reference docker's */ /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(t) ? t : ""; };
   /** a spec with sane values, in px (pure) */
   function normSpec(spec) {
     const s = spec && typeof spec === "object" ? spec : {};
