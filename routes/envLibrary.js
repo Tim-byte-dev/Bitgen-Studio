@@ -6,7 +6,7 @@
 //   POST /api/env/do {do: remove-location, id} | {do: remove-asset, id} | {do: unmedia, loc, sub | asset, file} |
 //                    {do: desc, loc, sub | asset, file, desc} | {do: look, loc, sub | asset, file} | {do: home, loc, name}   (a character's home)
 //   POST /api/env/media  multipart: file, loc + sub | asset, desc   -> a picture / video in
-//   GET  /api/env/file?loc=&sub=&file= | ?asset=&file=              the picture / video
+//   GET  /api/env/file?loc=&sub=&file= | ?asset=&file= | ?npc=&file=   the picture / video (3.486.0: an NPC's too - POST /api/env/media npc=)
 //   GET  /api/env/plan?loc=&sub=                                    -> ✨ build: {ok, prompt, refs, from} | {ok: false, why}
 //   POST /api/env/adopt {loc, sub, output, desc, from}              -> the finished build into the sub-location
 //   POST /api/env/lora {loc, id?, path, weight, kind, trigger, keywords, sub} | {loc, id, do: remove}   🧬 the location's LoRAs (3.464.0)
@@ -24,7 +24,7 @@ function mount(app) {
   // 3.484.0: + named_home = the location named for them ("Riley's house") while none is assigned - it is theirs for their shots
   const homes = () => { try { const L = E().locations(); return (require("../lib/characters").list() || []).map((p) => { const h = E().homeFor(p, L); return { name: p.name, home_location: String(p.home_location || ""), named_home: h && h.by === "name" ? h.loc.id : "" }; }); } catch (e) { return []; } };
   const J = express.json({ limit: "1mb" });
-  const who = (b) => (b.asset ? { asset: String(b.asset), file: b.file } : { loc: String(b.loc || ""), sub: String(b.sub || ""), file: b.file });
+  const who = (b) => (b.npc ? { npc: String(b.npc), file: b.file } : b.asset ? { asset: String(b.asset), file: b.file } : { loc: String(b.loc || ""), sub: String(b.sub || ""), file: b.file });
   app.get("/api/env", (_req, res) => { try { res.json(all()); } catch (e) { fail(res, e); } });
   app.post("/api/env/location", J, (req, res) => { try { const l = E().saveLocation(req.body || {}); const assigned = E().autoAssign(l); res.json(all({ location: strip(l), assigned })); } catch (e) { fail(res, e); } });   // 3.484.0: named for a character -> theirs
   app.post("/api/env/sub", J, (req, res) => { try { const b = req.body || {}; E().saveSub(b.loc, b); res.json(all()); } catch (e) { fail(res, e); } });
@@ -41,6 +41,7 @@ function mount(app) {
       else if (b.do === "home") E().setHome(b.loc, b.name);
       else if (b.do === "owner") require("../lib/envOwners").setOwner(String(b.loc || ""), b.owner);   // 3.485.0: 🌍 Belongs to
       else if (b.do === "remove-npc") require("../lib/envOwners").removeNpc(b.id);
+      else if (b.do === "promote-npc") { const r = require("../lib/envOwners").promote(b.id); return res.json(all({ promoted: r })); }   // 3.486.0
       else throw Object.assign(new Error("do: remove-location | remove-asset | unmedia | desc | look | home | owner | remove-npc"), { status: 400 });
       res.json(all());
     } catch (e) { fail(res, e); }

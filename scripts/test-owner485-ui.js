@@ -62,6 +62,17 @@ const TAG = "T485 " + process.pid, WHO = "Rly" + process.pid, NPC = "Sarah " + p
     await p.locator('#evdTabs [data-tab="npc"]').click(); await p.waitForTimeout(300);
     const card = await ev((n) => { const c = [...document.querySelectorAll("#evdList .envcard")].find((x) => x.querySelector(".nm").textContent === n); return c ? c.textContent : ""; }, NPC);
     check("👥 NPCs tab: she is listed - owns the pet shop", new RegExp(`owns ${TAG} Pet shop`).test(card), card);
+    // 3.486.0: 📷 her picture, then ↗ Full character
+    await p.locator("#evdList .envcard", { hasText: NPC }).click(); await p.waitForTimeout(300);
+    const png = path.join(os.tmpdir(), "t486.png"); fs.writeFileSync(png, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+    await p.locator("#evdEdit [data-npc] .evdin").setInputFiles(png);
+    await p.waitForFunction(() => document.querySelectorAll("#evdEdit [data-npc] .evdm img").length === 1, null, { timeout: 8000 });
+    check("3.486.0 📷 a picture of the NPC (shown in her strip, and on her card)", (await ev(() => !!document.querySelector("#evdList .envcard.on img"))));
+    await p.locator("#evdPromote").click(); await p.waitForFunction(() => document.getElementById("notedlg") && document.getElementById("notedlg").open, null, { timeout: 5000 }); await p.locator("#note_ok").click();
+    await noteIs("is a character now");
+    const j3 = await env(), ch = await ev(async (n) => { const r = await fetch("/api/characters"); const j = await r.json(); const L = Array.isArray(j) ? j : j.characters || []; return L.find((c) => c.name === n) || null; }, NPC);
+    check("↗ Full character: she is a character now (her picture hers), gone from 👥 NPCs, the pet shop belongs to her as a character",
+      ch && (ch.images || []).length === 1 && !(j3.npcs || []).some((n) => n.name === NPC) && j3.locations.find((l) => l.name === `${TAG} Pet shop`).owner === "char:" + NPC, { ch: ch && { name: ch.name, images: ch.images } });
     // a park: 🌐 Public
     await p.locator('#evdTabs [data-tab="location"]').click(); await p.waitForTimeout(300);
     await newLoc(`${TAG} Park`);
@@ -73,7 +84,7 @@ const TAG = "T485 " + process.pid, WHO = "Rly" + process.pid, NPC = "Sarah " + p
     try { await ev(async (o) => { const post = (x) => fetch("/api/env/do", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(x) });
       const j = await (await fetch("/api/env")).json(); for (const l of j.locations || []) if (l.name.startsWith(o.tag)) await post({ do: "remove-location", id: l.id });
       for (const n of j.npcs || []) if (n.name === o.npc) await post({ do: "remove-npc", id: n.id });
-      await fetch("/api/characters/" + encodeURIComponent(o.who), { method: "DELETE" }); }, { tag: TAG, who: WHO, npc: NPC }); } catch (e) { /* left */ }
+      await fetch("/api/characters/" + encodeURIComponent(o.who), { method: "DELETE" }); await fetch("/api/characters/" + encodeURIComponent(o.npc), { method: "DELETE" }); }, { tag: TAG, who: WHO, npc: NPC }); } catch (e) { /* left */ }
     await b.close();
   }
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

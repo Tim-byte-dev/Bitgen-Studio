@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.486.0", "npc-pictures", "test-npcpics486 checks the shot's references and words; how she looks in the render - for a person");
+  M("3.486.0", "npc-promote", "test-npcpics486 + test-owner485-ui click it through");
   M("3.485.0", "location-belongs", "test-owner485-ui picks each choice in the real dock");
   M("3.485.0", "npc-met", "test-owner485 runs a talk with a stand-in LLM; whether a real model writes the NPC: line - for a person");
   M("3.484.0", "location-assign", "test-assign484 + test-assign484-ui check the link, the auto-assign and 👤 Assign; whether her pictures look right - for a person");

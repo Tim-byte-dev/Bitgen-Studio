@@ -94,8 +94,9 @@
     if (!n) { E.innerHTML = `<div class="dim" style="padding:8px">👥 The people your characters meet - a location's owner when it was ❓ Unknown (its character names them when they meet), or ＋ New. Pick one on the left.</div>`; return; }
     const owns = (st.S.locations || []).filter((l) => l.owner === "npc:" + n.id);
     E.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:20px">👥</span><input id="evdName" type="text" value="${esc(n.name)}" style="flex:1;min-width:140px;font-weight:600" aria-label="Name">`
-      + `<button class="ghost gbtn" id="evdSave" type="button" title="Save the name and who they are">💾 Save</button><button class="ghost gbtn" id="evdDel" type="button" title="Delete the NPC - the places they own go back to ❓ Unknown">🗑</button></div>`
+      + `<button class="ghost gbtn" id="evdSave" type="button" title="Save the name and who they are">💾 Save</button><button class="ghost gbtn" id="evdPromote" type="button" title="↗ Make ${esc(n.name)} a full character - their own profile (who they are), these pictures as theirs, the places they own theirs; they leave the NPC list">↗ Full character</button><button class="ghost gbtn" id="evdDel" type="button" title="Delete the NPC - the places they own go back to ❓ Unknown">🗑</button></div>`
       + `<textarea id="evdNotes" rows="2" placeholder="who they are, how they look - a cheerful woman in her fifties, grey bob, green apron…" aria-label="Who they are">${esc(n.description || "")}</textarea>`
+      + `<div class="evdpics" data-npc="${esc(n.id)}">${mediaHtml(n.media, "npc=" + encodeURIComponent(n.id))}<label class="ghost gbtn evdadd" title="Add pictures of them (PNG, JPEG, WebP) - the first rides a character's shot at their place when the shot names them">📷 Add…<input class="evdin" type="file" accept="image/png,image/jpeg,image/webp" multiple style="display:none"></label></div>`   // 3.486.0
       + `<div class="evdrow"><b>Owns</b> ${owns.length ? owns.map((l) => `<span class="envchip">📍 ${esc(l.name)}</span>`).join(" ") : '<span class="dim">nothing - 👤 Belongs to on a location</span>'}</div>`
       + `<div class="evdrow"><b>Met</b> ${(n.met || []).length ? n.met.map((m) => `<span class="envchip">${esc(m.by)}${m.where ? " at " + esc(m.where) : ""} <span class="dim">${esc(String(m.at || "").slice(0, 10))}</span></span>`).join(" ") : '<span class="dim">not yet</span>'}</div>`;
   }
@@ -105,7 +106,7 @@
     const L = $("evdList"); if (!L) return;
     const items = filterOf(st.S, st.tab, st.find, st.cls);
     L.innerHTML = items.length ? items.map((e) => {
-      const m = e.subs ? e.subs.flatMap((s) => (s.media || []).filter((x) => x.type === "image").map((x) => ({ x, q: `loc=${encodeURIComponent(e.id)}&sub=${encodeURIComponent(s.id)}` })))[0] : (e.media || []).filter((x) => x.type === "image").map((x) => ({ x, q: `asset=${encodeURIComponent(e.id)}` }))[0];
+      const m = e.subs ? e.subs.flatMap((s) => (s.media || []).filter((x) => x.type === "image").map((x) => ({ x, q: `loc=${encodeURIComponent(e.id)}&sub=${encodeURIComponent(s.id)}` })))[0] : (e.media || []).filter((x) => x.type === "image").map((x) => ({ x, q: `${e.met ? "npc" : "asset"}=${encodeURIComponent(e.id)}` }))[0];   // 3.486.0: an NPC's picture
       return `<div class="envcard${e.id === st.sel ? " on" : ""}" data-id="${esc(e.id)}" title="${esc(e.description || e.name)}">`
         + (m ? `<img src="/api/env/file?${m.q}&file=${encodeURIComponent(m.x.file)}" alt="">` : `<span class="noimg">${e.subs ? "📍" : e.met ? "👥" : "🎒"}</span>`)
         + `<div style="min-width:0"><div class="nm">${esc(e.name)}</div><div class="sub">${esc(subOf(e, st.S))}</div></div></div>`;
@@ -174,7 +175,7 @@
       + `<div class="dim" style="font-size:11px">${(st.S.movable || []).includes(a.cls) ? "Movable - never built into a location picture; it joins a character's shot when in view. " : "Fixed - built into the location pictures of the parts it is in. "}${at.length ? "In " + esc(at.join(", ")) : "Not in a location yet - put it in a part from the 📍 Locations tab."}</div>`;
   }
   /** where a strip / control belongs: {loc, sub} | {asset} */
-  function whose(el) { const sd = el.closest(".evdsub"); if (sd) return { loc: st.sel, sub: sd.dataset.sub }; const pa = el.closest("[data-asset]"); return pa ? { asset: pa.dataset.asset } : null; }
+  function whose(el) { const sd = el.closest(".evdsub"); if (sd) return { loc: st.sel, sub: sd.dataset.sub }; const pn = el.closest("[data-npc]"); if (pn) return { npc: pn.dataset.npc }; const pa = el.closest("[data-asset]"); return pa ? { asset: pa.dataset.asset } : null; }   // 3.486.0: an NPC's
 
   /* ✨ build: the plan from the server (the empty part + its fixed assets), the pictures into the next render as its only references */
   async function fileOf(url, name) {
@@ -218,6 +219,8 @@
     E.addEventListener("click", async (ev) => {
       const tg = ev.target, isA = st.tab === "asset", isN = st.tab === "npc";
       if (isN && tg.id === "evdSave") return run(() => api("/api/env/npc", { id: st.sel, name: $("evdName").value, description: $("evdNotes").value }), "💾 saved");   // 3.485.0
+      if (isN && tg.id === "evdPromote") { const nm = (npc(st.sel) || {}).name; if (!(await root.H3Ask.ok(`Make ${nm} a full character? They get their own profile, these pictures and the places they own, and leave the NPC list.`, "↗ Full character"))) return;
+        return run(async () => { const j = await api("/api/env/do", { do: "promote-npc", id: st.sel }); st.sel = ""; st.promoted = j.promoted; if (root.refreshCharacters) try { root.refreshCharacters(); } catch (e) { /* fine */ } }, `↗ ${nm} is a character now - ✏ edit them in the character editor`); }   // 3.486.0
       if (isN && tg.id === "evdDel") { const nm = (npc(st.sel) || {}).name; if (!(await root.H3Ask.ok(`Delete ${nm}? The places they own go back to ❓ Unknown.`, "🗑 Delete"))) return; return run(async () => { await api("/api/env/do", { do: "remove-npc", id: st.sel }); st.sel = ""; }, "🗑 deleted"); }
       if (tg.id === "evdSave") return run(() => isA ? api("/api/env/asset", { id: st.sel, name: $("evdName").value, cls: $("evdCls2").value, description: $("evdNotes").value }) : api("/api/env/location", { id: st.sel, name: $("evdName").value, kind: $("evdKind").value, description: $("evdNotes").value }), "💾 saved");
       if (tg.id === "evdDel") {
