@@ -92,7 +92,7 @@ const J = { llm: "e2e_ft_llm", vis: "e2e_ft_vis", ck: "e2e_ft_ck", lo: "e2e_ft_l
   const runText = () => ev(() => (document.getElementById("ltP_run") || {}).textContent || "");
   const newJob = async (name, kind) => {
     await ev((n) => { window.askText = () => n; }, name);
-    await p.click("#ltNew"); await p.waitForTimeout(900);
+    await require("./fixtures/ltNewJob")(p, name, "other", ""); await p.waitForTimeout(900);
     await p.selectOption("#ltKind", kind); await p.waitForTimeout(1200);
   };
   const addPictures = async (n) => {
@@ -211,7 +211,7 @@ const J = { llm: "e2e_ft_llm", vis: "e2e_ft_vis", ck: "e2e_ft_ck", lo: "e2e_ft_l
   } finally {
     await b.close().catch(() => {});
     srv.close();
-    for (const n of Object.values(J)) await api("/api/loratrain/job/" + n, undefined, "DELETE").catch(() => {});
+    for (const n of Object.values(J)) { await api("/api/loratrain/job/" + n, undefined, "DELETE").catch(() => {}); await api("/api/trainsets/remove", { ref: "ds:" + n }).catch(() => {}); }
     await api("/api/config", { engine: { comfy: comfy0 } }).catch(() => {});
     for (const f of madeFiles) fs.rmSync(f, { force: true });
     for (const f of [path.join(absLlm, J.llm + "-F16.gguf"), path.join(absLlm, J.llm + "-Q4_K_M.gguf")]) fs.rmSync(f, { force: true });

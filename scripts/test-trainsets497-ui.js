@@ -110,7 +110,7 @@ const DS = "e2e ds497", DS2 = "e2e ds497b", JOB = "e2e_job497";
     check("a caption edited in the reopened dataset is saved beside its picture", fl2.find((x) => x.file === "pic3.png").caption === "a yellow square, edited by hand", fl2.map((x) => x.caption));
     // ＋ New job trains on the dataset open
     await ev((n) => { window.H3Panels.ask = (t) => Promise.resolve(/job/i.test(t) ? n : null); }, JOB);
-    await p.click("#ltNew"); await p.waitForTimeout(1500);
+    await require("./fixtures/ltNewJob")(p, JOB); await p.waitForTimeout(1500);
     const job = (await api("/api/loratrain")).jobs.find((j) => j.name === JOB);
     check("＋ New job: it trains on the dataset open (settings.dataset = ds:…) and counts its 4 pictures", job && job.settings.dataset === "ds:" + DS && job.images === 4, job && { d: job.settings.dataset, n: job.images });
     await p.click('.ltd [data-ltab="dataset"]'); await p.waitForTimeout(600);

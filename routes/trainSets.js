@@ -30,6 +30,8 @@ function mount(app, ctx) {
   app.post("/api/trainsets/remove", express.json(), wrap((req, res) => res.json({ ok: T.drop((req.body || {}).ref), sets: T.sets() })));
   app.post("/api/trainsets/rename", express.json(), wrap((req, res) => { const b = req.body || {}, ref = T.rename(b.ref, b.name);
     res.json({ ok: true, ref, jobs: ref !== b.ref ? require("../lib/loraTrain").retarget(b.ref, ref) : [], sets: T.sets() }); }));
+  // 3.515.0: {job} its own pictures moved to datasets/<job> -> {ref, sets}
+  app.post("/api/trainsets/share", express.json(), wrap((req, res) => { const ref = require("../lib/loraTrain").toShared((req.body || {}).job); res.json({ ok: true, ref, sets: T.sets(), jobs: require("../lib/loraTrain").list() }); }));
   app.get("/api/trainsets/files", wrap((req, res) => res.json(T.files(String(req.query.ref || "")))));
   app.post("/api/trainsets/add", express.raw({ type: () => true, limit: "512mb" }),
     wrap((req, res) => res.json({ ok: true, file: T.add(String(req.query.ref || ""), String(req.query.file || "image.png"), req.body) })));
@@ -79,7 +81,7 @@ function mount(app, ctx) {
         const LT = require("../lib/loraTrain");
         const s = LT.normalize(JSON.parse(fs.readFileSync(path.join(LT.jobDir(b.job), "job.json"), "utf8")));
         if (s.kind === "vision") Object.assign(o, { prompt: s.instruction, max_tokens: 400 });
-        else if (s.trigger && s.trigger_in_captions) o.trigger = s.trigger;
+        else { if (s.trigger && s.trigger_in_captions) o.trigger = s.trigger; o.prompt = require("../lib/trainSubjects").ask(s.subject); }   // 3.515.0: a style is not described like a person
       } catch { /* no such job - captions as they are */ }
     }
     res.json(T.autoCaption(String(b.ref || ""), o));

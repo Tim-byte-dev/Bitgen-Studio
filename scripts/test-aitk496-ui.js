@@ -56,7 +56,7 @@ const JOB = "e2e_aitk496";
       /ai-toolkit ✓ PyTorch 2\.13\.0\+cu130 · Stand-in RTX · ai-toolkit's own \.venv/.test(line) && /Reinstall/.test(line) && /Check again/.test(line), line);
     // a job
     await ev((n) => { window.askText = () => n; }, JOB);
-    await p.click("#ltNew"); await p.waitForTimeout(1200);
+    await require("./fixtures/ltNewJob")(p, JOB, "character", ""); await p.waitForTimeout(1200);
     await p.click('.ltd [data-ltab="job"]'); await p.waitForTimeout(300);
     const pre = await ev(() => ({ opts: [...document.querySelectorAll("#ltPre > option")].map((o) => o.value), more: [...document.querySelectorAll("#ltPre optgroup option")].length,
       group: (document.querySelector("#ltPre optgroup") || {}).label || "", gated: [...document.querySelectorAll("#ltPre option")].filter((o) => /^🔒/.test(o.textContent)).length }));
@@ -83,7 +83,7 @@ const JOB = "e2e_aitk496";
     await p.screenshot({ path: "/tmp/aitk496.png" });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
-  await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {});
+  await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {}); await api("/api/trainsets/remove", { ref: "ds:" + JOB }).catch(() => {});
   await api("/api/loratrain/aitk", { dir: keepDir && !/[\\/]ai-toolkit$/.test(keepDir) ? keepDir : "" }).catch(() => {});
   await b.close();
   fs.rmSync(T, { recursive: true, force: true });

@@ -21,7 +21,7 @@ const A = "e2e_a514", B = "e2e_b514";
     await p.click("#ltBtn"); await p.waitForTimeout(1500);
     await p.click('.ltd [data-ltab="dataset"]'); await p.waitForTimeout(500);
     await p.evaluate((n) => { window.H3Panels = Object.assign(window.H3Panels || {}, { ask: () => Promise.resolve(n) }); }, B);
-    await p.click("#ltNew"); await p.waitForTimeout(1500);
+    await require("./fixtures/ltNewJob")(p, B); await p.waitForTimeout(1500);
     const j = (await api("api/loratrain")).jobs.find((x) => x.name === B), msg = await p.evaluate(() => document.querySelector(".ltd").innerText);
     check("＋ New job trains on the pictures open (another job's own), and says so", j && j.settings.dataset === "job:" + A && j.images === 2 && /it trains on .*e2e_a514/.test(msg), { j: j && j.settings.dataset, n: j && j.images, msg: msg.slice(0, 400) });
     await p.click('.ltd [data-ltab="run"]'); await p.waitForTimeout(1200);

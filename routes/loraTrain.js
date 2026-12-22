@@ -39,7 +39,7 @@ function mount(app) {
     let gpu = null;
     try { const p = require("../lib/setupGpu").detect(); gpu = p.main ? { name: p.main.name, vram_gb: p.vram_gb } : null; } catch { gpu = null; }
     res.json({ presets: LT.allPresets(), table_from: require("../lib/aitkModels").load(require("../lib/aitkFind").dirFast()).from, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), orphan: require("../lib/trainRoom").orphan(core), outputs_dir: core.pDir("output"), jobs: LT.list(), captioning: LT.captionState(),
-      loras_dir: LT.lorasDir(), gpu, kinds: LT.KINDS, ft: FTM.FT, quants: FTM.QUANTS, unsloth: FTM.unsloth(), vision_instruction: FTM.VISION_INSTRUCTION });
+      loras_dir: LT.lorasDir(), gpu, kinds: LT.KINDS, ft: FTM.FT, quants: FTM.QUANTS, unsloth: FTM.unsloth(), vision_instruction: FTM.VISION_INSTRUCTION, subjects: require("../lib/trainSubjects").LIST });
   }));
   app.post("/api/loratrain/job", wrap((req, res) => res.json({ ok: true, settings: LT.save((req.body || {}).settings || {}), jobs: LT.list() })));
   app.delete("/api/loratrain/job/:name", wrap((req, res) => res.json({ ok: LT.remove(req.params.name), jobs: LT.list() })));

@@ -87,7 +87,7 @@ const JOB = "e2e_ui520";
     const d0 = await ev(() => { const el = document.getElementById("sf-loratrain"); return { shown: !!el && !el.classList.contains("sf-hidden"), title: el ? el.textContent.slice(0, 40) : "", tabs: [...document.querySelectorAll(".ltd [data-ltab]")].map((x) => x.textContent), aitk: document.getElementById("ltAitk").textContent }; });
     check("statusbar 🎓 LoRA opens the LoRA trainer docker: Job / Dataset / Run & samples; ai-toolkit ✓ (the stand-in)", d0.shown && /^Job\|Dataset( \(\d+\))?\|Run & samples$/.test(d0.tabs.join("|")) && /ai-toolkit ✓/.test(d0.aitk), d0);
     await ev((n) => { window.askText = () => n; }, JOB);
-    await p.click("#ltNew"); await p.waitForTimeout(1200);
+    await require("./fixtures/ltNewJob")(p, JOB, "character", ""); await p.waitForTimeout(1200);
     const j1 = await ev(() => ({ sel: document.getElementById("ltJob").value, pre: [...document.querySelectorAll("#ltPre option")].map((o) => o.value), form: ["ltTrig", "ltRank", "ltSteps", "ltLr", "ltRes", "ltSPs", "ltSPAdd"].every((i) => !!document.getElementById(i)) }));
     check("＋ New job: made and picked; the form has the base models (Z-Image Turbo first), trigger, rank, steps, LR, sizes, sample prompts", j1.sel === JOB && j1.pre[0] === "zimage_turbo" && j1.pre.includes("sdxl") && j1.form, j1);
     await p.click('.ltd [data-ltab="job"]'); await p.waitForTimeout(400);
@@ -197,7 +197,7 @@ const JOB = "e2e_ui520";
     await b.close().catch(() => {});
     await fetch(URL_ + "api/remotegen/enabled", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: null }) }).catch(() => {});   // 2.754.0: back to never chosen
     srv.close();
-    await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {});
+    await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {}); await api("/api/trainsets/remove", { ref: "ds:" + JOB }).catch(() => {});
     await api("/api/config", { engine: { comfy: { dir: keep.comfyDir } }, power: Object.assign({ price_kwh: 0, supply_day: 0, peak_price_kwh: 0, peak_windows: [] }, keep.power) }).catch(() => {});
     await api("/api/remotegpu/save", { url: rg0.url || "", cost_hr: rg0.cost_hr || 0 }).catch(() => {});
     if (rg0.mode && rg0.mode !== "local") await api("/api/remotegpu/use", { mode: rg0.mode }).catch(() => {});

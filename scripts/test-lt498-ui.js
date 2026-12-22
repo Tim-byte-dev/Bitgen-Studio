@@ -53,7 +53,7 @@ const JOB = "e2e_lt498";
     await p.click("#ltBtn");
     await p.waitForFunction(() => document.getElementById("ltNew"), null, { timeout: 30000 });
     await ev((n) => { window.askText = () => n; }, JOB);
-    await p.click("#ltNew"); await p.waitForTimeout(1200);
+    await require("./fixtures/ltNewJob")(p, JOB, "character", ""); await p.waitForTimeout(1200);
     await p.click('.ltd [data-ltab="job"]'); await p.waitForTimeout(300);
     await p.selectOption("#ltPre", "zimage_turbo"); await p.waitForTimeout(900);
     const row = await ev(() => ({ ph: document.getElementById("ltPath").placeholder, file: !!document.getElementById("ltPathFile"), dir: !!document.getElementById("ltPathDir") }));
@@ -131,7 +131,7 @@ const JOB = "e2e_lt498";
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   // the stand-in run ends by itself (no real ai-toolkit); then the job goes
-  for (let i = 0; i < 20; i++) { const r = await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => ({})); if (r && !r.error) break; await new Promise((ok) => setTimeout(ok, 1500)); }
+  for (let i = 0; i < 20; i++) { const r = await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => ({})); if (r && !r.error) break; await new Promise((ok) => setTimeout(ok, 1500)); } await api("/api/trainsets/remove", { ref: "ds:" + JOB }).catch(() => {});
   await api("/api/loratrain/aitk", { dir: keepDir && !/[\\/]ai-toolkit$/.test(keepDir) ? keepDir : "" }).catch(() => {});
   await b.close();
   fs.rmSync(T, { recursive: true, force: true });

@@ -36,7 +36,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await p.click("#ltSetNew"); await p.waitForTimeout(1000);
     await fetch(URL_ + "api/trainsets/add?ref=" + encodeURIComponent("ds:" + DS) + "&file=a.png", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: PNG });
     await ev((n) => { window.askText = () => n; }, JOB);
-    await p.click("#ltNew"); await p.waitForTimeout(1200);
+    await require("./fixtures/ltNewJob")(p, JOB); await p.waitForTimeout(1200);
     check("＋ New dataset, then ＋ New job trains on it", jobDs() === "ds:" + DS, jobDs());
     await p.click('.ltd [data-ltab="dataset"]'); await p.waitForTimeout(500);
     await ev((n) => { document.getElementById("ltSet").value = "ds:" + n; document.getElementById("ltSet").dispatchEvent(new Event("change")); }, DS);

@@ -209,6 +209,9 @@
     var res = [512, 768, 1024, 1280].map(function (r) { return '<label style="display:inline-flex;gap:3px;align-items:center;margin-right:8px"><input type="checkbox" data-res="' + r + '"' + (s.resolutions.indexOf(r) >= 0 ? " checked" : "") + ">" + r + "</label>"; }).join("");
     host.innerHTML = '<div class="lform">'
       + "<h5>Model</h5>" + kindRow(k)
+      // 3.515.0 (Tim: "other loras should be able to be made too, not just character loras")
+      + '<label for="ltSubj">It learns</label><select id="ltSubj" class="wide" title="What the pictures have in common. It decides what ✨ writes in the captions (the thing it learns is left out - that is the trigger word\'s job) and the sample prompts a job starts with">' + opt((S.st.subjects || []).concat([{ id: "", label: "Something else" }]), s.subject || "") + "</select>"
+      + '<span></span><span class="lnote" id="ltSubjTip" style="grid-column:2/-1">' + esc((subjOf(s.subject) || {}).tip || "Pick what it learns: the captions and the sample prompts are made for it.") + "</span>"
       + '<label for="ltPre">Base model</label><select id="ltPre" class="wide">' + preOpts(list, s.preset) + "</select>"
       + '<span></span><span class="lnote ' + (S.st.gpu && S.st.gpu.vram_gb >= pre.vram_gb ? "lok" : "lwarn") + '" style="grid-column:2/-1">' + esc(fitText(pre, S.st.gpu)) + (pre.gated ? " · 🔒 gated: accept its licence on Hugging Face with your token's account" : "") + (pre.note ? "<br>" + esc(pre.note) : "") + "</span>"
       // 3.498.0 (Tim: "automatically download model file if not selected. add a model select button to the model input"): blank = ai-toolkit
@@ -313,7 +316,11 @@
       + '<div class="lbar"><button type="button" class="ghost" id="ltYamlUse" title="Start with this instead of the one made from the form">✎ Use mine</button><button type="button" class="ghost" id="ltYamlReset">↺ Back to the generated one</button>'
       + '<span class="lnote">' + esc(hint) + "</span></div></div>";
   }
+  function subjOf(id) { return (S.st.subjects || []).find(function (x) { return x.id === id; }) || null; }
+  /** the sample prompts are still ones bitGen wrote (not yours) - then they follow what it learns */
+  function ownSamples(l) { var k = JSON.stringify(l); return !l.length || k === JSON.stringify((S.st.defaults || {}).sample_prompts) || (S.st.subjects || []).some(function (x) { return JSON.stringify(x.samples) === k; }); }
   function wireForm(host) {
+    if ($("ltSubj")) $("ltSubj").onchange = function () { var s = formSettings(), n = subjOf(s.subject), l = s.sample_prompts.filter(Boolean); if (n && ownSamples(l) && !s.sample_refs.some(function (x) { return x.length; })) s.sample_prompts = n.samples; postSettings(s).then(function () { paint(); }); };
     $("ltKind").onchange = function () { var s = formSettings(); s.kind = $("ltKind").value; s.preset = ""; s.steps = 0; s.lr = 0; s.method = ""; postSettings(s).then(function () { paint(); loadDs(); }); };
     $("ltPre").onchange = function () { save().then(function () { paint(); }); };
     // 3.498.0: 📄 / 📂 a model on this PC (bitGen's Open dialog), ✕ back to the download
@@ -371,7 +378,7 @@
         save_every: +v("ltSaveE"), instruction: $("ltInstr") ? v("ltInstr") : "", system: v("ltSys"), quant: v("ltQ"), notes: v("ltNotes"),
         objective: $("ltObj") ? v("ltObj") : j.settings.objective, beta: $("ltBeta") ? +v("ltBeta") : j.settings.beta };
     }
-    return { name: j.name, kind: k, preset: v("ltPre"), model_path: v("ltPath"), trigger: v("ltTrig"), trigger_in_captions: $("ltTic").checked,
+    return { name: j.name, kind: k, subject: $("ltSubj") ? v("ltSubj") : j.settings.subject, preset: v("ltPre"), model_path: v("ltPath"), trigger: v("ltTrig"), trigger_in_captions: $("ltTic").checked,
       rank: $("ltRank") ? +v("ltRank") : j.settings.rank, alpha: $("ltAlpha") ? +v("ltAlpha") : j.settings.alpha, steps: +v("ltSteps"), lr: +v("ltLr"), batch: +v("ltBatch"), optimizer: v("ltOpt"),
       resolutions: [].slice.call(document.querySelectorAll("#ltRes input:checked")).map(function (c) { return +c.dataset.res; }),
       caption_dropout: +v("ltDrop"), flip: $("ltFlip").checked, low_vram: $("ltLow").checked, quantize: $("ltQuant").checked,
@@ -390,16 +397,19 @@
     if (j && isFt(s.kind) && (s.method !== j.settings.method || (s.objective || "sft") !== (j.settings.objective || "sft"))) s.lr = 0;   // 2.585.0: preferences want a smaller rate
     return postSettings(s);
   }
-  /** ＋ New job -> Promise<the job's name | null>. stay = keep the tab that is open (a Dataset button made it) */
-  function newJob(stay, why) {
-    // the app's own question box (static/floatpanels.js) - Electron has no window.prompt
-    var ask = root.H3Panels && H3Panels.ask ? H3Panels.ask("New training job", (why ? why + " " : "") + "A name for it (letters, digits, _ -) - then pick its Type in the Job tab:", "my_lora") : Promise.resolve(window.prompt ? prompt("A name for the job:", "my_lora") : "my_lora");
-    return Promise.resolve(ask).then(function (n) {
-      if (!n) return null;
-      return jsend("POST", "/api/loratrain/job", { settings: { name: n, dataset: S.ref || "" } }).then(function (r) {   // 3.497.0: it trains on the dataset open now
-        if (r.error) { say(r.error, "lbad"); return null; }
-        S.job = r.settings.name; S.st.jobs = r.jobs; if (stay !== true) S.tab = "job"; S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); say("＋ " + S.job + " - pick its Type and base model" + (cur().settings.dataset ? "; it trains on " + setLabel(cur().settings.dataset) + " (" + (cur().images || 0) + ")" : ", then add the Dataset"), "lok");
-        return S.job;
+  /** ＋ New job (static/trainnew.js): its name, what it learns, its pictures - new ones go to datasets/<name> (3.515.0) */
+  function newJob() {
+    return Promise.resolve(loadSets()).then(function () { return H3TrainNew.ask({ subjects: S.st.subjects, sets: S.sets, open: S.ref }); }).then(function (o) {
+      if (!o) return null;
+      return (o.fresh ? jsend("POST", "/api/trainsets", { name: o.dataset.slice(3) }) : Promise.resolve({})).then(function (d) {
+        if (d.error) { say(d.error, "lbad"); return null; }
+        if (d.sets) S.sets = d.sets;
+        return jsend("POST", "/api/loratrain/job", { settings: { name: o.name, subject: o.subject, dataset: d.ref || o.dataset } }).then(function (r) {
+          if (r.error) { say(r.error, "lbad"); return null; }
+          S.job = r.settings.name; S.st.jobs = r.jobs; S.tab = "job"; S.runJob = null; openSet(jobRef(cur())); paint();
+          say("＋ " + S.job + " - pick its base model" + (cur().images ? "; it trains on " + setLabel(S.ref) + " (" + cur().images + ")" : ", then add pictures in Dataset - they go to " + S.ref.replace(/^ds:/, "datasets/")), "lok");
+          return S.job;
+        });
       });
     });
   }
@@ -418,7 +428,7 @@
   }
   /** the job's dataset ref ("" = its own folder -> job:<name>) */
   function jobRef(j) { return j ? (j.settings.dataset || "job:" + j.name) : null; }
-  function setLabel(ref) { var x = (S.sets || []).find(function (t) { return t.ref === ref; }); return x ? x.label : ref && /^job:/.test(ref) ? "🎓 " + ref.slice(4) + " (the job's own pictures)" : ref || "-"; }
+  function setLabel(ref) { var x = (S.sets || []).find(function (t) { return t.ref === ref; }); return x ? x.label : ref && /^job:/.test(ref) ? "🎓 " + ref.slice(4) + " (the job's own pictures)" : ref ? ref.replace(/^ds:/, "📁 ") : "-"; }
   function loadSets() {
     return jget("/api/trainsets").then(function (r) {
       if (!r || r.error) return;
@@ -434,6 +444,7 @@
     if (S.ref && !list.some(function (t) { return t.ref === S.ref; })) list.unshift({ ref: S.ref, label: setLabel(S.ref), count: S.ds.length });
     sel.innerHTML = (S.ref ? "" : '<option value="">- no dataset open -</option>') + list.map(function (t) { return '<option value="' + esc(t.ref) + '"' + (t.ref === S.ref ? " selected" : "") + ">" + esc(t.label) + " (" + (t.count || 0) + ")</option>"; }).join("");
     if ($("ltSetDel")) $("ltSetDel").disabled = !(S.ref && /^ds:/.test(S.ref));
+    if ($("ltSetMove")) $("ltSetMove").style.display = S.ref && /^job:/.test(S.ref) ? "" : "none";   // 3.515.0
     if ($("ltSetRen")) $("ltSetRen").disabled = !(S.ref && /^ds:/.test(S.ref));   // 3.500.0: a character's / location's is named by it
     var j = cur(), note = "";
     if (j && kindOf(j) !== "llm") {
@@ -739,7 +750,7 @@
       + '<div class="lpane" id="ltP_job"></div>'
       + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><label for="ltSet" class="lnote">Dataset</label><select id="ltSet" title="Open a dataset - yours (📁), a character\'s (👤), a location\'s (🌍) or an older job\'s own pictures (🎓)"></select>'
       + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetRen" title="Rename this dataset (its folder is renamed; the jobs that train on it follow)">✏</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
-      + '<button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div>'
+      + '<button type="button" class="ghost" id="ltSetMove" style="display:none" title="These pictures are inside the job\'s own folder. This moves them to datasets/ under the job\'s name - the job goes on with them there, and any other job can use them">📁 Move into datasets/</button><button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div>'
       + '<div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltBefAll" style="display:none" title="The before pictures of an edit model, many at once - each goes to the dataset picture with the same file name (cat.png or cat_before.png -> cat.jpg)">⇤ Before pictures…</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
       + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><button type="button" class="ghost" id="ltCapStop" style="display:none" title="Stop after the picture being described now">⏹ Stop</button>'
@@ -761,6 +772,7 @@
     $("ltJob").onchange = function (e) { S.job = e.target.value || null; S.runJob = null; if (cur() && kindOf(cur()) !== "llm") S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); };
     $("ltNew").onclick = function () { newJob(); }; $("ltDel").onclick = delJob;
     document.querySelectorAll(".ltd [data-ltab]").forEach(function (b) { b.onclick = function () { if (S.tab === "job" && b.dataset.ltab !== "job") save(); S.tab = b.dataset.ltab; paintTabs(); if (S.tab === "dataset") paintDs(); if (S.tab === "run") { paintRun(); load(); } }; });   // the Run tab reads the counts again (answers typed since)
+    $("ltSetMove").onclick = function () { jsend("POST", "/api/trainsets/share", { job: S.ref.slice(4) }).then(function (r) { if (r.error) { say(r.error, "lbad"); return; } S.sets = r.sets; S.st.jobs = r.jobs; openSet(r.ref); paint(); say("📁 the pictures are in " + r.ref.replace(/^ds:/, "datasets/") + " now", "lok"); }); };
     $("ltAdd").onclick = function () { withSet(function () { $("ltFile").click(); }); };
     $("ltFile").onchange = function (e) { uploadFiles(e.target.files); e.target.value = ""; };
     $("ltGal").onclick = function () { withSet(pickGallery); };
