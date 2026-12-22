@@ -27,7 +27,13 @@ const FTM = require("../lib/fineTune");
 function mount(app) {
   const express = require("express");
   const core = require("../lib/core");
-  const fail = (res, e) => res.status(e.status || 500).json({ error: String((e && e.message) || e) });
+  // 3.500.1 (Tim: "lora still doesn't start training - EBADF: bad file descriptor, write"): an error that is not one of ours (no status - a
+  // file system / system error) says WHERE it happened (the first app frame of its stack) and its syscall + path, so the next report finds it
+  const whereOf = (e) => { const fr = String((e && e.stack) || "").split("\n").slice(1).map((l) => l.trim()).find((l) => /[\\/](lib|routes|misc)[\\/]/.test(l)) || "";
+    const m = /[\\/]((?:lib|routes|misc)[\\/][^:()]+):(\d+)/.exec(fr); return m ? m[1].replace(/\\/g, "/") + ":" + m[2] : ""; };
+  const fail = (res, e) => { const st = e && e.status, w = !st ? whereOf(e) : "";
+    if (!st) { try { console.error("[loratrain] " + ((e && e.stack) || e)); } catch (er) { /* no console (the desktop app) */ } }
+    res.status(st || 500).json({ error: String((e && e.message) || e) + (w ? " (at " + w + (e.syscall ? ", " + e.syscall : "") + (e.path ? " " + e.path : "") + ")" : "") }); };
   const wrap = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { fail(res, e); } };
   app.get("/api/loratrain", wrap((_req, res) => {
     let gpu = null;

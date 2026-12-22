@@ -42,9 +42,9 @@ check("edgeAt: the border pixel finds its edge (corners first), the inside nothi
   D.edgeAt(200, 299, 400, 300) === "s" && D.edgeAt(1, 150, 400, 300) === "w" && D.edgeAt(399, 1, 400, 300) === "ne" && D.edgeAt(200, 150, 400, 300) === null);
 
 // ---- plans + state
-check("planOf: inside = a tab; a side docker stacks top / bottom (no left / right); a bottom docker: top / bottom stack, left / right a row - or above the row it already sits in",
+check("planOf: inside = a tab; a side docker stacks top / bottom (no left / right); a bottom docker: top / bottom stack, left / right a row - or (3.502.0) INTO the row it already sits in, between",
   D.planOf("column", "inside") === "tab" && D.planOf("side", "inside") === "tab" && D.planOf("side", "top") === "side" && D.planOf("side", "left") === null
-  && D.planOf("column", "bottom") === "stack" && D.planOf("column", "left") === "row" && D.planOf("column", "right", true) === "stack" && D.planOf("column", "x") === null);
+  && D.planOf("column", "bottom") === "stack" && D.planOf("column", "left") === "row" && D.planOf("column", "right", true) === "rowin" && D.planOf("column", "left", true) === "rowin" && D.planOf("column", "top", true) === "stack" && D.planOf("column", "x") === null);
 const c1 = D.cleanState({ shown: true, mode: "tab", to: "ldock", side: "inside", active: true, dw: 99999, dh: "300" });
 const c2 = D.cleanState({ mode: "dock", to: "" }), c3 = D.cleanState({ mode: "dock", to: "bad id!" }), c4 = D.cleanState(null);
 check("cleanState: the fields kept and clamped; docked with no docker = floating; a bad id dropped",

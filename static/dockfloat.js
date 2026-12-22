@@ -95,13 +95,13 @@
     return (n ? "n" : so ? "s" : "") + (e ? "e" : we ? "w" : "") || null;
   }
   /** what a drop does: kind = "column" (a bottom docker) | "side" (a side docker); inRow = the target is already beside
-   *  another panel -> "tab" | "stack" (above / below in the column) | "row" (beside) | "side" (stacked in the side
+   *  another panel -> "tab" | "stack" (above / below in the column) | "row" (beside) | "rowin" (3.502.0: into that row, between) | "side" (stacked in the side
    *  docker) | null (nothing) */
   function planOf(kind, side, inRow) {
     if (side === "inside") return "tab";
     if (kind === "side") return side === "top" || side === "bottom" ? "side" : null;
     if (!SIDES.includes(side)) return null;
-    if (side === "left" || side === "right") return inRow ? "stack" : "row";
+    if (side === "left" || side === "right") return inRow ? "rowin" : "row";   // 3.502.0: beside a docker already in a row = INTO the row, next to it (it went above the row)
     return "stack";
   }
   /** the words on the drop zone */
@@ -357,10 +357,10 @@
     function unplace() {
       const parent = el.parentElement;
       const host = parent && parent.classList.contains("df-host") && el.classList.contains("df-tabbed") ? parent : null;
-      if (parent && parent.classList.contains("df-row")) {
-        const other = parent.querySelector(":scope > .bdock");
-        if (other) parent.parentElement.insertBefore(other, parent);
-        parent.remove();
+      if (parent && parent.classList.contains("df-row")) {   // 3.502.0: a row of three keeps the other two; one left = no row
+        el.remove();
+        const rest = [...parent.children];
+        if (rest.length <= 1) { rest.forEach((k) => parent.parentElement.insertBefore(k, parent)); parent.remove(); }
       }
       if (el.classList.contains("df-col")) {                // 3.397.0: out of being a column - out of #app, the grid back
         el.classList.remove("df-col"); delete el.dataset.w; document.body.appendChild(el); colRegrid();
@@ -369,7 +369,11 @@
       el.style.left = el.style.top = el.style.width = el.style.height = el.style.flex = el.style.zIndex = "";   // (a float's z-order too)
       if (host) { el.remove(); tabsPaint(host); }
     }
+    // 3.502.0 (Tim: "allow basic settings docker to dock between vertical or horizontal dockers as well"): a panel that is a column of its own
+    // (spec.colResize - Basic Settings) is sized by its inner edge: the right one left of the main column, the left one right of it
+    const colLeft = () => { const app = $("app"), m = $("maincol"); if (!app || !m) return true; const k = [...app.children]; return k.indexOf(el) < k.indexOf(m); };
     function mode() {
+      if (el.classList.contains("df-col")) return spec.colResize ? (colLeft() ? "we" : "ww") : "none";
       if (el.classList.contains("df-float")) return "float";
       if (el.classList.contains("df-stack") || el.classList.contains("df-side")) return "h";
       if (el.classList.contains("df-inrow")) return el.classList.contains("df-onleft") ? "we" : "ww";
@@ -381,12 +385,14 @@
         const s = st();
         if (m === "float") { s.x = r.x; s.y = r.y; s.w = r.w; s.h = r.h; }
         else if (m === "h") s.dh = r.h;
+        else if (el.classList.contains("df-col")) { s.dw = r.w; el.dataset.w = r.w; el.style.width = ""; colRegrid(); }   // 3.502.0: a column's width
         else { s.dw = r.w; el.style.flex = `0 0 ${r.w}px`; el.style.width = ""; }
         spec.save();
       },
       onMove: (r, m) => {
         if (m === "float") Object.assign(el.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
         else if (m === "h") el.style.height = r.h + "px";
+        else if (el.classList.contains("df-col")) { el.dataset.w = r.w; colRegrid(); }   // 3.502.0
         else el.style.flex = `0 0 ${r.w}px`;
       },
     });
@@ -439,6 +445,11 @@
         el.classList.add("df-stack");
         el.style.height = (s.dh || 240) + "px";
         Object.assign(s, { mode: "dock", to: target.id, side: side === "bottom" ? "bottom" : "top" });
+      } else if (plan === "rowin") {                         // 3.502.0: into the row the docker is in, on that side of it
+        if (side === "left") target.parentElement.insertBefore(el, target); else target.after(el);
+        el.classList.add("df-inrow", side === "left" ? "df-onleft" : "df-onright");
+        el.style.flex = `0 0 ${s.dw || spec.defW || 320}px`;
+        Object.assign(s, { mode: "dock", to: target.id, side });
       } else {                                               // row
         const col = target.parentElement;
         const row = document.createElement("div"); row.className = "pf-row df-row";
@@ -469,7 +480,7 @@
       if (B && right && B.previousElementSibling && B.previousElementSibling.matches(".vsplit, .dgc-split")) app.insertBefore(el, B.previousElementSibling);
       else if (B) app.insertBefore(el, B); else app.appendChild(el);
       el.classList.add("df-col");
-      el.dataset.w = Math.round(spec.colW || st().dw || 50);
+      el.dataset.w = Math.round(spec.colResize ? (st().dw || spec.colW || 330) : (spec.colW || st().dw || 50));   // 3.502.0: a sizeable column keeps its width
       el.dataset.colName = spec.colName || spec.title || "";
       const s = st(); Object.assign(s, { mode: "col", to: "", side: "", at: "", before: B ? B.id : "" });
       if (!colWatch && typeof MutationObserver === "function") { colWatch = true; new MutationObserver(colRegrid).observe(el, { attributes: true, attributeFilter: ["class"] }); }

@@ -67,5 +67,18 @@ if gp is not None:
           len(lor) == 1 and "anyflow" in lor[0]["inputs"]["lora_name"] and any("the style's own LoRA kept" in x for x in said), {"loras": lor, "said": said[-6:]})
     f2 = A.find(gp)
     check("…and AnyFlow's schedule then applies at the run's 8 steps", f2 is not None and f2["steps"] == 8, f2)
+# 3.500.1 (Tim's log: "'anyflow2/anyflow2_h3_ref2va_4step.safetensors' not in (list of length 518)"): the name as ComfyUI lists it
+pool = ["anyflow2\\anyflow2_h3_ref2va_4step.safetensors", "chars\\kevin.safetensors", "x.safetensors"]
+check("_listed_lora: a subfolder LoRA with either slash / any case = ComfyUI's own spelling (Windows: a backslash); not there = None",
+      W._listed_lora("anyflow2/anyflow2_h3_ref2va_4step.safetensors", pool) == pool[0] and W._listed_lora("ANYFLOW2_H3_REF2VA_4STEP.safetensors", pool) == pool[0]
+      and W._listed_lora("x.safetensors", pool) == "x.safetensors" and W._listed_lora("nope.safetensors", pool) is None)
+gl = {"145": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "anyflow2/anyflow2_h3_ref2va_4step.safetensors"}},
+      "9": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "gone/missing.safetensors"}}}
+nl = W._match_lora_names(gl, pool)
+check("_match_lora_names: the AnyFlow node rewritten to the listed name, a missing one said (left as it is)",
+      gl["145"]["inputs"]["lora_name"] == pool[0] and gl["9"]["inputs"]["lora_name"] == "gone/missing.safetensors"
+      and any("-> anyflow2\\anyflow2_h3_ref2va_4step" in n for n in nl) and any("not in ComfyUI's LoRA list" in n for n in nl), nl)
+src = (ROOT / "misc" / "worker.py").read_text(encoding="utf-8")
+check("the H3 run matches every LoRA name against /object_info before queueing", "_match_lora_names(g, _combo_list(" in src)
 print(f"\nRESULT: {P} passed, {F} failed")
 sys.exit(1 if F else 0)

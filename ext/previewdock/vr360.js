@@ -150,7 +150,9 @@
         canvas.width = w; canvas.height = h;
         gl.viewport(0, 0, w, h);
       }
-      if (video.readyState >= 2) {
+      // 3.502.0: a PICTURE (the 🌍 360° picture, the board's pano) has no readyState - it drew nothing; uploaded once when it has loaded
+      const isImg = video.tagName === "IMG";
+      if (isImg ? (!haveFrame && video.complete && video.naturalWidth > 0) : video.readyState >= 2) {
         try {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
           haveFrame = true;
@@ -166,6 +168,10 @@
     raf = requestAnimationFrame(frame);
 
     return {
+      /** 3.502.0: where it looks, in the render's conventions - degrees, + yaw right, + pitch up, fov = the VERTICAL field of view
+       *  (lib/placePano.js takes the horizontal one: x the view's aspect) */
+      get() { const d = 180 / Math.PI; return { yaw: yaw * d, pitch: pitch * d, vfov: fov * d }; },
+      set(o) { const r = Math.PI / 180; if (o && Number.isFinite(+o.yaw)) yaw = +o.yaw * r; if (o && Number.isFinite(+o.pitch)) pitch = +o.pitch * r; if (o && Number.isFinite(+o.vfov)) fov = Math.max(30, Math.min(110, +o.vfov)) * r; },
       destroy() {
         dead = true;
         cancelAnimationFrame(raf);

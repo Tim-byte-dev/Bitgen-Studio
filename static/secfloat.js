@@ -25,7 +25,9 @@
   /* ================================ pure ================================ */
   const SPECS = [
     { id: "llmtok", key: "l", title: "LLM tokens", w: 300, h: 200 },
-    { id: "basic", key: "s", title: "Basic Settings", w: 330, h: 640 },
+    // 3.502.0 (Tim: "allow basic settings docker to dock between vertical or horizontal dockers as well"): also a column of its own between the
+    // vertical dockers (or at either end), its width by its inner edge
+    { id: "basic", key: "s", title: "Basic Settings", w: 330, h: 640, cols: true, colW: 330, colName: "Basic Settings", colResize: true },
   ];
   const OWNERS = "#imageeditdock, #tlCanvasWrap";
   const TL_OWNS = "#timelinedock, .tsd";
@@ -198,7 +200,7 @@
       id: spec.id, title: spec.title, key, el, head: w.head,
       state: () => rec()[spec.id], save: () => save(spec.id), hide: () => show(spec.id, false), front: () => front(spec.id),
       min: { w: spec.minW || 240, h: spec.minH || 90 }, defW: spec.w, defH: spec.h,
-      cols: !!spec.cols, colW: spec.colW, colName: spec.colName,   // 3.397.0: may be a column of its own (the ☰ menu docker)
+      cols: !!spec.cols, colW: spec.colW, colName: spec.colName, colResize: !!spec.colResize,   // 3.397.0: may be a column of its own (the ☰ menu docker)
       firstX: () => (spec.firstX ? spec.firstX(window.innerWidth || 1280, window.innerHeight || 800)
         : firstPlace(spec, window.innerWidth || 1280, window.innerHeight || 800, leftEdge()).x),
       onPlace: (m) => { try { if (window.DockScroll && DockScroll.refresh) DockScroll.refresh(body); } catch (e) { /* fine */ }

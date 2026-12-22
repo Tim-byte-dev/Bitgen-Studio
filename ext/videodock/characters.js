@@ -408,7 +408,7 @@
       // 3.501.0: ✍ the screenplay writer chose this place (pick one yourself and it is yours - the writer never moves it then)
       var one = function (v, text) { var sel = v === cur; if (sel) hit = true; return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc((sel && r.place.by === "writer" ? "✍ " : "") + text + (sel && r.place.by === "writer" ? " (the writer's)" : "")) + "</option>"; };
       return '<optgroup label="' + esc(l.name) + '">' + one(l.id + "|", l.name + " (anywhere in it)")
-        + (l.subs || []).map(function (sb) { return one(l.id + "|" + sb.id, l.name + " - " + sb.name + (sb.pics ? "" : " (no picture yet)")); }).join("") + "</optgroup>";
+        + (l.subs || []).map(function (sb) { return one(l.id + "|" + sb.id, l.name + " - " + sb.name + (sb.pano ? " 🌐" : sb.pics ? "" : " (no picture yet)")); }).join("") + "</optgroup>";   // 3.502.0: 🌐 its 360° view rides
     }).join("");
     if (cur && !hit) opts += '<option value="' + esc(cur) + '" selected>' + esc("🌍 " + (r.place.label || "its place") + " (not in the library now)") + "</option>";
     return '<select data-scplace="' + r.n + '" title="Where scene ' + r.n + ' is set - a place from your 🌍 Environments library: its picture rides this scene, '

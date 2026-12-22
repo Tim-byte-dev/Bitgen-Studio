@@ -138,11 +138,45 @@
           + `<button class="ghost gbtn evdbuild" type="button" title="✨ Build a picture: this part's empty picture + its fixed assets (not movable ones) -> a new picture by the prompt docker's picture style (an edit style that takes reference pictures works best), saved here">✨ Build</button>`
           + `<button class="ghost gbtn evdsubdel" type="button" title="Remove this part (its folder too)">🗑</button></div>`
           + `<div class="evdpics">${mediaHtml(s.media, q)}<label class="ghost gbtn evdadd" title="Add pictures or videos (PNG, JPEG, WebP, MP4, WebM, MOV)">📷 Add…<input class="evdin" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" multiple style="display:none"></label></div>`
+          + panoHtml(s, q)
           + `<div class="envchips">${th.map((a) => `<span class="envchip${(st.S.movable || []).includes(a.cls) ? " mov" : ""}" data-id="${esc(a.id)}" title="${esc(cap(a.cls))}${(st.S.movable || []).includes(a.cls) ? " - movable: joins a shot when in view, never built in" : ""}">${esc(a.name)} <button class="ghost evdout" type="button" title="Take it out of this part (it stays in the library)" style="padding:0 4px">✕</button></span>`).join("")}`
           + `<select class="evdaddasset" aria-label="Put an asset here"><option value="">＋ asset…</option>${assetOpts(s.assets || [])}</select></div></div>`;
       }).join("")
       + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost gbtn" id="evdAddSub" type="button" title="Another part of this place">＋ Add a sub-location</button>`
       + `<button class="ghost gbtn" id="evdDataset" type="button" title="A folder with every picture and video of this location and a caption .txt for each - point ai-toolkit at it to train a LoRA of the place">🗂 Create dataset</button></div>`;
+  }
+  /** 3.502.0 (Tim: "give user option for 360 pic"): 🌐 this part's 360° picture - a scene set here takes the VIEW through its camera
+   *  (lib/placePano.js; ↔ yaw / ↕ pitch / fov in degrees, 🌐 Look around = drag in the 360 viewer, ⤓ Use this view), ☑ use */
+  function panoHtml(s, q) {
+    const p = s.pano;
+    if (!p) return `<div class="evdpano" style="display:flex;gap:6px;align-items:center;margin:4px 0"><button class="ghost gbtn evdpanoset" type="button" title="A 360° picture of this part (an equirectangular pano - PNG, JPG, WebP, or EXR / HDR converted once). A scene set here then gets the view through its camera instead of its other pictures">🌐 360° picture…</button>`
+      + `<label class="ghost gbtn" style="display:none"><input class="evdpanoin" type="file" accept="image/png,image/jpeg,image/webp,.exr,.hdr" style="display:none"></label><span class="dim" style="font-size:11px">none - a scene here uses its pictures</span></div>`;
+    const v = `/api/env/pano/file?${q}&what=view&w=320&h=180&t=${encodeURIComponent(String(p.yaw) + "_" + p.pitch + "_" + p.fov + "_" + (p.added || ""))}`;
+    const n = (cls, val, min, max, lab, tip) => `<label title="${tip}" style="display:inline-flex;gap:3px;align-items:center;font-size:11px">${lab}<input class="${cls}" type="number" min="${min}" max="${max}" step="1" value="${esc(val)}" style="width:58px"></label>`;
+    return `<div class="evdpano" style="margin:4px 0;padding:6px;border:1px dashed var(--line,#3a342a);border-radius:6px">`
+      + `<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap"><div class="evdpanobox" style="position:relative;width:320px;height:180px;background:#000;border-radius:4px;overflow:hidden">`
+      + `<img class="evdpanoview" src="${v}" alt="the view through its camera" title="What a scene here sees - the view through the camera" style="width:100%;height:100%;object-fit:cover">`
+      + `<img class="evdpanoimg" src="/api/env/pano/file?${q}&what=pano&t=${encodeURIComponent(p.added || "")}" alt="" style="display:none;width:100%;height:100%;object-fit:cover"></div>`
+      + `<div style="display:flex;flex-direction:column;gap:4px"><b style="font-size:12px">🌐 360° picture${p.converted ? " (from HDR)" : ""}</b>`
+      + `<div style="display:flex;gap:6px;flex-wrap:wrap">${n("evdpyaw", p.yaw, -180, 180, "↔", "Turn: degrees right (+) or left (-) of the middle of the picture")}${n("evdppitch", p.pitch, -90, 90, "↕", "Tilt: degrees up (+) or down (-)")}${n("evdpfov", p.fov, 30, 140, "◫", "How wide the view is, in degrees")}</div>`
+      + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost gbtn evdplook" type="button" title="Look around in the 360° picture (drag, wheel to zoom), then ⤓ Use this view">🌐 Look around</button>`
+      + `<button class="ghost gbtn evdpuse" type="button" style="display:none" title="The camera looks where the viewer looks now">⤓ Use this view</button>`
+      + `<button class="ghost gbtn evdpanoset" type="button" title="Another 360° picture (the camera is kept)">🔁</button><button class="ghost gbtn evdpanorm" type="button" title="Remove the 360° picture (a scene here uses its pictures again)">✕</button>`
+      + `<label class="ghost gbtn" style="display:none"><input class="evdpanoin" type="file" accept="image/png,image/jpeg,image/webp,.exr,.hdr" style="display:none"></label></div>`
+      + `<label style="font-size:11px" title="Off: the scenes set here use this part's ordinary pictures"><input class="evdpanoon" type="checkbox"${p.use !== false ? " checked" : ""}> scenes here use this view</label></div></div></div>`;
+  }
+  const panoOf = (sd) => ({ loc: st.sel, sub: sd.dataset.sub });
+  const panoSaid = async (j) => { await refresh(); note("🌐 saved" + ((j && j.scenes && j.scenes.length) ? " · " + j.scenes.length + " scene(s) on the board updated" : "")); };   // (the 🌐 routes do not send the list - read it again)
+  async function panoPick(sd) {
+    // the app's own Open dialog (any 360 file on this PC, the gallery's pictures too); without it the browser's file input
+    if (root.FileDialog && root.FileDialog.open) {
+      const r = await root.FileDialog.open({ mode: "file", key: "pano360", title: "A 360° picture (equirectangular)", filters: [{ label: "360° pictures", exts: [".png", ".jpg", ".jpeg", ".webp", ".exr", ".hdr"] }, { label: "All files", exts: [] }] });
+      const pth = r && ((r.paths || [])[0] || r.path); if (!pth) return;
+      note("🌐 " + pth + " …");
+      try { await panoSaid(await api("/api/env/pano/from", Object.assign(panoOf(sd), { path: pth }))); } catch (er) { note("⚠ " + er.message); }
+      return;
+    }
+    const inp = sd.querySelector(".evdpanoin"); if (inp) inp.click();
   }
   /** 3.464.0 🧬 the location's LoRAs - every character shot here gets them (the whole place, or one part); a character's own home keeps
    *  its LoRAs in the character editor. The file from ComfyUI's loras list when the page has it. */
@@ -234,6 +268,25 @@
       if (tg.id === "evdDataset") return run(async () => { const j = await api("/api/env/dataset", { loc: st.sel }); note(`🗂 ${j.count} files with captions in ${j.dir} - point ai-toolkit at that folder`); });
       const sd = tg.closest(".evdsub");
       if (sd && tg.classList.contains("evdsubdel")) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub); if (!(await root.H3Ask.ok(`Remove ${s.name} - its folder, pictures and videos?`, "🗑 Remove"))) return; return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, do: "remove" }), "🗑 removed"); }
+      // 3.502.0 🌐 the part's 360° picture
+      if (sd && tg.classList.contains("evdpanoset")) return panoPick(sd);
+      if (sd && tg.classList.contains("evdpanorm")) { if (!(await root.H3Ask.ok("Remove this part's 360° picture? Scenes set here use its pictures again.", "✕ Remove"))) return; return run(async () => panoSaid(await api("/api/env/pano/remove", panoOf(sd)))); }
+      if (sd && tg.classList.contains("evdplook")) {
+        const box = sd.querySelector(".evdpanobox"), im = sd.querySelector(".evdpanoimg");
+        if (sd._vr) { sd._vr.destroy(); sd._vr = null; sd.querySelector(".evdpanoview").style.display = ""; sd.querySelector(".evdpuse").style.display = "none"; tg.textContent = "🌐 Look around"; return; }
+        if (!root.VR360) { note("the 360° viewer is not loaded"); return; }
+        const go = () => { const c = root.VR360.attach(im, box); if (!c) { note("the 360° viewer needs WebGL"); return; }
+          const p = (loc(st.sel).subs.find((x) => x.id === sd.dataset.sub) || {}).pano || {}, asp = 320 / 180;
+          c.set({ yaw: p.yaw || 0, pitch: p.pitch || 0, vfov: (p.fov || 90) / asp });
+          sd._vr = c; sd.querySelector(".evdpanoview").style.display = "none"; sd.querySelector(".evdpuse").style.display = ""; tg.textContent = "🌐 Close the viewer"; };
+        if (im.complete && im.naturalWidth) go(); else { im.onload = go; im.src = im.src; }
+        return;
+      }
+      if (sd && tg.classList.contains("evdpuse") && sd._vr) {
+        const g = sd._vr.get(), asp = 320 / 180;
+        sd._vr.destroy(); sd._vr = null;
+        return run(async () => panoSaid(await api("/api/env/pano/camera", Object.assign(panoOf(sd), { yaw: Math.round(g.yaw), pitch: Math.round(g.pitch), fov: Math.round(Math.max(30, Math.min(140, g.vfov * asp))) }))));
+      }
       if (sd && tg.classList.contains("evdbuild")) { note("✨ building…"); try { const p = await build(st.sel, sd.dataset.sub); note("✨ " + p.why + " - queued; the picture lands here when it is done"); } catch (er) { note("⚠ " + er.message); } return; }
       if (sd && tg.classList.contains("evdout")) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub), id = tg.closest(".envchip").dataset.id; return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, assets: (s.assets || []).filter((x) => x !== id) })); }
       const m = tg.closest(".evdm"), w = m && whose(m);
@@ -251,6 +304,14 @@
         return run(() => api("/api/env/lora", body), "🧬 saved");
       }
       if (tg.id === "evdCls2" && tg.value === "__new") { const c = await root.H3Ask.text("＋ Another class", "The class (garage, toys, art…)", ""); if (c && String(c).trim()) return run(() => api("/api/env/asset", { id: st.sel, cls: String(c).trim() }), "💾 saved"); paint(); return; }
+      if (sd && (tg.classList.contains("evdpyaw") || tg.classList.contains("evdppitch") || tg.classList.contains("evdpfov") || tg.classList.contains("evdpanoon")))   // 3.502.0 🌐
+        return run(async () => panoSaid(await api("/api/env/pano/camera", Object.assign(panoOf(sd), { yaw: sd.querySelector(".evdpyaw").value, pitch: sd.querySelector(".evdppitch").value, fov: sd.querySelector(".evdpfov").value, use: sd.querySelector(".evdpanoon").checked }))));
+      if (sd && tg.classList.contains("evdpanoin") && tg.files && tg.files[0]) {
+        const fd = new root.FormData(); fd.append("loc", st.sel); fd.append("sub", sd.dataset.sub); fd.append("file", tg.files[0], tg.files[0].name);
+        note("🌐 " + tg.files[0].name + " …");
+        try { await panoSaid(await api("/api/env/pano", null, fd)); } catch (er) { note("⚠ " + er.message); }
+        return;
+      }
       if (sd && tg.classList.contains("evdaddasset") && tg.value) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub); return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, assets: (s.assets || []).concat(tg.value) })); }
       if (sd && (tg.classList.contains("evdsubname") || tg.classList.contains("evdsubdesc"))) return run(() => api("/api/env/sub", { loc: st.sel, id: sd.dataset.sub, name: sd.querySelector(".evdsubname").value, description: sd.querySelector(".evdsubdesc").value }), "💾 saved");
       const m = tg.closest(".evdm"), w = m && whose(m);

@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.502.0", "basic-col", "test-basiccol502-ui (7, with the mouse: the seam, the width, a reload, into a row, out again) + test-dockfloat (planOf rowin)");
+  M("3.502.0", "place-360", "test-pano502 (13 - real ffmpeg views, a scene takes the view, the routes) + test-pano502-ui (8 - the file, ↔, 🌐 Look around + ⤓ Use this view, ☐, ✕); a real 360° picture in a real render - for a person");
+  M("3.502.0", "anyflow-name", "python3 scripts/test-anyflow500.py (13 - _listed_lora / _match_lora_names); a real Windows render - for a person");
+  M("3.502.0", "lora-start-err", "test-loraerr502 (3); the real cause of Tim's EBADF - his next ▶ Start's message");
   M("3.501.0", "writer-place", "test-movies501 (15 - resolve, settle on a real library + board, ＋ Add scene through the real route with a stand-in model) + test-movies501-ui (5, ✍ on the card, your pick wins); a real writer naming places - for a person");
   M("3.501.0", "place-loras", "test-movies501 (withPlace: the part's / kind's LoRAs after the cast's, 6 at most) + test-sceneloras424 (the three render paths)");
   M("3.500.0", "anyflow-sched", "python3 scripts/test-anyflow500.py (10 - AnyFlow's published 4-step sigmas exactly; ManualSigmas wired into the shipped graph; the LoRA kept with Settings ▸ 4-step LoRA off); real renders 4 / 8 / 16 - for a person");

@@ -1856,6 +1856,44 @@ def _chain_override(g, width, height, o):
     return done
 
 
+def _listed_lora(name, pool):
+    """3.500.1: a LoRA name as THIS ComfyUI lists it - the same path with either slash (Windows lists anyflow2\\x.safetensors), else the same
+    file name in one folder; None when it is not there. (pure)"""
+    n = str(name or "")
+    if not n:
+        return None
+    if n in (pool or []):
+        return n
+    key = n.replace("\\", "/").lower()
+    for x in pool or []:
+        if str(x).replace("\\", "/").lower() == key:
+            return x
+    base = re.split(r"[\\/]", key)[-1]
+    hits = [x for x in (pool or []) if re.split(r"[\\/]", str(x).lower())[-1] == base]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _match_lora_names(g, pool):
+    """every LoraLoader*'s lora_name written the way ComfyUI lists it -> [notes] (pure on the graph + the list)"""
+    notes = []
+    if not pool:
+        return notes
+    for nid, v in (g or {}).items():
+        if not isinstance(v, dict) or "loraloader" not in str(v.get("class_type", "")).lower():
+            continue
+        ins = v.get("inputs") or {}
+        cur = ins.get("lora_name")
+        if not isinstance(cur, str) or not cur or cur in pool:
+            continue
+        hit = _listed_lora(cur, pool)
+        if hit:
+            ins["lora_name"] = hit
+            notes.append(f"LoRA name as ComfyUI lists it: {cur} -> {hit}")
+        else:
+            notes.append(f"LoRA {cur} is not in ComfyUI's LoRA list ({len(pool)} files) - is it installed? (Settings ▸ Add-ons, or restart ComfyUI)")
+    return notes
+
+
 def _style_own_lora(v):
     """3.500.0: a template LoRA that IS its style (AnyFlow 2's H3 LoRA) - kept whatever Settings ▸ 4-step LoRA says"""
     return "anyflow" in str((v.get("inputs") or {}).get("lora_name", "")).lower()
@@ -3411,6 +3449,14 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
                                   if params.get("cfg_override") is not None else None),
                         upscale=bool(params.get("upscale", True)) or bool(params.get("upscale_stage")))
     g = _apply_refmods(g, params.get("refmods"))   # 2.225.0: cast identity mods
+    # 3.500.1 (Tim's log: "'anyflow2/anyflow2_h3_ref2va_4step.safetensors' not in (list of length 518)"): every LoRA node's name as ComfyUI
+    # lists it - Windows lists a subfolder's LoRA with a backslash (the AnyFlow LoRA used to be bypassed, so its name was never checked)
+    try:
+        _li = (_http_json(f"{base}/object_info/LoraLoaderModelOnly", timeout=10) or {}).get("LoraLoaderModelOnly") or {}
+        for n in _match_lora_names(g, _combo_list((((_li.get("input") or {}).get("required") or {}).get("lora_name")))):
+            say(f"[comfy] {n}")
+    except Exception:                              # noqa: BLE001 - ComfyUI says itself which name it refuses
+        pass
     if _afs is not None and _afs.find(g):          # 3.500.0: AnyFlow's own schedule (ComfyUI's ManualSigmas)
         try:
             _ms = bool(_http_json(f"{base}/object_info/ManualSigmas", timeout=10))
