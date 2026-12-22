@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.503.1", "lora-slider", "test-loraslider503-ui (2 - both rows measured in the browser)");
   M("3.503.0", "lora-start", "test-safewrite503 (12 - writes refused with EBADF one file at a time, a whole folder, the queue); a real run on Windows - for a person");
   M("3.502.0", "basic-col", "test-basiccol502-ui (7, with the mouse: the seam, the width, a reload, into a row, out again) + test-dockfloat (planOf rowin)");
   M("3.502.0", "place-360", "test-pano502 (13 - real ffmpeg views, a scene takes the view, the routes) + test-pano502-ui (8 - the file, ↔, 🌐 Look around + ⤓ Use this view, ☐, ✕); a real 360° picture in a real render - for a person");
