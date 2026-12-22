@@ -76,7 +76,7 @@ const PROJ = "zz-designsrc457";
     // ---- the real ffmpeg sample of a picture (a 4 × 4 red PPM)
     const ppm = path.join(os.tmpdir(), "ds457.ppm"); fs.writeFileSync(ppm, Buffer.concat([Buffer.from("P6\n4 4\n255\n"), Buffer.from(Array(16).fill([220, 30, 30]).flat())]));
     const hp = DS.HOOK.pixels; DS.HOOK.pixels = null; const real = await DS.pixelsOf(ppm); DS.HOOK.pixels = hp;
-    if (require("child_process").spawnSync("ffmpeg", ["-version"]).status !== 0) console.log("SKIP: no ffmpeg here - the palette sample"); else check("ffmpeg samples a picture into 8 × 8 colours (the palette's input)", real.length === 64 && real.every((p) => p[0] > 180 && p[1] < 80), real.slice(0, 2));
+    if (!((process.env.PATH || "").split(path.delimiter).some((d) => ["ffmpeg", "ffmpeg.exe"].some((x) => fs.existsSync(path.join(d, x)))))) console.log("SKIP: no ffmpeg here - the palette sample"); else check("ffmpeg samples a picture into 8 × 8 colours (the palette's input)", real.length === 64 && real.every((p) => p[0] > 180 && p[1] < 80), real.slice(0, 2));
     // ---- editor_design: the site's pictures in, then "the same as the last poster"
     const sent = [], msgs = [];
     const ctx = { core, project: PROJ, llm_file: "", app: async (d) => { sent.push(d.action.spec); return { ok: true, result: JSON.stringify({ did: "designed " + d.action.spec.title, layers: [], generating: [], placed: [] }) }; } };

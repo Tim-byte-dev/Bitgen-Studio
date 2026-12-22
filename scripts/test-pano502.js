@@ -11,7 +11,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 const L = (f) => require(path.join(ROOT, "lib", f));
 const PP = L("placePano.js"), SP = L("scenePlace.js"), E = L("envLibrary.js"), S = L("scenes.js"), core = L("core.js");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "pano502-")); E.useBase(TMP); E.resetMigrate();
-const HAS_FF = require("child_process").spawnSync("ffmpeg", ["-version"]).status === 0;   // GitHub's test machine has none - those checks are skipped there, said
+const HAS_FF = (process.env.PATH || "").split(path.delimiter).some((d) => ["ffmpeg", "ffmpeg.exe"].some((x) => fs.existsSync(path.join(d, x))));   // GitHub's test machine has none - those checks are skipped there, said
 // a 2:1 picture (64 x 32, a gradient) - a real PNG ffmpeg can project
 function png(w, h) {
   const zlib = require("zlib"), raw = Buffer.alloc((w * 3 + 1) * h);
