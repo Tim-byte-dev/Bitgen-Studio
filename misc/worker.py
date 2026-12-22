@@ -123,6 +123,12 @@ except Exception:                  # noqa: BLE001 - the shipped FastH3 Omni grap
 # 3.5.0 (Tim: "can u add https://hanshengchen.com/blog/pi-h3/"): pi-H3 - H3 in 2 / 4 steps with a DWD adapter (no VAE
 # decode); its sparse attention swapped for the best this ComfyUI has (Spark-Attn > Kijai's Sol-Attn > built-in) -
 # scripts/pih3.py
+# 3.500.0 (Tim: "h3 anyflow works, 4 steps looks awful, 8 steps looks good but lots of artifacting, 16 steps look good"): AnyFlow 2's own
+# step schedule (the last step 0.6 of the others) instead of the simple scheduler's even steps - scripts/anyflow_sched.py
+try:
+    import anyflow_sched as _afs
+except Exception:                  # noqa: BLE001 - the graph's own scheduler renders
+    _afs = None
 try:
     import pih3 as _pi
 except Exception:                  # noqa: BLE001 - the shipped pi-H3 graphs render with their built-in attention
@@ -1624,6 +1630,7 @@ def _steps_value_nodes(g, link, hops=0, seen=None):
 
 
 BASE_STEPS = 20        # the official H3 exports' base-model step count
+ANYFLOW_STEPS = 16     # 3.500.0: the H3 AnyFlow style's default (Tim's best so far; AnyFlow's own schedule may make 4 / 8 good)
 LORA_STEPS_FALLBACK = 8  # a turbo LoRA whose file name does not say its count
 
 
@@ -1668,6 +1675,9 @@ def resolve_steps(g, steps, use_lora):
         steps = 0
     if steps > 0:
         return steps, f"steps={steps} (explicit)"
+    # 3.500.0: AnyFlow's style default (Tim, 22 Dec: "16 steps look good and keeps to the prompt") - with or without the 4-step setting
+    if any("loraloader" in str(v.get("class_type", "")).lower() and _style_own_lora(v) for v in g.values()):
+        return ANYFLOW_STEPS, f"steps={ANYFLOW_STEPS} (auto: the H3 AnyFlow style's default - set Steps in Basic Settings for 4 / 8)"
     if use_lora:
         for v in g.values():
             if "loraloader" not in str(v.get("class_type", "")).lower():
@@ -1844,6 +1854,38 @@ def _chain_override(g, width, height, o):
         if sd is not None:
             done.append(f"seed {int(sd)} for every shot")
     return done
+
+
+def _style_own_lora(v):
+    """3.500.0: a template LoRA that IS its style (AnyFlow 2's H3 LoRA) - kept whatever Settings ▸ 4-step LoRA says"""
+    return "anyflow" in str((v.get("inputs") or {}).get("lora_name", "")).lower()
+
+
+def _enable_lora_switches(g, loras):
+    """turn on every switch whose on_true side reaches one of these LoRA nodes (their boolean, else the literal) -> how many"""
+    def reaches(val, hops=0):
+        while isinstance(val, list) and val and hops < 50:
+            nid = str(val[0])
+            if nid in loras:
+                return True
+            nxt = g.get(nid, {}).get("inputs") or {}
+            val = nxt.get("model") or nxt.get("on_true")
+            hops += 1
+        return False
+    n = 0
+    for k, v in g.items():
+        if "switch" not in str(v.get("class_type", "")).lower():
+            continue
+        ins = v.get("inputs") or {}
+        if not reaches(ins.get("on_true")):
+            continue
+        sw = ins.get("switch")
+        if isinstance(sw, list) and sw and str(sw[0]) in g and "value" in (g[str(sw[0])].get("inputs") or {}):
+            g[str(sw[0])]["inputs"]["value"] = True
+        else:
+            ins["switch"] = True
+        n += 1
+    return n
 
 
 def _patch_workflow(g, *, prompt, seed, frames, width, height, steps,
@@ -2251,6 +2293,14 @@ def _patch_workflow(g, *, prompt, seed, frames, width, height, steps,
     # chain (h3loraN, 2.110.0) is the user's choice and is never bypassed
     loras = {k: v for k, v in g.items() if "loraloader" in str(v.get("class_type", "")).lower()
              and not str(k).startswith("h3lora")}
+    # 3.500.0: a STYLE'S OWN LoRA (AnyFlow 2 - the H3 AnyFlow style IS that LoRA) is never bypassed by Settings ▸ ComfyUI ▸ 4-step LoRA:
+    # with that setting off (its default) the H3 AnyFlow style used to render plain H3 with AnyFlow's shift
+    own = {k: v for k, v in loras.items() if _style_own_lora(v)}
+    if own:
+        loras = {k: v for k, v in loras.items() if k not in own}
+        n_on = _enable_lora_switches(g, own)
+        say(f"[comfy] the style's own LoRA kept: {', '.join(Path(str((v.get('inputs') or {}).get('lora_name', ''))).name for v in own.values())}"
+            f" ({n_on} switch(es) on - Settings ▸ 4-step LoRA does not bypass it)")
     if loras and use_lora:
         # LoRA ENABLED: keep the loader(s) AND flip the graph's own enable
         # switch. Official templates gate the LoRA behind a boolean feeding an
@@ -3361,6 +3411,14 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
                                   if params.get("cfg_override") is not None else None),
                         upscale=bool(params.get("upscale", True)) or bool(params.get("upscale_stage")))
     g = _apply_refmods(g, params.get("refmods"))   # 2.225.0: cast identity mods
+    if _afs is not None and _afs.find(g):          # 3.500.0: AnyFlow's own schedule (ComfyUI's ManualSigmas)
+        try:
+            _ms = bool(_http_json(f"{base}/object_info/ManualSigmas", timeout=10))
+        except Exception:                          # noqa: BLE001 - an older ComfyUI: its even steps
+            _ms = False
+        g, afn = _afs.apply(g, has_manual=_ms)
+        for n in afn:
+            say(f"[comfy] {n}")
     say("[comfy] " + _size_words(g, params))             # 2.906.0: the size the H3 node(s) render at, said
     if _f3 is not None and _f3.detect(g):  # 2.573.0: FastH3 Omni - its recipe, whatever graph carries it
         g, f3notes = _f3.apply(g, explicit_steps=int(params.get("steps", 0) or 0),

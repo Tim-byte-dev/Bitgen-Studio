@@ -26,7 +26,7 @@ check("jobOverrides: no ⚙ -> Basic Settings (the left dock)", j.width === 544 
 const sw = R("routes/swap.js");
 check("routes/swap.js: a scene's swap takes its size from sizeFor (no ⚙-only dims)", /require\("\.\.\/lib\/renderSettings"\)\.sizeFor\(rs\)/.test(sw) && !/dims\(rs\.res, rs\.aspect\) \|\|/.test(sw));
 const w = R("misc/worker.py");
-check("worker: the H3 path says the size asked and what each node got (after the refmods)", /g = _apply_refmods\(g, params\.get\("refmods"\)\)   # 2\.225\.0: cast identity mods\n\s+say\("\[comfy\] " \+ _size_words\(g, params\)\)/.test(w));
+check("worker: the H3 path says the size asked and what each node got (after the refmods - 3.500.0: and AnyFlow's schedule)", /g = _apply_refmods\(g, params\.get\("refmods"\)\)   # 2\.225\.0: cast identity mods\n[\s\S]{0,700}?\n\s+say\("\[comfy\] " \+ _size_words\(g, params\)\)/.test(w));
 check("worker: the finished take's own size on the 'render complete' line, a name main() does not shadow (probe_wh is main's own)",
   /_wh = probe_take_wh\(final\)/.test(w) && (w.match(/def probe_take_wh/g) || []).length === 1 && /^def probe_take_wh\(p: Path\):/m.test(w));
 console.log(`\n${ok} passed, ${fail} failed`);

@@ -409,6 +409,7 @@
     if (S.ref && !list.some(function (t) { return t.ref === S.ref; })) list.unshift({ ref: S.ref, label: setLabel(S.ref), count: S.ds.length });
     sel.innerHTML = (S.ref ? "" : '<option value="">- no dataset open -</option>') + list.map(function (t) { return '<option value="' + esc(t.ref) + '"' + (t.ref === S.ref ? " selected" : "") + ">" + esc(t.label) + " (" + (t.count || 0) + ")</option>"; }).join("");
     if ($("ltSetDel")) $("ltSetDel").disabled = !(S.ref && /^ds:/.test(S.ref));
+    if ($("ltSetRen")) $("ltSetRen").disabled = !(S.ref && /^ds:/.test(S.ref));   // 3.500.0: a character's / location's is named by it
     var j = cur(), note = "";
     if (j && kindOf(j) !== "llm") {
       var jr = jobRef(j);
@@ -647,7 +648,7 @@
       + '<div class="lnote" id="ltMsg" aria-live="polite"></div>'
       + '<div class="lpane" id="ltP_job"></div>'
       + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><label for="ltSet" class="lnote">Dataset</label><select id="ltSet" title="Open a dataset - yours (📁), a character\'s (👤), a location\'s (🌍) or an older job\'s own pictures (🎓)"></select>'
-      + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
+      + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetRen" title="Rename this dataset (its folder is renamed; the jobs that train on it follow)">✏</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
       + '<button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div>'
       + '<div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
@@ -684,6 +685,21 @@
       var nm = S.ref.slice(3), users = ((S.st || {}).jobs || []).filter(function (j) { return j.settings.dataset === S.ref; }).map(function (j) { return j.name; });
       var c = root.H3Ask && H3Ask.ok ? H3Ask.ok("Remove the dataset " + nm + "? Its folder is moved into datasets/.removed (not deleted)." + (users.length ? " " + users.join(", ") + " train" + (users.length > 1 ? "" : "s") + " on it." : ""), "Remove a dataset") : Promise.resolve(true);
       Promise.resolve(c).then(function (ok) { if (!ok) return; jsend("POST", "/api/trainsets/remove", { ref: S.ref }).then(function (r) { if (r.error) { say(r.error, "lbad"); return; } S.sets = r.sets || []; openSet(null); say("🗑 " + nm + " moved into datasets/.removed", "lok"); }); });
+    };
+    // 3.500.0 (Tim: "rename dataset"): ✏ a dataset of the trainer's own - asked in the app's own box; its jobs follow
+    if ($("ltSetRen")) $("ltSetRen").onclick = function () {
+      if (!S.ref || !/^ds:/.test(S.ref)) return;
+      var old = S.ref, nm = old.slice(3);
+      var ask = root.H3Ask && H3Ask.text ? H3Ask.text("✏ Rename the dataset", "Its new name - letters, digits, spaces, . _ - :", nm) : Promise.resolve(null);
+      Promise.resolve(ask).then(function (to) {
+        to = String(to || "").trim(); if (!to || to === nm) return;
+        jsend("POST", "/api/trainsets/rename", { ref: old, name: to }).then(function (r) {
+          if (r.error) { say(r.error, "lbad"); return; }
+          S.sets = r.sets || S.sets; openSet(r.ref);
+          say("✏ " + nm + " is now " + r.ref.slice(3) + (r.jobs && r.jobs.length ? " - " + r.jobs.join(", ") + " train" + (r.jobs.length > 1 ? "" : "s") + " on it" : ""), "lok");
+          if (r.jobs && r.jobs.length) load();
+        });
+      });
     };
     $("ltSetUse").onclick = function () {
       var j = cur(); if (!j || !S.ref) return;

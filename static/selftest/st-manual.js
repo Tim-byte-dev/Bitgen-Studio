@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.500.0", "anyflow-sched", "python3 scripts/test-anyflow500.py (10 - AnyFlow's published 4-step sigmas exactly; ManualSigmas wired into the shipped graph; the LoRA kept with Settings ▸ 4-step LoRA off); real renders 4 / 8 / 16 - for a person");
+  M("3.500.0", "anyflow-16", "test-anyflow500 (5 - the starter's 16, the one-time fix, steps set by hand kept)");
+  M("3.500.0", "ds-rename", "test-trainsets500 (7, the store + the jobs following) + test-trainsets500-ui (✏ with the mouse)");
   M("3.499.0", "code-bgc", "test-bgc499 (10 - isCode / filesOf, the .bgc store in a temp project) + test-499-ui (an old browser list with a song on top: only the sketch loads, a .bgc; a song reply not taken; 🗑)");
   M("3.499.0", "ref-want", "test-refwant499 (15, a real talk with a stand-in answer: the rule, the WANT line -> an ask once, ✓ wardrobe / assets + the picture, ✗) + test-499-ui (a picture added with the mouse, the card in the quick prompt, ✓ / ✗ through the real route); a real model asking on its own - for a person");
   M("3.498.0", "char-lora", "test-charlora498 (11 - fields, when it replaces the pictures, strip, refsFor pictures / videos) + test-charlora498-ui (7, typed in the editor, a shot with and without it)");

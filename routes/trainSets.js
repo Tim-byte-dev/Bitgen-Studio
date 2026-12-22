@@ -4,6 +4,7 @@
 //   GET    /api/trainsets                          {sets: [{ref, kind, name, label, count, captioned}], captioners: [...], use}
 //   POST   /api/trainsets            {name}        ＋ a new dataset -> {ref, sets}
 //   POST   /api/trainsets/remove     {ref}         🗑 a ds: dataset (moved into datasets/.removed/)
+//   POST   /api/trainsets/rename     {ref, name}   3.500.0: ✏ a ds: dataset renamed (its folder moved; its jobs follow) -> {ref, jobs, sets}
 //   GET    /api/trainsets/files?ref=               [{file, caption, size, kind}]
 //   POST   /api/trainsets/add?ref=&file=   body = the picture / clip (raw) -> {file}
 //   POST   /api/trainsets/from   {ref, names}      pictures from the gallery / Image assets
@@ -27,6 +28,8 @@ function mount(app, ctx) {
   app.get("/api/trainsets", wrap((_req, res) => res.json({ sets: T.sets(), captioners: U.options(core), use: useNow() })));
   app.post("/api/trainsets", express.json(), wrap((req, res) => { const ref = T.create((req.body || {}).name); res.json({ ref, sets: T.sets() }); }));
   app.post("/api/trainsets/remove", express.json(), wrap((req, res) => res.json({ ok: T.drop((req.body || {}).ref), sets: T.sets() })));
+  app.post("/api/trainsets/rename", express.json(), wrap((req, res) => { const b = req.body || {}, ref = T.rename(b.ref, b.name);
+    res.json({ ok: true, ref, jobs: ref !== b.ref ? require("../lib/loraTrain").retarget(b.ref, ref) : [], sets: T.sets() }); }));
   app.get("/api/trainsets/files", wrap((req, res) => res.json(T.files(String(req.query.ref || "")))));
   app.post("/api/trainsets/add", express.raw({ type: () => true, limit: "512mb" }),
     wrap((req, res) => res.json({ ok: true, file: T.add(String(req.query.ref || ""), String(req.query.file || "image.png"), req.body) })));
