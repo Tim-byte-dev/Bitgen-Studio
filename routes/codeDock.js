@@ -4,6 +4,10 @@
 //                                  (lib/agentTools planWrite / applyWrite). The click on 💾 Save is the yes.  -> {ok, folder, saved}
 //   POST /api/codedock/ue-python   {code}  ▶ Run in Unreal: the code run in the open editor (lib/ueAgentTools.runPython -> the bitGen
 //                                  Bridge's exec_python, 1.6.0+). The click is the yes.  -> {ok, output, result}
+//   GET    /api/codedock/answers          3.499.0: this project's code answers (.bgc files - lib/codeAnswers.js, code only) -> {answers}
+//   POST   /api/codedock/answers          {at, title, files}  one kept as a .bgc -> {name}
+//   POST   /api/codedock/answers/migrate  {answers}  the browser's old list, once (its code only) -> {written}
+//   DELETE /api/codedock/answers/:name    🗑 one answer's .bgc
 "use strict";
 const path = require("path");
 function mount(app) {
@@ -11,6 +15,11 @@ function mount(app) {
   const wrap = (fn) => async (req, res) => { try { res.json(Object.assign({ ok: true }, await fn(req.body || {}))); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message || String(e) }); } };
   app.post("/api/codedock/save", wrap((b) => save(b)));
   app.post("/api/codedock/ue-python", wrap(async (b) => U().runPython(String(b.code || ""))));
+  const CA = () => require("../lib/codeAnswers");
+  app.get("/api/codedock/answers", async (req, res) => { try { res.json({ ok: true, answers: CA().list() }); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });
+  app.post("/api/codedock/answers/migrate", wrap((b) => CA().migrate(b.answers)));
+  app.post("/api/codedock/answers", wrap((b) => CA().write(b)));
+  app.delete("/api/codedock/answers/:name", async (req, res) => { try { res.json(CA().remove(req.params.name)); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });
   function save(b) {
     const s = A().settings();
     if (!s.folder || !s.exists) { const e = new Error("no folder picked - right-click 🧰 in the Prompt docker (or Settings ▸ General ▸ 🧰) to pick where code is saved"); e.status = 400; throw e; }

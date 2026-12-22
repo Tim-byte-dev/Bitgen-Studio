@@ -23,6 +23,7 @@ const WIRING = { title: "Synth bridge", board: "freenove-s3-lite", parts: [{ id:
 const INO = "#include <WiFi.h>\nconst int MACRO1_PIN = 4;\nconst int LED_PIN = 6;\n\nvoid setup() {\n  pinMode(MACRO1_PIN, INPUT_PULLUP);\n  pinMode(LED_PIN, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED_PIN, digitalRead(MACRO1_PIN) == LOW);\n}\n";
 (async () => {
   if (!chromium) { console.log("SKIP: playwright is not installed here"); console.log("\nRESULT: 0 passed, 0 failed"); return; }
+  const BGC = require("./fixtures/bgcClean.js"), bgc0 = await BGC.before(URL_);   // 3.499.0: the Code docker keeps answers as .bgc - ours go after
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
   const ev = (fn, a) => p.evaluate(fn, a);
@@ -121,7 +122,7 @@ const INO = "#include <WiFi.h>\nconst int MACRO1_PIN = 4;\nconst int LED_PIN = 6
       def === "ChatSynth" && sketches.ChatSynth && sketches.ChatSynth.some((f) => f.name === "ChatSynth.ino" && /MACRO1_PIN/.test(f.text)) && wirings.ChatSynth && os.sk === "ChatSynth" && os.panel && os.wire, { def, os });
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
-  await b.close();
+  await b.close(); await BGC.after(URL_, bgc0);
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

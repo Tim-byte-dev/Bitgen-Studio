@@ -3622,7 +3622,8 @@
 <script src="/static/qplook.js"></script>   <!-- 3.416.0: 👗 their look now - right-click the name ▸ 👗 Their look (brush, dry, shower, change) -->
 <script src="/static/chatwhen.js"></script>   <!-- 3.438.0: "12:50 : Sam", "yesterday at 12:50", "15 Dec 2026 12:50" on a talk's messages (H3ChatWhen) -->
 <script src="/static/charalbum.js"></script>   <!-- 3.438.0: 📔 a character's photo album - media/pictures + media/videos (H3CharAlbum) -->
-<script src="/static/charselfie.js"></script>   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
+<script src="/static/charselfie.js"></script>
+<script src="/static/refwant.js"></script>   <!-- 3.499.0: 🖼 "can I have that?" - a character asks for something in the reference pictures -->   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
 <script src="/static/quickchat.js"></script>   <!-- 3.265.0: ✨ the quick prompt (Ctrl+Space) - chat + generate per docker -->
 <script src="/static/testerbar.js"></script>   <!-- 3.185.0: 🧪 a tester says whether this version works (status bar) -->
 <script src="/static/selftest.js"></script>   <!-- 3.365.0: 🔬 Self-test - bitGen runs the checklist itself, an admin confirms (status bar; admins only) -->
@@ -10417,6 +10418,7 @@ async function chatSend(text, opts) {
         if (el && r.opened && r.opened.length && window.H3Assistant && H3Assistant.opened) H3Assistant.opened(el, r.opened);   // 3.459.0: 📎 the emails she opened
         if (el && r.maps && r.maps.length && window.H3Assistant && H3Assistant.maps) H3Assistant.maps(el, r.maps);   // 3.395.0: 🗺 the route
         if (el && r.report && window.H3Assistant && H3Assistant.report) { H3Assistant.report(el, r.report); H3Assistant.openReport(r.report); }   // 3.399.0: 📄 her report
+        if (el && r.want && window.H3RefWant) H3RefWant.card(el, r.want, r.speaks || r.who, { name: r.who });   // 3.499.0: 🖼 "can I have that?"
         if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [], spoken: !!r.spoken });   // 3.447.0: spoken = said as it streamed   // 3.421.0: 🎭 its voice + its sounds
         if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
         else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)

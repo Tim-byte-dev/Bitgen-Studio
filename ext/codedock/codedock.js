@@ -17,12 +17,32 @@
     powershell: "ps1", ps1: "ps1", bat: "bat", cmd: "bat", c: "c", cpp: "cpp", "c++": "cpp", h: "h", hpp: "h", cs: "cs", csharp: "cs", java: "java", kotlin: "kt", go: "go", rust: "rs", rs: "rs", php: "php",
     sql: "sql", yaml: "yml", yml: "yml", xml: "xml", md: "md", markdown: "md", lua: "lua", glsl: "glsl", hlsl: "hlsl", ini: "ini", toml: "toml", svg: "svg" };
   const FIRST = { html: "index.html", css: "style.css", js: "app.js", py: "script.py" };
+  // 3.499.0 (Tim: "code should only load code files (.bgc). it is loading music files on default"): ONLY code becomes a file here -
+  // a ```music / ```sfx / ```image … fence (a song, a sound, a picture prompt) was taken as "file1.music" and came back at every start
+  const MORE = ["arduino", "ino", "c#", "vb", "vbnet", "vba", "swift", "dart", "r", "ruby", "rb", "perl", "pl", "scss", "sass", "less", "vue", "svelte",
+    "dockerfile", "docker", "makefile", "make", "cmake", "jsonc", "json5", "zsh", "fish", "nim", "zig", "scala", "groovy", "gradle", "haskell", "hs",
+    "elixir", "ex", "erlang", "clojure", "matlab", "asm", "nasm", "verilog", "vhdl", "gdscript", "wgsl", "shader", "csv", "tsv", "env", "conf", "nginx",
+    "graphql", "proto", "protobuf", "regex", "diff", "patch", "latex", "tex", "objc", "objective-c", "fortran", "pascal", "delphi", "ahk", "autohotkey",
+    "blueprint", "bp", "t3d-json", "wiring", "unreal", "ue", "console", "shell", "terminal", "cmdline"];
+  const CODE_EXT = /\.(html?|css|m?js|cjs|tsx?|jsx|json5?|jsonc|py|pyw|sh|bash|zsh|ps1|psm1|bat|cmd|c|cc|cpp|cxx|h|hh|hpp|ino|cs|java|kt|kts|go|rs|php|sql|ya?ml|xml|md|lua|glsl|hlsl|frag|vert|wgsl|ini|toml|svg|swift|dart|rb|pl|scss|sass|less|vue|svelte|scala|groovy|gradle|hs|ex|exs|erl|clj|m|asm|s|v|vhd|gd|cfg|conf|env|graphql|proto|tex|txt|csv|tsv|cmake|mk|dockerfile|r)$/i;
+  const NOT_CODE = /^(music|song|songs|lyrics|lyric|sfx|sound|sounds|audio|speech|voice|tts|image|images|picture|video|videos|prompt|negative|tool|tool_call|tool_result|chord|chords|tab|abc|midi|story|scene|screenplay|poem)$/;
+  /** is a fence / a kept file code? its language, else its file name, else (no language) what the text looks like */
+  function isCode(lang, name, text) {
+    const l = String(lang || "").toLowerCase().trim();
+    if (NOT_CODE.test(l)) return false;
+    if (l && l !== "text" && l !== "txt" && l !== "plain" && l !== "plaintext") return !!(EXT[l] || MORE.includes(l));
+    if (name && CODE_EXT.test(name) && !/\.txt$/i.test(name)) return true;
+    const t = String(text || "");
+    if (/^\s*\[(verse|chorus|bridge|intro|outro|hook|pre-chorus)\b/im.test(t)) return false;   // lyrics
+    return /[{};]\s*$/m.test(t) && /[(=]/.test(t) || /^\s*(#include|import |from \S+ import|def |class |function |const |let |var |public |using |package |<\?php|<!doctype|<html)/im.test(t);
+  }
   /** the files in a reply's text: [{name, lang, kind: file | unreal | blueprint, text}] */
   function filesOf(text) {
     const out = [], used = new Set(), re = /```([^\n`]*)\n([\s\S]*?)```/g; let m;
     while ((m = re.exec(String(text || "")))) {
       const info = m[1].trim().split(/\s+/).filter(Boolean), lang = String(info[0] || "").toLowerCase(); if (SKIP.includes(lang)) continue;
       const body = m[2].replace(/\s+$/, "") + "\n"; if (!body.trim()) continue;
+      if (!isCode(lang, info.slice(1).find((w) => /[./]/.test(w)) || "", body) && !(/^jsonc?$/.test(lang))) continue;   // 3.499.0: code only
       let kind = "file", name = info.slice(1).find((w) => /[./]/.test(w) && !/^unreal$/i.test(w)) || "";
       if (lang === "blueprint" || lang === "bp" || lang === "t3d-json") kind = "blueprint";
       else if (lang === "wiring" || (/^jsonc?$/.test(lang) && /"wires"\s*:/.test(body) && /"parts"\s*:/.test(body))) kind = "wiring";   // 3.483.0
@@ -47,13 +67,28 @@
     t = t.replace(/<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (all, a, src, b) => by.has(clean(src)) ? "<script" + ((a + b).trim() ? " " + (a + b).trim() : "") + ">\n" + by.get(clean(src)).replace(/<\/script/gi, "<\\/script") + "</script>" : all);
     return t;
   }
-  const api = { filesOf, previewDoc };
+  const api = { filesOf, previewDoc, isCode };
   if (!doc) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
   const KEY = "h3.codedock", esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let answers = [], cur = 0, file = 0, mode = "code";
-  try { answers = JSON.parse(root.localStorage.getItem(KEY) || "[]") || []; } catch (e) { answers = []; }
-  const keep = () => { try { let a = answers.slice(0, 12); while (a.length > 1 && JSON.stringify(a).length > 400000) a = a.slice(0, -1); root.localStorage.setItem(KEY, JSON.stringify(a)); } catch (e) { /* a full store - the docker still works */ } };
+  // 3.499.0: the answers live in the PROJECT as .bgc files (lib/codeAnswers.js, GET / POST /api/codedock/answers) - only code, only this
+  // project's. The browser's old list (one for every project) is handed over once - its code only - and then forgotten.
+  const keep = () => { /* 3.499.0: kept as .bgc files when they come in (take) */ };
+  const codeOnly = (a) => Object.assign({}, a, { files: (a.files || []).filter((f) => isCode(f.lang, f.name, f.text)) });
+  async function loadKept() {
+    try {
+      let old = null; try { old = JSON.parse(root.localStorage.getItem(KEY) || "null"); } catch (e) { old = null; }
+      if (Array.isArray(old) && old.length) { await post("/api/codedock/answers/migrate", { answers: old }).catch(() => null); }
+      try { root.localStorage.removeItem(KEY); } catch (e) { /* fine */ }
+      const r = await root.fetch("/api/codedock/answers"); const j = await r.json();
+      const got = (j.answers || []).map(codeOnly).filter((a) => a.files.length);
+      const fresh = answers.filter((a) => !a.name);   // anything that came in while this loaded
+      answers = fresh.concat(got.filter((g) => !fresh.some((f) => f.at === g.at))).slice(0, 12);
+      if (!fresh.length) { cur = 0; file = 0; mode = "code"; }
+      render();
+    } catch (e) { /* the docker still works with what comes in */ }
+  }
   const say = (t, bad) => { const o = $("cdOut"); if (o) { o.textContent = t || ""; o.style.color = bad ? "#ff8a80" : ""; } };
   const post = async (u, body) => { const r = await root.fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({ ok: false, error: "the server answered something that is not JSON" })); if (!r.ok || j.ok === false) throw new Error(j.error || "failed (" + r.status + ")"); return j; };
   const A = () => answers[cur] || null, F = () => { const a = A(); return a ? a.files[file] || null : null; };
@@ -66,7 +101,9 @@
   function take(text) {
     const files = filesOf(text); if (!files.length) return 0;
     const title = String(text).replace(/```[\s\S]*?```/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || files.map((f) => f.name).join(", ");
-    answers.unshift({ at: Date.now(), title, files }); answers = answers.slice(0, 12); keep();
+    const ans = { at: Date.now(), title, files };
+    answers.unshift(ans); answers = answers.slice(0, 12);
+    post("/api/codedock/answers", ans).then((j) => { if (j && j.name) ans.name = j.name; }).catch(() => null);   // 3.499.0: kept as a .bgc
     cur = 0; file = 0; const f0 = files[0];
     const wi = files.findIndex((f) => f.kind === "wiring");
     mode = f0.kind === "blueprint" ? "graph" : wi >= 0 && !previewDoc(files) ? "wiring" : previewDoc(files) && files.some((f) => /\.html?$/.test(f.name)) ? "preview" : "code";
@@ -159,8 +196,12 @@
       try { const j = await post("/api/codedock/save", { files: a.files.map((f) => ({ name: f.name, text: f.text })), sub }); say("💾 saved in " + j.folder + (sub ? "/" + sub : "") + ": " + j.saved.map((s) => s.path + (s.backup ? " (the old one backed up)" : "")).join(", ")); }
       catch (e) { say("💾 " + e.message, true); }
     });
-    $("cdClear").addEventListener("click", () => { answers = []; cur = 0; file = 0; keep(); say(""); render(); });
-    render();
+    $("cdClear").addEventListener("click", () => {   // 3.499.0: this answer out (its .bgc too) - the chat keeps it
+      const a = A(); if (!a) return;
+      if (a.name) root.fetch("/api/codedock/answers/" + encodeURIComponent(a.name), { method: "DELETE" }).catch(() => null);
+      answers.splice(cur, 1); cur = Math.min(cur, Math.max(0, answers.length - 1)); file = 0; mode = "code"; say(""); render();
+    });
+    render(); loadKept();   // 3.499.0: this project's .bgc answers
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   setTimeout(wire, 1500);

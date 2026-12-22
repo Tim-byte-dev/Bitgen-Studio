@@ -17,6 +17,7 @@ let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 900))); } };
 (async () => {
   if (!chromium) { console.log("FAIL: playwright is not installed here"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
+  const BGC = require("./fixtures/bgcClean.js"), bgc0 = await BGC.before(URL_);   // 3.499.0: the Code docker keeps answers as .bgc - ours go after
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
@@ -53,7 +54,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("a plain code ask still goes to the Code docker", (await ev(() => H3CodeDock.state().answers)) === code0 + 1);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e.message)); }
-  await b.close();
+  await b.close(); await BGC.after(URL_, bgc0);
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

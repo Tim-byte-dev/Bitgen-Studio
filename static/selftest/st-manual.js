@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.499.0", "code-bgc", "test-bgc499 (10 - isCode / filesOf, the .bgc store in a temp project) + test-499-ui (an old browser list with a song on top: only the sketch loads, a .bgc; a song reply not taken; 🗑)");
+  M("3.499.0", "ref-want", "test-refwant499 (15, a real talk with a stand-in answer: the rule, the WANT line -> an ask once, ✓ wardrobe / assets + the picture, ✗) + test-499-ui (a picture added with the mouse, the card in the quick prompt, ✓ / ✗ through the real route); a real model asking on its own - for a person");
   M("3.498.0", "char-lora", "test-charlora498 (11 - fields, when it replaces the pictures, strip, refsFor pictures / videos) + test-charlora498-ui (7, typed in the editor, a shot with and without it)");
   M("3.498.0", "lt-model-pick", "test-lt498-ui: 📄 File… ▸ the Open dialog ▸ a model - in the box and the YAML; ✕ back to the repo");
   M("3.498.0", "lt-prompts", "test-lt498-ui: ＋ Add a prompt, typed, ✕ one - saved in order");

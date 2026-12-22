@@ -432,6 +432,8 @@
       if (m.maps && root.H3Assistant.maps) root.H3Assistant.maps(el, m.maps);   // 3.395.0 🗺
       if (m.cards) root.H3Assistant.cards(el, m.cards, m.who, { onDecide: (line) => decide(m.who, line) });
       if (m.mail) root.H3Assistant.mailCards(el, m.mail, m.who, { onDecide: (line) => decide(m.who, line) }); });   // 3.385.0 ✉
+    // 3.499.0 🖼 "can I have that?" - a character's ask for something in the reference pictures (static/refwant.js); its answer stays on m.want
+    if (root.H3RefWant) S.msgs.forEach((m, i) => { const el = m.want && L.querySelector(`.qpm[data-i="${i}"]`); if (el) root.H3RefWant.card(el, m.want, ((S.speaks || {})[m.who]) || m.who, { name: m.who }); });
     L.scrollTop = L.scrollHeight;
   }
   /* 3.403.0 🤳 / 🎥 a selfie: their words at once, the picture / video under them when it is made (static/charselfie.js) */
@@ -499,7 +501,8 @@
     S.busy = false; if (key === convo()) paint();
     if (j && j.ok && st.spoke && root.H3TalkStream) { const rest = root.H3TalkStream.sentences(st.last + "\n", st.said).said.join(" "); if (rest && voicedQ()) root.H3CharVoice.say(name, rest); j.spoken = true; }   // 3.447.0
     if (j && j.ok && root.H3Roleplay) root.H3Roleplay.react(j.name || name, j);   // 3.421.0: 🎭 its voice + its sounds
-    if (j && j.ok && j.npcs && j.npcs.length) { me.npcs = j.npcs; paint(); }   // 3.485.0: 👥 met someone (🌍 ▸ 👥 NPCs)
+    if (j && j.ok && j.npcs && j.npcs.length) { me.npcs = j.npcs; paint(); }
+    if (j && j.ok && j.want) { me.want = j.want; paint(); }   // 3.499.0: 🖼 it asks for something in your reference pictures   // 3.485.0: 👥 met someone (🌍 ▸ 👥 NPCs)
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
     else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it
     else if (j && j.ok && j.photos) photos(me, j);               // 3.420.0: 🖼 photos for a website - the window to pick them

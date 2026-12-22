@@ -205,6 +205,7 @@ function mount(app) {
   require("./characterModel").mount(app);   // 3.426.0: 🎨 a character's own picture style, checkpoint and video style (lib/characterModel.js)
   require("./characterMemory").mount(app);   // 3.429.0: 🔎 a specialist's indexed memory (lib/charMemory.js)
   require("./characterPictures").mount(app);   // 3.422.0: 📷 pictures of a character's things - assets, home, rooms, places (lib/characterPictures.js)
+  require("./refWants").mount(app);   // 3.499.0: 🖼 "can I have that?" - Tim's ✓ / ✗ on a character's ask for a reference picture (lib/refWants.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./localSites").mount(app);   // 3.440.0: 🌐 the project's local websites Kevin edits (lib/localSites.js)
   require("./characterAlbum").mount(app);   // 3.438.0: 📔 a character's album - media/pictures + media/videos (lib/characterAlbum.js)

@@ -31,6 +31,7 @@ const REPLY = "A click counter, a crate in Unreal and its BeginPlay graph.\n```h
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bg-codedock-"));
   await post("api/unreal/settings", { port: stub.port });
   const ag = await post("api/agent/settings", { folder: dir });
+  const BGC = require("./fixtures/bgcClean.js"), bgc0 = await BGC.before(URL_);   // 3.499.0: the Code docker keeps answers as .bgc - ours go after
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1700, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
   const ev = (fn, a) => p.evaluate(fn, a);
@@ -55,7 +56,7 @@ const REPLY = "A click counter, a crate in Unreal and its BeginPlay graph.\n```h
     check("the chat turn sent context.code + context.ue", !!(ctx && ctx.code === true && ctx.ue === true), sent && sent.context);
     const st = await ev(() => Object.assign(window.H3CodeDock.state(), { open: !document.getElementById("codedock").classList.contains("collapsed"), tabs: [...document.querySelectorAll("#cdTabs .cdtab")].map((x) => x.textContent), frame: !!document.getElementById("cdFrame") }));
     check("the reply's code -> the 💻 Code docker OPENED by itself with the answer's 5 files (index.html, style.css, app.js, 🎮 unreal_script.py, 🧩 BP_Lamp graph); the web app shown running first",
-      st.open && st.answers === 1 && JSON.stringify(st.files) === '["index.html","style.css","app.js","unreal_script.py","BP_Lamp.blueprint.json"]' && st.mode === "preview" && st.frame && st.tabs.some((t) => /🧩/.test(t)) && st.tabs.some((t) => /🎮/.test(t)), st);
+      st.open && st.answers === Math.min(12, bgc0.size + 1) /* 3.499.0: + the project's kept .bgc answers */ && JSON.stringify(st.files) === '["index.html","style.css","app.js","unreal_script.py","BP_Lamp.blueprint.json"]' && st.mode === "preview" && st.frame && st.tabs.some((t) => /🧩/.test(t)) && st.tabs.some((t) => /🎮/.test(t)), st);
     const btn = p.frameLocator("#cdFrame").locator("#b");
     await btn.dispatchEvent("click"); await btn.dispatchEvent("click");   // the floating Prompt docker may sit over the docker
     const clicked = await btn.textContent(), red = await btn.evaluate((el) => getComputedStyle(el).color);
@@ -85,7 +86,7 @@ const REPLY = "A click counter, a crate in Unreal and its BeginPlay graph.\n```h
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: the run threw - " + (e.stack || e.message)); }
   finally {
-    await b.close(); stub.close();
+    await b.close(); stub.close(); await BGC.after(URL_, bgc0);
     try { await post("api/unreal/settings", { port: UE0.port }); } catch { /* fine */ }
     try { await post("api/agent/settings", { folder: AG0.folder || "" }); } catch { /* fine */ }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* fine */ }
