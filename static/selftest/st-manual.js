@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.514.0", "char-pics", "test-charpics514 (10) + test-charpics514-ui (7); a real 📷 - for a person");
+  M("3.514.0", "lt-trains-on", "test-traindata514-ui (3)");
+  M("3.514.0", "lt-newjob-ds", "test-traindata514-ui (3) + test-traindata514 (13)");
+  M("3.514.0", "lt-swapped", "test-traindata514 (13); a real training run - for a person");
   M("3.513.0", "ie-esc", "test-ieaudit513-ui (11)");
   M("3.513.0", "ie-still", "test-ieaudit513-ui + test-ui602-ui (the caret in a paragraph's second line)");
   M("3.513.0", "ie-links", "test-ielinks513 (5) + test-ieaudit513-ui: a blend and a ground shadow after a real save + open; a 3D body - for a person");

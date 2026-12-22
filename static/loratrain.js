@@ -91,6 +91,7 @@
     + ".ltd .lim{border:1px solid var(--line,#3a342a);border-radius:7px;overflow:hidden;background:var(--panel,#1b1814);display:flex;flex-direction:column;position:relative}"
     + ".ltd .lim img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111}.ltd .lim textarea{border:0;border-top:1px solid var(--line,#3a342a);min-height:58px;font-size:.7rem;resize:vertical;background:transparent;color:inherit}"
     + ".ltd .lim .lx{position:absolute;top:3px;right:3px;padding:0 5px;background:rgba(0,0,0,.6)}.ltd .lim [data-view]{cursor:zoom-in}"
+    + "#ltTrainOn{display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin:2px 0 4px}#ltTrainOn img,#ltTrainOn video{width:44px;height:44px;object-fit:cover;border-radius:4px}"
     + ".ltd .lref{position:relative;display:inline-block;width:38px;height:38px;flex:0 0 auto}.ltd .lref img,.ltd .lim .lref img{width:38px;height:38px;aspect-ratio:auto;object-fit:cover;border-radius:4px;cursor:zoom-in}.ltd .lref button{position:absolute;top:-3px;right:-3px;padding:0 3px;font-size:.6rem;line-height:1.3;background:rgba(0,0,0,.75)}.ltd .lrefs{display:inline-flex;gap:4px;flex:0 0 auto}.ltd .lbef{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:4px 5px}.ltd .lbef .ghost{font-size:.66rem;padding:1px 6px}"
     + ".ltd .lim video{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111}"
     + ".ltd .lprog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.ltd .lprog>i{display:block;height:100%;background:var(--tiger,#f59e2c);width:0}"
@@ -395,9 +396,9 @@
     var ask = root.H3Panels && H3Panels.ask ? H3Panels.ask("New training job", (why ? why + " " : "") + "A name for it (letters, digits, _ -) - then pick its Type in the Job tab:", "my_lora") : Promise.resolve(window.prompt ? prompt("A name for the job:", "my_lora") : "my_lora");
     return Promise.resolve(ask).then(function (n) {
       if (!n) return null;
-      return jsend("POST", "/api/loratrain/job", { settings: { name: n, dataset: S.ref && !/^job:/.test(S.ref) ? S.ref : "" } }).then(function (r) {   // 3.497.0: it trains on the dataset open now
+      return jsend("POST", "/api/loratrain/job", { settings: { name: n, dataset: S.ref || "" } }).then(function (r) {   // 3.497.0: it trains on the dataset open now
         if (r.error) { say(r.error, "lbad"); return null; }
-        S.job = r.settings.name; S.st.jobs = r.jobs; if (stay !== true) S.tab = "job"; S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); say("＋ " + S.job + " - pick its Type and base model, then add the Dataset", "lok");
+        S.job = r.settings.name; S.st.jobs = r.jobs; if (stay !== true) S.tab = "job"; S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); say("＋ " + S.job + " - pick its Type and base model" + (cur().settings.dataset ? "; it trains on " + setLabel(cur().settings.dataset) + " (" + (cur().images || 0) + ")" : ", then add the Dataset"), "lok");
         return S.job;
       });
     });
@@ -634,6 +635,7 @@
       + (live ? '<button type="button" class="ghost" id="ltStop">⏹ Stop</button>' : "")
       + '<a class="ghost" href="/api/loratrain/export/' + E(j.name) + '" download style="text-decoration:none;padding:3px 8px;border:1px solid var(--line,#444);border-radius:5px;color:inherit" title="config.yaml + the dataset as a .zip - run it with ai-toolkit on another machine (a RunPod pod)">⤓ Export job</a>'
       + '<span class="lnote">' + esc((ft ? (j.settings.max_steps ? j.settings.max_steps + " steps" : j.settings.epochs + " epochs") + " · " + j.settings.method : j.settings.steps + " steps") + " · " + have + " " + what + (k === "llm" ? "" : " in " + setLabel(jobRef(j))) + " · " + ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).label || "")) + "</span></div>"
+      + (k === "llm" ? "" : '<div class="lnote" style="margin-top:4px">It trains on these:</div><div id="ltTrainOn" title="The pictures of ' + esc(setLabel(jobRef(j))) + ' - change them in the Dataset tab"></div>')
       + (S.checks && S.checks[j.name] ? '<div class="lchecks" style="margin-top:6px">' + (S.checks[j.name].busy ? '<span class="lnote">🩺 asking ai-toolkit… (it loads PyTorch first - a few seconds)</span>'
         : checkLines(S.checks[j.name]).map(function (l) { return '<div class="' + l.cls + '">' + esc(l.text) + "</div>"; }).join("")) + "</div>" : "")
       + (rj ? '<div style="margin-top:6px"><b>' + esc(rj.status) + "</b> " + esc(stepText(prog ? { step: prog.step, total: prog.total } : null)) + (lossOf(lines) != null ? " · loss " + lossOf(lines) : "")
@@ -645,9 +647,10 @@
         + '<label for="ltBStr">Strength</label><input id="ltBStr" type="number" min="-2" max="2" step="0.05" value="1" style="width:70px">'
         + '<label for="ltBOut">Name</label><input id="ltBOut" value="' + esc(j.name + "_merged") + '" style="width:160px"><button type="button" id="ltBGo"' + (live ? " disabled" : "") + ">" + (live && (rj.params || {}).mode === "lora_merge" ? "⧉ baking…" : "⧉ Bake") + '</button></div></div>' : "")
       + (r.checkpoints && r.checkpoints.length ? '<div class="lnote" style="margin-top:6px">checkpoints: ' + esc(r.checkpoints.join(", ")) + "</div>" : "")
-      + (r.samples && r.samples.length ? '<div style="margin-top:6px"><b>Samples</b> <span class="lnote">(newest last)</span><div class="lsamp">' + r.samples.slice(-24).map(function (f) {
+      + (r.samples && r.samples.length ? '<div style="margin-top:6px"><b>Samples</b> <span class="lnote">(newest last)</span>' + ((j.settings.sample_refs || []).some(function (x) { return x && x.length; }) && ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).refs || {}).sample ? ' <span class="lwarn" id="ltSampRefs">⚠ made with the prompts\' own reference pictures - they look like those. To see what the LoRA learned, take the pictures off the sample prompts (Job)</span>' : "") + '<div class="lsamp">' + r.samples.slice(-24).map(function (f) {
         return /\.(mp4|webm)$/i.test(f) ? '<video src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '" muted loop controls></video>' : '<img loading="lazy" alt="' + esc(f) + '" title="' + esc(f) + '" src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '">';
       }).join("") + "</div></div>" : "");
+    paintTrainOn(j, k);
     var lg = host.querySelectorAll(".llog"); for (var li = 0; li < lg.length; li++) lg[li].scrollTop = lg[li].scrollHeight;   // the newest line in view
     var startRun = function (fresh) {
       // 3.503.0: a save that failed stops here with ITS reason (it went on, and the start's own answer hid it)
@@ -678,6 +681,13 @@
     if ($("ltStop")) $("ltStop").onclick = function () { jsend("POST", "/api/jobs/" + E(rj.id) + "/cancel").then(function () { follow(); }); };
     if ($("ltOpenMm")) $("ltOpenMm").onclick = function (e) { e.preventDefault(); if (root.H3ModelMgr) { H3ModelMgr.show(true); H3ModelMgr.load(true); } };
     if ($("ltBake")) paintBake(j);
+  }
+  /** 3.514.0: the pictures ▶ Start trains on, seen before it starts (another job's or an old dataset was easy to miss) */
+  function paintTrainOn(j, k) {
+    var h = $("ltTrainOn"), ref = jobRef(j); if (!h || k === "llm") return;
+    var draw = function (l) { if (!$("ltTrainOn")) return; $("ltTrainOn").innerHTML = l.slice(0, 14).map(function (d) { var u = "/api/trainsets/file?ref=" + E(ref) + "&file=" + E(d.file) + "&s=" + d.size; return d.kind === "video" ? '<video src="' + u + '" muted title="' + esc(d.file) + '"></video>' : '<img loading="lazy" src="' + u + '" title="' + esc(d.file) + '" alt="' + esc(d.file) + '">'; }).join("") + (l.length > 14 ? '<span class="lnote">+ ' + (l.length - 14) + "</span>" : ""); };
+    var key = ref + "|" + j.images; if (S.trainOn && S.trainOn.key === key) { draw(S.trainOn.l); return; }
+    jget("/api/trainsets/files?ref=" + E(ref)).then(function (l) { if (!Array.isArray(l)) return; S.trainOn = { key: key, l: l }; draw(l); });
   }
   /** ⧉ bake: ComfyUI's checkpoints + diffusion models, the LoRA's own family first */
   function paintBake(j) {

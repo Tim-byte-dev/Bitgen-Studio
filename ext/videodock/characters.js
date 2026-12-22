@@ -121,6 +121,7 @@
       ? "/api/characters/" + encodeURIComponent(name) + "/file/"
         + encodeURIComponent(images[0])
       : "";
+    if (window.H3CharPics) H3CharPics.show(name, images);   // 3.514.0: the row of pictures
     if (pics) pics.textContent = (images && images.length ? images.length : "no")
       + " picture(s) — ＋ or the thumbnail adds more; several sheets are "
       + "STITCHED into one reference image on save, so the character is "
@@ -242,7 +243,7 @@
               el("chSheet").value = ""; el("chVoice").value = "";
               el("chDlgMsg").textContent = (p.images || []).length
                 + " sheet(s), " + (p.voices || []).length
-                + " voice clip(s) — new uploads are ADDED, nothing is replaced";
+                + " voice clip(s) — ⇤ makes a picture the face, ✕ takes it out; new voice clips are added";
               el("chDlg").showModal();
             });
           });
@@ -309,19 +310,20 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) throw new Error(d.error);
-        var jobs = [];
+        var jobs = [], news = [];   // 3.514.0: the new pictures by name, in the order picked
+        var put = function (k) { return function (a) { if (a.error) throw new Error(a.error); if (a.kind === "images") news[k] = a.file; }; };
         // EVERY picked picture uploads (2.166.0: the input is `multiple`);
         // the voice input stays single. Uploads ADD, nothing is replaced.
         var picks = [];
         Array.prototype.forEach.call(el("chSheet").files, function (f) { picks.push(f); });
         if (el("chVoice").files[0]) picks.push(el("chVoice").files[0]);
-        picks.forEach(function (f) {
+        picks.forEach(function (f, k) {
           var fd = new FormData();
           fd.append("file", f, f.name);
           jobs.push(fetch("/api/characters/" + encodeURIComponent(name) + "/asset",
                           { method: "POST", body: fd })
             .then(function (r) { return r.json(); })
-            .then(function (a) { if (a.error) throw new Error(a.error); }));
+            .then(put(k)));
         });
         // 2.212.0: DROPPED pictures attach here too — by NAME when they are
         // already project Images assets (Assets drops; gallery drops were
@@ -340,26 +342,28 @@
             .then(function (r) { return r.json(); })
             .then(function (a) { if (a.error) throw new Error(a.error); }));
         });
-        chDropQueue.forEach(function (q) {
+        chDropQueue.forEach(function (q, k) {
           if (q.blob) {
             var fdb = new FormData();
             fdb.append("file", q.blob, q.blob.name || "dropped.png");
             jobs.push(fetch("/api/characters/" + encodeURIComponent(name) + "/asset",
                             { method: "POST", body: fdb })
               .then(function (r) { return r.json(); })
-              .then(function (a) { if (a.error) throw new Error(a.error); }));
+              .then(put(picks.length + k)));
           } else if (q.file) {
             jobs.push(fetch("/api/characters/" + encodeURIComponent(name) + "/asset-from",
                             { method: "POST",
                               headers: { "Content-Type": "application/json" },
                               body: JSON.stringify({ file: q.file }) })
               .then(function (r) { return r.json(); })
-              .then(function (a) { if (a.error) throw new Error(a.error); }));
+              .then(put(picks.length + k)));
           }
         });
-        return Promise.all(jobs);
+        // 3.514.0 (Tim: "it reverts to the old ones too"): the new ones go where the editor says - they went last, and the first two are used
+        return Promise.all(jobs).then(function () { return window.H3CharPics ? H3CharPics.added(name, news) : ""; });
       })
-      .then(function () {
+      .then(function (told) {
+        if (told && el("scNotes")) el("scNotes").textContent = name + told;
         // STATE FIRST, VIEW LAST: a dialog close() that throws (partial
         // <dialog> support) must never strand the button on "Save"
         chEditing = "";
@@ -3541,6 +3545,7 @@
       el("chDlgMsg").textContent = "";
       el("chDlg").showModal();
     });
+    window.addEventListener("h3:charpics", function () { refresh(); });   // 3.514.0: pictures changed in the editor
     if (el("chType")) el("chType").addEventListener("change", chTypeApply);
     if (el("chAddPic")) el("chAddPic").addEventListener("click", function () {
       el("chSheet").click();

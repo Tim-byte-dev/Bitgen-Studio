@@ -1405,7 +1405,7 @@ function mount(app) {
     if (!req.file) return res.status(400).json({ error: "no file" });
     try {
       const r = chars.addAsset(req.params.name, req.file.path,
-                               req.file.originalname, (req.body || {}).project);
+                               require("../lib/characterPics").freeName(req.params.name, req.file.path, req.file.originalname, (req.body || {}).project), (req.body || {}).project);
       fs.unlink(req.file.path, () => {});
       chars.buildComposite(req.params.name, (req.body || {}).project);   // the stitch (2.168.0)
       syncTmp((req.body || {}).project, "asset added");
@@ -1438,7 +1438,7 @@ function mount(app) {
         + "pictures adopt in on drop; anything else lands there via the "
         + "Assets dock first" });
     try {
-      const r = chars.addAsset(req.params.name, src, base, b.project);
+      const r = chars.addAsset(req.params.name, src, require("../lib/characterPics").freeName(req.params.name, src, base, b.project), b.project);
       chars.buildComposite(req.params.name, b.project);   // the stitch (2.168.0)
       syncTmp(b.project, "asset attached from the project's images");
       res.json({ ok: true, ...r });
