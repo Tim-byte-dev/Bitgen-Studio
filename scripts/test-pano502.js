@@ -11,6 +11,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 const L = (f) => require(path.join(ROOT, "lib", f));
 const PP = L("placePano.js"), SP = L("scenePlace.js"), E = L("envLibrary.js"), S = L("scenes.js"), core = L("core.js");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "pano502-")); E.useBase(TMP); E.resetMigrate();
+const HAS_FF = require("child_process").spawnSync("ffmpeg", ["-version"]).status === 0;   // GitHub's test machine has none - those checks are skipped there, said
 // a 2:1 picture (64 x 32, a gradient) - a real PNG ffmpeg can project
 function png(w, h) {
   const zlib = require("zlib"), raw = Buffer.alloc((w * 3 + 1) * h);
@@ -37,7 +38,7 @@ const P = "t_pano502_" + process.pid;
     check("set: the part's 360° picture kept as 360.png beside its pictures (not one of its pictures), the camera 0 / 0 / 90, used",
       p1.file === "360.png" && fs.existsSync(PP.panoPath(t)) && stored && stored.use === true && stored.yaw === 0 && stored.fov === 90 && E.locById(kev.id).subs.find((s) => s.id === kit.id).media.length === 1, stored);
     const v1 = PP.view(t, { width: 160, height: 90 });
-    check("view: the view through its camera, made by ffmpeg v360 (160 x 90 PNG); asked again = cached", v1.ok && fs.existsSync(v1.view) && fs.readFileSync(v1.view).readUInt32BE(16) === 160 && fs.readFileSync(v1.view).readUInt32BE(20) === 90 && PP.view(t, { width: 160, height: 90 }).cached === true, v1);
+    if (!HAS_FF) console.log("SKIP: no ffmpeg here - the view"); else check("view: the view through its camera, made by ffmpeg v360 (160 x 90 PNG); asked again = cached", v1.ok && fs.existsSync(v1.view) && fs.readFileSync(v1.view).readUInt32BE(16) === 160 && fs.readFileSync(v1.view).readUInt32BE(20) === 90 && PP.view(t, { width: 160, height: 90 }).cached === true, v1);
     let runs = 0; const run = (args) => { runs++; return { status: 0, stderr: "", args }; };
     PP.camera(t, { yaw: 30, pitch: -10, fov: 100 });
     PP.view(t, { width: 160, height: 90 }, { run });
@@ -46,7 +47,7 @@ const P = "t_pano502_" + process.pid;
     // a scene set there
     S.save(S.fromPlan({ shots: [{ id: "clip_01", prompt: ["Kevin opens the fridge."] }] }, S.blank()), P);
     const r = SP.pick(P, 1, kev.id, kit.id), row = S.at(S.load(P), 1);
-    check("a scene set in the Kitchen takes the 360° VIEW as its 🌍 picture (not the kitchen.png), said with its camera",
+    if (!HAS_FF) console.log("SKIP: no ffmpeg here - the scene's view"); else check("a scene set in the Kitchen takes the 360° VIEW as its 🌍 picture (not the kitchen.png), said with its camera",
       /its picture rides this scene \(its 360° picture, looking 30° right, 10° down, 100° wide\)/.test(r.note) && (row.refs || []).length === 1 && /🌍 Kevins house - Kitchen/.test(row.refs[0].label), { note: r.note, refs: row.refs });
     PP.camera(t, { use: false });
     const r2 = SP.pick(P, 1, kev.id, kit.id);
@@ -62,7 +63,7 @@ const P = "t_pano502_" + process.pid;
       check("POST /api/env/pano (a file): a new 360° picture, the camera kept (30° right)", up.ok && up.pano.file === "360.png" && up.pano.yaw === 30 && up.pano.from === "another360.png", up);
       const cam = await (await fetch(url + "/api/env/pano/camera", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ loc: kev.id, sub: kit.id, yaw: -45, pitch: 5, fov: 75 }) })).json();
       const vw = await fetch(url + `/api/env/pano/file?loc=${kev.id}&sub=${kit.id}&what=view&w=320&h=180`);
-      check("POST /api/env/pano/camera + GET …/file?what=view: the camera saved, the view a 320 x 180 PNG", cam.ok && cam.pano.yaw === -45 && cam.pano.fov === 75 && vw.ok && Buffer.from(await vw.arrayBuffer()).readUInt32BE(16) === 320, cam);
+      if (!HAS_FF) console.log("SKIP: no ffmpeg here - the camera's view"); else check("POST /api/env/pano/camera + GET …/file?what=view: the camera saved, the view a 320 x 180 PNG", cam.ok && cam.pano.yaw === -45 && cam.pano.fov === 75 && vw.ok && Buffer.from(await vw.arrayBuffer()).readUInt32BE(16) === 320, cam);
       const pf = await (await fetch(url + "/api/env/pano/from", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ loc: kev.id, sub: kit.id, path: pano }) })).json();
       const bad = await fetch(url + "/api/env/pano/from", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ loc: kev.id, sub: kit.id, path: "relative/x.png" }) });
       check("POST /api/env/pano/from {path}: a file picked in the Open dialog; a path that is not a file on this PC refused", pf.ok && pf.pano.from === "kitchen360.png" && bad.status === 404);
