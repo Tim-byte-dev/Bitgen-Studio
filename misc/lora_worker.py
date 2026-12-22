@@ -200,7 +200,7 @@ def run(cmd, cwd=None, env=None, progress=False):
             m = re.search(rb"[\r\n]", buf)
             if not m:
                 break
-            line, buf = buf[:m.start()].decode("utf-8", "replace").strip(), buf[m.end():]
+            line, buf = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", buf[:m.start()].decode("utf-8", "replace")).strip(), buf[m.end():]   # 3.512.0: a bar's cursor moves
             if not line:
                 continue
             hit = rx.search(line)
