@@ -61,7 +61,7 @@ const src = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
   /* ---- the studio */
   const ps = src("ext/imageeditdock/pcsite.js");
   check("the studio: Build Website's 🛒 Shop tick (sent with the save, remembered; ticking it picks PHP + the admin area), the shop's files said; not in server.js",
-    /id="siteShop"/.test(ps) && /shop: !!a\.shop/.test(ps) && /shopT\.checked\) \{ dlg\.querySelector\("#siteStack"\)\.value = "php"/.test(ps) && /if \(r\.shop\) say/.test(ps) && !/siteShop/i.test(src("misc/server.js")));
+    /id="siteShop"/.test(ps) && /shop: !!a\.shop/.test(ps) && /shopT\.checked\) \{ dlg\.querySelector\("#siteStack"\)\.value = "php"/.test(ps) && /if \(r\.shop\) tell/.test(ps) && !/siteShop/i.test(src("misc/server.js")));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

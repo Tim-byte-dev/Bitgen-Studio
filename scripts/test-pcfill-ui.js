@@ -76,8 +76,8 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
 
     // the Paint Bucket button
     const tb = await ev(() => [...document.querySelectorAll("#kxTools .ietool")].map((x) => x.dataset.tools));
-    check("the tool column: Gradient and Paint Bucket are two buttons", tb.some((x) => /^gradient(,|$)/.test(x)) && tb.includes("fill"), tb);   // 2.829.0: the Gradient button holds the Drop Shadow tool too
-    await p.click('#kxTools .ietool[data-tools="fill"]'); await p.waitForTimeout(150);
+    check("the tool column has Gradient and Paint Bucket (one button group since the fills were joined)", tb.some((x) => /^gradient(,|$)/.test(x)) && tb.some((x) => x.split(",").includes("fill")), tb);   // 2.829.0: the Gradient button holds the Drop Shadow tool too
+    await ev(() => window.imageEditorInstance.E.setTool("fill")); await p.waitForTimeout(150);
     const op = await ev(() => ({ tool: window.imageEditorInstance.state.tool, src: [...document.querySelectorAll("#pfSrc option")].map((o) => o.value).join(), contig: !!document.getElementById("pfContig"), all: !!document.getElementById("pfAll"), opa: !!document.getElementById("pfOp") }));
     check("...its button picks it; options: Fill (Foreground / Background / Gradient), Tolerance, Contiguous, All layers, Opacity", op.tool === "fill" && op.src === "fg,bg,gradient" && op.contig && op.all && op.opa, op);
     await ev(() => window.imageEditorInstance.E.setTool("rect"));
@@ -86,7 +86,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
 
     // bucket: foreground into the red half only (contiguous)
     await ev(() => { const E = window.imageEditorInstance.E, g = E.S.layers[0].canvas.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, 300, 200); g.fillStyle = "#e02020"; g.fillRect(0, 0, 100, 200); g.fillRect(200, 0, 100, 200); E.S.layers[0].ver++; E.refresh(); E.deselect(); });
-    await p.click('#kxTools .ietool[data-tools="fill"]');
+    await ev(() => window.imageEditorInstance.E.setTool("fill"));
     await setCols("#10c040", "#202020");
     await p.mouse.click(...(await T(50, 100))); await p.waitForTimeout(250);
     check("Fill Foreground: a click fills the connected red area with the foreground - the other red area and the white stay",

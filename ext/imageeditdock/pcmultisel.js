@@ -160,7 +160,8 @@
         if (!pending) {
           const n = E.deselectAll ? E.deselectAll() : (S.picks = [], S.objSel = false, []);
           if (S.tool !== "none") { E.setTool("none"); repaint(); say("everything deselected, no tool - drag a box to pick layers, or press a tool's letter (V = Move)"); return true; }
-          repaint(); if (n.length) say("deselected: " + n.join(", ")); return true;
+          repaint(); if (n.length) { say("deselected: " + n.join(", ")); return true; }
+          if (!root.document.body.classList.contains("ie-full")) return true;      // 3.513.0: nothing left to let go of = Esc leaves full screen (the core's)
         }
       }
       if ((k === "delete" || k === "del") && !e.ctrlKey && !e.metaKey && !E.hasSel() && list().length > 1) { deleteAll(); return true; }

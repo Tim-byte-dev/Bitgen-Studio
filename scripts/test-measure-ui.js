@@ -84,7 +84,7 @@ const check = (n, cond, got) => {
     check("Ruler: angle -5.7° and length in the options bar; Straighten Picture turns it (one undo step)", /A -5\.7°/.test(ro) && /L 201\.0 px/.test(ro) && u1 === u0 + 1, { ro: ro.slice(0, 140), u0, u1, rotPx });
     await ev(() => window.imageEditorInstance.E.undo()); await p.waitForTimeout(300);
     // Note
-    await ev(() => { window.prompt = () => "Fix this edge"; window.imageEditorInstance.E.setTool("note"); });
+    await ev(() => { H3Ask.text = () => Promise.resolve("Fix this edge"); window.imageEditorInstance.E.setTool("note"); });
     await click(200, 300); await p.waitForTimeout(400);
     const notesTxt = await ev(() => document.getElementById("pcNotes").textContent);
     check("Note: a click makes a note with its text; the Notes panel lists it", JSON.stringify((await st2()).notes) === '["Fix this edge"]' && /Fix this edge/.test(notesTxt), notesTxt.slice(0, 120));

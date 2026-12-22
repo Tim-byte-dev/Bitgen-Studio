@@ -61,6 +61,29 @@
     if (m.ptarget && m.ptarget.id != null) { const n = to(m.ptarget.id); m.ptarget = n != null ? Object.assign({}, m.ptarget, { id: n }) : null; }
     return m;
   }
+  /* 3.513.0 (the image editor's audit): LAYERS THAT POINT AT OTHER LAYERS. Opening gives every layer a new id; only `parent` followed. So a blend's
+     ends, a puzzle / pattern / rotated object's source, a ground shadow, an envelope's top object, a text's shape path and a 3D body's sketches
+     pointed at nothing after a reopen - or at whatever layer had that number now. */
+  const POINTS = new Set(["groundShadow", "groundOf", "changesOf", "envTop", "sketch", "path", "src"]), SKIP = new Set(["id", "canvas", "mask", "fmask", "parent", "vpPic", "ver", "L"]);
+  const isId = (v) => (typeof v === "number" && Number.isInteger(v)) || (typeof v === "string" && /^\d+$/.test(v));
+  function relink(L, map) {
+    const to = (id) => { const n = map.has(id) ? map.get(id) : map.has(+id) ? map.get(+id) : map.has(String(id)) ? map.get(String(id)) : null; return n == null ? "gone" + id : typeof id === "string" ? String(n) : n; };   // a layer that is not in the file: never another one's id
+    const walk = (o, depth, top) => {
+      if (!o || typeof o !== "object" || depth > 30) return;
+      if (Array.isArray(o)) { if (o.length && typeof o[0] === "object") o.forEach((x) => walk(x, depth + 1)); return; }
+      const pr = Object.getPrototypeOf(o); if (!top && pr !== Object.prototype && pr !== null) return;
+      for (const k of Object.keys(o)) {
+        if (top && (SKIP.has(k) || k[0] === "_")) continue;
+        const v = o[k];
+        if (POINTS.has(k) && isId(v)) o[k] = to(v);
+        else if (k === "sketches" && Array.isArray(v)) o[k] = v.map((x) => (isId(x) ? to(x) : x));
+        else if (k === "snap" && v && typeof v === "object" && !Array.isArray(v)) { const n = {}; for (const i of Object.keys(v)) { walk(v[i], depth + 1); n[isId(i) ? to(i) : i] = v[i]; } o[k] = n; }
+        else if (k === "vblend" && v) { for (const e of ["a", "b"]) if (isId(v[e])) v[e] = to(v[e]); walk(v, depth + 1); }
+        else { if (v && typeof v === "object" && /^(shape|vmask|layer)$/.test(v.k) && isId(v.id)) v.id = to(v.id); walk(v, depth + 1); }
+      }
+    };
+    walk(L, 0, true); return L;
+  }
   /** the smart sources and liquify fields a list of layer settings uses: {smart: Set, fields: Set} (adds to `into`) */
   function refsOf(layers, into) {
     const o = into || { smart: new Set(), fields: new Set() };
@@ -227,7 +250,7 @@
         if (s.doc) {
           const b = await buildLayers(s.doc.layers, files, s.doc.w, s.doc.h);
           const inner = { layers: s.doc.layers, ptarget: s.doc.ptarget }; remap(inner, b.map);
-          b.layers.forEach((L, i) => { L.parent = inner.layers[i].parent; });
+          b.layers.forEach((L, i) => { L.parent = inner.layers[i].parent; relink(L, b.map); });
           d0 = { w: s.doc.w, h: s.doc.h, active: s.doc.active || 0, sel: bytesOf(files, s.doc.sel) ? Uint8Array.from(bytesOf(files, s.doc.sel)) : null,
             layers: b.layers.map((L) => ({ snap: D.snapLayer(L), canvas: L.canvas, mask: L.mask ? L.mask.canvas : null })),
             paths: s.doc.paths || [], work: s.doc.work || null, ptarget: inner.ptarget || null, channels: chansOf(files, s.doc.channels) };
@@ -249,7 +272,7 @@
       E.openDoc(m.w, m.h, o.inPlace ? (o.docName || S.name) : name, null, o.inPlace ? { inPlace: true } : undefined);
       const b = await buildLayers(m.layers, files, m.w, m.h);
       remap(m, b.map);
-      b.layers.forEach((L, i) => { L.parent = m.layers[i].parent; });
+      b.layers.forEach((L, i) => { L.parent = m.layers[i].parent; relink(L, b.map); });
       S.layers = b.layers.length ? b.layers : [E.makeLayer("Background", m.w, m.h)];
       S.active = Math.max(0, Math.min(m.active | 0, S.layers.length - 1));
       S.paths = m.paths || []; S.work = m.work || null; S.ptarget = m.ptarget || null;
@@ -339,7 +362,7 @@
     E.bgi = { toBytes, save, openBytes, openFile, openFromProject, saveDialog, projectDialog };
   }
 
-  const PCBgi = { VERSION, jsonSafe, settingsOf, remap, refsOf, stemOf, install };
+  const PCBgi = { VERSION, jsonSafe, settingsOf, remap, relink, refsOf, stemOf, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCBgi;
   else root.PCBgi = PCBgi;
 })(typeof window !== "undefined" ? window : globalThis);

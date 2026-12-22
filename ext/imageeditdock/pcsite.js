@@ -102,10 +102,11 @@
       const r = await api("/api/sites/build", { name: a.name, ai: a.ai !== false, toWww });
       store.set("site.last", JSON.stringify({ name: a.name, title: a.title, stack: a.stack, lang: a.lang, ai: a.ai !== false, admin: !!a.admin, shop: !!a.shop }));
       const by = r.pages.filter((p) => p.by === "ai").length;
-      say(`🌐 "${a.name}" built - ${r.pages.length} page(s), ${by} by the AI${r.pages.length - by ? `, ${r.pages.length - by} laid out by bitGen` : ""} (${r.stack === "php" ? "PHP + MySQL" : "static"}) · 👁 the preview opened · ⤓ .zip from File ▸ 🌐 Build Website…`);
-      if (r.admin) say(`🔐 the admin area: /admin/ - its database "${r.admin.db}" (admin-schema.sql), the first owner login made with the setup key ${r.admin.key} (in README.txt and inc/config.php)`);
-      if (r.www) { say(`🌐 ${r.www.copied} file(s) put into this project's www folder - open them in the 🌐 Web editor${r.www.configMerged ? ` (inc/config.php kept, ${r.www.configMerged} setting(s) added)` : ""}`); if (root.H3Web && root.H3Web.refresh) { try { root.H3Web.refresh(); } catch (e) { /* the editor reads it when shown */ } } }
-      if (r.shop) say("🛒 the shop: shop.php, product.php, cart.php, checkout.php, order.php - its products, coupons, shipping and orders in /admin/ (README.txt)");
+      const told = []; const tell = (t) => { told.push(t); say(told.join("  ·  ")); };   // 3.513.0: one line with all of it - each took the place of the one before (the admin's setup key was never seen)
+      tell(`🌐 "${a.name}" built - ${r.pages.length} page(s), ${by} by the AI${r.pages.length - by ? `, ${r.pages.length - by} laid out by bitGen` : ""} (${r.stack === "php" ? "PHP + MySQL" : "static"}) · 👁 the preview opened · ⤓ .zip from File ▸ 🌐 Build Website…`);
+      if (r.admin) tell(`🔐 the admin area: /admin/ - its database "${r.admin.db}" (admin-schema.sql), the first owner login made with the setup key ${r.admin.key} (in README.txt and inc/config.php)`);
+      if (r.www) { tell(`🌐 ${r.www.copied} file(s) put into this project's www folder - open them in the 🌐 Web editor${r.www.configMerged ? ` (inc/config.php kept, ${r.www.configMerged} setting(s) added)` : ""}`); if (root.H3Web && root.H3Web.refresh) { try { root.H3Web.refresh(); } catch (e) { /* the editor reads it when shown */ } } }
+      if (r.shop) tell("🛒 the shop: shop.php, product.php, cart.php, checkout.php, order.php - its products, coupons, shipping and orders in /admin/ (README.txt)");
       if (a.open !== false && win.open) win.open(r.preview, "_blank");
       return r;
     }

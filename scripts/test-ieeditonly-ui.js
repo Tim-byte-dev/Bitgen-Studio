@@ -44,7 +44,7 @@ const check = (n, cond, got) => {
       else if (!d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); }, on);
     const look = () => ev(() => { const s = document.getElementById("styleSel");
       return { value: s.value, name: s.selectedOptions[0] ? s.selectedOptions[0].textContent : "", shown: [...s.options].filter((o) => !o.hidden && !o.disabled).map((o) => o.value),
-               names: [...s.options].filter((o) => !o.hidden).map((o) => o.textContent.replace(/ ⚠.*$/, "")), all: s.options.length, cls: s.classList.contains("ie-editonly") }; });
+               names: [...s.options].filter((o) => !o.hidden).map((o) => o.textContent.replace(/ ⚠.*$/, "")), all: [...s.options].filter((o) => !/^R_/.test(o.textContent)).length, cls: s.classList.contains("ie-editonly") }; });
     await ieShow(false); await p.waitForTimeout(300);
     const sdxl = await ev(() => { const o = [...document.getElementById("styleSel").options].find((x) => /^SDXL/.test(x.textContent)); return o ? o.value : ""; });
     await ev((v) => { const s = document.getElementById("styleSel"); s.value = v; s.onchange(); }, sdxl);

@@ -287,8 +287,8 @@
     /** Text Wrap…: on / off and the gap for the active layer */
     function setWrap(L, on, off) {
       if (!L) return;
-      L.wrap = { on: !!on, off: Math.max(0, Math.min(500, Math.round(+off || 0))) };
-      if (E.onPush) { /* not an undo step - flow at once */ }
+      const w = { on: !!on, off: Math.max(0, Math.min(500, Math.round(+off || 0))) }, was = L.wrap || { on: false, off: w.off };
+      if (was.on !== w.on || (w.on && was.off !== w.off)) E.structOp(w.on ? "text wrap" : "text wrap off", () => { L.wrap = w; }); else L.wrap = w;   // 3.513.0: one undo step (it was none)
       reflow(); E.refresh();
     }
     function wrapDialog() {

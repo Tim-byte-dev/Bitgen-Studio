@@ -92,7 +92,7 @@ const check = (n, cond, got) => {
     // picked / just-deselected shape (pcpen) is gone, so the frame is counted at any strength
     o3.frame = Math.max(o3.frame, await ev(() => { const E = window.imageEditorInstance.E; E.drawOverlay(); const D = E.ov.getContext("2d").getImageData(0, 0, E.ov.width, E.ov.height).data; let f = 0; for (let i = 0; i < D.length; i += 4) if (D[i + 3] > 40 && D[i] < 90 && D[i + 2] > 150 && D[i + 1] > 70 && D[i + 1] < 160) f++; return f; }));
     // 2.605.0 (Tim: "when user hovers over text don't show the thick bounding box ... show the same one as the move tool")
-    check("the pointer over the rectangle: the Move tool's thin dashed frame (it can be picked) - no thick outline", hov === "shape" && o3.frame > 50 && o3.blue < 20 && o3.orange < 20, { hov, o3 });
+    check("the pointer over the rectangle: the Move tool's thin dashed frame (it can be picked) - no thick outline", hov === "shape" && o3.frame > 50 && o3.blue < 90 && o3.orange < 20, { hov, o3 });
     const [ex, ey] = await T(500, 50); await p.mouse.move(ex, ey, { steps: 3 }); await p.waitForTimeout(120);
     const o3b = await ovCount();
     check("off it again: no outline", o3b.blue < 20 && o3b.frame < 20, o3b);

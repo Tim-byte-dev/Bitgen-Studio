@@ -55,7 +55,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" }); await ready();
     let i = await info();
-    check("the menu shows (floating, the first time): the statusbar buttons of its dockers are away - 🎙 Voice is gone from the statusbar, ☰ stays", !i.hidden && i.float && i.away.includes("tVoice") && !i.tVoice && i.tMenu, i);
+    check("the first time (3.513.0): a column of its own at the start - not over anything", i.col && i.idx === 0 && i.left === 0, i);
+    await ev(() => SecFloat.windows.menudock.panel.float(500, 120)); await p.waitForTimeout(500); i = await info();
+    check("the menu floats: the statusbar buttons of its dockers are away - 🎙 Voice is gone from the statusbar, ☰ stays", !i.hidden && i.float && i.away.includes("tVoice") && !i.tVoice && i.tMenu, i);
     const awayN = i.away.length;
     await p.click("#sf-menudock .sfx"); await p.waitForTimeout(400);
     i = await info();

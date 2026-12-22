@@ -20,7 +20,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 // 3.388.0: the items are keys (dock: / win: / btn:)
 const K = { comfy: "dock:comfydock", neg: "win:negprompt", models: "win:modelmgr", lora: "win:loratrain", unreal: "dock:ueviewdock", room: "dock:roomdock", calendar: "dock:calendardock", gpu: "win:rgen", docker: "btn:tDG", voice: "btn:tVoice" };
 const WANT = [[K.comfy, "ComfyUI"], [K.neg, "Negative prompt"], [K.models, "Model manager"], [K.lora, "LoRA & fine-tune trainer"], [K.unreal, "Unreal View"], [K.room, "Room"],
-  [K.calendar, "Calendar"], [K.gpu, "GPU"], [K.docker, "Docker"], [K.voice, "Voice chat"]];
+  [K.calendar, "Calendar"], ["dock:envdock", "Environments"], [K.gpu, "GPU"], [K.docker, "Docker"], [K.voice, "Voice chat"]];
 (async () => {
   if (!chromium) { console.log("FAIL: playwright is not installed here"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
   const b = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
@@ -45,7 +45,7 @@ const WANT = [[K.comfy, "ComfyUI"], [K.neg, "Negative prompt"], [K.models, "Mode
       const bd = w.querySelector(".sfbody");
       return { shown: !w.classList.contains("sf-hidden"), w: Math.round(r.width), bs, fit: bd.scrollHeight <= bd.clientHeight && bd.scrollWidth <= bd.clientWidth && c.offsetWidth >= 44, tMenu: !!document.getElementById("tMenu"), tMenuOn: document.getElementById("tMenu").classList.contains("on") }; });
     check("the menu docker shows the first time (☰ lit in the statusbar), a slim floating docker - all ten buttons fit, no scrollbar (its body's padding squeezed them)", m0.shown && m0.tMenu && m0.tMenuOn && m0.w <= 80 && m0.fit, { shown: m0.shown, w: m0.w, on: m0.tMenuOn, fit: m0.fit });
-    check("ten buttons in order - ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice - each with the docker's name as its tooltip",
+    check("the buttons in order - ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, Environments, GPU, Docker, Voice - each with the docker's name as its tooltip",
       m0.bs.map((x) => x.id).join() === WANT.map((x) => x[0]).join() && m0.bs.every((x, i) => x.title === WANT[i][1] || (x.id === K.gpu && x.title.startsWith("GPU ("))), m0.bs.map((x) => x.id + "=" + x.title));
     check("icon only (one emoji each, no words) and one column (same x, going down)", m0.bs.every((x) => /^\p{Extended_Pictographic}|^[▣]/u.test(x.text) && x.text.length <= 3) && m0.bs.every((x) => x.x === m0.bs[0].x) && m0.bs.every((x, i) => !i || x.y > m0.bs[i - 1].y),
       m0.bs.map((x) => x.text + "@" + x.x + "," + x.y));

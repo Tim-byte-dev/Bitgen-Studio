@@ -182,8 +182,11 @@
 DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   DEEP.push("vp");         // 3.370.0: a type / shape layer kept ON a vanishing-point plane (pcvanish.js drawLive) comes back on undo
   DEEP.push("repeat");     // 3.76.0: + a pattern's settings (pcrepeat.js - its 3D path too) come back on undo
+  DEEP.push("wrap", "ground", "groundShadow");   // 3.513.0 (the audit): text wrap, a layer standing on the ground, and which layer is its shadow
+  const REF = ["symbol"];  // 3.513.0: a symbol copy's link - never changed in place, so kept by reference (its def can hold pictures): "Break Symbol Link" and "Update copies" come back on undo
   function snapLayer(L) {
     const s = { L };
+    for (const k of REF) s[k] = L[k];
     for (const k of STRUCT) s[k] = L[k];
     for (const k of DEEP) s[k] = clone(L[k]);
     s.mask = L.mask || null;
@@ -193,6 +196,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   }
   function putLayer(s) {
     const L = s.L;
+    for (const k of REF) { if (s[k] === undefined) delete L[k]; else L[k] = s[k]; }
     for (const k of STRUCT) L[k] = s[k];
     for (const k of DEEP) L[k] = clone(s[k]);
     L.mask = s.mask || null;

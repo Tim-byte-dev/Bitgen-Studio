@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.513.0", "ie-esc", "test-ieaudit513-ui (11)");
+  M("3.513.0", "ie-still", "test-ieaudit513-ui + test-ui602-ui (the caret in a paragraph's second line)");
+  M("3.513.0", "ie-links", "test-ielinks513 (5) + test-ieaudit513-ui: a blend and a ground shadow after a real save + open; a 3D body - for a person");
+  M("3.513.0", "ie-lineart", "test-iepure513 (6)");
+  M("3.513.0", "ie-bigundo", "test-ieaudit513-ui (a small limit); a real 4K picture - for a person");
   M("3.512.0", "one-bar-file", "test-progline506 (13), with the lines Hugging Face's own downloader prints");
   M("3.511.0", "cap-qwen4", "test-capeyes511 (10 - real GGUF files, a stand-in model that answers) + test-capeyes511-ui (5); the real Qwen4 looking at a picture - for a person");
   M("3.511.0", "cap-list", "test-capeyes511 + test-capeyes511-ui");

@@ -308,8 +308,9 @@
       sb.title = "Menu docker - icon buttons that show / hide your dockers (right-click a button: move, remove, style; the empty space: add one)";
       const bar = $("statusbar"); bar.insertBefore(sb, $("tL") ? $("tL").nextSibling : bar.firstChild);
     }
+    const edge = () => Math.max(8, (root.innerWidth || 1280) - 60);
     list = load(); col = build();
-    root.SecFloat.add({ id: ID, title: "☰", w: 54, h: 474, minW: 50, minH: 120, body: col, button: sb, cols: true, colW: 50, colName: "the ☰ menu",
+    root.SecFloat.add({ id: ID, title: "☰", w: 54, h: 474, minW: 50, minH: 120, body: col, button: sb, cols: true, colW: 50, colName: "the ☰ menu", firstX: edge,
       onShow: () => { paint(); setTimeout(fit, 30); }, onPlace: () => setTimeout(() => { paint(); fit(); }, 30) });
     // 3.397.0: closed / shown again -> the statusbar buttons back / away at once
     try { new MutationObserver(() => paintSoon()).observe($("sf-" + ID), { attributes: true, attributeFilter: ["class"] }); } catch (e) { /* the 1.5 s look */ }
@@ -320,7 +321,11 @@
       const w = root.SecFloat.windows[ID];
       if ((!w || !w.placed) && tries++ < 100) { setTimeout(first, 100); return; }
       let seen = null; try { seen = root.localStorage.getItem("h3.menudock.seen"); } catch (e) { seen = "1"; }
+      const s0 = (w && w.panel && w.panel.state()) || {}, fresh = !seen && s0.mode === "float" && (!(s0.x >= 0) || s0.x >= edge() - 60);   // never moved
       if (!seen) { root.SecFloat.show(ID, true); try { root.localStorage.setItem("h3.menudock.seen", "1"); } catch (e) { /* fine */ } }
+      // 3.513.0: a new install - a column of its own at the start of the window (it floated over the middle: across the image editor's picture,
+      // where it took the clicks); a window too small for one more column: floating at the right edge. One moved before stays where it is.
+      if (fresh && w && w.panel && root.innerWidth >= 1650) w.panel.colTo("ldock", false);
       rebuild();
     };
     first();

@@ -192,6 +192,27 @@
   };
 
 
+  /** 3.513.0 (the audit): grow / shrink a SOFT selection (after Feather, an anti-aliased edge) and keep it soft - the largest / smallest value
+   *  within |r| px, square, one row then one column (morph made everything over 0 fully selected). Outside the picture = unselected. */
+  P.morphSoft = function (mask, w, h, r) {
+    if (!r) return Uint8Array.from(mask);
+    if (mask.every((v) => v === 0 || v === 255)) return P.morph(mask, w, h, r);   // a hard one: the quicker way, the same answer
+    const rad = Math.abs(r), grow = r > 0, q = new Int32Array(Math.max(w, h) + 2 * rad + 2);
+    const line = (src, dst, len, at) => {
+      const val = (k) => (k < 0 || k >= len ? 0 : src[at(k)]); let hd = 0, tl = 0;
+      for (let k = -rad; k < len + rad; k++) {
+        const v = val(k); while (tl > hd && (grow ? val(q[tl - 1]) <= v : val(q[tl - 1]) >= v)) tl--;
+        q[tl++] = k; const c = k - rad; if (c < 0) continue;
+        while (q[hd] < c - rad) hd++;
+        dst[at(c)] = val(q[hd]);
+      }
+    };
+    const tmp = new Uint8Array(w * h), out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) line(mask, tmp, w, (k) => y * w + k);
+    for (let x = 0; x < w; x++) line(tmp, out, h, (k) => k * w + x);
+    return out;
+  };
+
   /** Composite: dst (RGBA of the whole picture, w wide) gets src (RGBA of the
    *  crop box) blended in where fmask (crop-sized, 0..255) says. */
   P.composite = function (dst, w, src, box, fmask) {
@@ -210,8 +231,9 @@
   P.wand = function (rgba, w, h, sx, sy, tol, contiguous) {
     const out = new Uint8Array(w * h);
     if (sx < 0 || sy < 0 || sx >= w || sy >= h) return out;
-    const si = (sy * w + sx) * 4, r0 = rgba[si], g0 = rgba[si + 1], b0 = rgba[si + 2];
-    const near = (i) => Math.abs(rgba[i * 4] - r0) <= tol && Math.abs(rgba[i * 4 + 1] - g0) <= tol && Math.abs(rgba[i * 4 + 2] - b0) <= tol;
+    const si = (sy * w + sx) * 4, r0 = rgba[si], g0 = rgba[si + 1], b0 = rgba[si + 2], a0 = rgba[si + 3];
+    // 3.513.0 (the audit): transparent is not black - a fill inside black line art on a transparent layer ran through the lines
+    const near = (i) => Math.abs(rgba[i * 4 + 3] - a0) <= tol && (a0 === 0 || rgba[i * 4 + 3] === 0) ? true : Math.abs(rgba[i * 4 + 3] - a0) <= tol && Math.abs(rgba[i * 4] - r0) <= tol && Math.abs(rgba[i * 4 + 1] - g0) <= tol && Math.abs(rgba[i * 4 + 2] - b0) <= tol;
     if (!contiguous) { for (let i = 0; i < w * h; i++) if (near(i)) out[i] = 255; return out; }
     const stack = [sy * w + sx]; out[stack[0]] = 255;
     while (stack.length) {
@@ -990,7 +1012,38 @@
       if (d.extras) (E.docExtras || []).forEach((x, i) => { if (i < d.extras.length) x.put(d.extras[i]); });
       sizeCanvases();
     }
-    function push(e) { S.undo.push(e); if (S.undo.length > 80) S.undo.shift(); S.redo.length = 0; if (E.ui.history) E.ui.history(); if (E.onPush) { try { E.onPush(e); } catch (er) { /* a listener's own trouble */ } } }   // 2.468.0: E.onPush (pcactionsx.js records hand-made selections)
+    /* 3.513.0 (the audit): THE UNDO HISTORY HAS A MEMORY LIMIT. 80 steps of a 4096 x 4096 picture were up to 10 GB (128 MB a step) - the page
+       ran out of memory. A step keeps only the part that changed (endPx), and past the limit the oldest steps go (5 are always kept). */
+    const UNDO_MB = Math.max(512, Math.min(4096, ((win.navigator && win.navigator.deviceMemory) || 4) * 128));   // 1 GB on a computer with 8 GB, 4 GB on one with 32 (a browser that says no more than 8: 1 GB)
+    const cvBytes = (c) => (c ? c.width * c.height * 4 : 0), docBytes = (d) => (d && d.layers ? d.layers.reduce((a, x) => a + cvBytes(x.canvas) + cvBytes(x.mask), d.sel ? d.sel.length : 0) : 0);
+    function stepBytes(e) {
+      if (!e) return 0;
+      if (e._b != null) return e._b;
+      const n = e.t === "px" ? (e.before ? e.before.data.length : 0) + (e.after ? e.after.data.length : 0) : e.t === "sel" ? (e.before ? e.before.length : 0) + (e.after ? e.after.length : 0)
+        : e.t === "doc" ? docBytes(e.before) + docBytes(e.after) : e.t === "multi" ? (e.list || []).reduce((a, x) => a + stepBytes(x), 0) : 0;
+      try { Object.defineProperty(e, "_b", { value: n, enumerable: false }); } catch (er) { /* a frozen step */ }
+      return n;
+    }
+    function trimUndo() {
+      let sum = 0; for (const e of S.undo) sum += stepBytes(e);
+      let cut = 0; while (sum > (E.undoMB || UNDO_MB) * 1048576 && S.undo.length > 5) { sum -= stepBytes(S.undo.shift()); cut++; }
+      if (cut && !S.undoCut) { S.undoCut = true; win.setTimeout(() => say(`this picture is large - the oldest undo steps are let go to save memory (${S.undo.length} kept)`), 50); }
+    }
+    /** the part of r where two canvases differ (r's top left pixel when nothing does) */
+    function changedRect(g0, g1, r) {
+      const BAND = 256; let x0 = r.w, x1 = -1, y0 = r.h, y1 = -1;
+      for (let y = 0; y < r.h; y += BAND) {
+        const h = Math.min(BAND, r.h - y), a = new Uint32Array(g0.getImageData(r.x, r.y + y, r.w, h).data.buffer), b = new Uint32Array(g1.getImageData(r.x, r.y + y, r.w, h).data.buffer);
+        for (let yy = 0; yy < h; yy++) {
+          const o = yy * r.w; let i = 0; while (i < r.w && a[o + i] === b[o + i]) i++;
+          if (i === r.w) continue;
+          let j = r.w - 1; while (a[o + j] === b[o + j]) j--;
+          if (i < x0) x0 = i; if (j > x1) x1 = j; if (y + yy < y0) y0 = y + yy; y1 = y + yy;
+        }
+      }
+      return y1 < 0 ? { x: r.x, y: r.y, w: 1, h: 1 } : { x: r.x + x0, y: r.y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }
+    function push(e) { S.undo.push(e); if (S.undo.length > 80) S.undo.shift(); trimUndo(); S.redo.length = 0; if (E.ui.history) E.ui.history(); if (E.onPush) { try { E.onPush(e); } catch (er) { /* a listener's own trouble */ } } }   // 2.468.0: E.onPush (pcactionsx.js records hand-made selections)
     const pxCanvas = (e) => (e.qm ? S.qm : e.fmask ? (e.L.fmask && e.L.fmask.canvas) : e.mask ? (e.L.mask && e.L.mask.canvas) : e.L.canvas);
     function applyEntry(e, back) {
       if (e.t === "px") {
@@ -1003,6 +1056,22 @@
       else if (e.t === "doc") putDoc(back ? e.before : e.after);
       else if (e.t === "multi") (back ? e.list.slice().reverse() : e.list).forEach((x) => applyEntry(x, back));
     }
+    /** 3.513.0 (the audit): Esc / Ctrl+Z while the mouse button is down lets go of what is being drawn or dragged and takes it back - the
+     *  picture is as it was before the press. (Ctrl+Z took back the step BEFORE it, under the running stroke.) false = nothing was under way */
+    let lastEv = null;                                  // the pointer's last event on the picture (where a cancelled drag ends)
+    function cancelDrag() {
+      const d = S.drag; if (!d || d.pan || d.pick) return false;
+      const n = S.undo.length, top = S.undo[n - 1], redo0 = S.redo.slice(), last = lastEv;
+      const shape = !d.ext && !d.paint && !d.move && !d.moveSet && !d.selBrush;
+      if (shape) { S.drag = null; S.pts = []; S.lassoOpen = null; drawOverlay(); say("cancelled"); return true; }
+      if (!last) return false;
+      up(last);
+      const e = S.undo[S.undo.length - 1];
+      if (S.undo.length && e !== top) { S.undo.pop(); applyEntry(e, true); if (E.onUndo) { try { E.onUndo(e, true); } catch (er) { /* a listener */ } } S.redo = redo0; }
+      S.pts = []; refresh(); renderLayersPanel(); if (E.ui.history) E.ui.history(); drawOverlay(); say("cancelled");
+      return true;
+    }
+    E.cancelDrag = cancelDrag;
     function undo() { const e = S.undo.pop(); if (!e) return say("nothing to undo"); applyEntry(e, true); S.redo.push(e); refresh(); renderLayersPanel(); say("undone: " + (e.label || e.t)); if (E.onUndo) { try { E.onUndo(e, true); } catch (er) { /* a listener */ } } }
     function redo() { const e = S.redo.pop(); if (!e) return say("nothing to redo"); applyEntry(e, false); S.undo.push(e); refresh(); renderLayersPanel(); say("redone: " + (e.label || e.t)); if (E.onUndo) { try { E.onUndo(e, false); } catch (er) { /* a listener */ } } }
     /** the History panel: step back / forward to entry n (0 = as opened) */
@@ -1027,7 +1096,8 @@
       }
       if (isF) { L.fmask.ver = (L.fmask.ver || 0) + 1; D.rasterize(L); }        // the smart filters re-applied through it
       else if (isMask) L.mask.ver = (L.mask.ver || 0) + 1; else L.ver = (L.ver || 0) + 1;
-      return { t: "px", L, mask: isMask, fmask: isF, qm: isQm, rect: r, before: g0.getImageData(r.x, r.y, r.w, r.h), after: g1.getImageData(r.x, r.y, r.w, r.h), label };
+      const R = rect ? r : changedRect(g0, g1, r);
+      return { t: "px", L, mask: isMask, fmask: isF, qm: isQm, rect: R, before: g0.getImageData(R.x, R.y, R.w, R.h), after: g1.getImageData(R.x, R.y, R.w, R.h), label };
     }
     /** a pixel change on what target() names, as one undo step: f(canvas, g) */
     function pxOp(label, f) {
@@ -1274,7 +1344,7 @@
       S.userView = true;
       applyView();
     }
-    const pos = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left - S.panX) / S.zoom, (e.clientY - r.top - S.panY) / S.zoom]; };
+    const pos = (e) => { if (E.keepStill) E.keepStill(); const r = stage.getBoundingClientRect(); return [(e.clientX - r.left - S.panX) / S.zoom, (e.clientY - r.top - S.panY) / S.zoom]; };
 
     /* ---------------- document ---------------- */
     /* 2.430.0 (Tim: "in image editor open/create new file in a modular docker, when docked show open documents as
@@ -1590,7 +1660,8 @@
     function setLayer(L, label, f) { commitLive(); structOp(label, () => { if (f(L) === false) return false; if (D.isLive(L)) D.rasterize(L); }); }
 
     /* ---------------- tools & options bar ---------------- */
-    function setTool(t) {
+    function setTool(t) { setTool0(t); if (E.keepStill) E.keepStill(); }
+    function setTool0(t) {
       if (E.tools[S.tool] && E.tools[S.tool].leave && S.tool !== t) { try { E.tools[S.tool].leave(); } catch (e) { /* fine */ } }
       S.tool = t; S.pts = []; S.lassoOpen = null;
       host.querySelectorAll(".ietool").forEach((b) => b.classList.toggle("on", b.dataset.tool === t || (b.dataset.tools || "").split(",").includes(t)));
@@ -1602,7 +1673,8 @@
       return `<button class="ghost" id="kxPreset" title="Brush presets">${p.icon} ${p.name} ▾</button>`;
     }
     /** the options bar - the tool's own (pctools) or the core tools' */
-    function renderOptions() {
+    function renderOptions() { renderOptions0(); if (E.keepStill) E.keepStill(); }   // 3.513.0: its bar may be taller now - the picture stays
+    function renderOptions0() {
       const o = $("kxOpts"); let h = "";
       if (E.ui.toolName) E.ui.toolName(S.tool);
       const T = E.tools[S.tool];
@@ -1822,6 +1894,7 @@
     E.beginStroke = beginStroke; E.endStroke = endStroke; E.pressureOf = pressureOf;
     stage.addEventListener("pointerdown", (e) => {
       if (!S.w) return;
+      lastEv = e;
       stage.focus();
       if (pop) { pop.remove(); pop = null; }
       if (E.ui.closeMenus) E.ui.closeMenus();
@@ -1881,6 +1954,7 @@
     });
     stage.addEventListener("pointermove", (e) => {
       if (!S.w) return;
+      lastEv = e;
       const [fx, fy] = E.snapPos ? E.snapPos(e, pos(e)) : pos(e), x = Math.floor(fx), y = Math.floor(fy);   // 2.440.0: snapping (pcguides.js)
       cursor = [fx, fy];
       const d = S.drag;
@@ -2034,8 +2108,8 @@
     function modifySel(kind, px) {
       if (!S.w) return;
       const n = Math.max(1, Math.min(500, +px || 8));
-      if (kind === "expand") changeSel(P.morph(S.sel, S.w, S.h, n), "expand");
-      else if (kind === "contract") changeSel(P.morph(S.sel, S.w, S.h, -n), "contract");
+      if (kind === "expand") changeSel(P.morphSoft(S.sel, S.w, S.h, n), "expand");
+      else if (kind === "contract") changeSel(P.morphSoft(S.sel, S.w, S.h, -n), "contract");
       else if (kind === "border") changeSel(P.border(S.sel, S.w, S.h, n), "border");
       else if (kind === "smooth") changeSel(P.smooth(S.sel, S.w, S.h, n), "smooth");
       else if (kind === "feather") { const g = P.morph(S.sel, S.w, S.h, Math.round(n / 2)); changeSel(P.feather(g, S.w, S.h, n), "feather"); }
@@ -2182,6 +2256,7 @@
       if (/INPUT|TEXTAREA|SELECT/.test(tag) && t.type !== "range") return;
       if (t && t.isContentEditable) return;
       const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+      if (S.drag && (k === "escape" || (c && (k === "z" || k === "y"))) && cancelDrag()) { e.preventDefault(); e.stopPropagation(); return; }   // 3.513.0
       // the tool in charge first (Enter / Esc on a crop, a transform, a text), then the shortcuts (pcui), then the core
       const T = E.tools[S.tool];
       if (T && T.key && T.key(e) === true) { e.preventDefault(); e.stopPropagation(); return; }
@@ -3043,7 +3118,33 @@
       if (f && /^image\//.test(f.type)) { dropPicture(e, URL.createObjectURL(f), f.name); return; }
       if (api && api.dropUrl) { const d = api.dropUrl(e); if (d) { dropPicture(e, d.url, d.name); if (d.asLayer && S.w) tevIe("ie_ref", "drop"); } }
     });
-    if (typeof win.ResizeObserver === "function") new win.ResizeObserver(() => { if (S.w && !S.userView) fitView(); if (E.ui.rulers) E.ui.rulers(); }).observe(stage);
+    // 3.513.0 (the audit): THE PICTURE STAYS WHERE IT IS WHEN ONLY THE BARS ABOVE IT CHANGE HEIGHT. A tool with a taller options bar moved it 2 - 25 px:
+    // the second click of a double-click landed on another line of the text (the first had changed the tool)
+    let box0 = null;
+    const stageMoved = () => {
+      const r = stage.getBoundingClientRect(), b = { t: r.top, w: r.width, e: r.bottom, h: r.height }, o = box0; box0 = b;
+      if (o && Math.abs(o.w - b.w) < 0.5 && Math.abs(o.h - b.h) < 0.5 && b.h) return true;                          // nothing changed since (keepStill was here already)
+      if (!o || !S.w || !o.h || !b.h || Math.abs(o.w - b.w) > 0.5 || Math.abs(o.e - b.e) > 0.5 || Math.abs(o.t - b.t) < 0.5 || Math.abs(o.t - b.t) > 90) return false;
+      const y = S.panY - (b.t - o.t);
+      if (!S.userView && (y < 2 || y + S.h * S.zoom > b.h - 2)) return false;      // the whole picture is shown and would be cut: fitted again
+      S.panY = y; applyView(); return true;
+    };
+    // a document in a window of its own / the editor in its docker: the canvas keeps its height and slides down as a whole
+    const bars = [...kx.children].filter((x) => x !== stage && !x.contains(stage)); let bh = 0, sh = 0;
+    const barsH = () => { const main = [...kx.children].find((x) => x.contains(stage)) || stage, top = main.getBoundingClientRect().top + 1; return bars.reduce((n, x) => { const r = x.getBoundingClientRect(); return n + (r.height && r.bottom <= top && win.getComputedStyle(x).position !== "absolute" && win.getComputedStyle(x).position !== "fixed" ? r.height : 0); }, 0); };
+    if (typeof win.ResizeObserver === "function") { const onBars = () => {
+      const h = barsH(), H = stage.clientHeight, d = h - bh, same = Math.abs(H - sh) < 1; bh = h; sh = H;
+      if (!d || Math.abs(d) > 90 || !same || !S.w) return;
+      const y = S.panY - d; if (!S.userView && (y < 2 || y + S.h * S.zoom > H - 2)) return;
+      S.panY = y; applyView(); };
+      const ro = new win.ResizeObserver(onBars); bars.forEach((x) => ro.observe(x));
+      E.keepStill = () => {                                                          // at once, not a frame later: after the options bar is drawn, and before a mouse position is read
+        if (!S.w || !box0) return;
+        const r = stage.getBoundingClientRect(), o = box0; if (Math.abs(r.top - o.t) < 0.5 && Math.abs(r.height - o.h) < 0.5) return;
+        const H = stage.clientHeight;
+        if (Math.abs(o.h - r.height) >= 0.5) { if (stageMoved()) { bh = barsH(); sh = H; } } else { sh = H; onBars(); const q = stage.getBoundingClientRect(); box0 = { t: q.top, w: q.width, e: q.bottom, h: q.height }; }
+      }; }
+    if (typeof win.ResizeObserver === "function") new win.ResizeObserver(() => { const H1 = stage.clientHeight; win.setTimeout(() => { sh = H1; }, 0); if (!stageMoved() && S.w && !S.userView) fitView(); if (E.ui.rulers) E.ui.rulers(); }).observe(stage);
     // a narrow dock (a column layout) gets the panels as an overlay, hidden until ▤ - the canvas keeps the room
     let wasNarrow = null;
     function layoutMode() {
@@ -3065,7 +3166,11 @@
       $("kxFull").classList.toggle("on", on);
       $("kxFull").title = on ? "Leave full screen (F or Esc)" : "Full screen editor - bitGen's bars stay (F; Esc leaves)";
       const de = doc.documentElement;
-      if (on && !doc.fullscreenElement && de.requestFullscreen) { try { de.requestFullscreen().then(() => { S.fsOurs = true; }, () => { S.fsOurs = false; }); } catch (e) { /* jsdom */ } }
+      if (on && !doc.fullscreenElement && de.requestFullscreen) { try { de.requestFullscreen().then(() => { S.fsOurs = true;
+        // 3.513.0 (the audit): Esc belongs to the editor first (a stroke, a crop, a path, a menu) - the browser left full screen at every Esc, in the
+        // middle of a stroke too. With nothing to let go of, Esc still leaves (onKey); holding Esc always does (the browser's own way out)
+        const kb = win.navigator && win.navigator.keyboard; if (kb && kb.lock) kb.lock(["Escape"]).catch(() => {}); }, () => { S.fsOurs = false; }); } catch (e) { /* jsdom */ } }
+      if (!on && win.navigator && win.navigator.keyboard && win.navigator.keyboard.unlock) { try { win.navigator.keyboard.unlock(); } catch (e) { /* fine */ } }
       if (!on && doc.fullscreenElement && S.fsOurs && doc.exitFullscreen) { S.fsOurs = false; try { doc.exitFullscreen().catch(() => {}); } catch (e) { /* jsdom */ } }
       S.userView = false;
       setTimeout(() => { layoutMode2(); if (S.w) fitView(); try { win.dispatchEvent(new win.Event("resize")); } catch (e) { /* jsdom */ } }, 120);
