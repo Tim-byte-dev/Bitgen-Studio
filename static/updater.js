@@ -99,7 +99,7 @@
   function paintJob() {
     var J = $("upJob"); if (!J || !S.job) return;
     var k = S.job, head = k.state === "running" ? "⏳ Updating…" : k.state === "done" ? (k.restart ? "✓ Updated " + esc(k.from) + " → " + esc(k.to) + " - restart bitGen Studio to finish" : "✓ Already the newest") : "✗ " + esc(k.error || "the update failed");
-    J.innerHTML = '<div class="kv" id="upHead"><b>' + head + '</b></div><div id="upLog">' + S.lines.map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";
+    J.innerHTML = '<div class="kv" id="upHead"><b>' + head + '</b></div><div id="upLog">' + (window.H3Prog ? H3Prog.fold(S.lines) : S.lines).map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";
     var lg = $("upLog"); if (lg) lg.scrollTop = lg.scrollHeight;
     var rb = $("upRestart");
     if (rb) {

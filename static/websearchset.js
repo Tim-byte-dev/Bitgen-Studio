@@ -66,7 +66,7 @@
       $("s_wsCfxInstall").textContent = busy ? "⏳ installing the real browser…" : "⬇ Install the real browser";
       $("s_wsCfxTest").style.display = v.installed && !busy ? "" : "none";
       $("s_wsCfxSt").textContent = busy ? "installing Camoufox and its browser - several minutes" : v.installed ? "✓ the real browser (Camoufox) is installed" : v.job && v.job.state === "error" ? "✗ " + v.job.error : "not installed - ⬇ Install it to use it";
-      const lg = $("s_wsCfxLog"); lg.style.display = busy || (v.job && v.job.state === "error") ? "" : "none"; lg.textContent = (v.log || []).join("\n"); lg.scrollTop = lg.scrollHeight;
+      const lg = $("s_wsCfxLog"); lg.style.display = busy || (v.job && v.job.state === "error") ? "" : "none"; lg.textContent = (window.H3Prog ? H3Prog.fold(v.log || []) : v.log || []).join("\n"); lg.scrollTop = lg.scrollHeight;
       if (busy) { clearTimeout(cxTimer); cxTimer = setTimeout(cxPaint, 1500); } else if (v.job && v.job.state === "done") fill();
     } catch (e) { $("s_wsCfxSt").textContent = "✗ " + e.message; }
   }
@@ -85,7 +85,7 @@
       $("s_wsSxInstall").disabled = !!busy; $("s_wsSxInstall").textContent = busy ? "⏳ installing SearXNG…" : "⬇ Install SearXNG here (free, no key)";
       $("s_wsSxStart").style.display = v.installed && !v.running && !busy ? "" : "none";
       $("s_wsSx").textContent = busy ? "installing - a few minutes" : v.installed ? (v.running ? "✓ bitGen's SearXNG is running (" + v.url + ")" : "✓ installed - it starts when the chat searches") : v.job && v.job.state === "error" ? "✗ " + v.job.error : "not installed";
-      const lg = $("s_wsSxLog"); lg.style.display = busy || (v.job && v.job.state === "error") ? "" : "none"; lg.textContent = (v.log || []).join("\n"); lg.scrollTop = lg.scrollHeight;
+      const lg = $("s_wsSxLog"); lg.style.display = busy || (v.job && v.job.state === "error") ? "" : "none"; lg.textContent = (window.H3Prog ? H3Prog.fold(v.log || []) : v.log || []).join("\n"); lg.scrollTop = lg.scrollHeight;
       if (busy) { clearTimeout(sxTimer); sxTimer = setTimeout(sxPaint, 1500); } else if (v.job && v.job.state === "done") fill();
     } catch (e) { $("s_wsSx").textContent = "✗ " + e.message; }
   }

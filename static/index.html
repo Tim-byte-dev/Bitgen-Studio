@@ -3760,6 +3760,7 @@
 <script src="/static/testcoach.js"></script>  <!-- 2.534.0: 🧪 Test mode - suggests the next test where you are, asks whether it worked -->
 <script src="/static/lbfollow.js"></script>  <!-- 2.534.0: a render finishing while the preview is open joins it -->
 <script src="/static/lbaudio.js"></script>  <!-- 2.725.0: a sound in the preview - a random visualization while it plays, ‹ › = the previous / next sound, played (H3LbAudio) -->
+<script src="/static/progline.js"></script>  <!-- 3.506.0: progress stays on one line in every log box (H3Prog) -->
 <script src="/static/loratrain.js"></script>  <!-- 2.520.0: 🎓 the LoRA trainer docker (H3LoraTrain - lib/loraTrain.js, ai-toolkit) -->
 <script src="/static/refmodmgr.js"></script>  <!-- 2.588.0: 🧬 RefMods in the 🎓 docker (H3RefMods - lib/refmodLib.js, refmod/<name>/) -->
 <script src="/static/usagedock.js"></script>  <!-- 2.520.0: 📊 the energy usage docker (H3Usage - lib/usageLog.js) -->
@@ -5662,7 +5663,7 @@ async function comfyLogPoll() {
   try { j = await (await fetch(`/api/comfy/log?from=${comfyLogNext}`)).json(); }
   catch { comfyLogTimer = setTimeout(comfyLogPoll, 3000); return; }
   if (j.log && j.log.length) {
-    $("log").textContent += j.log.join("\n") + "\n";
+    H3Prog.add($("log"), j.log);   // 3.506.0: a progress line takes the place of the one before it
     $("log").scrollTop = $("log").scrollHeight;
     comfyLogNext = j.log_next;
   }
@@ -6925,7 +6926,7 @@ async function refreshJobs() {
     el.className = "job" + (j.id === selJob ? " sel" : "");
     el.dataset.id = j.id;
     el.innerHTML = `<div class="top"><span class="id"></span><span class="st ${j.status}">${j.status}</span></div><div class="pr"></div>`;
-    el.querySelector(".id").textContent = `${j.id} · ${j.params.mode} · ${j.params.width}×${j.params.height}`;
+    el.querySelector(".id").textContent = `${j.id} · ${j.params.mode}${j.params.width && j.params.height ? ` · ${j.params.width}×${j.params.height}` : ""}`;
     el.querySelector(".pr").textContent = j.params.prompt;
     if (window.QueueRun && QueueRun.warnLine) QueueRun.warnLine(el, j);   // 3.465.0: ⚠ reference pictures this style left out
     // 2.384.0 (Tim: "when a queue is running add step n of total to the queued item instead of running and time"):
@@ -7018,7 +7019,7 @@ async function poll() {
   let j;
   try { j = await (await fetch(`/api/jobs/${selJob}?log_from=${logNext}`)).json(); } catch { return; }
   if (j.log && j.log.length) {
-    $("log").textContent += j.log.join("\n") + "\n";
+    H3Prog.add($("log"), j.log);   // 3.506.0: a progress line takes the place of the one before it
     $("log").scrollTop = $("log").scrollHeight;
     logNext = j.log_next;
   }

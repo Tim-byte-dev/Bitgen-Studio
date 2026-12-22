@@ -574,7 +574,7 @@
     var a = ft ? (S.st.unsloth || {}) : S.st.aitk, have = k === "lora" || k === "ckpt" ? j.images : pref ? (j.prefs || 0) : j.examples;
     var eng = ft ? "Unsloth" : "ai-toolkit", what = pref ? "preference pairs (" + j.settings.objective.toUpperCase() + ")" : k === "llm" ? "chats" : k === "vision" ? "pictures with an answer" : "pictures";
     var live = rj && (rj.status === "running" || rj.status === "queued");
-    var lines = rj ? (rj.log || []).slice(-14) : [];
+    var lines = rj ? (root.H3Prog ? H3Prog.fold(rj.log || []) : rj.log || []).slice(-14) : [];   // 3.506.0: the step line stays one line
     var prog = rj && rj.progress ? rj.progress : null;
     host.innerHTML = '<div class="lbar"><button type="button" id="ltStart"' + (a.ready && have && !live ? "" : " disabled") + ' title="' + esc(!a.ready ? "Install " + eng + " first" : !have ? "Add " + what + " first" : "Queue the training run") + '">▶ Start ' + (k === "lora" ? "training" : "the fine-tune") + "</button>"
       + (ft ? "" : '<button type="button" class="ghost" id="ltCheck" title="Asks the installed ai-toolkit itself: does it start, does it accept this job\'s settings and know this model, can the weights be downloaded with your token (gated ones need their licence accepted), is there room on the disk, is the dataset captioned - before a run that may download tens of GB"' + (a.ready ? "" : " disabled") + ">🩺 Check</button>")

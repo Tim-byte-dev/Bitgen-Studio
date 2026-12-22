@@ -154,7 +154,7 @@
     if (!S.job) { J.innerHTML = ""; return; }
     var head = S.job.state === "running" ? "⏳ " + S.job.action + "ing " + S.job.id + "…" : S.job.state === "done" ? "✓ " + S.job.id + " " + (S.job.action === "remove" ? "removed" : "installed") : "✗ " + S.job.id + ": " + (S.job.error || "failed");
     J.innerHTML = '<div class="kv" id="aoHead" style="margin-top:6px"><b>' + esc(head) + "</b></div>"
-      + '<div id="aoLog">' + S.lines.map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";
+      + '<div id="aoLog">' + (window.H3Prog ? H3Prog.fold(S.lines) : S.lines).map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";
     var lg = $("aoLog"); if (lg) lg.scrollTop = lg.scrollHeight;
   }
   /** 2.601.0: the items ticked before any click (the needed ones + the defaults not downloaded yet) */

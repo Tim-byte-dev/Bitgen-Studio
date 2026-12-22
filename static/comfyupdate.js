@@ -91,7 +91,7 @@
     var k = S.job, head = k.state === "running" ? "⏳ Updating ComfyUI…"
       : k.state === "done" ? "✓ ComfyUI " + (k.to && k.to !== k.from ? esc(k.from) + " → " + esc(k.to) : "is up to date") + (k.restarted ? " - starting again" : "")
       : "✗ " + esc(k.error || "the update failed");
-    J.innerHTML = '<div class="kv"><b>' + head + '</b></div><div id="cuLog">' + S.lines.map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";
+    J.innerHTML = '<div class="kv"><b>' + head + '</b></div><div id="cuLog">' + (window.H3Prog ? H3Prog.fold(S.lines) : S.lines).map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";
     var lg = $("cuLog"); if (lg) lg.scrollTop = lg.scrollHeight;
   }
   window.H3ComfyUpdate = { check: check, update: update, info: info, state: S };

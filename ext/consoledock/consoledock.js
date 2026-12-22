@@ -31,7 +31,7 @@
       : st.last_error ? "✕ last error: " + st.last_error
       : "○ vision model not running";
     var stick = v.scrollHeight - v.scrollTop - v.clientHeight < 40;
-    v.textContent = head + "\n" + (lines.length ? lines.join("\n")
+    v.textContent = head + "\n" + (lines.length ? (window.H3Prog ? H3Prog.fold(lines) : lines).join("\n")
       : "— no vision activity yet — attach a picture with 🖼 Describe on, or pick a model in the Vision dropdown —");
     if (stick) v.scrollTop = v.scrollHeight;   // follow the tail unless the user scrolled up
   }

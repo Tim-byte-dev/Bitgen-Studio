@@ -168,7 +168,7 @@
   }
   function paintLog(lines) {
     var el = $("mLog");
-    el.innerHTML = (lines || []).map(function (l) { return '<div class="' + (l.err ? "e" : "") + '">' + esc(l.line) + "</div>"; }).join("");
+    el.innerHTML = (window.H3Prog ? H3Prog.fold(lines, function (l) { return l.line; }) : lines || []).map(function (l) { return '<div class="' + (l.err ? "e" : "") + '">' + esc(l.line) + "</div>"; }).join("");
     el.scrollTop = el.scrollHeight;
   }
   function poll() {

@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.506.0", "progress-line", "test-progline506 (9 - the lines bitGen really prints) + test-progline506-ui (the Console, poll by poll)");
+  M("3.506.0", "queue-no-undefined", "test-progline506-ui: the Queue row of a training job");
   M("3.505.0", "gpu-refused", "test-crash505 (Tim's own log lines); the graphics process itself - Windows, for a person");
   M("3.505.0", "lora-outlives", "test-crash505 (the queue killed mid-run, the run found again and stopped - on Linux) + test-lt498-ui; Windows - for a person");
   M("3.504.0", "lora-room", "test-trainroom504 (9 - the unloading with stand-ins); a real run on Windows with a real card - for a person");
