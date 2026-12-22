@@ -17,9 +17,11 @@ image models?"
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -202,7 +204,56 @@ def fix_names(base, graph):
     return None
 
 
+def comfy_error(st):
+    """ComfyUI's status of a failed job -> "ModelSave: the reason" (it was 800 letters of JSON)"""
+    for kind, d in reversed([m for m in (st.get("messages") or []) if isinstance(m, (list, tuple)) and len(m) == 2]):
+        if kind == "execution_error" and isinstance(d, dict):
+            return f"{d.get('node_type') or 'a node'}: {' '.join(str(d.get('exception_message') or d.get('exception_type') or '').split())[:400]}"
+    return json.dumps((st.get("messages") or [])[-3:])[:800]
+
+
+def dest_of(F):
+    os.makedirs(F["dest_dir"], exist_ok=True)
+    dest = os.path.join(F["dest_dir"], F["out"] + ".safetensors")
+    i = 2
+    while os.path.exists(dest):
+        dest = os.path.join(F["dest_dir"], f"{F['out']}_{i}.safetensors")
+        i += 1
+    return dest
+
+
+def bake_direct(F):
+    """3.510.0: ComfyUI's own code in ComfyUI's own Python, on the processor (scripts/bake_model.py) - for a compressed base, which its Save
+    node cannot write"""
+    D = F.get("direct") or {}
+    for what, f in (("ComfyUI's Python", D.get("python")), ("the base model", F.get("base_file")), ("the LoRA", F.get("lora_file"))):
+        if not f or not (os.path.exists(f) or shutil.which(f)):
+            say(f"[bake] {what} was not found ({f or 'no path'})")
+            return 1
+    dest = dest_of(F)
+    need, free = os.path.getsize(F["base_file"]), shutil.disk_usage(F["dest_dir"]).free
+    if free < need * 1.05:
+        say(f"[bake] not enough space for the new model: it needs {need / 2 ** 30:.1f} GB, {F['dest_dir']} has {free / 2 ** 30:.1f} GB free")
+        return 1
+    fd, spec = tempfile.mkstemp(suffix=".json", prefix="bitgen_bake_")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"comfy_dir": D["comfy_dir"], "cat": F["cat"], "base": F["base_file"], "lora": F["lora_file"], "strength": F["strength"], "out": dest}, f)
+    say(f"[bake] {F['lora']} into {F['base']} at strength {F['strength']} - on the processor, in RAM")
+    try:
+        code = run([D["python"], "-s", D["script"], spec], cwd=D["comfy_dir"], env=dict(os.environ, PYTHONUTF8="1", PYTHONUNBUFFERED="1"))
+    finally:
+        os.remove(spec)
+    if code or not os.path.exists(dest):
+        if os.path.exists(dest + ".part"):
+            os.remove(dest + ".part")
+        say(f"[bake] the merge stopped (exit {code}) - the lines above say why")
+        return 1
+    return finish(F, dest)
+
+
 def bake(F):
+    if F.get("compressed") and F.get("direct"):
+        return bake_direct(F)
     base = F["comfy_url"].rstrip("/")
     try:
         http_json(base + "/system_stats", timeout=8)
@@ -226,7 +277,11 @@ def bake(F):
         if h:
             st = h.get("status") or {}
             if st.get("status_str") == "error":
-                say("[bake] ComfyUI could not merge: " + json.dumps((st.get("messages") or [])[-3:])[:800])
+                why = comfy_error(st)
+                if F.get("direct") and re.match(r"(ModelSave|CheckpointSave):", why):
+                    say(f"[bake] ComfyUI could not save it ({why}) - merging it without its Save node")
+                    return bake_direct(F)
+                say("[bake] ComfyUI could not merge - " + why)
                 return 1
             if st.get("completed") or st.get("status_str") == "success":
                 break
@@ -245,13 +300,13 @@ def bake(F):
         say("[bake] ComfyUI finished but the saved file was not found in " + ", ".join(F.get("comfy_outputs") or []))
         return 1
     src = max(found, key=os.path.getmtime)
-    os.makedirs(F["dest_dir"], exist_ok=True)
-    dest = os.path.join(F["dest_dir"], F["out"] + ".safetensors")
-    i = 2
-    while os.path.exists(dest):
-        dest = os.path.join(F["dest_dir"], f"{F['out']}_{i}.safetensors")
-        i += 1
+    dest = dest_of(F)
     shutil.move(src, dest)
+    return finish(F, dest)
+
+
+def finish(F, dest):
+    """the new model's card, picture and the job's own list"""
     stem_dest = os.path.splitext(dest)[0]
     card = {"v": 1, "user": {"title": os.path.basename(stem_dest), "family": F.get("family") or "", "keywords": [F["trigger"]] if F.get("trigger") else [],
                              "released": time.strftime("%Y-%m-%d"), "category": "image",

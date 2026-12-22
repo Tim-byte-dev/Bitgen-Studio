@@ -5094,6 +5094,10 @@ When a picture LoRA has finished, the Run tab offers **⧉ Bake into a new check
 ComfyUI merges and saves it; the new file is moved into `checkpoints/trained` (or `diffusion_models/trained`) with a
 card. Baking needs this computer's ComfyUI, not a remote one.
 
+Each base shows its number format. A **bf16 / fp16** base is the best choice: it is what the LoRA was trained on. An
+**int8 … compressed** base works too (3.510.0): it is merged on the processor, in RAM, without ComfyUI's Save node, and the
+new model is compressed the same way as its base. That needs about as much free RAM as the base file is big.
+
 ## The LoRA trainer, peak / off-peak prices, the usage log, Remote GPU, packages in Settings (2.520.0)
 
 ### 🎓 The LoRA trainer

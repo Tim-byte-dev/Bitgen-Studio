@@ -661,8 +661,8 @@
       var sel = $("ltBBase"); if (!sel) return;
       var fam = ((presetsOf(S.st, "lora").find(function (p) { return p.id === j.settings.preset; }) || {}).family || "").toLowerCase();
       var same = function (m) { return String(m.family || "").toLowerCase() === fam ? 1 : 0; };
-      var sorted = list.slice().sort(function (x, y) { return same(y) - same(x) || String(x.name).localeCompare(String(y.name)); });
-      sel.innerHTML = sorted.length ? sorted.map(function (m) { return '<option value="' + esc(m.cat + "|" + m.name) + '">' + (same(m) ? "★ " : "") + esc(m.name) + " (" + (m.cat === "checkpoints" ? "checkpoint" : "diffusion model") + (m.family ? ", " + m.family : "") + ")</option>"; }).join("")
+      var sorted = list.slice().sort(function (x, y) { return same(y) - same(x) || (x.compressed ? 1 : 0) - (y.compressed ? 1 : 0) || String(x.name).localeCompare(String(y.name)); });
+      sel.innerHTML = sorted.length ? sorted.map(function (m) { return '<option value="' + esc(m.cat + "|" + m.name) + '">' + (same(m) ? "★ " : "") + esc(m.name) + " (" + (m.cat === "checkpoints" ? "checkpoint" : "diffusion model") + (m.family ? ", " + m.family : "") + (m.format ? ", " + m.format + (m.compressed ? " compressed" : "") : "") + ")</option>"; }).join("")
         : '<option value="">no checkpoints / diffusion models in ComfyUI yet</option>';
     };
     if (S.bases) fill(S.bases); else jget("/api/loratrain/bases").then(function (l) { S.bases = Array.isArray(l) ? l : []; fill(S.bases); });

@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.510.0", "bake-int8", "test-bake510-real (5): the real worker + ComfyUI's real code on tiny int8 / bf16 models, the merged weights measured; a full-size model - for a person");
+  M("3.510.0", "bake-format", "test-bake510 (5)");
   M("3.509.0", "chat-film", "test-chatfilm509 (13) + test-chatfilm509-ui (8 - a real film from a stand-in chat, its sound measured); a character's real voice - for a person");
   M("3.509.0", "chat-film-old", "test-chatfilm509 (its history and album read back) + test-chatfilm509-ui (✂ opens it)");
   M("3.508.0", "samples-clear", "test-editlora507 (▶ Start clears, the Gallery keeps) + test-samples508-ui (the page: gone at ▶ Start, the new ones while it trains)");
