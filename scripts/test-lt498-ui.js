@@ -112,6 +112,12 @@ const JOB = "e2e_lt498";
     check("🧹 ▸ the app's ask box (\"…moved into output/.old - not deleted\") ▸ OK: the saves moved into output/.old, the run starts at step 0",
       /output\/\.old/.test(ask) && olds.length === 1 && movedIn.includes(JOB + "_000000250.safetensors") && movedIn.includes("optimizer.pt") && !fs.existsSync(path.join(out, JOB + "_000000250.safetensors")), { ask, olds, movedIn });
     await p.screenshot({ path: "/tmp/lt498.png" });
+    // 3.504.0: the run's log is on the disk - a page opened after the app went down still shows it
+    await p.waitForFunction(() => { const e = document.getElementById("ltLast"); return e && /Last run/.test(e.textContent); }, null, { timeout: 60000 });
+    const lr = await ev(() => ({ t: document.getElementById("ltLast").textContent, u: document.getElementById("ltLogGet").getAttribute("href") }));
+    const whole = await (await fetch(URL_ + lr.u.slice(1))).text();
+    check("Run: the last run's log from the disk, with its end and ⤓ the whole log", /finished|stopped \(exit/.test(lr.t) && /\[memory\]/.test(whole) && /run ended, exit/.test(whole), { lr, whole: whole.slice(-300) });
+    await p.locator("#ltLast").screenshot({ path: "/tmp/ltlast.png" });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   // the stand-in run ends by itself (no real ai-toolkit); then the job goes

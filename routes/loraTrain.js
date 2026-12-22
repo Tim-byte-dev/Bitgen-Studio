@@ -77,6 +77,11 @@ function mount(app) {
   app.get("/api/loratrain/yaml/:name", wrap((req, res) => res.json(LT.yamlFor(req.params.name, { generated: req.query.generated === "1" }))));
   app.post("/api/loratrain/yaml/:name", wrap((req, res) => res.json({ ok: true, custom: LT.setYaml(req.params.name, (req.body || {}).yaml) })));
   app.post("/api/loratrain/start/:name", wrap((req, res) => res.json(LT.start(req.params.name, { fresh: req.query.fresh === "1" || !!(req.body || {}).fresh }))));   // 3.498.0: 🧹 Start fresh
+  app.get("/api/loratrain/log/:name", wrap((req, res) => {   // 3.504.0: the last run's whole log (lib/trainRoom.js)
+    const l = require("../lib/trainRoom").last(LT.jobDir(LT.cleanName(req.params.name)));
+    if (!l) return res.status(404).json({ error: "no run of this job has a log yet" });
+    res.type("text/plain; charset=utf-8").send(fs.readFileSync(l.file, "utf8") + (l.app.length ? "\n--- the app's own crash log ---\n" + l.app.join("\n") + "\n" : ""));
+  }));
   app.post("/api/loratrain/check/:name", wrap(async (req, res) => res.json(await LT.check(req.params.name))));
   app.post("/api/loratrain/aitk", wrap((req, res) => res.json(require("../lib/aitkFind").setDir((req.body || {}).dir))));
   app.post("/api/loratrain/aitk/recheck", wrap((_req, res) => res.json(require("../lib/aitkFind").recheck())));

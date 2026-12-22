@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 import zipfile
@@ -47,14 +48,133 @@ for _s in (sys.stdout, sys.stderr):
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+# 3.504.0 (Tim: "lora started and crashed, no log" + "the entire app crashed"): the run's log is written to the disk HERE, each line
+# forced out, with the free RAM / graphics memory every few seconds - so it is still there when the app (or the PC) went down.
+LOG = {"f": None, "low": None, "stop": None}
+
+
+def to_log(msg):
+    f = LOG["f"]
+    if not f:
+        return
+    try:
+        f.write(time.strftime("%H:%M:%S ") + str(msg) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    except (OSError, ValueError):
+        pass
+
+
 def say(msg):
-    print(msg, flush=True)
+    to_log(msg)
+    try:
+        print(msg, flush=True)
+    except (OSError, ValueError):          # the app that read this is gone - the log file still has it
+        pass
+
+
+def memory():
+    """(free RAM GB, free commit GB - RAM + page file, None off Windows, free graphics memory "a, b" GB or "")"""
+    ram = commit = None
+    if IS_WIN:
+        import ctypes
+
+        class M(ctypes.Structure):
+            _fields_ = [("n", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(k, ctypes.c_ulonglong) for k in ("tp", "ap", "tc", "ac", "tv", "av", "ae")]
+        m = M()
+        m.n = ctypes.sizeof(M)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            ram, commit = m.ap / 2 ** 30, m.ac / 2 ** 30
+    else:
+        try:
+            ram = int(re.search(r"MemAvailable:\s+(\d+)", open("/proc/meminfo").read()).group(1)) / 2 ** 20
+        except (OSError, AttributeError):
+            pass
+    gpu = ""
+    try:
+        o = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True, timeout=10,
+                           creationflags=0x08000000 if IS_WIN else 0)
+        if o.returncode == 0:
+            gpu = ", ".join("%.1f" % (int(x) / 1024) for x in o.stdout.decode().split() if x.isdigit())
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return ram, commit, gpu
+
+
+def memory_words(m):
+    ram, commit, gpu = m
+    return "free: " + " · ".join(x for x in (
+        "RAM %.1f GB" % ram if ram is not None else "", "RAM + page file %.1f GB" % commit if commit is not None else "",
+        "graphics memory %s GB" % gpu if gpu else "") if x)
+
+
+def open_log(L):
+    """the run's log on the disk + the memory watch (a line when it moved by 1 GB, or once a minute)"""
+    p = L.get("log")
+    if p:
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            LOG["f"] = open(p, "a", encoding="utf-8", errors="replace")
+        except OSError as e:
+            say("[memory] the run's log file could not be made: %s" % e)
+    for r in L.get("room") or []:
+        say("[memory] " + str(r))
+    m = memory()
+    say("[memory] " + memory_words(m))
+    if m[1] is not None and m[1] < 40:
+        say("[memory] ⚠ under 40 GB of RAM + page file is free - when it runs out Windows ends programs, bitGen too. Close other programs, "
+            "or let Windows manage the page file size (System > Advanced > Performance > Virtual memory)")
+    stop = LOG["stop"] = threading.Event()
+
+    def watch():
+        seen, t = m[0], time.time()
+        LOG["low"] = m[0]
+        while not stop.wait(3):
+            n = memory()
+            if n[0] is None:
+                continue
+            LOG["low"] = min(LOG["low"], n[0]) if LOG["low"] is not None else n[0]
+            if seen is None or abs(n[0] - seen) >= 1 or time.time() - t >= 60:
+                seen, t = n[0], time.time()
+                to_log("[memory] " + memory_words(n))
+    threading.Thread(target=watch, daemon=True).start()
+
+
+CODES = {0xC0000005: "it crashed inside a library or the graphics driver (access violation)", 0xC0000017: "Windows had no memory left",
+         0xC000012D: "Windows had no memory left (RAM + page file full)", 0xC0000409: "it was ended by a library's own abort", 0xC000013A: "it was closed",
+         -9: "it was killed - usually no memory left", -11: "it crashed inside a library (segmentation fault)"}
+
+
+def close_log(code):
+    if LOG["stop"]:
+        LOG["stop"].set()
+    code = 0 if code is None else int(code)
+    why = CODES.get(code) or CODES.get(code & 0xFFFFFFFF)
+    if why:
+        say("[lora] exit %d: %s" % (code, why))
+    if LOG["low"] is not None:
+        say("[memory] the least free RAM during the run: %.1f GB" % LOG["low"])
+    to_log("=== run ended, exit %d ===" % code)
+    return code
+
+
+def logged(fn, L):
+    """a training run with its log on the disk -> its exit code"""
+    open_log(L)
+    try:
+        return close_log(fn(L))
+    except BaseException:
+        import traceback
+        say(traceback.format_exc())
+        close_log(1)
+        raise
 
 
 def run(cmd, cwd=None, env=None, progress=False):
     """Run a command, streaming its output; tqdm's carriage returns become lines (at most one a second)."""
     say("[lora] $ " + " ".join(str(c) for c in cmd))
-    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+    # 3.504.0: below normal priority on Windows - the app and the desktop stay usable while it trains
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0, creationflags=0x4000 if IS_WIN else 0)
     buf, last = b"", 0.0
     rx = re.compile(r"(\d+)/(\d+)\s*\[")
     while True:
@@ -520,7 +640,7 @@ def main():
     if mode == "install_aitoolkit":
         return install(L)
     if mode == "lora_train":
-        return train(L)
+        return logged(train, L)
     say("[lora] unknown mode " + str(mode))
     return 2
 

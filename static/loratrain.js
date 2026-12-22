@@ -555,6 +555,14 @@
   }
 
   /* ---- run */
+  /* 3.504.0 (Tim: "lora started and crashed, no log" + "the entire app crashed"): the last run's log, kept on the disk */
+  function lastRun(l, live, name) {
+    if (!l || live) return "";
+    var how = !l.ended ? '<span class="lbad">cut off - bitGen or the PC went down while it trained; the last lines say where it was</span>' : l.code ? '<span class="lbad">stopped (exit ' + l.code + ")</span>" : '<span class="lok">finished</span>';
+    return '<div id="ltLast" style="margin-top:6px"><b>Last run</b> <span class="lnote">' + esc(l.when ? new Date(l.when).toLocaleString() : "") + "</span> " + how
+      + ' <a class="ghost" id="ltLogGet" href="/api/loratrain/log/' + E(name) + '" download="' + esc(name) + '-log.txt">⤓ The whole log</a>'
+      + '<div class="llog">' + esc(l.lines.slice(-14).join("\n") + (l.app && l.app.length ? "\n--- the app ---\n" + l.app.join("\n") : "")) + "</div></div>";
+  }
   function paintRun() {
     var host = $("ltP_run"); if (!host || !S.st) return;
     var j = cur();
@@ -577,6 +585,7 @@
       + (rj ? '<div style="margin-top:6px"><b>' + esc(rj.status) + "</b> " + esc(stepText(prog ? { step: prog.step, total: prog.total } : null)) + (lossOf(lines) != null ? " · loss " + lossOf(lines) : "")
         + '<div class="lprog"><i style="width:' + (prog && prog.pct != null ? prog.pct : rj.status === "done" ? 100 : 0) + '%"></i></div><div class="llog">' + esc(lines.join("\n")) + "</div></div>" : "")
       + (r.installed ? '<div class="lok" style="margin-top:6px">' + esc(doneText(k, r.installed)) + (ft ? "" : ' - <a href="#" id="ltOpenMm">🧩 the Model manager</a>') + "</div>" : "")
+      + lastRun(r.last, live, j.name)
       + (k === "lora" && r.installed ? '<div class="lbake" id="ltBake"><b>⧉ Bake into a new checkpoint</b> <span class="lnote">the LoRA merged into its base model for good - a new model file, any card (ComfyUI does it)</span>'
         + '<div class="lbar" style="margin-top:4px"><label for="ltBBase">Base</label><select id="ltBBase"><option value="">reading ComfyUI\'s models…</option></select>'
         + '<label for="ltBStr">Strength</label><input id="ltBStr" type="number" min="-2" max="2" step="0.05" value="1" style="width:70px">'
@@ -585,6 +594,7 @@
       + (r.samples && r.samples.length ? '<div style="margin-top:6px"><b>Samples</b> <span class="lnote">(newest last)</span><div class="lsamp">' + r.samples.slice(-24).map(function (f) {
         return /\.(mp4|webm)$/i.test(f) ? '<video src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '" muted loop controls></video>' : '<img loading="lazy" alt="' + esc(f) + '" title="' + esc(f) + '" src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '">';
       }).join("") + "</div></div>" : "");
+    var lg = host.querySelectorAll(".llog"); for (var li = 0; li < lg.length; li++) lg[li].scrollTop = lg[li].scrollHeight;   // the newest line in view
     var startRun = function (fresh) {
       // 3.503.0: a save that failed stops here with ITS reason (it went on, and the start's own answer hid it)
       say("▶ starting…");

@@ -27,7 +27,7 @@ import uuid
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lora_worker import run, say, venv_python  # noqa: E402  (one streaming runner for both trainers)
+from lora_worker import logged, run, say, venv_python  # noqa: E402  (one streaming runner for both trainers)
 
 IS_WIN = os.name == "nt"
 
@@ -283,7 +283,7 @@ def main():
     if mode == "install_unsloth":
         return install(F)
     if mode in ("ft_llm", "ft_vision"):
-        return fine_tune(F)
+        return logged(fine_tune, F)
     if mode == "lora_merge":
         return bake(F)
     say("[ft] unknown mode " + str(mode))

@@ -27,6 +27,7 @@ let win = null;
    start that never came up, clears the caches; two in a row also reset the dockers (electron/recover.js) */
 const recover = require("./recover");
 let RECOVER = { safe: false };
+process.on("uncaughtExceptionMonitor", (e) => recover.logLine(ROOT, "app error: " + String((e && e.stack) || e).replace(/\s*\n\s*/g, " | ")));   // 3.504.0
 try { RECOVER = recover.start(app, ROOT, require(path.join(ROOT, "package.json")).version, (t) => console.log(t)); }
 catch (e) { console.error("[electron] recover: " + e.message); }
 
@@ -51,7 +52,12 @@ function startServer() {
       for (const out of [process.stdout, process.stderr]) { try { out.on("error", () => {}); } catch (e) { /* no console */ } }
       server.stdout.on("data", (d) => relay(process.stdout, d));
       server.stderr.on("data", (d) => relay(process.stderr, d));
-      server.on("exit", (c) => { if (c) console.error("[electron] server exited " + c); });
+      // 3.504.0 (Tim: "the entire app crashed", no log): the server going down is written to logs\\electron-crash.log with its last lines
+      const lastLines = [];
+      for (const s of [server.stdout, server.stderr]) s.on("data", (d) => { lastLines.push(...String(d).split(/\r?\n/).filter((l) => l.trim())); if (lastLines.length > 25) lastLines.splice(0, lastLines.length - 25); });
+      server.on("exit", (c, sig) => { if (!c && !sig) return;
+        try { console.error("[electron] server exited " + (c || sig)); } catch (e) { /* no console */ }
+        recover.logLine(ROOT, "server gone: exit " + (c == null ? sig : c) + " - its last lines: " + lastLines.join(" | ").slice(-3000)); });
       const deadline = Date.now() + 30000;
       const poll = () => {
         fetch(`http://127.0.0.1:${PORT}/api/health`).then(resolve, () => {
