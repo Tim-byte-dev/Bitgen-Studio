@@ -46,8 +46,11 @@ function startServer() {
                H3_PARENT_PID: String(process.pid) },
         stdio: ["ignore", "pipe", "pipe"],
       });
-      server.stdout.on("data", (d) => process.stdout.write("[server] " + d));
-      server.stderr.on("data", (d) => process.stderr.write("[server] " + d));
+      // 3.503.0: a console that went away (its window closed) must not take the app down with "EBADF: bad file descriptor, write"
+      const relay = (out, d) => { try { out.write("[server] " + d); } catch (e) { /* no console */ } };
+      for (const out of [process.stdout, process.stderr]) { try { out.on("error", () => {}); } catch (e) { /* no console */ } }
+      server.stdout.on("data", (d) => relay(process.stdout, d));
+      server.stderr.on("data", (d) => relay(process.stderr, d));
       server.on("exit", (c) => { if (c) console.error("[electron] server exited " + c); });
       const deadline = Date.now() + 30000;
       const poll = () => {

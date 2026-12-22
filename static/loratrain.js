@@ -586,7 +586,9 @@
         return /\.(mp4|webm)$/i.test(f) ? '<video src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '" muted loop controls></video>' : '<img loading="lazy" alt="' + esc(f) + '" title="' + esc(f) + '" src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '">';
       }).join("") + "</div></div>" : "");
     var startRun = function (fresh) {
-      save().then(function () { return jsend("POST", "/api/loratrain/start/" + E(j.name) + (fresh ? "?fresh=1" : "")); }).then(function (res) {
+      // 3.503.0: a save that failed stops here with ITS reason (it went on, and the start's own answer hid it)
+      say("▶ starting…");
+      save().then(function (sv) { if (sv && sv.error) return { error: "not started - the job's settings were not saved: " + sv.error }; return jsend("POST", "/api/loratrain/start/" + E(j.name) + (fresh ? "?fresh=1" : "")); }).then(function (res) {
         if (res.error) { say(res.error, "lbad"); return; }
         // 3.498.0: what happened to the last run's saves (lib/trainRun.js) - carried on, or moved aside and started at step 0
         var how = res.continued ? " - carries on from its last save" : (res.notes || []).some(function (n) { return /moved aside/.test(n); }) ? " - from step 0 (the last run's saves were moved aside)" : "";
