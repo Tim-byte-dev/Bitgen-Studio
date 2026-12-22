@@ -547,7 +547,7 @@ function queueScene(project, n, opts) {
   // The style FILE never changes; remove them in Basic Settings and the
   // next render is clean.
   // 3.424.0: 🧬 the cast's LoRAs (lib/characterLoras.js forCast - the picked cast, else the characters the scene names; + the things it names)
-  const castL = require("../lib/characterLoras").forCast(project, (r.prompt || []).join(" "), "video");
+  const castL = require("../lib/scenePlace").withPlace(require("../lib/characterLoras").forCast(project, (r.prompt || []).join(" "), "video"), r, "video");   // 3.501.0: + its 🌍 place's LoRAs
   const extraV = (require("../lib/basicUse").loras("video") ? tempLoras.read(core.projDir(project || core.getProject()), "video") : []).concat(tempLoras.normalize(castL.loras));   // 2.777.0: Use temporary LoRAs
   const styled = extraV.length
     ? { ...style, loras: tempLoras.merge(style.loras, extraV) } : style;
@@ -1153,7 +1153,7 @@ function queueRefScene(project, st, r) {
     "the " + flow + " video style is missing - restore styles/video/"
     + flow + ".json from the delivery zip" + (flow === extendVideo.FAST_STYLE ? " (or Settings ▸ Add-ons ▸ FastH3 Omni ▸ Install puts it back)" : "") };
   // 3.424.0: 🧬 the cast's LoRAs (lib/characterLoras.js forCast - the picked cast, else the characters the scene names; + the things it names)
-  const castL = require("../lib/characterLoras").forCast(project, (r.prompt || []).join(" "), "video");
+  const castL = require("../lib/scenePlace").withPlace(require("../lib/characterLoras").forCast(project, (r.prompt || []).join(" "), "video"), r, "video");   // 3.501.0: + its 🌍 place's LoRAs
   const extraV = (require("../lib/basicUse").loras("video") ? tempLoras.read(core.projDir(project || core.getProject()), "video") : []).concat(tempLoras.normalize(castL.loras));   // 2.777.0: Use temporary LoRAs
   const styled = extraV.length
     ? { ...style, loras: tempLoras.merge(style.loras, extraV) } : style;
@@ -1291,7 +1291,7 @@ function queueLtxScene(project, st, r) {
   if (!style) return { status: 400, error: "no LTX 2.5 video style - restart the app to seed \"LTX 2.5\"" };
   // 2.409.0: Override style ON - Basic Settings' temporary video LoRAs ride on LTX scenes too (H3 scenes always had them)
   // 3.424.0: 🧬 the cast's LoRAs ride on LTX scenes too (whatever Override says - they are the characters', not Basic Settings')
-  const castL = require("../lib/characterLoras").forCast(project, (r.prompt || []).join(" "), "video");
+  const castL = require("../lib/scenePlace").withPlace(require("../lib/characterLoras").forCast(project, (r.prompt || []).join(" "), "video"), r, "video");   // 3.501.0: + its 🌍 place's LoRAs
   const extraV = (rsRec && rsRec.basic_override && require("../lib/basicUse").loras("video") ? tempLoras.read(core.projDir(project || core.getProject()), "video") : []).concat(tempLoras.normalize(castL.loras));
   const rs = renderSettings.jobOverrides(rsRec, { width: d0.width, height: d0.height,
     style: extraV.length ? { ...style, loras: tempLoras.merge(style.loras, extraV) } : style });
@@ -2137,7 +2137,7 @@ function mount(app) {
               .filter((sh) => sh && segBoard.isBlank(sh.prompt));
             const withStaged = staged.length
               ? { ...partial, shots: partial.shots.concat(staged) } : partial;
-            scenes.save(scenes.fromPlan(withStaged, st0), b.project);
+            require("../lib/scenePlace").savePlaced(scenes.fromPlan(withStaged, st0), b.project);   // 3.501.0: + the writer's places
             if (arState === "starting" || arState === "ready") {
               if (ar.mode === "live") {
                 // 2.358.0: the writer's scene i is the board's i-th CONTENT scene (bridges sit between)
@@ -2385,7 +2385,7 @@ function mount(app) {
       // same normalized plan that went into the graph becomes the scene list,
       // carrying render state over by shot id, and is stored on the board so
       // the next cast-change rebuild of the tmp graph cannot lose it.
-      const board = scenes.save(
+      const board = require("../lib/scenePlace").savePlaced(   // 3.501.0: + the places the writer named
         scenes.fromPlan(norm, scenes.load(b.project)), b.project);
       /* 2.216.0 (by instruction: "store every chapter that they are in in
          their folder so they will have a memory as chapter name.history
@@ -2572,6 +2572,7 @@ function mount(app) {
     const shot = plan.shots.find((x) => x && String(x.id) === r.id);
     if (!shot) return res.status(404).json({ error: `shot ${r.id} is not in the plan` });
     shot.prompt = parsed.prompt.map(String);
+    if (typeof parsed.place === "string" && parsed.place.trim()) shot.place = parsed.place.trim().slice(0, 120);   // 3.501.0: where the writer set it
     const rwNotes = [];
     if (nativeRw) {
       const rp = mvWriter.repair(shot, cast, envs.list(b.project), chapterRefs.tags(b.project), rwMode);
@@ -2582,7 +2583,7 @@ function mount(app) {
     const v = screenplay.validate(norm, cast, envs.list(b.project), chapterRefs.tags(b.project));
     if (!v.ok) return res.status(400).json({ error: "the rewrite would not render",
                                              errors: v.errors, warnings: v.warnings });
-    res.json({ ok: true, n: r.n, ...scenes.save(scenes.fromPlan(norm, st), b.project),
+    res.json({ ok: true, n: r.n, ...require("../lib/scenePlace").savePlaced(scenes.fromPlan(norm, st), b.project),   // 3.501.0
                warnings: v.warnings.concat(rr.note ? [rr.note] : [], rwNotes) });
   }));
 
@@ -2727,6 +2728,7 @@ function mount(app) {
         { refParagraphs: chapterRefs.prefixParagraphs(b.project),
         locations: locationPrefix.lines(envs.list(b.project)) });
     let text = String(b.text == null ? "" : b.text).trim();
+    let addPlace = "";   // 3.501.0: the place the writer named for the new scene
     let thought = false, thinkNote = null;
     // THE THINKING ADD (2.182.0, Tim: "when i ask to add a scene it just
     // adds my prompt to the new scene without creating a new scene... make
@@ -2784,6 +2786,7 @@ function mount(app) {
             if (rp.changes.length) thinkNote = "repaired for the music video: " + rp.changes.join(", ");
           }
           text = sh0.prompt.join("\n");
+          if (typeof sh0.place === "string" && sh0.place.trim()) addPlace = sh0.place.trim().slice(0, 120);   // 3.501.0: where the writer set it
           thought = true;
         } else thinkNote = "the model did not return a one-shot JSON — "
           + "your prompt was added verbatim instead";
@@ -2799,7 +2802,7 @@ function mount(app) {
     let k = plan.shots.length + 1, newId;
     do { newId = `clip_${String(k).padStart(2, "0")}`; k++; } while (used.has(newId));
     plan.shots.push({ id: newId, prompt: text ? text.split("\n")
-                                              : ["A new scene — describe the action."] });
+                                              : ["A new scene — describe the action."], ...(addPlace ? { place: addPlace } : {}) });
     // normalize assigns the id, a digit-built seed, the export DEFAULTS and
     // chains visual_context_source to the shot before it — one copy of those
     // rules, the same one every other plan writer uses
@@ -2814,7 +2817,7 @@ function mount(app) {
     const prevLast = (st.list || [])[(st.list || []).length - 1];
     if (prevLast && prevLast.chapter)
       out = scenes.setChapter(out, out.list.length, prevLast.chapter).state;
-    res.json({ ok: true, ...scenes.save(out, b.project), thought,
+    res.json({ ok: true, ...require("../lib/scenePlace").savePlaced(out, b.project), thought,   // 3.501.0: the new scene's place
                warnings: v.warnings.concat(thinkNote ? [thinkNote]
                  : (thought ? ["the model wrote the new scene from the story "
                               + "so far and your prompt"] : [])) });

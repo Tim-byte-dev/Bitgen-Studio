@@ -28,8 +28,8 @@ const P = "t_place466_" + process.pid;
     const w = SP.writerNote(rows, [kevL, grill], A);
     check("writerNote: the places the scenes are set in - each part with its description and the things in it", /THE PLACES - from the user's 🌍 library; these scenes are SET there/.test(w)
       && /- Kevins house \(house\): a weatherboard house in the hills\n  · Kitchen: white tiles, a window over the sink \(things there: Fridge, Kettle\)\n  · Lounge \(things there: Lounge suite\)/.test(w)
-      && /name one only|put one in a scene only\s+when it is in view/.test(w.replace(/\n/g, " ")) && !/Ocean Grill/.test(w), w);
-    check("…and where each scene is set (a place no longer in the library is left out)", /WHERE EACH SCENE IS SET:\n- scene 1: Kevins house - Kitchen\n- scene 3: Kevins house - Lounge$/.test(w), w);
+      && /name one only|put one in a scene only\s+when it is in view/.test(w.replace(/\n/g, " ")) && !/Ocean Grill/.test(w.split("WHERE EACH SCENE IS SET")[0]) /* 3.501.0: his other places are named after, for the scenes not set */, w);
+    check("…and where each scene is set (a place no longer in the library is left out)", /WHERE EACH SCENE IS SET:\n- scene 1: Kevins house - Kitchen\n- scene 3: Kevins house - Lounge(\n|$)/.test(w) && !/scene 4:/.test(w), w);
     const w2 = SP.writerNote([{ n: 1 }, { n: 2 }], [kevL, grill], A);
     check("writerNote: no scene set anywhere yet - the library's places the writer may use", /^\n\nPLACES YOU MAY SET SCENES IN - the user's 🌍 library/.test(w2) && /Kevins house/.test(w2) && /- Ocean Grill \(restaurant\)\n  · Dining room/.test(w2), w2);
     check("writerNote: no library places = nothing added", SP.writerNote([{ n: 1 }], [], A) === "");

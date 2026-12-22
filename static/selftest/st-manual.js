@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.501.0", "writer-place", "test-movies501 (15 - resolve, settle on a real library + board, ＋ Add scene through the real route with a stand-in model) + test-movies501-ui (5, ✍ on the card, your pick wins); a real writer naming places - for a person");
+  M("3.501.0", "place-loras", "test-movies501 (withPlace: the part's / kind's LoRAs after the cast's, 6 at most) + test-sceneloras424 (the three render paths)");
   M("3.500.0", "anyflow-sched", "python3 scripts/test-anyflow500.py (10 - AnyFlow's published 4-step sigmas exactly; ManualSigmas wired into the shipped graph; the LoRA kept with Settings ▸ 4-step LoRA off); real renders 4 / 8 / 16 - for a person");
   M("3.500.0", "anyflow-16", "test-anyflow500 (5 - the starter's 16, the one-time fix, steps set by hand kept)");
   M("3.500.0", "ds-rename", "test-trainsets500 (7, the store + the jobs following) + test-trainsets500-ui (✏ with the mouse)");

@@ -405,7 +405,8 @@
   function scPlaceSel(r) {
     var cur = r.place ? (r.place.loc + "|" + (r.place.sub || "")) : "", hit = false;
     var opts = (scPlaces || []).map(function (l) {
-      var one = function (v, text) { var sel = v === cur; if (sel) hit = true; return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(text) + "</option>"; };
+      // 3.501.0: ✍ the screenplay writer chose this place (pick one yourself and it is yours - the writer never moves it then)
+      var one = function (v, text) { var sel = v === cur; if (sel) hit = true; return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc((sel && r.place.by === "writer" ? "✍ " : "") + text + (sel && r.place.by === "writer" ? " (the writer's)" : "")) + "</option>"; };
       return '<optgroup label="' + esc(l.name) + '">' + one(l.id + "|", l.name + " (anywhere in it)")
         + (l.subs || []).map(function (sb) { return one(l.id + "|" + sb.id, l.name + " - " + sb.name + (sb.pics ? "" : " (no picture yet)")); }).join("") + "</optgroup>";
     }).join("");
