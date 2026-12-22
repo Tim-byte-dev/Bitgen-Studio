@@ -38,7 +38,7 @@ function mount(app) {
   app.get("/api/loratrain", wrap((_req, res) => {
     let gpu = null;
     try { const p = require("../lib/setupGpu").detect(); gpu = p.main ? { name: p.main.name, vram_gb: p.vram_gb } : null; } catch { gpu = null; }
-    res.json({ presets: LT.allPresets(), table_from: require("../lib/aitkModels").load(require("../lib/aitkFind").dirFast()).from, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), orphan: require("../lib/trainRoom").orphan(core), jobs: LT.list(), captioning: LT.captionState(),
+    res.json({ presets: LT.allPresets(), table_from: require("../lib/aitkModels").load(require("../lib/aitkFind").dirFast()).from, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), orphan: require("../lib/trainRoom").orphan(core), outputs_dir: core.pDir("output"), jobs: LT.list(), captioning: LT.captionState(),
       loras_dir: LT.lorasDir(), gpu, kinds: LT.KINDS, ft: FTM.FT, quants: FTM.QUANTS, unsloth: FTM.unsloth(), vision_instruction: FTM.VISION_INSTRUCTION });
   }));
   app.post("/api/loratrain/job", wrap((req, res) => res.json({ ok: true, settings: LT.save((req.body || {}).settings || {}), jobs: LT.list() })));
@@ -63,6 +63,11 @@ function mount(app) {
   app.delete("/api/loratrain/dataset/:name/:file", wrap((req, res) => res.json({ ok: LT.removeImage(req.params.name, req.params.file) })));
   app.post("/api/loratrain/dataset/:name/autocaption", wrap(async (req, res) => res.json(await LT.autoCaption(req.params.name, !!(req.body || {}).overwrite))));
   app.get("/api/loratrain/captioning", wrap((_req, res) => res.json(LT.captionState())));
+  // 3.507.0: a sample prompt's reference pictures (lib/trainRefs.js), picked in the Open dialog
+  const TR = require("../lib/trainRefs");
+  app.post("/api/loratrain/ref/:name", wrap((req, res) => { const d = LT.jobDir(req.params.name); if (!fs.existsSync(d)) return res.status(404).json({ error: "no such job" });
+    res.json({ files: ((req.body || {}).paths || []).slice(0, 3).map((p) => { if (!TR.IMG.test(String(p))) { const e = new Error("a reference picture is a png, jpg or webp"); e.status = 400; throw e; } return TR.addRef(d, String(p), fs.readFileSync(String(p))); }) }); }));
+  app.get("/api/loratrain/ref/:name/:file", wrap((req, res) => { const f = path.join(TR.refsDir(LT.jobDir(req.params.name)), path.basename(req.params.file)); if (!TR.IMG.test(f) || !fs.existsSync(f)) return res.status(404).end(); res.sendFile(f); }));
   app.get("/api/loratrain/img/:name/:file", wrap((req, res) => {
     const f = path.join(LT.dsDir(req.params.name), path.basename(req.params.file));   // 3.497.0: the dataset the job trains on
     if (!LT.MEDIA_EXT.test(f) || !fs.existsSync(f)) return res.status(404).end();

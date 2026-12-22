@@ -45,6 +45,24 @@ function mount(app, ctx) {
     }
     res.json({ added });
   }));
+  // 3.507.0: an edit model's before pictures (lib/trainRefs.js). paths = picked in the Open dialog; file = the picture they belong to, "" = each
+  // goes to the dataset picture of its name
+  const TR = require("../lib/trainRefs");
+  app.post("/api/trainsets/before", express.json(), wrap((req, res) => {
+    const b = req.body || {}, dir = T.dirOf(b.ref), names = T.files(b.ref).map((x) => x.file), added = [], no = [];
+    for (const p of (Array.isArray(b.paths) ? b.paths : []).slice(0, 500)) {
+      const f = b.file || TR.match(String(p), names);
+      if (!f) { no.push(path.basename(String(p)) + ": no picture of that name in the dataset"); continue; }
+      try { if (!TR.IMG.test(String(p))) throw new Error("not a png, jpg or webp"); TR.set(dir, f, fs.readFileSync(String(p)), String(p), 0, +b.max || 3); added.push(f); } catch (e) { no.push(path.basename(String(p)) + ": " + e.message); }
+    }
+    res.json({ added, no });
+  }));
+  app.post("/api/trainsets/before/drop", express.json(), wrap((req, res) => { const b = req.body || {}; res.json({ ok: TR.unset(T.dirOf(b.ref), String(b.file || ""), +b.slot || 1) }); }));
+  app.get("/api/trainsets/before", wrap((req, res) => {
+    const l = TR.list(T.dirOf(String(req.query.ref || "")))[path.basename(String(req.query.file || "")).replace(/\.[^.]+$/, "")], k = Math.max(1, Math.min(3, +req.query.slot || 1));
+    if (!l || !l[k - 1]) return res.status(404).end();
+    res.sendFile(path.join(TR.slotDir(T.dirOf(String(req.query.ref)), k), l[k - 1]), { dotfiles: "allow" });
+  }));
   app.post("/api/trainsets/caption", express.json(), wrap((req, res) => { const b = req.body || {}; T.setCaption(b.ref, b.file, b.caption); res.json({ ok: true }); }));
   app.post("/api/trainsets/drop", express.json(), wrap((req, res) => { const b = req.body || {}; res.json({ ok: T.remove(b.ref, b.file) }); }));
   app.get("/api/trainsets/file", wrap((req, res) => {

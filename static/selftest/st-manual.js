@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.507.0", "bake-starts-comfy", "test-bake507 (7 - the start, the wait, why it could not) + test-ui521-ui (a stand-in merge); a real merge - for a person");
+  M("3.507.0", "samples-gallery", "test-editlora507 (copied once, by step, a new run beside the old) + test-editlora507-ui");
+  M("3.507.0", "prompt-refs", "test-editlora507 (the YAML read back) + test-editlora507-ui (the clicks); real samples - for a person");
+  M("3.507.0", "before-pictures", "test-editlora507 + test-editlora507-ui; a real edit LoRA - for a person");
   M("3.506.0", "progress-line", "test-progline506 (9 - the lines bitGen really prints) + test-progline506-ui (the Console, poll by poll)");
   M("3.506.0", "queue-no-undefined", "test-progline506-ui: the Queue row of a training job");
   M("3.505.0", "gpu-refused", "test-crash505 (Tim's own log lines); the graphics process itself - Windows, for a person");

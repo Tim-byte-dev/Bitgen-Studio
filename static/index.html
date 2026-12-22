@@ -6918,6 +6918,7 @@ async function refreshJobs() {
   // 2.345.1: 🧹 Clear on both tabs, live only when something has finished
   if (nDone !== lastDoneN) paintLastSeed();       // 2.384.0: a job finished -> its seed is the last one
   lastDoneN = nDone;
+  { const g = list.reduce((n, j) => n + (j.gallery || 0), 0); if (g > (window._lastSampN || 0)) refreshGallery(); window._lastSampN = g; }   // 3.507.0: a training run's new samples
   paintClearBtn();
   $("qfcount").textContent = act ? `${act} active` : "";
   box.innerHTML = (live.length || old.length || (merged && qTab === "pending") || gqShown(qTab).length) ? "" : `<span class="modehint">${qTab === "pending" ? "Nothing waiting." : "Nothing finished yet."}</span>`;

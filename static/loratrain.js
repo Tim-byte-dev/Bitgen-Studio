@@ -91,6 +91,7 @@
     + ".ltd .lim{border:1px solid var(--line,#3a342a);border-radius:7px;overflow:hidden;background:var(--panel,#1b1814);display:flex;flex-direction:column;position:relative}"
     + ".ltd .lim img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111}.ltd .lim textarea{border:0;border-top:1px solid var(--line,#3a342a);min-height:58px;font-size:.7rem;resize:vertical;background:transparent;color:inherit}"
     + ".ltd .lim .lx{position:absolute;top:3px;right:3px;padding:0 5px;background:rgba(0,0,0,.6)}.ltd .lim [data-view]{cursor:zoom-in}"
+    + ".ltd .lref{position:relative;display:inline-block;width:38px;height:38px;flex:0 0 auto}.ltd .lref img,.ltd .lim .lref img{width:38px;height:38px;aspect-ratio:auto;object-fit:cover;border-radius:4px;cursor:zoom-in}.ltd .lref button{position:absolute;top:-3px;right:-3px;padding:0 3px;font-size:.6rem;line-height:1.3;background:rgba(0,0,0,.75)}.ltd .lrefs{display:inline-flex;gap:4px;flex:0 0 auto}.ltd .lbef{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:4px 5px}.ltd .lbef .ghost{font-size:.66rem;padding:1px 6px}"
     + ".ltd .lim video{width:100%;aspect-ratio:1/1;object-fit:cover;background:#111}"
     + ".ltd .lprog{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.ltd .lprog>i{display:block;height:100%;background:var(--tiger,#f59e2c);width:0}"
     + ".ltd .llog{font:11px/1.35 ui-monospace,monospace;background:#0b0b0b;border:1px solid var(--line,#333);border-radius:6px;max-height:140px;overflow:auto;padding:4px 6px;white-space:pre-wrap}"
@@ -248,13 +249,27 @@
       + '<label for="ltSampEvery">Samples every</label><input id="ltSampEvery" type="number" min="0" step="50" value="' + s.sample_every + '" title="0 = no samples">'
       + "<span></span><span></span>"
       // 3.498.0 (Tim: "seperate the sample prompts into individual inputs, allow user to add , remove prompts")
-      + '<label>Sample prompts</label><div class="wide" id="ltSPs">' + s.sample_prompts.map(spRow).join("")
-      + '<button type="button" class="ghost" id="ltSPAdd" title="Another sample picture made with this prompt every Samples-every steps (8 at most)"' + (s.sample_prompts.length >= 8 ? " disabled" : "") + '>＋ Add a prompt</button><span class="lnote"> [trigger] = your trigger word</span></div>'
+      + '<label>Sample prompts</label><div class="wide" id="ltSPs">' + s.sample_prompts.map(function (p, i) { return spRow(p, (s.sample_refs || [])[i], pre.refs, j.name); }).join("")
+      + '<button type="button" class="ghost" id="ltSPAdd" title="Another sample picture made with this prompt every Samples-every steps (8 at most)"' + (s.sample_prompts.length >= 8 ? " disabled" : "") + '>＋ Add a prompt</button><span class="lnote"> [trigger] = your trigger word' + (pre.refs && pre.refs.sample ? " · 🖼＋ = " + (pre.refs.first ? "the picture the clip starts from" : pre.refs.need ? "the picture to edit (needed)" : "reference pictures (up to " + pre.refs.sample + ")") : "") + "</span></div>"
       + '<label for="ltNotes">Notes</label><textarea id="ltNotes" class="wide" style="min-height:36px">' + esc(s.notes) + "</textarea>"
       + "</div>" + cfgBar(j, "📄 YAML", "ai-toolkit's own config - every key it knows works here");
     wireForm(host);
   }
-  function spRow(p) { return '<div class="lsp" style="display:flex;gap:4px;margin-bottom:3px"><input type="text" class="ltSP" style="flex:1" placeholder="e.g. [trigger] portrait, soft window light" value="' + esc(p || "") + '"><button type="button" class="ghost" data-sprm title="Remove this prompt">✕</button></div>'; }
+  /* 3.507.0 (Tim: "for edit models allow user to add reference images to the prompt inputs"): the pictures beside each prompt */
+  function refThumbs(refs, kind, job) {
+    if (!kind || !kind.sample) return "";
+    return (refs || []).slice(0, kind.sample).map(function (f) { return '<span class="lref" data-ref="' + esc(f) + '"><img alt="' + esc(f) + '" title="' + esc(f) + ' - click: see it" src="/api/loratrain/ref/' + E(job) + "/" + E(f) + '"><button type="button" data-refrm title="Take this picture off">✕</button></span>'; }).join("")
+      + ((refs || []).length < kind.sample ? '<button type="button" class="ghost" data-refadd title="' + (kind.first ? "The picture this sample clip starts from" : "A picture this prompt works on - from the project's outputs or anywhere on this PC") + '">🖼＋</button>' : "");
+  }
+  function pickPics(title, multi) {
+    if (!root.FileDialog || !FileDialog.open) { say("the Open dialog is not ready yet - try again in a moment", "lwarn"); return Promise.resolve([]); }
+    return FileDialog.open({ mode: "file", multi: multi, key: "lt-ref", title: title, start: S.refAt || (S.st && S.st.outputs_dir) || undefined, filters: [{ label: "Pictures", exts: [".png", ".jpg", ".jpeg", ".webp"] }] })
+      .then(function (r) { var p = r ? r.paths && r.paths.length ? r.paths : r.path ? [r.path] : [] : []; if (p[0]) S.refAt = String(p[0]).replace(/[\\/][^\\/]*$/, ""); return p; });
+  }
+  function rowRefs(row) { return [].slice.call(row.querySelectorAll("[data-ref]")).map(function (x) { return x.dataset.ref; }); }
+  function setRowRefs(row, refs) { var k = curKind(); row.querySelector(".lrefs").innerHTML = refThumbs(refs, k, S.job); save(); }
+  function curKind() { var j = cur(); if (!j) return null; var p = presetsOf(S.st, kindOf(j)).find(function (x) { return x.id === ($("ltPre") ? $("ltPre").value : j.settings.preset); }); return (p && p.refs) || null; }
+  function spRow(p, refs, kind, job) { return '<div class="lsp" style="display:flex;gap:4px;margin-bottom:3px;align-items:center"><span class="lrefs">' + refThumbs(refs, kind, job) + '</span><input type="text" class="ltSP" style="flex:1" placeholder="e.g. [trigger] portrait, soft window light" value="' + esc(p || "") + '"><button type="button" class="ghost" data-sprm title="Remove this prompt">✕</button></div>'; }
   function paintFtForm(host, j, k) {
     var s = j.settings, list = presetsOf(S.st, k), pre = list.find(function (p) { return p.id === s.preset; }) || list[0];
     var full = s.method === "full";
@@ -318,12 +333,20 @@
     if ($("ltSPs")) {
       var sps = $("ltSPs");
       sps.addEventListener("click", function (e) {
+        var row = e.target.closest(".lsp");
+        if (row && e.target.hasAttribute("data-refadd")) {
+          var room = curKind().sample - rowRefs(row).length;
+          pickPics("Reference picture for this prompt", room > 1).then(function (p) { if (!p.length) return null; return jsend("POST", "/api/loratrain/ref/" + E(S.job), { paths: p.slice(0, room) }).then(function (r) { if (r.error) { say(r.error, "lbad"); return; } setRowRefs(row, rowRefs(row).concat(r.files)); }); });
+          return;
+        }
+        if (row && e.target.hasAttribute("data-refrm")) { var gone = e.target.closest("[data-ref]"), all0 = [].slice.call(row.querySelectorAll("[data-ref]")); setRowRefs(row, rowRefs(row).filter(function (_f, i) { return all0[i] !== gone; })); return; }
+        if (row && e.target.tagName === "IMG") { viewOne(e.target.src, e.target.alt); return; }
         if (e.target.hasAttribute("data-sprm")) { e.target.closest(".lsp").remove(); $("ltSPAdd").disabled = false; save(); }
       });
       sps.addEventListener("change", function (e) { if (e.target.classList.contains("ltSP")) save(); });
       $("ltSPAdd").onclick = function () {
         var n = sps.querySelectorAll(".ltSP").length; if (n >= 8) return;
-        $("ltSPAdd").insertAdjacentHTML("beforebegin", spRow(""));
+        $("ltSPAdd").insertAdjacentHTML("beforebegin", spRow("", [], curKind(), S.job));
         var all = sps.querySelectorAll(".ltSP"); all[all.length - 1].focus();
         $("ltSPAdd").disabled = n + 1 >= 8;
       };
@@ -353,7 +376,8 @@
       caption_dropout: +v("ltDrop"), flip: $("ltFlip").checked, low_vram: $("ltLow").checked, quantize: $("ltQuant").checked,
       layer_offload: $("ltOff") ? $("ltOff").checked : j.settings.layer_offload, offload_tr: $("ltOffTr") ? +v("ltOffTr") : j.settings.offload_tr, offload_te: $("ltOffTe") ? +v("ltOffTe") : j.settings.offload_te,
       param_swap: $("ltSwap") ? $("ltSwap").checked : false, swap_factor: $("ltSwapF") ? +v("ltSwapF") : 0.9,
-      save_every: +v("ltSave"), keep: +v("ltKeep"), sample_every: +v("ltSampEvery"), sample_prompts: [].slice.call(document.querySelectorAll("#ltSPs .ltSP")).map(function (i) { return i.value.trim(); }).filter(Boolean), notes: v("ltNotes") };
+      save_every: +v("ltSave"), keep: +v("ltKeep"), sample_every: +v("ltSampEvery"), sample_prompts: [].slice.call(document.querySelectorAll("#ltSPs .ltSP")).map(function (i) { return i.value.trim(); }),
+      sample_refs: [].slice.call(document.querySelectorAll("#ltSPs .lsp")).map(rowRefs), notes: v("ltNotes") };
   }
   function postSettings(s) {
     var j0 = cur(); if (s && s.dataset === undefined && j0 && j0.name === s.name) s.dataset = j0.settings.dataset || "";   // 3.497.0: the Job form does not carry it
@@ -458,6 +482,7 @@
   }
   function fileUrl(d) { return "/api/trainsets/file?ref=" + E(S.ref) + "&file=" + E(d.file) + "&s=" + d.size; }
   /** 3.497.0 (Tim: "when user clicks the picture show it in the picture preview dialog"): the Gallery's preview (lbOpen), ‹ › through the dataset */
+  function viewOne(url, name) { if (typeof root.lbOpen === "function") root.lbOpen([{ url: url, kind: "image", name: name }], 0); else root.open(url, "_blank"); }
   function view(file) {
     var items = S.ds.map(function (d) { return { url: fileUrl(d), kind: /\.(mp4|mov|webm|mkv)$/i.test(d.file) ? "video" : "image", name: d.file + (d.caption ? " - " + d.caption.slice(0, 80) : "") }; });
     var i = Math.max(0, S.ds.findIndex(function (d) { return d.file === file; }));
@@ -467,15 +492,18 @@
     if (kindOf(cur()) === "llm") { paintChat(); return; }
     var host = $("ltDsGrid"); if (!host) return;
     if (!S.ref) { host.innerHTML = '<div class="lnote">Open a dataset above, or ＋ Pictures… - it makes a new dataset first (any training job can then train on it).</div>'; $("ltDsInfo").textContent = ""; return; }
-    var vis = kindOf(cur()) === "vision";
+    var vis = kindOf(cur()) === "vision", ck = cur() && !isFt(kindOf(cur())) ? curKind() : null, bk = ck && ck.data ? ck : null;   // 3.507.0: an edit model's before pictures
+    if ($("ltBefAll")) $("ltBefAll").style.display = bk ? "" : "none";
     host.innerHTML = S.ds.length ? S.ds.map(function (d) {
       var src = fileUrl(d);
       return '<div class="lim" data-file="' + esc(d.file) + '">' + (/\.(mp4|mov|webm|mkv)$/i.test(d.file) ? '<video muted loop preload="metadata" src="' + src + '" data-view title="a clip - a video model trains on it with its sound · click: see it in the preview"></video>' : '<img loading="lazy" alt="" src="' + src + '" data-view title="Click: see it in the preview">')
         + '<button class="ghost lx" type="button" data-rm title="Take it out of the dataset">✕</button>'
-        + '<textarea data-cap placeholder="' + (vis ? "the answer the vision model should give for this picture" : "caption - what is in the picture (the trigger word is added at ▶ Start)") + '">' + esc(d.caption) + "</textarea></div>";
+        + (bk && !/\.(mp4|mov|webm|mkv)$/i.test(d.file) ? '<div class="lbef">' + (d.before || []).map(function (b, i) { return '<span class="lref" data-slot="' + (i + 1) + '"><img alt="before" title="before' + (bk.data > 1 ? " " + (i + 1) : "") + ' - click: see it" src="/api/trainsets/before?ref=' + E(S.ref) + "&file=" + E(d.file) + "&slot=" + (i + 1) + "&v=" + E(b) + '"><button type="button" data-befrm title="Take this before picture off">✕</button></span>'; }).join("")
+          + ((d.before || []).length < bk.data ? '<button type="button" class="ghost' + (bk.need && !(d.before || []).length ? " lbad" : "") + '" data-befadd title="The picture the edit starts from - the picture above is the result, the caption says what to do">＋ before</button>' : "") + "</div>" : "")
+        + '<textarea data-cap placeholder="' + (vis ? "the answer the vision model should give for this picture" : bk && bk.need ? "the instruction - what turns the before picture into this one, e.g. make it night" : "caption - what is in the picture (the trigger word is added at ▶ Start)") + '">' + esc(d.caption) + "</textarea></div>";
     }).join("") : '<div class="lnote" style="grid-column:1/-1">' + (vis ? "No pictures yet. Add pictures and write, under each, the answer you want for the job's instruction (Job tab) - 50-500 pictures teach a captioning style." : "No pictures yet. 10-30 varied pictures of the subject / style (different angles, light, backgrounds) train best.") + "</div>";
     var nc = S.ds.filter(function (d) { return !d.caption.trim(); }).length;
-    $("ltDsInfo").textContent = S.ds.length + " pictures" + (nc ? " · " + nc + " without a caption" : " · all captioned");
+    $("ltDsInfo").textContent = S.ds.length + " pictures" + (nc ? " · " + nc + " without a caption" : " · all captioned") + (bk && S.ds.length ? " · " + S.ds.filter(function (d) { return (d.before || []).length; }).length + " with a before picture" + (bk.need ? " (every one needs it)" : "") : "");
   }
   /** 3.496.1: what the dataset takes as it is (the server: png / jpg / webp / clips); a .jfif is a JPEG under another name; other
    *  pictures the browser can draw (bmp, gif, avif, ico, tif on some systems) become PNG; anything else -> its reason */
@@ -559,7 +587,7 @@
   function lastRun(l, live, name) {
     if (!l || live) return "";
     var o = S.st.orphan, on = o && o.name === name && !l.ended;
-    clearTimeout(S.orphT); if (o) S.orphT = setTimeout(function () { jget("/api/loratrain").then(function (st) { if (st && Array.isArray(st.jobs)) { S.st = st; paintRun(); } }); }, 5000);
+    clearTimeout(S.orphT); if (o) S.orphT = setTimeout(function () { jget("/api/loratrain").then(function (st) { if (st && Array.isArray(st.jobs)) { var n0 = ((cur() || {}).run || {}).samples; S.st = st; var n1 = ((cur() || {}).run || {}).samples; if (n0 && n1 && n1.length > n0.length && typeof root.refreshGallery === "function") root.refreshGallery(); paintRun(); } }); }, 5000);
     var how = on ? '<span class="lok">still training - bitGen was restarted, the run went on</span> <button type="button" class="ghost" id="ltOrphStop">⏹ Stop it</button>' : !l.ended ? '<span class="lbad">cut off - bitGen or the PC went down while it trained; the last lines say where it was</span>' : l.code ? '<span class="lbad">stopped (exit ' + l.code + ")</span>" : '<span class="lok">finished</span>';
     return '<div id="ltLast" style="margin-top:6px"><b>Last run</b> <span class="lnote">' + esc(l.when ? new Date(l.when).toLocaleString() : "") + "</span> " + how
       + ' <a class="ghost" id="ltLogGet" href="/api/loratrain/log/' + E(name) + '" download="' + esc(name) + '-log.txt">⤓ The whole log</a>'
@@ -591,7 +619,7 @@
       + (k === "lora" && r.installed ? '<div class="lbake" id="ltBake"><b>⧉ Bake into a new checkpoint</b> <span class="lnote">the LoRA merged into its base model for good - a new model file, any card (ComfyUI does it)</span>'
         + '<div class="lbar" style="margin-top:4px"><label for="ltBBase">Base</label><select id="ltBBase"><option value="">reading ComfyUI\'s models…</option></select>'
         + '<label for="ltBStr">Strength</label><input id="ltBStr" type="number" min="-2" max="2" step="0.05" value="1" style="width:70px">'
-        + '<label for="ltBOut">Name</label><input id="ltBOut" value="' + esc(j.name + "_merged") + '" style="width:160px"><button type="button" id="ltBGo">⧉ Bake</button></div></div>' : "")
+        + '<label for="ltBOut">Name</label><input id="ltBOut" value="' + esc(j.name + "_merged") + '" style="width:160px"><button type="button" id="ltBGo"' + (live ? " disabled" : "") + ">" + (live && (rj.params || {}).mode === "lora_merge" ? "⧉ baking…" : "⧉ Bake") + '</button></div></div>' : "")
       + (r.checkpoints && r.checkpoints.length ? '<div class="lnote" style="margin-top:6px">checkpoints: ' + esc(r.checkpoints.join(", ")) + "</div>" : "")
       + (r.samples && r.samples.length ? '<div style="margin-top:6px"><b>Samples</b> <span class="lnote">(newest last)</span><div class="lsamp">' + r.samples.slice(-24).map(function (f) {
         return /\.(mp4|webm)$/i.test(f) ? '<video src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '" muted loop controls></video>' : '<img loading="lazy" alt="' + esc(f) + '" title="' + esc(f) + '" src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '">';
@@ -644,13 +672,22 @@
         .then(function (r) { if (r.error) { say(r.error, "lbad"); return; } S.runJob = r.job; S.bases = null; say("⧉ baking - follow it here or in the Queue", "lok"); follow(); paintRun(); });
     };
   }
+  /* 3.507.0: how it ended, in the message line - it went on saying "baking" in green over a failed job */
+  function endWords(d) {
+    if (!d || !d.status) return;
+    var bake = (d.params || {}).mode === "lora_merge", what = bake ? "⧉ the bake" : "the run";
+    if (d.status === "done") { say(bake ? "⧉ baked - the new checkpoint is in ComfyUI's models" : "✓ finished", "lok"); return; }
+    if (d.status === "cancelled") { say(what + " was stopped", "lwarn"); return; }
+    var l = (d.log || []).filter(function (x) { return x.trim() && !/^\[(power|bitgen-studio|memory)\]/.test(x); }).pop() || "";
+    say("✗ " + what + " failed" + (l ? " - " + l.replace(/^\[\w+\] /, "") : ""), "lbad");
+  }
   function follow() {
     clearTimeout(S.timer);
     if (!S.runJob) return;
     jget("/api/jobs/" + E(S.runJob.id) + "?log_from=0").then(function (d) {
       if (d && d.id) S.runJob = d;
       var live = d && (d.status === "running" || d.status === "queued");
-      if (live) S.timer = setTimeout(follow, 2500); else load();
+      if (live) S.timer = setTimeout(follow, 2500); else { load(); endWords(d); }
       paintRun();
     });
   }
@@ -666,7 +703,7 @@
       + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetRen" title="Rename this dataset (its folder is renamed; the jobs that train on it follow)">✏</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
       + '<button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div>'
       + '<div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
-      + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
+      + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltBefAll" style="display:none" title="The before pictures of an edit model, many at once - each goes to the dataset picture with the same file name (cat.png or cat_before.png -> cat.jpg)">⇤ Before pictures…</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
       + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><button type="button" class="ghost" id="ltCapStop" style="display:none" title="Stop after the picture being described now">⏹ Stop</button>'
       + '<label for="ltUse" class="lnote">by</label><select id="ltUse" title="Which model looks at each picture and writes its caption"></select><span class="lnote" id="ltDsInfo"></span></div>'
       + '<div class="lpick" id="ltPick" style="display:none"></div><div class="lgrid" id="ltDsGrid"></div></div>'
@@ -685,10 +722,19 @@
   function wire() {
     $("ltJob").onchange = function (e) { S.job = e.target.value || null; S.runJob = null; if (cur() && kindOf(cur()) !== "llm") S.ref = jobRef(cur()); paint(); loadDs(); paintSets(); };
     $("ltNew").onclick = function () { newJob(); }; $("ltDel").onclick = delJob;
-    document.querySelectorAll(".ltd [data-ltab]").forEach(function (b) { b.onclick = function () { if (S.tab === "job" && b.dataset.ltab !== "job") save(); S.tab = b.dataset.ltab; paintTabs(); if (S.tab === "run") { paintRun(); load(); } }; });   // the Run tab reads the counts again (answers typed since)
+    document.querySelectorAll(".ltd [data-ltab]").forEach(function (b) { b.onclick = function () { if (S.tab === "job" && b.dataset.ltab !== "job") save(); S.tab = b.dataset.ltab; paintTabs(); if (S.tab === "dataset") paintDs(); if (S.tab === "run") { paintRun(); load(); } }; });   // the Run tab reads the counts again (answers typed since)
     $("ltAdd").onclick = function () { withSet(function () { $("ltFile").click(); }); };
     $("ltFile").onchange = function (e) { uploadFiles(e.target.files); e.target.value = ""; };
     $("ltGal").onclick = function () { withSet(pickGallery); };
+    var sendBef = function (file, paths) { if (!paths.length) return; jsend("POST", "/api/trainsets/before", { ref: S.ref, file: file, paths: paths, max: curKind().data }).then(function (r) {
+      say(r.error || (r.added.length ? "⇤ " + r.added.length + " before picture(s) added" : "none added") + (r.no.length ? " · ✗ " + r.no.slice(0, 4).join(" · ") + (r.no.length > 4 ? " … and " + (r.no.length - 4) + " more" : "") : ""), r.error ? "lbad" : r.no.length ? "lwarn" : "lok"); loadDs(); }); };
+    $("ltBefAll").onclick = function () { if (!S.ds.length) { say("add the result pictures first - the before pictures are paired with them by file name", "lwarn"); return; } pickPics("The before pictures (same file names as the dataset's)", true).then(function (p) { sendBef("", p); }); };
+    $("ltDsGrid").addEventListener("click", function (e) {
+      var im = e.target.closest(".lim"), sl = e.target.closest("[data-slot]"); if (!im) return;
+      if (e.target.hasAttribute("data-befadd")) pickPics("The before picture of " + im.dataset.file, false).then(function (p) { sendBef(im.dataset.file, p); });
+      else if (e.target.hasAttribute("data-befrm")) jsend("POST", "/api/trainsets/before/drop", { ref: S.ref, file: im.dataset.file, slot: +sl.dataset.slot }).then(loadDs);
+      else if (sl && e.target.tagName === "IMG") viewOne(e.target.src, "before - " + im.dataset.file);
+    });
     $("ltCap").onclick = function () { autoCaption(false); };
     $("ltCapAll").onclick = function () { autoCaption(true); };
     $("ltCapStop").onclick = function () { jsend("POST", "/api/trainsets/autocaption/stop", {}).then(function () { pollCap(); }); };
