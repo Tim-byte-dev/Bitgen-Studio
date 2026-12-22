@@ -16899,6 +16899,21 @@ what you told the first one in private. They won't send you straight back, and i
 - **🎓 Specialty:** give any character one in the character editor ▸ **Profile ▸ 🎓 Specialty** (*"chef - recipes, menus,
   cooking"*) ▸ Save. The others are told only its name and that line. Sam and Kevin have theirs built in until you type one.
 
+## 🎬 Movie of this chat - the uncontrolled story (3.509.0)
+
+Nobody writes this one. You chat with a character, it says what it likes, it sends selfies and videos - and 🎬 turns that day into a movie.
+
+1. In the Prompt chat, talk with a character (🗣). Ask for a 🤳 / 🎥, take a 📷 / 📹 yourself, or let it send its own (💌).
+2. Press **🎬** on the chat bar. The day's pictures and videos are there in the order they happened, each with the lines that led to it.
+   Your last words and the answer are ticked; tick more, change a word, move a moment ▲ ▼, or pick another **Day**.
+3. **🎬 Make the movie** - a picture moves slowly while the character says its lines in its own voice; a video plays with its own sound;
+   what you said is a caption. It goes on a timeline of its own and compiles into its own file (Gallery ▸ Video), never over your project's movie.
+   **✂ Open on the timeline** stops before the compile, so you can cut it, add music or a title first.
+
+- No voice yet? The lines are captions only - right-click the character ▸ 🔊 Voice…
+- Mostly tall pictures make a tall movie (1080 × 1920), mostly wide ones a wide movie (1920 × 1080).
+- Days you already had count too: it reads the character's own history and album.
+
 ## 💬 Your phone's texts + 📞 calls on the PC (3.406.0)
 
 The bitGen app can copy your phone's **texts** and **call log** to bitGen Studio, so you can read them on the PC and ask Sam about them.

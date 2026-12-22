@@ -78,6 +78,10 @@ CP.setState(dir, a.id, ""); ok(!("state" in CP.list(dir)[0]), "an empty state ta
 let threw = false; try { CP.setState(dir, "nope", "x"); } catch (e) { threw = e.status === 404; } ok(threw, "no such picture -> 404");
 fs.rmSync(dir, { recursive: true, force: true });
 
+// 3.509.0: two pictures in the same instant never share an id (one wrote over the other - this test failed about once in a few hundred runs)
+{ const d = fs.mkdtempSync(path.join(os.tmpdir(), "ids449-")), f = path.join(d, "x.png"), R = Math.random; fs.writeFileSync(f, Buffer.from("89504e470d0a1a0a0000000000", "hex")); let n = 0; Math.random = () => (n++ < 3 ? 0.5 : 0.7);
+  try { const a = CP.add(d, "assets.info", "Cup", f, "a.png", 1766400000000), b = CP.add(d, "assets.info", "Cup", f, "b.png", 1766400000000); ok(a.id !== b.id && CP.list(d).length === 2, "two pictures in the same millisecond, the same dice: two ids"); } finally { Math.random = R; fs.rmSync(d, { recursive: true, force: true }); } }
+
 // the selfie's PICS: line
 const w = CS.parse("NOW: in the kitchen\nPICS: fridge.open, kitchen\nSAY: look what we have\nPROMPT: she opens the fridge");
 ok(w.pics.join() === "fridge.open,kitchen" && /opens the fridge/.test(w.prompt), "PICS: parsed, the prompt kept");

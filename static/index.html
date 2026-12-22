@@ -3624,6 +3624,7 @@
 <script src="/static/photoprep.js"></script>   <!-- 3.420.0: 🖼 the designer prepares photos for a website (cut out, watermark, sizes) -->
 <script src="/static/qplook.js"></script>   <!-- 3.416.0: 👗 their look now - right-click the name ▸ 👗 Their look (brush, dry, shower, change) -->
 <script src="/static/chatwhen.js"></script>   <!-- 3.438.0: "12:50 : Sam", "yesterday at 12:50", "15 Dec 2026 12:50" on a talk's messages (H3ChatWhen) -->
+<script src="/static/chatfilm.js"></script>   <!-- 3.509.0: 🎬 a chat with a character as a movie (H3ChatFilm) -->
 <script src="/static/charalbum.js"></script>   <!-- 3.438.0: 📔 a character's photo album - media/pictures + media/videos (H3CharAlbum) -->
 <script src="/static/charselfie.js"></script>
 <script src="/static/refwant.js"></script>   <!-- 3.499.0: 🖼 "can I have that?" - a character asks for something in the reference pictures -->   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
@@ -11326,6 +11327,7 @@ function tlPlaceKaraoke(o) {
   return L;
 }
 window.tlPlaceKaraoke = tlPlaceKaraoke;
+window.tlNow = () => tl; window.tlNameNow = () => tlName;   // 3.509.0: static/chatfilm.js keeps the open timeline before it opens its own
 async function tlSwitch(name) {
   const r = await fetch(`/api/timelines/${encodeURIComponent(name)}`);
   const j = await r.json();

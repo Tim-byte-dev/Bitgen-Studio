@@ -208,6 +208,7 @@ function mount(app) {
   require("./refWants").mount(app);   // 3.499.0: 🖼 "can I have that?" - Tim's ✓ / ✗ on a character's ask for a reference picture (lib/refWants.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./localSites").mount(app);   // 3.440.0: 🌐 the project's local websites Kevin edits (lib/localSites.js)
+  require("./chatFilm").mount(app);   // 3.509.0: 🎬 a chat as a movie (lib/chatFilm.js)
   require("./characterAlbum").mount(app);   // 3.438.0: 📔 a character's album - media/pictures + media/videos (lib/characterAlbum.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
   require("./characterRoom").mount(app);  // 3.341.0: 👥 a room - characters talking with each other, each on its own LLM (lib/characterRoom.js)
@@ -3280,6 +3281,7 @@ const trap = require("../lib/trap");
     }
     const job = core.makeJob({
       ...(timeline.deliver.length || nestOut ? { crf: 14 } : {}),   // 2.407.0: a finer master when the queue re-encodes it
+      ...(!nestOut && /^film_[A-Za-z0-9_-]{1,80}\.mp4$/.test(String(t.film || "")) ? { out_name: t.film } : {}),   // 3.509.0: a chat's film is its own file, never over the project's movie
       ...(nestOut ? { out_name: nestOut } : {}),
       ...(previewOut ? { out_name: previewOut } : {}),
       mode: "export",

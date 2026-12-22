@@ -67,7 +67,7 @@
     fillLlm(); paintSelfie();
   }
   /* 3.403.0 🤳 / 🎥 a selfie from the character you talk with (static/charselfie.js) - its words in the chat, the picture under them */
-  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo", "chatImm"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }   // 3.417.0: + 📷 📹  3.421.0: + 🎭
+  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo", "chatFilm", "chatImm"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }   // 3.417.0: + 📷 📹  3.421.0: + 🎭
   async function selfie(kind, shot, o) {
     const n = (o && o.name) || who(); if (!n || !root.H3Selfie) return;
     const T = (turns[n] = turns[n] || []), add = typeof root.chatAdd === "function" ? root.chatAdd : null, mine = shot === "photo", quiet = !!(o && o.quiet);
