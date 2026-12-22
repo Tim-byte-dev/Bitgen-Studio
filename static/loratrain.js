@@ -632,7 +632,8 @@
         if (res.error) { say(res.error, "lbad"); return; }
         // 3.498.0: what happened to the last run's saves (lib/trainRun.js) - carried on, or moved aside and started at step 0
         var how = res.continued ? " - carries on from its last save" : (res.notes || []).some(function (n) { return /moved aside/.test(n); }) ? " - from step 0 (the last run's saves were moved aside)" : "";
-        S.runJob = res.job; say("▶ queued - " + (res.custom_yaml ? "with your YAML" : "the config made from the form") + how, "lok"); follow(); paintRun();
+        S.runJob = res.job; if ((cur() || {}).run) cur().run.samples = [];   // 3.508.0: the last run's samples go at once
+        say("▶ queued - " + (res.custom_yaml ? "with your YAML" : "the config made from the form") + how, "lok"); follow(); paintRun();
       });
     };
     if ($("ltOrphStop")) $("ltOrphStop").onclick = function () { jsend("POST", "/api/loratrain/orphan/stop").then(load); };
@@ -685,7 +686,10 @@
     clearTimeout(S.timer);
     if (!S.runJob) return;
     jget("/api/jobs/" + E(S.runJob.id) + "?log_from=0").then(function (d) {
+      var had = (S.runJob && S.runJob.gallery) || 0;
       if (d && d.id) S.runJob = d;
+      // 3.508.0: this run's samples show as they are made (they waited for its end)
+      if (d && d.gallery > had) jget("/api/loratrain").then(function (st) { if (st && Array.isArray(st.jobs)) { S.st = st; paintRun(); } });
       var live = d && (d.status === "running" || d.status === "queued");
       if (live) S.timer = setTimeout(follow, 2500); else { load(); endWords(d); }
       paintRun();

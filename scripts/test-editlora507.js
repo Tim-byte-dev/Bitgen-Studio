@@ -52,6 +52,11 @@ const yaml = (t) => { const r = spawnSync("python3", ["-c", "import sys,yaml,jso
     check("one deleted in the Gallery stays deleted; the new one comes", g().join() === "lora_ed_step00250_2.mp4,lora_ed_step00500_1.jpg", g());
     fs.renameSync(sm, sm + "-old"); fs.mkdirSync(sm); fs.writeFileSync(path.join(sm, "1766380000__000000500_0.jpg"), "4"); TS.sync(d, "ed");
     check("a new run's same step does not write over the last run's", g().includes("lora_ed_step00500_1_run2.jpg") && fs.readFileSync(path.join(out, "lora_ed_step00500_1.jpg"), "utf8") === "3", g());
+    // 3.508.0
+    fs.writeFileSync(path.join(sm, "1766390000__000000750_0.jpg"), "5"); LT.save({ name: "ed", preset: "zimage_turbo", sample_prompts: ["a cat"] }); fs.writeFileSync(path.join(ds, "dog.jpg"), "r");
+    const st = LT.start("ed"); const old = fs.readdirSync(path.join(d, "output", ".old")).filter((f) => /^ed-samples-/.test(f));
+    check("▶ Start: the last run's samples are off the page, kept aside, and in the Gallery", LT.runInfo("ed").samples.length === 0 && old.length === 1 && g().includes("lora_ed_step00750_1.jpg") && /samples were cleared/.test(st.notes.join()), [LT.runInfo("ed").samples, old, g(), st.notes]);
+    fs.mkdirSync(sm, { recursive: true }); fs.writeFileSync(path.join(sm, "1766399000__000000250_0.jpg"), "6"); check("…and the new run's own come", LT.runInfo("ed").samples.length === 1 && g().includes("lora_ed_step00250_1.jpg"), g());
   } catch (e) { check("no error", false, e.stack); }
   Object.assign(core, { projDir: keep.projDir, getProject: keep.getProject, makeJob: keep.makeJob }); AF.find = keep.find;
   fs.rmSync(T, { recursive: true, force: true });

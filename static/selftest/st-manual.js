@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.508.0", "samples-clear", "test-editlora507 (▶ Start clears, the Gallery keeps) + test-samples508-ui (the page: gone at ▶ Start, the new ones while it trains)");
   M("3.507.0", "bake-starts-comfy", "test-bake507 (7 - the start, the wait, why it could not) + test-ui521-ui (a stand-in merge); a real merge - for a person");
   M("3.507.0", "samples-gallery", "test-editlora507 (copied once, by step, a new run beside the old) + test-editlora507-ui");
   M("3.507.0", "prompt-refs", "test-editlora507 (the YAML read back) + test-editlora507-ui (the clicks); real samples - for a person");
