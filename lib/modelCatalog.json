@@ -1441,6 +1441,78 @@
       "for": "Qwen4's per-layer n-gram embedding table (engram) - llama-server loads it from beside part 1 and keeps it in system RAM"
     },
     {
+      "id": "llm_qwen4_eyes",
+      "group": "llm",
+      "label": "Assistant LLM - Qwen4 35B-A3B vision file (mmproj)",
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+      "file": "mmproj-F16.gguf",
+      "as": "mmproj-Qwen4-35B-A3B-F16.gguf",
+      "dest": "app/llm-models",
+      "size": 899000000,
+      "optional": true,
+      "for": "Qwen4 35B-A3B sees pictures: ✨ captions, pictures in the chat"
+    },
+    {
+      "id": "llm_qwen4u_eyes",
+      "group": "llm",
+      "label": "Assistant LLM - Qwen4 35B-A3B Uncensored vision file (mmproj)",
+      "repo": "OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF",
+      "file": "mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf",
+      "dest": "app/llm-models",
+      "size": 903000000,
+      "optional": true,
+      "for": "Qwen4 35B-A3B Uncensored sees pictures: ✨ captions, pictures in the chat",
+      "adult": true
+    },
+    {
+      "id": "llm_qwen38_eyes",
+      "group": "llm",
+      "label": "Assistant LLM - Qwen3.8 27B vision file (mmproj)",
+      "repo": "unsloth/Qwen3.8-27B-GGUF",
+      "file": "mmproj-F16.gguf",
+      "as": "mmproj-Qwen3.8-27B-F16.gguf",
+      "dest": "app/llm-models",
+      "size": 928000000,
+      "optional": true,
+      "for": "Qwen3.8 27B sees pictures: ✨ captions, pictures in the chat"
+    },
+    {
+      "id": "llm_gemma4_31b_eyes",
+      "group": "llm",
+      "label": "Assistant LLM - Gemma 4 31B vision file (mmproj)",
+      "repo": "unsloth/gemma-4-31B-it-GGUF",
+      "file": "mmproj-F16.gguf",
+      "as": "mmproj-gemma-4-31B-it-F16.gguf",
+      "dest": "app/llm-models",
+      "size": 1200000000,
+      "optional": true,
+      "for": "Gemma 4 31B sees pictures: ✨ captions, pictures in the chat"
+    },
+    {
+      "id": "llm_gemma4_12b_eyes",
+      "group": "llm",
+      "label": "Assistant LLM - Gemma 4 12B vision file (mmproj)",
+      "repo": "unsloth/gemma-4-12B-it-qat-GGUF",
+      "file": "mmproj-F16.gguf",
+      "as": "mmproj-gemma-4-12B-it-qat-F16.gguf",
+      "dest": "app/llm-models",
+      "size": 175000000,
+      "optional": true,
+      "for": "Gemma 4 12B sees pictures: ✨ captions, pictures in the chat"
+    },
+    {
+      "id": "llm_qwen35_9b_eyes",
+      "group": "llm",
+      "label": "Assistant LLM - Qwen3.5 9B vision file (mmproj)",
+      "repo": "unsloth/Qwen3.5-9B-GGUF",
+      "file": "mmproj-F16.gguf",
+      "as": "mmproj-Qwen3.5-9B-F16.gguf",
+      "dest": "app/llm-models",
+      "size": 918000000,
+      "optional": true,
+      "for": "Qwen3.5 9B sees pictures: ✨ captions, pictures in the chat"
+    },
+    {
       "id": "llm_qwen4_mtp",
       "group": "llm",
       "label": "Assistant LLM - Qwen4 35B-A3B MTP head (Q8_0)",

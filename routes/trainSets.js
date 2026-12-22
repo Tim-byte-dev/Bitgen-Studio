@@ -24,7 +24,7 @@ function mount(app, ctx) {
   const U = require("../lib/captionUse");
   const core = (ctx && ctx.core) || require("../lib/core");
   const wrap = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: String((e && e.message) || e) }); } };
-  const useNow = () => String(((core.getConfig() || {}).loratrain || {}).caption_use || "");
+  const useNow = () => U.migrate(core, String(((core.getConfig() || {}).loratrain || {}).caption_use || ""));
   app.get("/api/trainsets", wrap((_req, res) => res.json({ sets: T.sets(), captioners: U.options(core), use: useNow() })));
   app.post("/api/trainsets", express.json(), wrap((req, res) => { const ref = T.create((req.body || {}).name); res.json({ ref, sets: T.sets() }); }));
   app.post("/api/trainsets/remove", express.json(), wrap((req, res) => res.json({ ok: T.drop((req.body || {}).ref), sets: T.sets() })));

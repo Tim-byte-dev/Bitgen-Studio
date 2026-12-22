@@ -27,13 +27,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   AG.set(true);
   check("a Community admin: both listed", L.status(dir).items.filter((i) => /^qwen4u_/.test(i.id)).length === 2);
   const r = await L.install((l) => lines.push(l), ["qwen4u_q4km"], { dir, download: async (m, p) => { got.push(path.relative(dir, SM.destPath(m, p))); fs.writeFileSync(SM.destPath(m, p), "GGUF"); return { ok: true }; } });
-  check("install: the model + its head into the LLM folder; says MTP + llama.cpp; then there", r.ok && got.join() === "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf,mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf" && lines.some((l) => /MTP/.test(l)) && lines.some((l) => /Qwen4 support/.test(l)) && L.status(dir).items.find((i) => i.id === "qwen4u_q4km").present, { r, got });
+  check("install: the model + its head into the LLM folder; says MTP + llama.cpp; then there", r.ok && got.join() === "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf,mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf,mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf" && lines.some((l) => /MTP/.test(l)) && lines.some((l) => /Qwen4 support/.test(l)) && L.status(dir).items.find((i) => i.id === "qwen4u_q4km").present, { r, got });
   const G = fs.readFileSync(path.join(ROOT, "lib", "adminGate.js"), "utf8"), RA = fs.readFileSync(path.join(ROOT, "routes", "addons.js"), "utf8");
   check("adminGate: the Community's own 'me' answer (admin: true), kept 10 minutes per sign-in token, signed out = false; /api/addons asks first (4 s at most)",
     /C\(\)\.call\("me", \{\}\)/.test(G) && /j\.admin === true/.test(G) && /TTL = 10 \* 60 \* 1000/.test(G) && /if \(!t\) \{ kept = \{ admin: false/.test(G) && /require\("\.\.\/lib\/adminGate"\)\.refresh\(\), new Promise\(\(r\) => setTimeout\(r, 4000\)\)/.test(RA));
   const ST = fs.readFileSync(path.join(ROOT, "routes", "setup.js"), "utf8");
   check("the setup wizard's models dialog too: the catalog rows are marked adult; /api/setup/models lists them only for an admin, /api/setup/download leaves them out (403 when nothing else is asked)",
-    ["llm_qwen4u_q4km", "llm_qwen4u_q6k", "llm_qwen4u_mtp"].every((id) => by(id).adult === true) && cat.filter((m) => m.adult).length === 3
+    ["llm_qwen4u_q4km", "llm_qwen4u_q6k", "llm_qwen4u_mtp", "llm_qwen4u_eyes"].every((id) => by(id).adult === true) && cat.filter((m) => m.adult).length === 4
     && /rows: admin \? r\.rows : \(r\.rows \|\| \[\]\)\.filter\(\(m\) => !m\.adult\)/.test(ST) && /ids = ids\.filter\(\(id\) => !adult\.includes\(id\)\)/.test(ST) && /status\(403\)/.test(ST));
   AG.clear();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");

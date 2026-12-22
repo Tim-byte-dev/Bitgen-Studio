@@ -5121,6 +5121,9 @@ The statusbar's **🎓 LoRA** button opens the LoRA trainer docker. It trains a 
    - **💾 Save** keeps the job.
 4. **Dataset tab**: add 10-30 pictures with **＋ Pictures…**, by dragging them in, or with **🖼 From the gallery**.
    Write a caption under each one, or let the assistant write them: **✨ Caption the empty ones** / **✨ all** (writes every caption again).
+   **by** picks the model that writes them: Auto, a vision model, any chat model in your LLM folder that can see (👁, 3.511.0),
+   or an API of yours. A chat model like Qwen4 needs its vision file (mmproj) beside it: pick it and press **⬇ Get its vision
+   file**. It is loaded as the chat model while it captions; your next chat loads your own pick again.
 5. **Run & samples tab**: **▶ Start training**. The queue shows step N / M and the loss, and the samples appear as
    ai-toolkit makes them. **⏹ Stop** cancels the run.
 

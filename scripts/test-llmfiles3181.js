@@ -41,7 +41,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   const ad = fs.mkdtempSync(path.join(os.tmpdir(), "llma-")), SM = require(path.join(ROOT, "lib", "setupModels.js")), got = [], lines = [];
   const r = await L.install((l) => lines.push(l), ["qwen4_q4kxl"], { dir: ad, download: async (m, p) => { got.push(SM.destPath(m, p)); fs.writeFileSync(SM.destPath(m, p), "GGUF"); return { ok: true }; } });
   check("install: part 1, part 2 and the MTP head straight into the LLM folder (no subfolders); says MTP and Qwen4's llama.cpp",
-    r.ok && got.map((f) => path.relative(ad, f)).join() === [P1, P2, MTP].join() && lines.some((l) => /MTP/.test(l) && /Settings ▸ LLM ▸ MTP/.test(l)) && lines.some((l) => /recent llama\.cpp with Qwen4 support/.test(l)), { r, got, lines });
+    r.ok && got.map((f) => path.relative(ad, f)).join() === [P1, P2, MTP, "mmproj-Qwen4-35B-A3B-F16.gguf"].join() && lines.some((l) => /MTP/.test(l) && /Settings ▸ LLM ▸ MTP/.test(l)) && lines.some((l) => /recent llama\.cpp with Qwen4 support/.test(l)), { r, got, lines });
   let st = L.status(ad);
   check("status: there (all three files)", st.items.find((i) => i.id === "qwen4_q4kxl").present && !st.items.find((i) => i.id === "qwen4_iq4xs").present);
   fs.unlinkSync(path.join(ad, P2)); st = L.status(ad);
@@ -50,7 +50,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   await L.install(() => {}, ["qwen4_iq4xs"], { dir: ad, download: async (m, p) => { fs.writeFileSync(SM.destPath(m, p), "GGUF"); return { ok: true }; } });
   await L.remove(() => {}, ["qwen4_iq4xs"], { dir: ad });
   const left = fs.readdirSync(ad).sort();
-  check("remove: its own parts deleted; the MTP head the Q4_K_XL still uses kept", left.join() === [P1, P2, MTP].sort().join(), left);
+  check("remove: its own parts deleted; the MTP head the Q4_K_XL still uses kept", left.join() === [P1, P2, MTP, "mmproj-Qwen4-35B-A3B-F16.gguf"].sort().join(), left);
   await L.remove(() => {}, ["qwen4_q4kxl"], { dir: ad });
   check("…the last Qwen4 removed: the head goes too", fs.readdirSync(ad).length === 0, fs.readdirSync(ad));
 

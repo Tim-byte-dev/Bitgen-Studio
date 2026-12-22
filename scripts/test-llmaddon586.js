@@ -38,7 +38,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bg-llmaddon586-"));
     const got = [], lines = [];
     const r = await L.install((l) => lines.push(l), ["gemma4_12b"], { dir, download: async (m, p) => { got.push([m.file, SM.destPath(m, p)]); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(SM.destPath(m, p), "GGUF"); return { ok: true }; } });
     check("install: only the picked one, into the LLM folder; says to pick it in the LLM dropdown + the trainer's base + llama.cpp for Gemma 4",
-      r.ok && got.length === 1 && got[0][0] === "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf" && got[0][1] === path.join(dir, "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf")
+      r.ok && got.length === 2 && got[1][1] === path.join(dir, "mmproj-gemma-4-12B-it-qat-F16.gguf") && got[0][0] === "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf" && got[0][1] === path.join(dir, "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf")
       && lines.some((l) => /LLM dropdown/.test(l)) && lines.some((l) => /Base model "gemma4_12b"/.test(l)) && lines.some((l) => /recent llama\.cpp/.test(l)), lines);
     st = L.status(dir);
     check("status: installed, the item marked present, said in the note", st.installed && st.items.find((i) => i.id === "gemma4_12b").present && /Gemma 4 12B/.test(st.note), st.note);

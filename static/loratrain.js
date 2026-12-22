@@ -450,7 +450,31 @@
         var o = groups[g].map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === S.use ? " selected" : "") + (c.disabled ? " disabled" : "") + (c.note ? ' title="' + esc(c.note) + '"' : "") + ">" + esc(c.label) + "</option>"; }).join("");
         return g ? '<optgroup label="' + esc(g) + '">' + o + "</optgroup>" : o;
       }).join("");
+      paintEyes();
     }
+  }
+  /** 3.511.0: the captioner picked is a chat model without its vision file -> ⬇ fetches it (lib/llmEyes.js) */
+  function paintEyes(st) {
+    var b = $("ltEyes"), c = (S.caps || []).find(function (x) { return x.id === ($("ltUse") || {}).value; }), need = c && c.get;
+    if (!b) return;
+    var busy = st ? st.busy : S.eyesT;
+    b.style.display = need || busy ? "" : "none"; b.disabled = !!busy;
+    b.textContent = busy ? "⬇ vision file " + (st && st.total ? Math.min(100, Math.floor(100 * st.got / st.total)) + " %" : "…") : need ? "⬇ Get its vision file (" + (need.size / 1e9).toFixed(1) + " GB)" : "";
+    b.title = "This model can see pictures, but its vision file (mmproj) is not in the LLM folder yet";
+    ["ltCap", "ltCapAll"].forEach(function (id) { if ($(id) && need) $(id).disabled = true; else if ($(id) && !S.capT) $(id).disabled = false; });
+  }
+  function getEyes() {
+    var c = (S.caps || []).find(function (x) { return x.id === $("ltUse").value; }); if (!c || !c.get) return;
+    jsend("POST", "/api/llmeyes/get", { file: c.get.file }).then(function (r) { if (r.error && !r.busy) { say(r.error, "lbad"); return; } eyesPoll(); });
+  }
+  function eyesPoll() {
+    clearTimeout(S.eyesT);
+    jget("/api/llmeyes/state").then(function (st) {
+      if (st && st.busy) { S.eyesT = setTimeout(eyesPoll, 1000); paintEyes(st); return; }
+      S.eyesT = null;
+      if (st && st.error) say("✗ the vision file: " + st.error, "lbad"); else if (st && st.done) say("✓ " + st.file.replace(/(-\d{5}-of-\d{5})?\.gguf$/i, "") + " can see pictures now", "lok");
+      loadSets();
+    });
   }
   function delJob() {
     if (!S.job) return;
@@ -709,7 +733,7 @@
       + '<div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltBefAll" style="display:none" title="The before pictures of an edit model, many at once - each goes to the dataset picture with the same file name (cat.png or cat_before.png -> cat.jpg)">⇤ Before pictures…</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
       + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><button type="button" class="ghost" id="ltCapStop" style="display:none" title="Stop after the picture being described now">⏹ Stop</button>'
-      + '<label for="ltUse" class="lnote">by</label><select id="ltUse" title="Which model looks at each picture and writes its caption"></select><span class="lnote" id="ltDsInfo"></span></div>'
+      + '<label for="ltUse" class="lnote">by</label><select id="ltUse" title="Which model looks at each picture and writes its caption"></select><button type="button" class="ghost" id="ltEyes" style="display:none"></button><span class="lnote" id="ltDsInfo"></span></div>'
       + '<div class="lpick" id="ltPick" style="display:none"></div><div class="lgrid" id="ltDsGrid"></div></div>'
       // 2.521.0: an LLM job's examples - chats (user / assistant turns), typed here or imported
       + '<div id="ltDsChat" style="display:none"><div class="lbar"><button type="button" id="ltChatAdd">＋ Example</button><button type="button" class="ghost" id="ltChatImp" title="JSONL / JSON ({messages}, ShareGPT conversations, instruction / output, prompt / completion, question / answer) or a CSV with a header row">⤒ Import…</button>'
@@ -739,10 +763,11 @@
       else if (e.target.hasAttribute("data-befrm")) jsend("POST", "/api/trainsets/before/drop", { ref: S.ref, file: im.dataset.file, slot: +sl.dataset.slot }).then(loadDs);
       else if (sl && e.target.tagName === "IMG") viewOne(e.target.src, "before - " + im.dataset.file);
     });
+    $("ltEyes").onclick = getEyes;
     $("ltCap").onclick = function () { autoCaption(false); };
     $("ltCapAll").onclick = function () { autoCaption(true); };
     $("ltCapStop").onclick = function () { jsend("POST", "/api/trainsets/autocaption/stop", {}).then(function () { pollCap(); }); };
-    $("ltUse").onchange = function (e) { S.use = e.target.value; jsend("POST", "/api/trainsets/use", { use: S.use }); };
+    $("ltUse").onchange = function (e) { S.use = e.target.value; paintEyes(); jsend("POST", "/api/trainsets/use", { use: S.use }); };
     $("ltSet").onchange = function (e) { openSet(e.target.value || null); };
     $("ltSetNew").onclick = function () { S.ref = null; withSet(function () { /* opened */ }); };
     $("ltSetDel").onclick = function () {
