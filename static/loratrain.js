@@ -558,7 +558,9 @@
   /* 3.504.0 (Tim: "lora started and crashed, no log" + "the entire app crashed"): the last run's log, kept on the disk */
   function lastRun(l, live, name) {
     if (!l || live) return "";
-    var how = !l.ended ? '<span class="lbad">cut off - bitGen or the PC went down while it trained; the last lines say where it was</span>' : l.code ? '<span class="lbad">stopped (exit ' + l.code + ")</span>" : '<span class="lok">finished</span>';
+    var o = S.st.orphan, on = o && o.name === name && !l.ended;
+    clearTimeout(S.orphT); if (o) S.orphT = setTimeout(function () { jget("/api/loratrain").then(function (st) { if (st && Array.isArray(st.jobs)) { S.st = st; paintRun(); } }); }, 5000);
+    var how = on ? '<span class="lok">still training - bitGen was restarted, the run went on</span> <button type="button" class="ghost" id="ltOrphStop">⏹ Stop it</button>' : !l.ended ? '<span class="lbad">cut off - bitGen or the PC went down while it trained; the last lines say where it was</span>' : l.code ? '<span class="lbad">stopped (exit ' + l.code + ")</span>" : '<span class="lok">finished</span>';
     return '<div id="ltLast" style="margin-top:6px"><b>Last run</b> <span class="lnote">' + esc(l.when ? new Date(l.when).toLocaleString() : "") + "</span> " + how
       + ' <a class="ghost" id="ltLogGet" href="/api/loratrain/log/' + E(name) + '" download="' + esc(name) + '-log.txt">⤓ The whole log</a>'
       + '<div class="llog">' + esc(l.lines.slice(-14).join("\n") + (l.app && l.app.length ? "\n--- the app ---\n" + l.app.join("\n") : "")) + "</div></div>";
@@ -605,6 +607,7 @@
         S.runJob = res.job; say("▶ queued - " + (res.custom_yaml ? "with your YAML" : "the config made from the form") + how, "lok"); follow(); paintRun();
       });
     };
+    if ($("ltOrphStop")) $("ltOrphStop").onclick = function () { jsend("POST", "/api/loratrain/orphan/stop").then(load); };
     if ($("ltStart")) $("ltStart").onclick = function () { startRun(false); };
     if ($("ltFresh")) $("ltFresh").onclick = function () {
       var c = root.H3Ask && H3Ask.ok ? H3Ask.ok("Start " + j.name + " from step 0? The last run's saves (its LoRA checkpoints and optimizer state) are moved into output/.old - not deleted.", "🧹 Start fresh") : Promise.resolve(true);

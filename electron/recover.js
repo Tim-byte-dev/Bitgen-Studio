@@ -19,10 +19,25 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 
 const CACHES = ["Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GraphiteDawnCache", "ShaderCache",
   "GrShaderCache", path.join("Service Worker", "CacheStorage"), path.join("Service Worker", "ScriptCache")];
 const FILE = "bitgen-boot.json";
+/* 3.505.0 (Tim's electron-crash.log, 21 + 22 Dec: "gpu gone … crashed", then five "launch-failed", exitCode 18, systemErrorCode 5 within 20 ms,
+   and the whole app was gone): Windows refused ("access denied") to start the graphics process again inside Chromium's sandbox, and Chromium
+   ends the app when it has none. Once that was seen, the GRAPHICS process alone starts without the sandbox (the page's keeps its own). */
+const REFUSED = /gpu gone: \{[^\n]*"reason":"launch-failed"/;
+/** does this start need the graphics process outside the sandbox? (pure) st = the saved state, log = electron-crash.log's text */
+function gpuOpen(st, log, plat) { return (plat || process.platform) === "win32" && (!!(st && st.gpuOpen) || REFUSED.test(String(log || ""))); }
+function gpuSwitch(app, root) {
+  const ud = app.getPath("userData");
+  let log = ""; try { log = fs.readFileSync(path.join(root, "logs", "electron-crash.log"), "utf8").slice(-400000); } catch { /* none */ }
+  if (!gpuOpen(read(ud), log)) return false;
+  app.commandLine.appendSwitch("disable-gpu-sandbox");
+  if (!read(ud).gpuOpen) { patch(ud, { gpuOpen: true }); logLine(root, "Windows refused to start the graphics process before - from now on it starts outside the sandbox (disable-gpu-sandbox)"); }
+  return true;
+}
 
 /** what to do at this start (pure): st = the saved state, version = this app's */
 function plan(st, version) {
@@ -34,7 +49,7 @@ function plan(st, version) {
   if (fails >= 1) acts.add("caches");
   if (s.force || fails >= 2) { acts.add("caches"); acts.add("layout"); }
   if (acts.has("layout")) fails = 0;
-  return { acts: [...acts], fails, state: { version, pending: false, fails, force: false, gpu: false, started: new Date().toISOString() } };
+  return { acts: [...acts], fails, state: { ...(s.gpuOpen ? { gpuOpen: true } : {}), version, pending: false, fails, force: false, gpu: false, started: new Date().toISOString() } };
 }
 const fileOf = (ud) => path.join(ud, FILE);
 function read(ud) { try { return JSON.parse(fs.readFileSync(fileOf(ud), "utf8")); } catch { return {}; } }
@@ -71,8 +86,8 @@ function arm(app) { patch(app.getPath("userData"), { pending: true }); }
 function booted(app) { patch(app.getPath("userData"), { pending: false, fails: 0 }); }
 function requestReset(app) { patch(app.getPath("userData"), { force: true }); }
 function markCrash(app, root, what, info) {
-  patch(app.getPath("userData"), what === "gpu" ? { gpu: true } : { pending: true });
-  logLine(root, `${what} gone: ${JSON.stringify(info || {})}`);
+  patch(app.getPath("userData"), what === "gpu" ? Object.assign({ gpu: true }, info && info.reason === "launch-failed" ? { gpuOpen: true } : {}) : { pending: true });
+  logLine(root, `${what} gone: ${JSON.stringify(info || {})} - ${(os.freemem() / 2 ** 30).toFixed(1)} GB RAM free`);
 }
 /** the reset NOW, in the running app: the session's caches + the layout files; the page then opens ?safe-layout=1 */
 async function resetNow(session, root) {
@@ -115,4 +130,4 @@ function watch(o) {
   });
   app.on("child-process-gone", (_e, d) => { if (d && d.type === "GPU" && d.reason !== "clean-exit") markCrash(app, root, "gpu", d); });
 }
-module.exports = { CACHES, FILE, plan, read, write, clearCaches, start, arm, booted, requestReset, markCrash, resetNow, watch, logLine };
+module.exports = { CACHES, FILE, gpuOpen, gpuSwitch, plan, read, write, clearCaches, start, arm, booted, requestReset, markCrash, resetNow, watch, logLine };

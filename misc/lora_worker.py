@@ -50,7 +50,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 # 3.504.0 (Tim: "lora started and crashed, no log" + "the entire app crashed"): the run's log is written to the disk HERE, each line
 # forced out, with the free RAM / graphics memory every few seconds - so it is still there when the app (or the PC) went down.
-LOG = {"f": None, "low": None, "stop": None}
+LOG = {"f": None, "low": None, "stop": None, "state": ""}
+# 3.505.0: the run is on its own (no console) so it outlives a crash of the app - its programs must not open a console window each
+HIDE = 0x08000000 if IS_WIN else 0
 
 
 def to_log(msg):
@@ -93,7 +95,7 @@ def memory():
     gpu = ""
     try:
         o = subprocess.run(["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], capture_output=True, timeout=10,
-                           creationflags=0x08000000 if IS_WIN else 0)
+                           creationflags=HIDE)
         if o.returncode == 0:
             gpu = ", ".join("%.1f" % (int(x) / 1024) for x in o.stdout.decode().split() if x.isdigit())
     except (OSError, subprocess.SubprocessError):
@@ -117,6 +119,13 @@ def open_log(L):
             LOG["f"] = open(p, "a", encoding="utf-8", errors="replace")
         except OSError as e:
             say("[memory] the run's log file could not be made: %s" % e)
+    if L.get("state"):          # lib/trainRoom.js orphan(): the app, started again, finds this run by it
+        try:
+            with open(L["state"], "w", encoding="utf-8") as f:
+                json.dump({"pid": os.getpid(), "name": L.get("name"), "log": p}, f)
+            LOG["state"] = L["state"]
+        except OSError:
+            pass
     for r in L.get("room") or []:
         say("[memory] " + str(r))
     m = memory()
@@ -155,6 +164,11 @@ def close_log(code):
     if LOG["low"] is not None:
         say("[memory] the least free RAM during the run: %.1f GB" % LOG["low"])
     to_log("=== run ended, exit %d ===" % code)
+    if LOG["state"]:
+        try:
+            os.remove(LOG["state"])
+        except OSError:
+            pass
     return code
 
 
@@ -174,7 +188,7 @@ def run(cmd, cwd=None, env=None, progress=False):
     """Run a command, streaming its output; tqdm's carriage returns become lines (at most one a second)."""
     say("[lora] $ " + " ".join(str(c) for c in cmd))
     # 3.504.0: below normal priority on Windows - the app and the desktop stay usable while it trains
-    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0, creationflags=0x4000 if IS_WIN else 0)
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0, creationflags=(0x4000 | HIDE) if IS_WIN else 0)
     buf, last = b"", 0.0
     rx = re.compile(r"(\d+)/(\d+)\s*\[")
     while True:
@@ -361,7 +375,7 @@ def probe(py, aitk, job=None, vram=0):
     """misc/aitk_probe.py with ai-toolkit's Python -> its JSON (or {ok: False, error})"""
     cmd = [py, "-u", os.path.join(HERE, "aitk_probe.py"), aitk] + (["--job", job, "--vram", str(vram or 0)] if job else [])
     try:
-        out = subprocess.run(cmd, cwd=aitk, capture_output=True, timeout=600, env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"))
+        out = subprocess.run(cmd, cwd=aitk, capture_output=True, timeout=600, creationflags=HIDE, env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"))
     except Exception as e:
         return {"ok": False, "error": "the check did not run: %s" % e}
     lines = [x for x in out.stdout.decode("utf-8", "replace").splitlines() if x.startswith("{")]

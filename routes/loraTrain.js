@@ -38,7 +38,7 @@ function mount(app) {
   app.get("/api/loratrain", wrap((_req, res) => {
     let gpu = null;
     try { const p = require("../lib/setupGpu").detect(); gpu = p.main ? { name: p.main.name, vram_gb: p.vram_gb } : null; } catch { gpu = null; }
-    res.json({ presets: LT.allPresets(), table_from: require("../lib/aitkModels").load(require("../lib/aitkFind").dirFast()).from, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), jobs: LT.list(), captioning: LT.captionState(),
+    res.json({ presets: LT.allPresets(), table_from: require("../lib/aitkModels").load(require("../lib/aitkFind").dirFast()).from, defaults: LT.DEFAULTS, optimizers: LT.OPTIMIZERS, aitk: LT.aitk(), orphan: require("../lib/trainRoom").orphan(core), jobs: LT.list(), captioning: LT.captionState(),
       loras_dir: LT.lorasDir(), gpu, kinds: LT.KINDS, ft: FTM.FT, quants: FTM.QUANTS, unsloth: FTM.unsloth(), vision_instruction: FTM.VISION_INSTRUCTION });
   }));
   app.post("/api/loratrain/job", wrap((req, res) => res.json({ ok: true, settings: LT.save((req.body || {}).settings || {}), jobs: LT.list() })));
@@ -77,6 +77,7 @@ function mount(app) {
   app.get("/api/loratrain/yaml/:name", wrap((req, res) => res.json(LT.yamlFor(req.params.name, { generated: req.query.generated === "1" }))));
   app.post("/api/loratrain/yaml/:name", wrap((req, res) => res.json({ ok: true, custom: LT.setYaml(req.params.name, (req.body || {}).yaml) })));
   app.post("/api/loratrain/start/:name", wrap((req, res) => res.json(LT.start(req.params.name, { fresh: req.query.fresh === "1" || !!(req.body || {}).fresh }))));   // 3.498.0: 🧹 Start fresh
+  app.post("/api/loratrain/orphan/stop", wrap((_req, res) => res.json({ ok: require("../lib/trainRoom").stopOrphan(core) })));   // 3.505.0
   app.get("/api/loratrain/log/:name", wrap((req, res) => {   // 3.504.0: the last run's whole log (lib/trainRoom.js)
     const l = require("../lib/trainRoom").last(LT.jobDir(LT.cleanName(req.params.name)));
     if (!l) return res.status(404).json({ error: "no run of this job has a log yet" });

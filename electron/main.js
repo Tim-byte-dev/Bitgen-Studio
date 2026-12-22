@@ -30,6 +30,7 @@ let RECOVER = { safe: false };
 process.on("uncaughtExceptionMonitor", (e) => recover.logLine(ROOT, "app error: " + String((e && e.stack) || e).replace(/\s*\n\s*/g, " | ")));   // 3.504.0
 try { RECOVER = recover.start(app, ROOT, require(path.join(ROOT, "package.json")).version, (t) => console.log(t)); }
 catch (e) { console.error("[electron] recover: " + e.message); }
+try { recover.gpuSwitch(app, ROOT); } catch (e) { console.error("[electron] graphics process: " + e.message); }   // 3.505.0
 
 function startServer() {
   // If something is already serving (a start.bat window, say), reuse it rather

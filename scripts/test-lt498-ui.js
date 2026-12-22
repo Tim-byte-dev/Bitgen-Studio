@@ -118,6 +118,16 @@ const JOB = "e2e_lt498";
     const whole = await (await fetch(URL_ + lr.u.slice(1))).text();
     check("Run: the last run's log from the disk, with its end and ⤓ the whole log", /finished|stopped \(exit/.test(lr.t) && /\[memory\]/.test(whole) && /run ended, exit/.test(whole), { lr, whole: whole.slice(-300) });
     await p.locator("#ltLast").screenshot({ path: "/tmp/ltlast.png" });
+    // 3.505.0: a run that went on after a crash - "still training" and its ⏹ (the answer of /api/loratrain dressed up as one)
+    let stopped = 0;
+    await p.route("**/api/loratrain", async (r) => { const x = await r.fetch(), j = await x.json(); if (!stopped) { j.orphan = { pid: 1, name: JOB }; j.jobs.forEach((q) => { if (q.name === JOB && q.run.last) q.run.last.ended = false; }); } await r.fulfill({ response: x, json: j }); });
+    await p.route("**/api/loratrain/orphan/stop", (r) => { stopped++; return r.fulfill({ json: { ok: true } }); });
+    await ev(() => H3LoraTrain.load && H3LoraTrain.load()); await p.click('.ltd [data-ltab="job"]'); await p.selectOption("#ltJob", JOB); await ev(() => document.getElementById("ltJob").dispatchEvent(new Event("change")));
+    await p.click('.ltd [data-ltab="run"]'); await p.waitForTimeout(6000);
+    const on = await ev(() => (document.getElementById("ltLast") || {}).textContent || "");
+    if (await p.$("#ltOrphStop")) await p.click("#ltOrphStop");
+    await p.waitForTimeout(1200);
+    check("Run: a run that outlived a crash says still training; ⏹ Stop it stops it", /still training/.test(on) && stopped === 1 && !(await p.$("#ltOrphStop")), { on: on.slice(0, 200), stopped });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   // the stand-in run ends by itself (no real ai-toolkit); then the job goes
