@@ -43,7 +43,7 @@
 
   const doc = root.document, $ = (id) => doc.getElementById(id);
   if (!doc) return;
-  const KEY = "h3.chat.goal";
+  const KEY = "h3.chat.goal", RUNKEY = "h3.goal.running";
   let current = null;           // the running goal's id
   const on = () => { try { return root.localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
   const running = () => !!current;
@@ -108,6 +108,20 @@
       council: x.council !== undefined ? x.council : root.H3Council && root.H3Council.params ? root.H3Council.params() : null };   // 3.343.0: 🏛 (ptcouncil.js) - null = the single planner
     try { body.app_state = root.H3Voice && root.H3Voice.state ? root.H3Voice.state() : null; } catch (e) { body.app_state = null; }
     const j = await api("/api/agent/goal", body);
+    try { root.sessionStorage.setItem(RUNKEY, JSON.stringify({ id: j.id, who: x.who || "" })); } catch (e) { /* only for a reload */ }
+    return follow(j, x);
+  }
+  /** 3.528.0: this window was reloaded while its goal ran - its card comes back and the page goes on doing its steps (they waited 5 minutes for a page
+   *  that never answered, then the job failed). Only the window that started it (sessionStorage), so two windows never do a step twice. */
+  async function resume() {
+    let k = null; try { k = JSON.parse(root.sessionStorage.getItem(RUNKEY) || "null"); } catch (e) { k = null; }
+    if (!k || !k.id || current) return null;
+    let v = null; try { v = await api("/api/agent/goal/" + encodeURIComponent(k.id)); } catch (e) { v = null; }
+    if (!v || v.ended) { try { root.sessionStorage.removeItem(RUNKEY); } catch (e) { /* fine */ } return null; }
+    const out = await follow({ id: k.id }, { who: k.who || "" }); if (typeof root.chatAdd === "function") root.chatAdd("assistant", out); return out;
+  }
+  /** a goal's card, live until it ends -> the reply text */
+  async function follow(j, x) {
     current = j.id;
     const d = card(x.who);
     d.querySelector(".gstop").onclick = () => { api("/api/agent/goal/" + encodeURIComponent(j.id) + "/stop", {}).catch(() => {}); d.querySelector(".gstat").textContent = "stopping…"; };
@@ -125,7 +139,7 @@
     };
     let v = null;
     try { v = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(x.who ? `🎨 ${x.who} is designing` : "🎯 Working on the goal", watch) : await watch(); }
-    finally { current = null; }
+    finally { current = null; try { root.sessionStorage.removeItem(RUNKEY); } catch (e) { /* fine */ } }
     return summaryOf(v);
   }
   function wire() {
@@ -135,5 +149,6 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   setTimeout(wire, 1500);
-  root.H3Goal = Object.assign({ on, set, running, route, run, id: () => current }, pure);   // 3.407.0: run
+  setTimeout(() => { resume().catch(() => {}); }, 2500);
+  root.H3Goal = Object.assign({ on, set, running, route, run, resume, id: () => current }, pure);   // 3.407.0: run
 })(typeof window !== "undefined" ? window : globalThis);

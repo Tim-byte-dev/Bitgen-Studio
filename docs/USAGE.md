@@ -16431,7 +16431,7 @@ settings come later; writing invoices and quotes, and reading a receipt with the
 
 - **Where**: a website Kevin may change is a folder in your project - `projects/<project>/websites/<site>/` (html, css, js, php …).
   Put a copy of your site there; he **never changes a live site** on the internet.
-- **Ask him**: *"change the heading of the Cafe website to Fresh bread daily"* - his 🎯 goal reads the page, writes it (only what you asked),
+- **Ask him**: *"change the heading of the Cafe website to Fresh bread daily"* - his 🎯 goal reads the page, changes that part of it (only what you asked; a long page in parts, never written over with half of it - 3.528.0),
   then **checks** it as a careful designer would: a title on every page, one main heading, the language, phones (viewport), alt text on
   pictures, broken links and missing files. The goal card shows **🌐 open the page** - the page as it is now (a `.php` page is shown as text).
 - **Undo**: every change keeps the file's old version (the last 40, in the site's `.history`); ask him to put it back.
@@ -16512,9 +16512,10 @@ Tell Kevin *"make a poster for printing - Jazz Night, Friday 14 March, 8 pm, The
    in one short question first, he never makes a price or a date up.
 2. **Proofs his own work** - every word you gave is on it; nothing sits within 5 mm of the cut; no type smaller than 9 pt; text readable
    against what is behind it. He **fixes** those himself (bigger type, moved in from the edge, an outline and soft shadow) and tells you
-   what is left, e.g. *"$20" isn't on it*; then the print checks (fonts, colours, picture resolution) run as well.
+   what is left, e.g. *"$20" isn't on it* (3.528.0: he adds missing words himself and proofs again). Since 3.528.0 the proof **waits for the AI
+   pictures**, reads **both sides** of a card, and Ctrl+Z takes its changes back; then the print checks (fonts, colours, picture resolution) run as well.
 3. **Makes the print PDF** - A3 with 3 mm bleed, crop marks, CMYK for coated paper, saved in your project's dtp folder; the 🎯 goal card
-   shows **📄 open the print PDF**.
+   shows **📄 open the print PDF**. If he fixes something after looking it over, the PDF is made again (3.528.0).
 
 Nothing is printed or sent - that is your call. .otf fonts are now embedded whole in every PDF the editor makes, so a print shop's
 software reads them cleanly.
@@ -16997,7 +16998,12 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
   cards, banners, social posts, stories, invitations, certificates, menus, thumbnails and covers are built layer by layer in the image
   editor; a **box or package** gets its dieline in the Sketcher and every panel designed. Each step is checked; **⏹** on the card stops
   it; how it went comes back under his words. Nothing is printed or sent to a machine without your yes.
-- He gets **no** mail, calendar, texts, location or maps - those stay Sam's.
+- **What he makes** (3.528.0) also: **logos**, letterheads, postcards, greeting cards, labels, stickers and signs - each as its own kind of
+  piece. **Any size you say** is the page: *A5 flyer, landscape*, *85 x 55 mm*, *2 m x 1 m banner*, *poster 24 x 36 inches*, *1080x1350*.
+- **"ok thanks"**, *"nice poster!"* or *"don't print it"* start nothing; *"do it again"*, *"generate it as a pdf"* do. When he asks what words
+  go on it, he waits for them.
+- **✎ Note** on his card reaches the design: before it is made it goes into the brief, after that he does it as a step of its own.
+- He gets **no** mail, calendar, texts, location or maps - those stay Sam's. In a 👥 group chat he only talks - ask him on his own to make something.
 
 **🤝 Every character knows what the others specialise in.** Ask one of them for something that is another's job - Sam for a logo,
 Kevin about your calendar - and they say who's best for it, **"↪ over to Kevin"** shows under their answer, and the specialist's talk

@@ -265,7 +265,9 @@ function ieWatchMode() {
 }
 /** the pictures of a finished render -> the canvas, one layer each */
 window.H3OnGenerated = async function (info) {
-  if (!info || !ieOnScreen()) return 0;
+  // 3.528.0: a design's own AI picture lands in its layer also when the editor is not showing now (it was lost, the piece kept its plain background)
+  const ours = !!(info && imageEditor && window.PCDesign && window.PCDesign.wants && window.PCDesign.wants(info));
+  if (!info || (!ours && !ieOnScreen())) return 0;
   mountImageEditor();
   if (!imageEditor || !imageEditor.E) return 0;
   let outs = info.outputs;
@@ -280,7 +282,8 @@ window.H3OnGenerated = async function (info) {
     const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.crossOrigin = "anonymous"; im.src = `/outputs/${encodeURIComponent(name)}?v=${Date.now()}`; });
     if (!img) continue;
     const label = "✨ " + base + (pics.length > 1 ? " " + (n + 1) : "");
-    if (E.S.w && window.PCDesign && window.PCDesign.takeGenerated(E, info, img)) { n++; continue; }   // 3.349.0: 🎨 a design's AI picture -> into its own layer (pcdesign.js)
+    if (E.S.w && window.PCDesign && window.PCDesign.takeGenerated(E, info, img)) { n++; if (ours) break; continue; }   // (one picture per layer)
+    if (ours) continue;   //   // 3.349.0: 🎨 a design's AI picture -> into its own layer (pcdesign.js)
     if (E.S.w && E.aiFill && E.aiFill.takeGenerated(img, label)) { n++; continue; }   // 2.834.0: made at the canvas's shape = over the whole canvas
     if (E.S.w && E.pending && E.pending.take && !E.pending.auto) {   // 3.370.0: into ⏳ Pending like the editor's own renders
       const c = E.newCanvas(E.S.w, E.S.h), g = c.getContext("2d"), k = Math.min(1, E.S.w / img.naturalWidth, E.S.h / img.naturalHeight);

@@ -147,9 +147,15 @@
       if (x.do === "editor_proof" || x.do === "editor_print_pdf") {
         const PP = root.PCProof; if (!PP) return { ok: false, why: "the proof (pcproof.js) is not loaded" };
         try {
-          const r = x.do === "editor_proof" ? await PP.proof(E, x.opts || {}) : await PP.printPdf(E, x.opts || {}); await tick(30);
+          // 3.528.0: the AI background is still being made when the design tool has answered - the proof and the print PDF wait for it (they
+          // were made of the bare layout: a poster to print without its picture)
+          let late = null; if ((x.opts || {}).wait !== false && root.PCDesign && root.PCDesign.settled) late = await root.PCDesign.settled(E, { ms: (x.opts || {}).waitMs });
+          if (x.do === "editor_print_pdf" && late && late.left.length) return { ok: false, why: `${late.left.length} AI picture(s) of the design are still being made - make the print PDF when they are in` };
+          const one = root.PCDesign && root.PCDesign.alone ? root.PCDesign.alone : (f) => f();   // never while the piece is being saved page by page
+          const r = await one(async () => x.do === "editor_proof" ? await PP.proof(E, x.opts || {}) : await PP.printPdf(E, x.opts || {})); await tick(30);
           // 3.458.0: the proof's fixes kept in the piece's .bgi too (it was kept when it was designed - pcdesign.js keep)
           if (x.do === "editor_proof" && r && r.fixed && E.S && E.S.bgiName && root.PCDesign && root.PCDesign.keep) { const k = await root.PCDesign.keep(E, null, false); if (k) r.bgi = k.name; }
+          if (late && late.lost.length && x.do === "editor_print_pdf") r.missing = late.lost.map((p) => p.name);
           return { ok: true, result: JSON.stringify(r) };
         }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }

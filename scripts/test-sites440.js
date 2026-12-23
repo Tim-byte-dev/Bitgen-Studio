@@ -48,8 +48,8 @@ const PROJ = "t440sites" + process.pid, PD = core.projDir(PROJ);
     } else console.log("NOTE: core.setProject not available - the tools part checked through lib/localSites.js only");
     const GA = require(path.join(ROOT, "lib", "goalAgent.js")), K = require(path.join(ROOT, "lib", "designerKevin.js"));
     const tools = GA.toolsFor({}), pm = GA.planMessages("update the cafe website's opening hours", tools)[0].content;
-    check("every 🎯 goal has the site tools; the plan for a website change: site_list, site_read, site_write in full, site_check - local copies only", ["site_list", "site_read", "site_write", "site_new", "site_check", "site_undo"].every((k) => tools[k])
-      && /For a change to a WEBSITE[\s\S]*1\. site_list[\s\S]*2\. site_read[\s\S]*3\. site_write[\s\S]*4\. site_check[\s\S]*never a live site/.test(pm));
+    check("every 🎯 goal has the site tools; the plan for a website change: site_list, site_read, site_edit / site_write, site_check - local copies only", ["site_list", "site_read", "site_write", "site_new", "site_check", "site_undo"].every((k) => tools[k])
+      && /For a change to a WEBSITE[\s\S]*1\. site_list[\s\S]*2\. site_read[\s\S]*3\. site_edit[\s\S]*4\. site_check[\s\S]*never a live site/.test(pm));
     check("Kevin edits websites - the project's local copies; never a live site; asks for a copy when it is not there", /You also edit WEBSITES - the project's own local copies/.test(K.designBlock()) && /never change a live site on the internet/.test(K.designBlock()));
     const G = require(path.join(ROOT, "ext", "promptdock", "ptgoal.js"));
     check("the goal card: a site page's address becomes '🌐 open the page'", /<a href="\/api\/localsites\/Cafe%20Rosa\/index\.html" target="_blank" rel="noopener">🌐 open the page<\/a>/.test(G.linkPdf("checked - preview /api/localsites/Cafe%20Rosa/index.html")));

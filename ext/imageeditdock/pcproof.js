@@ -17,11 +17,13 @@
   "use strict";
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   /* ================================ pure ================================ */
-  const norm = (s) => String(s || "").toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9'$@.&:+#%/-]+/g, " ").replace(/\s+/g, " ").trim();
+  // 3.528.0: every script's letters count (Thai, accents - they were dropped, so a missing Thai line passed), "8 pm" = "8pm", an en dash = a hyphen
+  const norm = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[’']/g, "'").replace(/[–—‒−]/g, "-").replace(/[^\p{L}\p{M}\p{N}'$€£¥฿@.&:+#%/-]+/gu, " ").replace(/\s+/g, " ").trim();
+  const tight = (s) => norm(s).replace(/[\s.,:'-]+/g, "");
   /** the words / phrases Tim gave that are not on the piece (case, spacing and punctuation forgiven) */
   function wordsMissing(want, texts) {
-    const all = " " + norm((texts || []).join(" ")) + " ";
-    return (want || []).map((w) => String(w || "").trim()).filter(Boolean).filter((w) => !all.includes(" " + norm(w) + " ") && !all.includes(norm(w)));
+    const all = " " + norm((texts || []).join(" ")) + " ", squeezed = tight((texts || []).join(" "));
+    return (want || []).map((w) => String(w || "").trim()).filter(Boolean).filter((w) => { const n = norm(w), t = tight(w); return n ? !all.includes(n) && !(t.length > 2 && squeezed.includes(t)) : false; });
   }
   function hexRgb(c) {
     const s = String(c || "").trim(), m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
@@ -63,52 +65,78 @@
     return n ? [r / n, gg / n, bb / n] : [255, 255, 255];
   }
   function pageInfo(E) { const P = E.pages && E.pages.current ? E.pages.current() : null, dpi = (P && P.dpi) || 150, S = E.S; return { dpi, wmm: Math.round((S.w / dpi) * 25.4), hmm: Math.round((S.h / dpi) * 25.4) }; }
+  /** one page's texts (the page in E.S now): the size, the safe zone, the contrast - fixed when o.fix, in one undo step -> how many were changed */
+  function proofPage(E, o, pg, issues, where) {
+    const S = E.S, D = E.D || root.PCDoc, px = (mm) => Math.round((mm / 25.4) * pg.dpi), m = px(o.safeMm), can = o.fix && D && D.rasterize; let changed = 0;
+    const say = (it) => { if (where) { it.page = where; it.layer = `${it.layer} (${where})`; } issues.push(it); };
+    const work = () => {
+      for (let i = 0; i < S.layers.length; i++) {
+        const L = S.layers[i]; if (!isText(L)) continue;
+        if (D && D.rasterize) D.rasterize(L);
+        let b = alphaBox(L.canvas, 2); if (!b) continue;
+        let pt = ptOf(L.text.size || 0, pg.dpi); const bold = (+L.text.weight || 400) >= 600;
+        // size
+        if (pt < o.minPt) {
+          if (can) { const was = pt; L.text = Object.assign({}, L.text, { size: Math.ceil((o.minPt / 72) * pg.dpi) }); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; pt = ptOf(L.text.size, pg.dpi); L.ver = (L.ver || 0) + 1; changed++; say({ kind: "size", layer: L.name, what: `${was} pt is too small to read printed - made ${o.minPt} pt`, fixed: true }); }
+          else say({ kind: "size", layer: L.name, what: `${pt} pt is too small to read printed (at least ${o.minPt} pt)` });
+        }
+        // the safe zone
+        let mv = safeMove(b, S.w, S.h, m); const big = () => b.w > S.w - 2 * m || b.h > S.h - 2 * m;
+        if (mv.dx || mv.dy || big()) {
+          if (can) {
+            // moved until it is wholly inside: text off the page is clipped where it is drawn, so its box is measured again after each move
+            const was = L.text; let last = "";
+            for (let k = 0; k < 12 && (mv.dx || mv.dy); k++) { const key = mv.dx + "," + mv.dy; if (key === last) break; last = key; L.text = Object.assign({}, L.text, { x: L.text.x + mv.dx, y: L.text.y + mv.dy }); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; mv = safeMove(b, S.w, S.h, m); }
+            // 3.528.0: wider or taller than the safe zone - made smaller to sit in it (down to minPt) instead of pushed about and given up
+            for (let k = 0; k < 14 && (mv.dx || mv.dy || big()) && ptOf(L.text.size, pg.dpi) * 0.92 >= o.minPt && ptOf(L.text.size, pg.dpi) > pt * 0.5; k++) {
+              L.text = Object.assign({}, L.text, { size: Math.round(L.text.size * 0.92) }); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; mv = safeMove(b, S.w, S.h, m);
+              for (let q = 0; q < 6 && (mv.dx || mv.dy); q++) { L.text = Object.assign({}, L.text, { x: L.text.x + mv.dx, y: L.text.y + mv.dy }); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; const nx = safeMove(b, S.w, S.h, m); if (nx.dx === mv.dx && nx.dy === mv.dy) break; mv = nx; }
+            }
+            const small = L.text.size < was.size; L.ver = (L.ver || 0) + 1; changed++;
+            say(mv.dx || mv.dy || big() ? { kind: "safe", layer: L.name, what: `too big to sit inside the ${o.safeMm} mm safe zone - make it smaller` } : { kind: "safe", layer: L.name, what: `was within ${o.safeMm} mm of the trim - ${small ? "made smaller and " : ""}moved inside the safe zone`, fixed: true });
+          } else say({ kind: "safe", layer: L.name, what: `within ${o.safeMm} mm of the trim - a cut could clip it` });
+        }
+        // contrast
+        // an outline already on it (strong enough to read) is the edge the eye reads: the text against its outline counts
+        const tc = hexRgb(L.text.color), bg = behind(E, S, i, b), st = L.styles && L.styles.stroke;
+        const r = Math.max(ratio(tc, bg), st && st.on && (st.opacity == null || st.opacity >= 60) && st.color ? ratio(tc, hexRgb(st.color)) : 0), need = minRatio(pt, bold);
+        if (r < need) {
+          if (can) {
+            // the outline contrasts with the TEXT (dark text -> a light outline, light text -> a dark one); the shadow lifts it off the picture
+            const lightText = lum(tc) > 0.4, edge = lightText ? "#000000" : "#ffffff";
+            L.styles = Object.assign({}, L.styles || {}, { stroke: { on: true, size: Math.max(2, Math.round((L.text.size || 40) * 0.05)), color: edge, opacity: 85 }, shadow: { on: true, color: lightText ? "#000000" : "#ffffff", opacity: 45, distance: Math.round((L.text.size || 40) * 0.04), size: Math.round((L.text.size || 40) * 0.12), angle: 120 } });
+            D.rasterize(L); L.ver = (L.ver || 0) + 1; changed++;
+            say({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need}) - given an outline and a soft shadow`, fixed: true });
+          } else say({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need})` });
+        }
+      }
+      return changed > 0 ? undefined : false;   // nothing changed = no undo step
+    };
+    if (can && E.structOp) E.structOp("🔍 proof: text made to print", work); else work();   // 3.528.0: Ctrl+Z takes the proof's changes back
+    return changed;
+  }
+  const isText = (L) => L && L.type === "text" && L.visible !== false && L.text && String(L.text.str || "").trim();
   async function proof(E, opts) {
     if (!E || !E.S || !E.S.w) throw new Error("open or design a piece first");
-    const o = Object.assign({ safeMm: 5, bleedMm: 3, minPt: 9, fix: true }, opts || {}), S = E.S, D = E.D || root.PCDoc, pg = pageInfo(E);
-    const px = (mm) => Math.round((mm / 25.4) * pg.dpi), m = px(o.safeMm), issues = [], checks = [];
-    const texts = S.layers.map((L, i) => ({ L, i })).filter((t) => t.L.type === "text" && t.L.visible !== false && t.L.text && String(t.L.text.str || "").trim());
+    const o = Object.assign({ safeMm: 5, bleedMm: 3, minPt: 9, fix: true }, opts || {}), S = E.S, pg = pageInfo(E);
+    const issues = [], checks = [], words = [], layers = []; let changed = 0, nText = 0;
+    if (E.pages && E.pages.settle) E.pages.settle();
+    // 3.528.0: every side - a business card's back was never looked at, and the words on it were called missing
+    const many = E.pages && E.pages.count && E.pages.count() > 1 && E.pages.eachPage, one = (p) => {
+      const T = S.layers.filter(isText); nText += T.length; words.push(...T.map((L) => L.text.str));
+      changed += proofPage(E, o, p && p.dpi ? { dpi: p.dpi } : pg, issues, many && p ? p.name : "");
+      layers.push(...S.layers.filter(isText).map((L) => ({ page: many && p ? p.name : undefined, name: L.name, text: String(L.text.str).replace(/\s+/g, " ").slice(0, 120), pt: ptOf(L.text.size, (p && p.dpi) || pg.dpi) })));
+    };
+    if (many) { await E.pages.eachPage(async (p) => one(p)); if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); } else one(null);
     // the words
-    const miss = wordsMissing(o.words, texts.map((t) => t.L.text.str));
-    if (miss.length) issues.push({ kind: "words", what: `not on the piece: ${miss.map((w) => `"${w}"`).join(", ")} - add them (editor_layer text)` }); else if ((o.words || []).length) checks.push(`all ${o.words.length} of the words you gave are on it`);
-    let changed = 0;
-    for (const { L, i } of texts) {
-      if (D && D.rasterize) D.rasterize(L);
-      let b = alphaBox(L.canvas, 2); if (!b) continue;
-      const pt = ptOf(L.text.size || 0, pg.dpi), bold = (+L.text.weight || 400) >= 600;
-      // size
-      if (pt < o.minPt) {
-        if (o.fix && D && D.rasterize) { L.text.size = Math.ceil((o.minPt / 72) * pg.dpi); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; L.ver = (L.ver || 0) + 1; changed++; issues.push({ kind: "size", layer: L.name, what: `${pt} pt is too small to read printed - made ${o.minPt} pt`, fixed: true }); }
-        else issues.push({ kind: "size", layer: L.name, what: `${pt} pt is too small to read printed (at least ${o.minPt} pt)` });
-      }
-      // the safe zone
-      let mv = safeMove(b, S.w, S.h, m);
-      if (mv.dx || mv.dy) {
-        if (o.fix && D && D.rasterize) {
-          // moved until it is wholly inside: text off the page is clipped where it is drawn, so its box is measured again after each move
-          for (let k = 0; k < 12 && (mv.dx || mv.dy); k++) { L.text.x += mv.dx; L.text.y += mv.dy; D.rasterize(L); b = alphaBox(L.canvas, 2) || b; mv = safeMove(b, S.w, S.h, m); }
-          L.ver = (L.ver || 0) + 1; changed++;
-          issues.push(mv.dx || mv.dy ? { kind: "safe", layer: L.name, what: `too big to sit inside the ${o.safeMm} mm safe zone - make it smaller` } : { kind: "safe", layer: L.name, what: `was within ${o.safeMm} mm of the trim - moved inside the safe zone`, fixed: true });
-        } else issues.push({ kind: "safe", layer: L.name, what: `within ${o.safeMm} mm of the trim - a cut could clip it` });
-      }
-      // contrast
-      // an outline already on it (strong enough to read) is the edge the eye reads: the text against its outline counts
-      const tc = hexRgb(L.text.color), bg = behind(E, S, i, b), st = L.styles && L.styles.stroke;
-      const r = Math.max(ratio(tc, bg), st && st.on && (st.opacity == null || st.opacity >= 60) && st.color ? ratio(tc, hexRgb(st.color)) : 0), need = minRatio(pt, bold);
-      if (r < need) {
-        if (o.fix && D && D.rasterize) {
-          // the outline contrasts with the TEXT (dark text -> a light outline, light text -> a dark one); the shadow lifts it off the picture
-          const lightText = lum(tc) > 0.4, edge = lightText ? "#000000" : "#ffffff";
-          L.styles = Object.assign({}, L.styles || {}, { stroke: { on: true, size: Math.max(2, Math.round((L.text.size || 40) * 0.05)), color: edge, opacity: 85 }, shadow: { on: true, color: lightText ? "#000000" : "#ffffff", opacity: 45, distance: Math.round((L.text.size || 40) * 0.04), size: Math.round((L.text.size || 40) * 0.12), angle: 120 } });
-          D.rasterize(L); L.ver = (L.ver || 0) + 1; changed++;
-          issues.push({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need}) - given an outline and a soft shadow`, fixed: true });
-        } else issues.push({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need})` });
-      }
-    }
-    if (texts.length) checks.push(`${texts.length} text layer(s) checked for size, safe zone and contrast`);
+    const miss = wordsMissing(o.words, words);
+    if (miss.length) issues.unshift({ kind: "words", missing: miss, what: `not on the piece: ${miss.map((w) => `"${w}"`).join(", ")} - add them (editor_layer text)` }); else if ((o.words || []).length) checks.push(`all ${o.words.length} of the words you gave are on it`);
+    if (nText) checks.push(`${nText} text layer(s)${many ? ` on ${E.pages.count()} pages` : ""} checked for size, safe zone and contrast`);
     // the AI pictures
-    const PD = root.PCDesign, waiting = PD && PD.pending ? PD.pending().length : 0;
-    if (waiting) issues.push({ kind: "pictures", what: `${waiting} AI picture(s) still on the way - proof again when they are in` }); else checks.push("every AI picture is in");
+    const PD = root.PCDesign, W = PD && PD.waiting ? PD.waiting(E) : { on: [], lost: [] };
+    if (W.on.length) issues.push({ kind: "pictures", what: `${W.on.length} AI picture(s) still on the way - proof again when they are in` });
+    if (W.lost.length) issues.push({ kind: "pictures", what: `the AI picture for ${[...new Set(W.lost.map((p) => `"${p.name}"`))].join(", ")} was not made (${W.lost[0].why})` });
+    if (!W.on.length && !W.lost.length) checks.push("every AI picture is in");
     // the press
     let pre = null;
     try { const r = E.dtpOut && E.dtpOut.exportDoc ? await E.dtpOut.exportDoc("pdf", { preflightOnly: true, download: false, print: { bleedMm: o.bleedMm, crop: true, cmyk: true, std: "x4" } }) : null; pre = r && r.preflight ? r.preflight : null; } catch (e) { pre = null; }
@@ -119,12 +147,12 @@
     }
     if (changed && E.render) { try { E.render(); } catch (e) { /* fine */ } }
     const open = issues.filter((x) => !x.fixed);
-    return { ok: !open.length, issues, checks, notes, fixed: issues.filter((x) => x.fixed).length, preflight: pre ? { errors: pre.errors || 0, warnings: pre.warnings || 0 } : null, page: pg };
+    return { ok: !open.length, issues, checks, notes, fixed: issues.filter((x) => x.fixed).length, preflight: pre ? { errors: pre.errors || 0, warnings: pre.warnings || 0 } : null, page: pg, texts: layers };
   }
   async function printPdf(E, opts) {
     if (!E || !E.dtpOut || !E.dtpOut.exportDoc) throw new Error("the PDF export (pcdtpout.js) is not loaded");
     const o = Object.assign({ bleedMm: 3 }, opts || {}), S = E.S;
-    const r = await E.dtpOut.exportDoc("pdf", { name: o.name || (S.bgiName || S.name || "design") + " - print", download: false, print: { bleedMm: o.bleedMm, crop: true, reg: false, slug: false, cmyk: true, press: "coated" } });
+    const r = await E.dtpOut.exportDoc("pdf", { name: o.name || String(S.bgiName || S.name || "design").replace(/\.bgi$/i, "") + " - print", download: false, print: { bleedMm: o.bleedMm, crop: true, reg: false, slug: false, cmyk: true, press: "coated" } });
     if (!r || !r.name) throw new Error("the print PDF was not made (see the editor's log)");
     // what the export says it made: print-ready (MediaBox / BleedBox / TrimBox + crop marks), CMYK, the bleed (pt)
     return { file: r.name, url: "/api/dtp/file/" + encodeURIComponent(r.name), size: r.size, bleedMm: o.bleedMm, page: pageInfo(E), printReady: !!r.print, cmyk: !!r.cmyk, bleedPt: r.bleed || 0 };

@@ -9882,6 +9882,10 @@ async function startImageJob(text) {
   }
   const body = imgBasicsBody({ prompt: p, style_id: id,
                  batch: parseInt($("imgBatch").value, 10) || 1 });
+  // 3.528.0: 🎨 a design's AI picture (ext/imageeditdock/pcdesign.js queueAll): ONE picture in the shape of its box at the size set in Basic
+  // Settings, and your reference pictures stay out of it (the designer places those himself - they were blended into the background)
+  const dz = window.H3GenNow && window.H3GenNow.design ? window.H3GenNow : null;
+  if (dz) { body.batch = 1; const long = Math.max(body.width || 0, body.height || 0) || 1344, r = Math.max(0.33, Math.min(3, +dz.shape || 1)); body.width = Math.max(256, align16(r >= 1 ? long : long * r)); body.height = Math.max(256, align16(r >= 1 ? long / r : long)); }
   if (window.H3Neg && H3Neg.get()) body.negative = H3Neg.get();          // 2.419.0: ⊖ the negative prompt docker
   if (window.H3GenNow && window.H3GenNow.character) body.character = String(window.H3GenNow.character);   // 3.423.0: 🧬 its LoRAs ride (routes/index.js)
   // 2.316.0: Basic Settings -> ControlNet (first image -> control map -> final)
@@ -9910,11 +9914,12 @@ async function startImageJob(text) {
         + "&dock=" + encodeURIComponent(id) + "&ovr=" + (body.basic_override === true || body.mm_override === true ? "1" : "0"))).json();
         if (e && e.ok && e.style_id && e.style_id in styleImgSlots) sid = e.style_id; } catch (e) { sid = id; }
     }
-    if (refs.length) body.refs_offered = refs.length;   // 3.465.0: the Queue row says how many a style leaves out (lib/refDrop.js)
+    if (refs.length && !dz) body.refs_offered = refs.length;   // 3.465.0: the Queue row says how many a style leaves out (lib/refDrop.js)
     const slots = styleImgSlots[sid] || 0;
     const optionalRefs = (slots === 0 && !!styleRefCapable[sid] && refs.length > 0)
       || (slots > 0 && !!styleRefsOptional[sid] && refs.length > 0);        // 2.340.0: qwen2_1 renders text-only too
-    if ((slots > 0 && !styleRefsOptional[sid]) || optionalRefs) {
+    if (dz && slots > 0 && !styleRefsOptional[sid]) { logLine(`[design] the image style "${st.name || id}" only edits pictures - pick one that makes them from words (Basic Settings ▸ Image) and ${dz.design} can be made`); return null; }
+    if (!dz && ((slots > 0 && !styleRefsOptional[sid]) || optionalRefs)) {
       if (!refs.length) {
         alert("This style edits a reference image — add at least one picture to "
               + "the Refs dock first.");
@@ -9937,7 +9942,7 @@ async function startImageJob(text) {
     }
     /* 2.834.0 (Tim: "if no selection is made generate the image to the full canvas size"): the image editor open with a
        picture and no selection = the canvas's shape (ext/imageeditdock/pcaifill.js) */
-    if (typeof window.H3ImageSize === "function") { try { const wh = window.H3ImageSize(body); if (wh) { body.width = wh.width; body.height = wh.height; } } catch (e) { /* the editor's */ } }
+    if (!dz && typeof window.H3ImageSize === "function") { try { const wh = window.H3ImageSize(body); if (wh) { body.width = wh.width; body.height = wh.height; } } catch (e) { /* the editor's */ } }
     const res = await fetch("/api/genimage", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),

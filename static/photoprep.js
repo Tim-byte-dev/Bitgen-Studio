@@ -7,7 +7,7 @@
  *   "matte") -> cut out, trimmed to the product, centred with a margin on the background at the thumbnail and product sizes (a photo whose
  *   background is kept is cropped to fill), the watermark on the product size (and the thumbnails when asked) -> saved in the project's
  *   web-photos/<batch>/ (POST /api/photoprep/save). The results show as thumbnails; ⬇ all as one .zip; onDone(line) tells the chat.
- *   Pure (scripts/test-photoprep420.js): fitIn, coverIn, alphaBox, wmLayout, wmInk, outName, mime, summary.
+ *   Pure (scripts/test-photoprep420.js): fitIn, coverIn, alphaBox, wmLayout, wmInk, outName, uniqueNames, mime, summary.
  */
 (function (root) {
   "use strict";
@@ -43,6 +43,9 @@
   const safe = (n) => String(n || "photo").replace(/\.[a-z0-9]{2,5}$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "photo";
   /** the file it is saved as ("Red Mug.JPG", product, webp -> red-mug_product.webp) */
   function outName(name, kind, format) { return `${safe(name)}_${kind}.${format === "jpg" ? "jpg" : format === "png" ? "png" : "webp"}`; }
+  /** 3.528.0: two photos of one name ("IMG_1.jpg" from two folders, names in another script = "photo") each keep their files: photo, photo-2 …
+   *  (before, the second was written over the first) */
+  function uniqueNames(names) { const seen = new Map(); return (names || []).map((n) => { const s = safe(n), k = (seen.get(s) || 0) + 1; seen.set(s, k); if (k === 1) return s; let t = s.slice(0, 55) + "-" + k; while (seen.has(t)) t += "x"; seen.set(t, 1); return t; }); }
   function mime(format) { return format === "jpg" ? "image/jpeg" : format === "png" ? "image/png" : "image/webp"; }
   /** what was done, in a line for the chat */
   function summary(o, n) {
@@ -88,7 +91,7 @@
     g.restore();
   }
   /** one photo -> its files [{kind, name, url, bytes}] */
-  async function prepare(file, o, batch) {
+  async function prepare(file, o, batch, name0) {
     const bmp = await root.createImageBitmap(file);
     const k = Math.min(1, 4096 / Math.max(bmp.width, bmp.height)), src0 = canvas(Math.round(bmp.width * k), Math.round(bmp.height * k));
     src0.getContext("2d").drawImage(bmp, 0, 0, src0.width, src0.height);
@@ -100,7 +103,7 @@
       if (keep) { const r = coverIn(src.width, src.height, W, H); drawHQ(g, src, r.sx, r.sy, r.sw, r.sh, 0, 0, W, H); }
       else { const r = fitIn(src.width, src.height, W, H, o.pad); drawHQ(g, src, 0, 0, src.width, src.height, r.x, r.y, r.w, r.h); }
       if (o.watermark && (kind === "product" || o.wmThumbs)) watermark(g, W, H, o.watermark, o.wmWhere);
-      const blob = await toBlob(c, mime(o.format), 0.9), name = outName(file.name, kind, o.format);
+      const blob = await toBlob(c, mime(o.format), 0.9), name = outName(name0 || file.name, kind, o.format);
       const r = await root.fetch(`/api/photoprep/save?batch=${encodeURIComponent(batch)}&name=${encodeURIComponent(name)}`, { method: "POST", headers: { "Content-Type": blob.type || "application/octet-stream" }, body: blob });
       const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw new Error(j.error || "could not save " + name);
       out.push(Object.assign({ kind }, j));
@@ -168,10 +171,11 @@
           if (!ok) { msg("the AI cut-out is not installed - pick \"keep it\" for the background, or install it", true); return; }
         }
         grid.innerHTML = ""; log.innerHTML = ""; zip.style.display = "none";
+        const names = uniqueNames(F.map((f) => f.name));
         for (let i = 0; i < F.length; i++) {
           const f = F[i]; msg(`${i + 1} of ${F.length}: ${f.name} …`); if (B) B.update(bid, `${nm} - ${i + 1} of ${F.length}`);
           try {
-            const out = await prepare(f, o2, batch); done++;
+            const out = await prepare(f, o2, batch, names[i]); done++;
             for (const r of out) grid.insertAdjacentHTML("beforeend", `<div class="wphcell"><a href="${esc(r.url)}" target="_blank"><img src="${esc(r.url)}" alt="${esc(r.name)}"></a><div>${esc(r.name)}</div><div class="dim">${r.kind === "thumb" ? o2.thumb.join("×") : o2.product.join("×")} · ${Math.max(1, Math.round(r.bytes / 1024))} KB</div></div>`);
           } catch (e) { failed++; log.insertAdjacentHTML("beforeend", `<div style="color:#ff8a80">⚠ ${esc(f.name)}: ${esc(e.message || e)}</div>`); }
         }
@@ -187,5 +191,5 @@
     try { const own = root.FileDialog && root.FileDialog.enabled !== false, fresh = root.navigator && root.navigator.userActivation && root.navigator.userActivation.isActive; if (own || fresh) setTimeout(() => files.click(), 60); } catch (e) { /* 📁 */ }
     return d;
   }
-  root.H3PhotoPrep = { DEF, fitIn, coverIn, alphaBox, wmLayout, wmInk, outName, mime, summary, open, prepare };
+  root.H3PhotoPrep = { DEF, fitIn, coverIn, alphaBox, wmLayout, wmInk, outName, uniqueNames, mime, summary, open, prepare };
 })(typeof window !== "undefined" ? window : globalThis);

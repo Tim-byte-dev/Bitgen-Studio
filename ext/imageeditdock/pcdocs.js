@@ -375,7 +375,7 @@
     if (W) W[1].unshift({ label: "Arrange", items: ["win.consolidate", sep, "win.floatone", "win.floatall", "win.tile", "win.cascade", sep, "win.docnext", "win.docprev", sep, "win.docmode"] }, sep);
 
     E.docs = { list: () => docs.map((d) => ({ id: d.id, name: d.id === live ? S.name : d.name, live: d.id === live, float: d.float ? Object.assign({}, d.float) : null, dirty: isDirty(d) })),
-      live: () => live, park, activate, close, closeAll, closeNow, float, dock, consolidate, floatAll, tile: tileAll, cascade: cascadeAll, paint,
+      live: () => live, stateOf: (id) => { const d = rec(id); return d ? stOf(d) : null; }, park, activate, close, closeAll, closeNow, float, dock, consolidate, floatAll, tile: tileAll, cascade: cascadeAll, paint,
       setTabs(on) { asTabs = !!on; store.set("docs.tabs", asTabs); }, asTabs: () => asTabs };
     paint();
   }

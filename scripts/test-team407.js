@@ -142,7 +142,7 @@ const KN = "Kev Designtest407", CN = "Lena Cheftest407", PN = "Bob Plaintest407"
     /__designer/.test(QC) && /\/api\/designer\/ensure/.test(QC) && /askText\("🎨 Your designer"/.test(QC) && /await setWho\(j\.handoff\.to\)/.test(QC) && /return send\(t\)/.test(QC) && /hop >= 2/.test(QC) && /H3Goal\.run\(j\.design\.brief, \{ llm_file: j\.design\.llm/.test(QC));
   check("prompt chat: pttalk sends from, handOff opens the specialist's tab (H3Talk.set) and chatSend(text) again; index.html calls handOff / H3Goal.run with his LLM and name",
     /from: pf\.from/.test(PT) && /handOff\(el, r, text\)/.test(PT) && /root\.chatSend\(note, \{ shown: /.test(PT) && /String\(h\.brief \|\| text/.test(PT) && /H3Talk\.handOff\(el, r, t\)/.test(IX) && /H3Goal\.run\(r\.design\.brief, \{ llm_file: r\.design\.llm/.test(IX));
-  check("H3Goal.run: the character's own LLM, its name on the card, no council", /async function run\(t, o\)/.test(PG) && /council: null/.test(PG) && /🎨 " \+ esc\(who\)/.test(PG) && /route, run, id/.test(PG));
+  check("H3Goal.run: the character's own LLM, its name on the card, no council", /async function run\(t, o\)/.test(PG) && /council: null/.test(PG) && /🎨 " \+ esc\(who\)/.test(PG) && /route, run, resume, id/.test(PG));
   check("the character editor: 🎓 Specialty (#chSpecialty) filled, saved and stored", /id="chSpecialty"/.test(IX) && /specialty: el\("chSpecialty"\)/.test(rd("ext", "videodock", "characters.js")) && /specialty: b\.specialty\.replace/.test(rd("routes", "characters.js")));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

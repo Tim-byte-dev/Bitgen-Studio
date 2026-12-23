@@ -37,7 +37,7 @@ const ID = process.pid, made = [], NAME = `RefDrop465 Ava ${ID}`;
     // ---- 2. the page
     const H = fs.readFileSync(path.join(ROOT, "static", "index.html"), "utf8");
     check("startImageJob: a character's shot asks which style it renders with, and THAT style's slots decide the pictures", /\/api\/characters\/model\/effective\?kind=image&name=/.test(H) && /const slots = styleImgSlots\[sid\] \|\| 0;/.test(H) && /styleRefCapable\[sid\]/.test(H) && /styleRefsOptional\[sid\]/.test(H) && !/const slots = styleImgSlots\[id\] \|\| 0;/.test(H));
-    check("startImageJob: refs_offered = the pictures in the reference dock", /if \(refs\.length\) body\.refs_offered = refs\.length;/.test(H));
+    check("startImageJob: refs_offered = the pictures in the reference dock", /if \(refs\.length && !dz\) body\.refs_offered = refs\.length;/ /* 3.528.0: not for a design's picture */.test(H));
     check("the Queue card (running and done) and the job row show the warning", /QueueRun\.warnLine\(el, liveJobsById\[it\.jobId\] \|\| null\)/.test(H) && /QueueRun\.warnLine\(el, j\);/.test(H) && /\.gqwarn \{/.test(H));
     const QR = require(path.join(ROOT, "static", "queuerun.js")), Qs = fs.readFileSync(path.join(ROOT, "static", "queuerun.js"), "utf8");
     check("queuerun: warnText reads job.params.ref_warning; paint() puts the line on the running card", QR.warnText({ params: { ref_warning: "⚠ x" } }) === "⚠ x" && QR.warnText(null) === "" && /warnLine\(box, job\);/.test(Qs));

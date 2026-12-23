@@ -531,6 +531,7 @@
     say(`🎨 ${j.speaks || j.name} is designing - follow the plan in the prompt chat (⏹ stops it)`);
     let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name, char: j.name || "" }); } catch (e) { out = "⚠ " + (e.message || e); }
     me.design.summary = String(out || "").split("\n")[0]; if (key === convo()) paint();
+    try { root.fetch("/api/designer/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: j.name || "", brief: j.design.brief, summary: me.design.summary }) }).catch(() => {}); } catch (e) { /* only the note */ }
   }
   /** 3.420.0 🖼 the designer's PHOTOS line: the window comes up (static/photoprep.js) - Tim picks the photos, he prepares them; how it went
    *  comes back as his message (kept in the talk - decide) */

@@ -393,7 +393,7 @@
     function settle() { const pp = P(); if (pp && pp.editing != null) closeMaster(); }
     /** the export: master id's own layers for page i (fn builds the export page from S) */
     async function masterOut(id, i, fn) { const m = masterById(id); if (!m) return null; return withMaster(m, i, fn); }
-    const needsBgi = () => { const pp = P(); return !!(pp && (pp.list.length > 1 || pp.masters.length || pp.facing || pp.numbering.style !== "1" || pp.numbering.start !== 1 || pp.list.some((x) => x.master != null))); };
+    const needsBgi = () => { const pp = P(); return !!(pp && (pp.list.length > 1 || pp.masters.length || pp.facing || pp.numbering.style !== "1" || pp.numbering.start !== 1 || pp.list.some((x) => x.master != null || (x.dpi && +x.dpi !== 150))/* 3.528.0: + a page that is not 150 dpi - else a card opened again was 180 × 110 mm */)) };
     const busy = () => (E.smartBusy && E.smartBusy()) ? (say("finish editing the smart object's contents first (✔ Done / ✕ Cancel)"), true) : false;
     function go(i) {
       const pp = P(); if (!pp || (i === pp.cur && pp.editing == null) || i < 0 || i >= pp.list.length || busy()) return false;

@@ -37,6 +37,7 @@ function mount(app) {
   // refreshed; GET /api/designer = who he is ("" = not made yet)
   app.get("/api/designer", (req, res) => { try { const n = require("../lib/designerKevin").find(req.query.project || undefined); const p = n ? require("../lib/characters").readProfile(n, req.query.project || undefined) : null;
     res.json({ name: n, speaksAs: p ? require("../lib/characterMind").speaker(p) : "" }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
+  app.post("/api/designer/done", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/quickChat").designed(String(b.name || ""), String(b.brief || ""), String(b.summary || ""))); } catch (e) { res.status(500).json({ ok: false, error: e.message }); } });   // 3.528.0
   app.post("/api/designer/ensure", (req, res) => {
     try { const b = req.body || {}; const r = require("../lib/designerKevin").ensure(b.project || undefined, b.name ? String(b.name).slice(0, 80) : undefined, { speaksAs: b.speaksAs });
       let guide = null; try { guide = require("../lib/toolGuide").counts(); } catch (e) { guide = null; }   // 3.408.0: how much of the guide he knows

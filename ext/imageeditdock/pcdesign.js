@@ -32,11 +32,14 @@
   "use strict";
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   /** the pieces and their pages (px at print resolution: 150 dpi for posters / flyers, 300 dpi for cards) */
+  // 3.528.0: the 4th = its dpi - the page of the document gets it, so a card proofs and prints at 90 × 55 mm (it was read at 150 dpi: a print PDF
+  // of 180 × 110 mm, and 5 pt type passed as 10 pt); none = a piece for a screen
   const SIZES = {
-    poster: [1754, 2480, "A3 poster"], a3: [1754, 2480, "A3"], a4: [1240, 1754, "A4"], a2: [2480, 3508, "A2"], a5: [874, 1240, "A5"],
-    flyer: [1240, 1754, "A5 flyer"], "business card": [1063, 650, "Business card 90 × 55 mm"], card: [1063, 650, "Business card"],
+    poster: [1754, 2480, "A3 poster", 150], a3: [1754, 2480, "A3", 150], a4: [1240, 1754, "A4", 150], a2: [2480, 3508, "A2", 150], a5: [874, 1240, "A5", 150],
+    postcard: [1748, 1240, "Postcard 148 × 105 mm", 300], "greeting card": [1240, 1748, "Greeting card 105 × 148 mm", 300], letterhead: [1654, 2339, "A4 letterhead", 200], logo: [2000, 2000, "Logo"], sticker: [886, 886, "Sticker 75 × 75 mm", 300], label: [1181, 827, "Label 100 × 70 mm", 300], signage: [2480, 1754, "A3 sign", 150], sign: [2480, 1754, "A3 sign", 150],
+    flyer: [1748, 2480, "A5 flyer", 300], "business card": [1063, 650, "Business card 90 × 55 mm", 300], card: [1063, 650, "Business card", 300],
     banner: [1920, 600, "Banner"], social: [1080, 1080, "Social post"], story: [1080, 1920, "Story"], thumbnail: [1280, 720, "Thumbnail"],
-    invitation: [1240, 1748, "Invitation"], certificate: [2480, 1754, "Certificate"], menu: [1240, 1754, "Menu"], cover: [1500, 1500, "Cover"],
+    invitation: [1240, 1748, "Invitation (A6)", 300], certificate: [2339, 1654, "Certificate (A4)", 200], menu: [1240, 1754, "Menu (A4)", 150], cover: [1500, 1500, "Cover"],
   };
   const FONTS = ["Arial", "Helvetica", "Georgia", "Times New Roman", "Verdana", "Impact", "Trebuchet MS", "Segoe UI", "Courier New", "Comic Sans MS"];
   const SHAPES = ["rect", "ellipse", "line", "triangle", "polygon"];
@@ -45,14 +48,23 @@
   const num = (v, d) => (Number.isFinite(+v) ? +v : d);
   /** a share of the side (0..1.5) or px */
   const px = (v, side, d) => { if (typeof v === "string" && /%$/.test(v.trim())) return (parseFloat(v) / 100) * side; const n = num(v, d); return n == null ? n : Math.abs(n) <= 1.5 ? n * side : n; };
+  /** the entry of SIZES a kind / size word means ("A3 landscape", "birthday card" …; whole words - a "design" is no sign) */
+  const sizeName = (k) => (SIZES[k] ? k : Object.keys(SIZES).find((n) => new RegExp("(?:^|[^a-z0-9])" + n + "(?:s|$|[^a-z0-9])").test(k)) || "");
   /** the page size of a spec: [w, h] */
   function sizeOf(spec) {
     const s = spec || {}, z = s.size;
     if (Array.isArray(z) && z.length === 2 && z.every((v) => +v >= 16)) return [Math.round(clamp(+z[0], 16, 8000)), Math.round(clamp(+z[1], 16, 8000))];
     if (z && typeof z === "object" && +z.w >= 16 && +z.h >= 16) return [Math.round(clamp(+z.w, 16, 8000)), Math.round(clamp(+z.h, 16, 8000))];
-    const k = String(z || s.kind || "poster").toLowerCase().trim(), hit = SIZES[k] || SIZES[Object.keys(SIZES).find((n) => k.includes(n)) || "poster"];
+    const k = String(z || s.kind || "poster").toLowerCase().trim(), hit = SIZES[sizeName(k) || "poster"];
     const land = /landscape/.test(String(s.orientation || "")) && hit[1] > hit[0], port = /portrait/.test(String(s.orientation || "")) && hit[0] > hit[1];
     return land || port ? [hit[1], hit[0]] : [hit[0], hit[1]];
+  }
+  /** 3.528.0: the page's resolution - what the brief's paper size says (spec.page.dpi), else the piece's own; 0 = a piece for a screen (pure) */
+  function dpiOf(spec) {
+    const s = spec || {}, d = s.page && +s.page.dpi; if (d >= 20 && d <= 600) return d;
+    const named = String(typeof s.size === "string" ? s.size : "").toLowerCase().trim() || String(s.kind || "poster").toLowerCase().trim();
+    const hit = SIZES[sizeName(named) || (typeof s.size === "string" ? "" : "poster")];
+    return (hit && hit[3]) || 0;
   }
   /** a gradient as the shape's fillGrad {type, angle, css [[t, colour]]} (null = none) */
   function gradOf(g) {
@@ -82,7 +94,7 @@
       : [{ name: "Front", background: s.background, layers: s.layers }].concat(s.back && typeof s.back === "object" ? [Object.assign({ name: "Back" }, s.back)] : []);
     const pages = sides.map((pg) => Object.assign({ name: String(pg.name || "Page").slice(0, 40) }, sideOf(pg, W, H)));
     if (pages.length > 1 && !pages.slice(1).some((pg) => pg.layers.length || pg.background.prompt || pg.background.src)) pages.length = 1;
-    return { kind: String(s.kind || "poster").slice(0, 30), title: String(s.title || s.name || s.kind || "Design").slice(0, 80), w: W, h: H, background: pages[0].background, layers: pages[0].layers, pages };
+    return { kind: String(s.kind || "poster").slice(0, 30), title: String(s.title || s.name || s.kind || "Design").slice(0, 80), w: W, h: H, dpi: dpiOf(s), background: pages[0].background, layers: pages[0].layers, pages };
   }
   /** one side: its background and layers in px */
   function sideOf(pg, W, H) {
@@ -159,7 +171,7 @@
     const r = w / Math.max(1, h), L = [["1:1", 1], ["16:9", 16 / 9], ["9:16", 9 / 16], ["4:3", 4 / 3], ["3:4", 3 / 4], ["21:9", 21 / 9]];
     return L.reduce((b, a) => (Math.abs(Math.log(a[1] / r)) < Math.abs(Math.log(b[1] / r)) ? a : b))[0];
   }
-  const pure = { SIZES, FONTS, normSpec, sideOf, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots };
+  const pure = { SIZES, FONTS, normSpec, sideOf, wrapLines, fitText, gradOf, nearestAspect, sizeOf, dpiOf, slots };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
@@ -193,6 +205,8 @@
     const o = opts || {}, s = normSpec(specIn), S = E.S, W = s.w, H = s.h;
     if (!s.layers.length && !s.background.prompt && !s.background.src) throw new Error("the design has no layers");
     E.openDoc(W, H, s.title, (g) => paintBg(g, s.background, W, H));
+    // 3.528.0: the page knows its resolution, so its millimetres (the proof, the print PDF, the Pages panel) are the real ones
+    if (s.dpi && s.dpi !== 150 && E.pages && E.pages.ensure && root.PCPages && root.PCPages.guess) { const pp = E.pages.ensure(); if (pp && pp.list[0]) { const g = root.PCPages.guess(W, H, s.dpi); Object.assign(pp.list[0], { preset: g.preset, wmm: g.wmm, hmm: g.hmm, orient: g.orient, dpi: g.dpi }); } }
     const sides = s.pages.length > 1 && E.pages && E.pages.ensure && E.pages.add ? s.pages : s.pages.slice(0, 1);
     if (s.pages.length > 1 && sides.length === 1) say(E, "🎨 the pages part of the editor is not loaded - only the front was made");
     const all = [], waits = [], out = [], srcs = [];
@@ -205,7 +219,8 @@
       all.push(...r.made); waits.push(...r.waits); srcs.push(...r.srcs); out.push({ page: pg.name, layers: r.made.map((L) => ({ name: L.name, type: L.type })) });
     }
     if (sides.length > 1) { E.pages.go(0); if (E.pages.showPanel) try { E.pages.showPanel(); } catch (e) { /* fine */ } }
-    pending.length = 0; for (const w of waits) pending.push(Object.assign({ doc: s.title, at: Date.now() }, w));
+    // 3.528.0: an earlier piece's pictures still being made are not forgotten (they were thrown onto the NEW piece as loose layers) - each knows its layer
+    for (const w of waits) { w.E = E; w.doc = s.title; w.at = Date.now(); pending.push(w); }
     if (waits.length && o.generate !== false) queueAll(E, waits.slice());
     const placed = srcs.length ? await placeAll(E, srcs) : [];               // 3.457.0: the real pictures (a site's, gathered) - in place now
     // 3.458.0 (Tim: "when designer creates something save as .bgi file if working in image editor so i can work on it later"): kept as an
@@ -217,7 +232,12 @@
   }
   /** 3.458.0: the piece in front kept as a .bgi (pcbgi.js E.bgi.save - the project's bgi folder, Gallery ▸ Documents / File ▸ Open Project).
    *  fresh = a new name from the title (title 2, title 3 … when taken); else the name it was kept as -> {name, size} | null */
-  async function keep(E, title, fresh) {
+  /** 3.528.0: one at a time - a save, a proof and a print PDF each walk through the pages; two at once left the BACK of a card in front (and its texts
+   *  written over the front's) */
+  let line = Promise.resolve();
+  function alone(fn) { const p = line.then(fn, fn); line = p.catch(() => null); return p; }
+  const keep = (E, title, fresh) => alone(() => keepNow(E, title, fresh));
+  async function keepNow(E, title, fresh) {
     if (!E || !E.bgi || !E.bgi.save || !E.S || !E.S.w) return null;
     // a document of pages is saved page by page (pcpages.js eachPage): a page asked for meanwhile is shown when the save is done
     const PG = E.pages, go0 = PG && PG.go; let asked = null;
@@ -297,29 +317,59 @@
     g.restore();
   }
   /** 3.360.0: pictures another builder queued (a box's panels - pcboxdesign.js) - they land like a design's own */
-  function expect(list, docName) { for (const w of list || []) pending.push(Object.assign({ doc: docName || "", at: Date.now() }, w)); return pending.length; }
+  function expect(list, docName) { for (const w of list || []) { w.doc = docName || ""; w.at = Date.now(); pending.push(w); } return pending.length; }
   function clipBox(g, b) {
     g.beginPath();
     if (b.shape === "ellipse") g.ellipse(b.x + b.w / 2, b.y + b.h / 2, Math.max(1, b.w / 2), Math.max(1, b.h / 2), 0, 0, Math.PI * 2);
     else if (b.radius > 0 && g.roundRect) g.roundRect(b.x, b.y, b.w, b.h, b.radius); else g.rect(b.x, b.y, b.w, b.h);
     g.clip();
   }
-  /** the AI pictures through the prompt docker's own Generate, one after another (its image aspect set to the box's for each, then put back) */
+  /** the AI pictures through the prompt docker's own Generate, into the queue one behind the other (its image aspect set to the box's for each, then
+   *  put back). 3.528.0: each rides with its own ticket (window.H3GenOnce {design, width, height} - index.html startImageJob): one picture, its box's
+   *  shape, never your reference pictures blended in, never taken by the ✨ AI panel as an edit of the piece; and it waits its turn in the queue -
+   *  before, a render of more than 2 minutes ahead of it and it was dropped without a word */
   async function queueAll(E, list) {
-    const doc = root.document, busy = () => { try { return typeof genBusy !== "undefined" && genBusy; } catch (e) { return false; } };   // eslint-disable-line no-undef
+    const doc = root.document;
+    for (const p of list) p.E = E;
     for (const p of list) {
-      if (typeof root.generateFrom !== "function") { say(E, "🎨 the prompt docker's Generate is not here - the layout is done, the AI pictures were not made"); return; }
-      for (let i = 0; i < 240 && busy(); i++) await new Promise((r) => setTimeout(r, 500));
+      if (typeof root.generateFrom !== "function") { say(E, "🎨 the prompt docker's Generate is not here - the layout is done, the AI pictures were not made"); for (const q of list) drop(q, "the prompt docker's Generate is not here"); return; }
       const sel = doc.getElementById("imgAr"), was = sel ? sel.value : null, ar = nearestAspect(p.box.w, p.box.h);
       const mode = doc.getElementById("genModeSel");
       try {
         if (sel && [...sel.options].some((x) => x.value === ar) && sel.value !== ar) { sel.value = ar; sel.dispatchEvent(new Event("change", { bubbles: true })); }
-        p.asked = ar; await root.generateFrom("image", p.prompt);
-      } catch (e) { say(E, "🎨 the picture for " + p.name + " was not made: " + (e.message || e)); }
-      finally { if (sel && was != null && sel.value !== was) { sel.value = was; sel.dispatchEvent(new Event("change", { bubbles: true })); } void mode; }
+        p.asked = ar; p.tries = (p.tries || 0) + 1; p.sent = Date.now(); root.H3GenOnce = { design: p.name, shape: p.box.w / Math.max(1, p.box.h) };
+        await root.generateFrom("image", p.prompt, { queue: true });
+      } catch (e) { say(E, "🎨 the picture for " + p.name + " was not made: " + (e.message || e)); drop(p, String((e && e.message) || e)); }
+      finally { root.H3GenOnce = null; if (sel && was != null && sel.value !== was) { sel.value = was; sel.dispatchEvent(new Event("change", { bubbles: true })); } void mode; }
     }
   }
   const same = (a, b) => { const x = String(a || "").replace(/\s+/g, " ").trim().toLowerCase(), y = String(b || "").replace(/\s+/g, " ").trim().toLowerCase(); return !!x && !!y && (x === y || x.includes(y.slice(0, 80)) || y.includes(x.slice(0, 80))); };
+  /** 3.528.0: pictures that will not come (the render failed or was taken out of the queue) -> `lost`, said in the proof; a waiting one never blocks for ever */
+  const lost = [];
+  function drop(p, why) { const i = pending.indexOf(p); if (i >= 0) pending.splice(i, 1); if (!lost.includes(p)) { p.why = String(why || "it was not made").slice(0, 160); lost.push(p); if (lost.length > 40) lost.shift(); } }
+  const docOf = (E) => { const S = E.S, ids = new Set((S.layers || []).map((l) => l.id)); try { for (const pg of (E.pages && E.pages.list ? E.pages.list() : [])) for (const l of (pg && pg.st && pg.st.layers) || []) ids.add(l.id); } catch (e) { /* one page */ } return ids; };
+  /** the pictures still coming / lost for the piece in front (another piece's do not count) */
+  function waiting(E) { const ids = docOf(E); return { on: pending.filter((p) => ids.has(p.id)), lost: lost.filter((p) => ids.has(p.id)) }; }
+  const queued = (p) => { try { return typeof GQ !== "undefined" && GQ.items.some((it) => it && it.mode === "image" && (it.status === "waiting" || it.status === "running") && same(it.text, p.prompt)); } catch (e) { return false; } };   // eslint-disable-line no-undef
+  if (root.document && root.document.addEventListener) root.document.addEventListener("h3:generated", (ev) => {
+    const d = (ev && ev.detail) || {}; if (d.mode !== "image" || d.status === "done" || !d.status) return;
+    const p = pending.find((q) => same(q.prompt, d.text)); if (!p) return;
+    p.failed = d.status;
+    if (d.status === "cancelled" || (p.tries || 1) >= 2) drop(p, d.status === "cancelled" ? "taken out of the queue" : "its render failed"); else if (p.E) queueAll(p.E, [p]);   // tried once more
+  });
+  /** wait until every AI picture of the piece in front is in (or will not come) -> {left, lost} - a proof or a print PDF before that would be of
+   *  the bare layout: the AI background takes minutes, the design tool answers at once (3.528.0) */
+  async function settled(E, o) {
+    const x = o || {}, till = Date.now() + (x.ms || 45 * 60000), G = root.H3Goal, inGoal = !!(G && G.running && G.running()); let quiet = 0;
+    for (;;) {
+      const w = waiting(E); if (!w.on.length) return { left: [], lost: w.lost };
+      if (Date.now() > till || (inGoal && !G.running())) return { left: w.on, lost: w.lost };
+      if (w.on.some(queued)) quiet = 0;
+      else if (!quiet) quiet = Date.now();
+      else if (Date.now() - quiet > (x.quietMs || 12000)) { for (const p of w.on) drop(p, "its render is no longer in the queue"); continue; }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
   /** a finished render: is it one of ours? then it goes INTO its layer, cover-fitted to its box (one undo step) -> true */
   function takeGenerated(E, info, img) {
     if (!E || !img || !pending.length) return false;
@@ -336,8 +386,16 @@
   function landIn(E, p, img, label, ai) {
     const S = E.S, L = S.layers.find((x) => x.id === p.id);
     if (!L) {                                                                // 3.350.0: its layer is on another page (a card's back) - drawn there, in place
-      const pg = E.pages && E.pages.list ? E.pages.list().find((x) => x && x.st && x.st.layers && x.st.layers.some((y) => y.id === p.id)) : null, PL = pg ? pg.st.layers.find((y) => y.id === p.id) : null;
+      let pg = E.pages && E.pages.list ? E.pages.list().find((x) => x && x.st && x.st.layers && x.st.layers.some((y) => y.id === p.id)) : null, away = null;
+      // 3.528.0: or in a piece that is not in front now (another picture opened meanwhile) - into its own layer there, marked changed so it is saved
+      if (!pg && E.docs && E.docs.stateOf) for (const d of E.docs.list()) {
+        const st = d.live ? null : E.docs.stateOf(d.id); if (!st) continue;
+        const pages = [{ st, name: st.name || d.name }].concat(((st.pages && st.pages.list) || []).filter((x) => x && x.st));
+        const hit = pages.find((x) => (x.st.layers || []).some((y) => y.id === p.id)); if (hit) { pg = hit; away = st; break; }
+      }
+      const PL = pg ? pg.st.layers.find((y) => y.id === p.id) : null;
       if (!PL || !PL.canvas) return false;
+      if (away) away.savedTop = {};
       const g = PL.canvas.getContext("2d");
       if (p.id !== pg.st.layers[0].id) g.clearRect(0, 0, PL.canvas.width, PL.canvas.height);
       drawCover(g, img, p);
@@ -369,5 +427,5 @@
     }, null, ["File", "file.new"]);
     E.design = { build: (s, o) => build(E, s, o), fromBrief: (b) => fromBrief(E, b), takeGenerated: (i, img) => takeGenerated(E, i, img) };
   }
-  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, keep, pending: () => pending.slice(), queueAll, expect, drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
+  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, keep, alone, pending: () => pending.slice(), queueAll, expect, waiting, settled, wants: (info) => pending.some((p) => same(p.prompt, info && info.text)), drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
 })(typeof window !== "undefined" ? window : globalThis);

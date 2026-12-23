@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.528.0", "kevinaudit-size", "test-kevinaudit528 (40) + -ui (11)");
+  M("3.528.0", "kevinaudit-card", "test-kevinaudit528 (40) + -ui (11)");
+  M("3.528.0", "kevinaudit-talk", "test-kevinaudit528 (40) + -ui (11)");
+  M("3.528.0", "kevinaudit-site", "test-kevinaudit528 (40) + -ui (11)");
   M("3.527.0", "samaudit-move", "test-samaudit527 (43) + -ui (13)");
   M("3.527.0", "samaudit-later", "test-samaudit527 (43) + -ui (13)");
   M("3.527.0", "samaudit-remind", "test-samaudit527 (43) + -ui (13)");
