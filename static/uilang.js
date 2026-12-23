@@ -166,7 +166,7 @@
     st.textContent = ids.map(function (l) { return 'html[data-uilang="' + l + '"] :is(button, label, select, option, th, legend, summary, .bhead, .wslab, .tab, [role=tab], .stab, h1, h2, h3, h4, h5)'; }).join(",\n")
       + " { word-break: keep-all; }"
       // the status bar's short readouts (idle, LLM: …, ComfyUI: …) stay on one line
-      + ids.map(function (l) { return 'html[data-uilang="' + l + '"] :is(#sbjobs, #sbllm, #sbvis, #sbcomfy, #sbfree)'; }).join(",\n") + " { white-space: nowrap; }";
+      + ids.map(function (l) { return 'html[data-uilang="' + l + '"] :is(#sbjobs, #sbTrain, #sbCap, #sbllm, #sbvis, #sbcomfy, #sbfree)'; }).join(",\n") + " { white-space: nowrap; }";
   }
   css();
   function apply(lang) {

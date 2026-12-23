@@ -5147,6 +5147,12 @@ The statusbar's **🎓 LoRA** button opens the LoRA trainer docker. It trains a 
 When the run finishes, the LoRA is copied into ComfyUI's `loras/trained` folder with a Model manager card (the trigger
 word as its keyword) and the last sample as its picture. It is ready to pick in 🧩 the Model manager.
 
+**In the status bar (3.523.0).** While something trains, the status bar says how far it is, whatever docker you are in:
+*🎓 riley 240/3000 · 8% · 1 h 52 min left*, with a small bar under it. Before its first step it says what it is doing (*downloading the
+model 43%*, *getting the pictures ready 12/40*), and while it makes sample pictures that too. While a dataset is captioned:
+*✨ riley 12/40 captioned · 3 min left*. Hold the mouse on it for the loss, the picture and the model; **click it** and the trainer opens
+there. At the end it says how it went (*✔ riley is trained*, *✗ stopped at step 240 - see why*) until you click it, 10 minutes at most.
+
 **💾 The LoRA at each save (3.522.0).** A LoRA is sometimes better after 2000 steps than after 3000. **Run & samples** lists every
 save of the run - step 500, 1000 … and the end - with the sample pictures made at that step. Click a picture to see it big; **← →**
 there show the same prompt at the other steps. When you know which one you like:

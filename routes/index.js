@@ -536,6 +536,7 @@ function mount(app) {
                            chunk: running.chunk, preview_version: running.preview_version,
                            log_tail: running.log[running.log.length - 1] || "",
                            progress: require("../lib/jobMeta").progress(running) } : null,   // 2.384.0
+      trainer: require("../lib/trainProgress").live(core),   // 3.523.0: a LoRA / checkpoint being trained, a dataset being captioned (static/trainbar.js)
     });
   });
 

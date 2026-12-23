@@ -121,6 +121,9 @@
       if (!S.job && st.jobs.length) S.job = st.jobs[0].name;
       if (S.job && !cur()) S.job = st.jobs.length ? st.jobs[0].name : null;
       if (!S.ref) { var keep = ""; try { keep = localStorage.getItem("h3.lt.ref") || ""; } catch (e) { keep = ""; } S.ref = cur() && kindOf(cur()) !== "llm" ? jobRef(cur()) : keep || null; }
+      // 3.523.0: the page was opened (again) while this job trains -> its run is followed
+      var lv = root.H3TrainBar && H3TrainBar.running && H3TrainBar.running();
+      if (lv && lv.job && lv.name === S.job && !S.runJob) { S.runJob = { id: lv.job, status: "running", log: [] }; follow(); }
       paint();
       loadDs();
       loadSets();
@@ -924,6 +927,15 @@
     wire();
     setTimeout(function () { if (!S.st) load(); }, 4000);          // ready before the first look
   }
-  root.H3LoraTrain = Object.assign({ load: load, state: function () { return S; }, show: function (on) { return window.SecFloat && SecFloat.show ? SecFloat.show("loratrain", on) : false; }, select: function (n) { S.job = n; paint(); return loadDs(); } }, pure);
+  /** 3.523.0: from the status bar (static/trainbar.js) - a run's Run & samples, a dataset being captioned */
+  function openAt(tab, before) {
+    return Promise.resolve(S.st && S.tab === "job" ? save() : null).then(function () {      // what is typed in Job is kept, as at a click on a tab
+      if (root.SecFloat && SecFloat.show) SecFloat.show("loratrain", true);
+      return load();
+    }).then(function () { before(); S.tab = tab; paint(); });
+  }
+  function openRun(name, id) { return openAt("run", function () { if (name && S.job !== name) { S.job = name; S.runJob = null; } if (id && !(S.runJob && S.runJob.id === id)) { S.runJob = { id: id, status: "running", log: [] }; } follow(); }); }
+  function openData(ref) { return openAt("dataset", function () { if (ref) openSet(ref); }); }
+  root.H3LoraTrain = Object.assign({ openRun: openRun, openData: openData, load: load, state: function () { return S; }, show: function (on) { return window.SecFloat && SecFloat.show ? SecFloat.show("loratrain", on) : false; }, select: function (n) { S.job = n; paint(); return loadDs(); } }, pure);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : globalThis);

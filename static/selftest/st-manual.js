@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.523.0", "statusbar-train", "test-trainbar523 (22) + test-trainbar523-ui (12)");
+  M("3.523.0", "statusbar-caption", "test-trainbar523 (22) + test-trainbar523-ui (12)");
   M("3.522.0", "lora-saves", "test-lorasaves522 (22) + test-lorasaves522-ui (13)");
   M("3.522.0", "lora-save", "test-lorasaves522 (22) + test-lorasaves522-ui (13)");
   M("3.522.0", "lora-saveas", "test-lorasaves522 (22) + test-lorasaves522-ui (13)");

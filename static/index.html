@@ -3764,6 +3764,7 @@
 <script src="/static/lbaudio.js"></script>  <!-- 2.725.0: a sound in the preview - a random visualization while it plays, ‹ › = the previous / next sound, played (H3LbAudio) -->
 <script src="/static/progline.js"></script>  <!-- 3.506.0: progress stays on one line in every log box (H3Prog) -->
 <script src="/static/trainnew.js"></script>   <!-- 3.515.0: ＋ New job - name, what it learns, its pictures -->
+<script src="/static/trainbar.js"></script>   <!-- 3.523.0: training + captioning in the status bar -->
 <script src="/static/lorasaves.js"></script>   <!-- 3.522.0: 💾 a run's saves, step by step - keep the one that suits -->
 <script src="/static/loratrain.js"></script>  <!-- 2.520.0: 🎓 the LoRA trainer docker (H3LoraTrain - lib/loraTrain.js, ai-toolkit) -->
 <script src="/static/refmodmgr.js"></script>  <!-- 2.588.0: 🧬 RefMods in the 🎓 docker (H3RefMods - lib/refmodLib.js, refmod/<name>/) -->
@@ -4050,7 +4051,8 @@ async function refreshStats() {
   if (s.running) {
     const tail = s.running.log_tail || "";
     const pg = s.running.progress;      // 2.384.0: the job's own step count (lib/jobMeta) before the log's last line
-    const m = pg && pg.total ? [null, pg.step, pg.total] : tail.match(/(\d+)\/(\d+)/);
+    const tr = (s.trainer || {}).train, own = tr && tr.job === s.running.id;   // 3.523.0: a training run's other bars (its download, caching, samples) are not its steps
+    const m = pg && pg.total ? [null, pg.step, pg.total] : own ? null : tail.match(/(\d+)\/(\d+)/);
     const pct = m ? Math.round(+m[1] / +m[2] * 100) : 0;
     const el = s.running.started ? Math.round(Date.now() / 1000 - s.running.started) : 0;
     const mm = String(Math.floor(el / 60)); const ss = String(el % 60).padStart(2, "0");
@@ -4082,6 +4084,7 @@ async function refreshStats() {
     $("sbjobs").textContent = s.queue ? `${s.queue} queued` : "idle";
     $("sblog").textContent = "";
   }
+  if (window.H3TrainBar) H3TrainBar.paint(s);   // 3.523.0
   lastGpuCount = s.gpus.length || lastGpuCount;
 }
 
