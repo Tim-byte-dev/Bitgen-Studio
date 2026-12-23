@@ -200,7 +200,8 @@
   }
   /** BUILD: a new picture + every layer (one undo step) + the AI pictures queued; 3.350.0: each further side (a business card's back) its own
    *  page of the document (Front / Back - pcpages.js), built the same way, then the front shown -> {did, size, pages, layers, generating} */
-  async function build(E, specIn, opts) {
+  const build = (E, specIn, opts) => alone(() => buildNow(E, specIn, opts));   // 3.529.0: never while the piece before it is being saved page by page (its state came back over the new one)
+  async function buildNow(E, specIn, opts) {
     if (!E || !E.openDoc) throw new Error("the image editor is not loaded");
     const o = opts || {}, s = normSpec(specIn), S = E.S, W = s.w, H = s.h;
     if (!s.layers.length && !s.background.prompt && !s.background.src) throw new Error("the design has no layers");
@@ -225,7 +226,7 @@
     const placed = srcs.length ? await placeAll(E, srcs) : [];               // 3.457.0: the real pictures (a site's, gathered) - in place now
     // 3.458.0 (Tim: "when designer creates something save as .bgi file if working in image editor so i can work on it later"): kept as an
     // image editor project in the project's bgi folder (a name of its own - never over an earlier piece); saved again when its AI pictures are in
-    const kept = o.keep === false ? null : await keep(E, s.title, true);
+    const kept = o.keep === false ? null : await keepNow(E, s.title, true);
     say(E, `🎨 ${s.title} (${W} × ${H})${sides.length > 1 ? ` - ${sides.map((p) => p.name).join(" + ")} pages` : ""}: ${all.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
     return { did: `designed ${s.title}`, size: [W, H], pages: out.map((p) => p.page), layers: out.length > 1 ? out : out[0].layers, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: w.prompt.slice(0, 160) })),
       placed: placed.map((p) => (p.ok ? p.name : p.name + " (its picture did not load)")), bgi: kept ? kept.name : undefined };
@@ -267,15 +268,9 @@
     }
     return out;
   }
-  /** one side's layers on the page in front (one undo step) -> {made, waits} */
-  function buildSide(E, side, W, H, label, pageId) {
-    const D = E.D || root.PCDoc, S = E.S, bgL = S.layers[0]; bgL.name = "Background";
-    const meas = E.newCanvas ? E.newCanvas(8, 8) : root.document.createElement("canvas"), mg = meas.getContext("2d");
-    slots(side.layers, H);
-    const made = [], waits = [], srcs = [], tag = { page: pageId, pageName: side.name };
-    if (side.background.src) srcs.push(Object.assign({ id: bgL.id, src: side.background.src, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
-    if (side.background.prompt) waits.push(Object.assign({ id: bgL.id, prompt: side.background.prompt, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
-    for (const l of side.layers) {
+  /** 3.529.0: one layer of a design made as an editor layer (not in the document yet) - a design's build and a change to it (pcpieceedit.js) use the same */
+  function layerOf(E, l, W, H, tag, waits, srcs) {
+      const D = E.D || root.PCDoc, meas = E.newCanvas ? E.newCanvas(8, 8) : root.document.createElement("canvas"), mg = meas.getContext("2d");
       let L;
       if (l.type === "text") {
         const t0 = Object.assign({}, l, { text: l.upper ? l.text.toUpperCase() : l.text });
@@ -300,8 +295,16 @@
       }
       L.opacity = l.opacity; if (l.blend && l.blend !== "normal") L.blend = l.blend;
       if (D.rasterize && L.type !== "pixel") D.rasterize(L);
-      made.push(L);
-    }
+      return L;
+  }
+  /** one side's layers on the page in front (one undo step) -> {made, waits} */
+  function buildSide(E, side, W, H, label, pageId) {
+    const S = E.S, bgL = S.layers[0]; bgL.name = "Background";
+    slots(side.layers, H);
+    const made = [], waits = [], srcs = [], tag = { page: pageId, pageName: side.name };
+    if (side.background.src) srcs.push(Object.assign({ id: bgL.id, src: side.background.src, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
+    if (side.background.prompt) waits.push(Object.assign({ id: bgL.id, prompt: side.background.prompt, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
+    for (const l of side.layers) made.push(layerOf(E, l, W, H, tag, waits, srcs));
     const ok = E.structOp ? E.structOp(`${label}: ${made.length} layers`, () => { S.layers.push(...made); S.active = S.layers.length - 1; }) : (S.layers.push(...made), true);
     if (!ok) throw new Error("the layers could not be added");
     return { made, waits, srcs };
@@ -427,5 +430,5 @@
     }, null, ["File", "file.new"]);
     E.design = { build: (s, o) => build(E, s, o), fromBrief: (b) => fromBrief(E, b), takeGenerated: (i, img) => takeGenerated(E, i, img) };
   }
-  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, keep, alone, pending: () => pending.slice(), queueAll, expect, waiting, settled, wants: (info) => pending.some((p) => same(p.prompt, info && info.text)), drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
+  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, keep, alone, layerOf, placeAll, pending: () => pending.slice(), queueAll, expect, waiting, settled, wants: (info) => pending.some((p) => same(p.prompt, info && info.text)), drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
 })(typeof window !== "undefined" ? window : globalThis);

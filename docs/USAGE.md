@@ -17002,6 +17002,14 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
   piece. **Any size you say** is the page: *A5 flyer, landscape*, *85 x 55 mm*, *2 m x 1 m banner*, *poster 24 x 36 inches*, *1080x1350*.
 - **"ok thanks"**, *"nice poster!"* or *"don't print it"* start nothing; *"do it again"*, *"generate it as a pdf"* do. When he asks what words
   go on it, he waits for them.
+- **✏ Ask him to change what he made** (3.529.0): *"make the title bigger"*, *"change the date to Sunday 21 December"*, *"remove the price"*,
+  *"add my phone number 0400 000 000"*, *"swap the background for a sunny street"*, *"make it blue"*. He opens **that piece** - his last
+  job, or the one you name (*"on the business card …"*, *"the one before"*) - changes only what you asked, and keeps it under the same name.
+  - What you changed on it by hand stays. Longer words are set smaller or on two lines instead of running over what is under them.
+  - The card says what changed (*Title: "MARKET DAY" → "NIGHT MARKET"*). A piece for print is proofed and its **print PDF made again**.
+  - *"Put it back"* brings back the version from before his last change. *"Make it a PDF"* makes the print PDF of the piece that is there.
+  - *"Can you edit your last job?"* - he asks what to change. *"Another one"* and *"do it again"* still make a new piece.
+  - Plain changes work even when his model is small; for anything looser (*"make it feel like summer"*) his model has to work it out.
 - **✎ Note** on his card reaches the design: before it is made it goes into the brief, after that he does it as a step of its own.
 - He gets **no** mail, calendar, texts, location or maps - those stay Sam's. In a 👥 group chat he only talks - ask him on his own to make something.
 

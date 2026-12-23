@@ -29,6 +29,8 @@ function mount(app) {
     try { const r = await require("../lib/designSources").gather(require("../lib/core"), { site: String(b.site || b.url || ""), pictures: +b.pictures || 12, fresh: b.fresh === true }); res.status(r.ok ? 200 : 400).json(r); }
     catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
+  // 3.529.0: ✏ the pieces that can be worked on again (lib/designPieces.js), the last job first
+  app.get("/api/design/pieces", (req, res) => { try { res.json({ ok: true, pieces: require("../lib/designPieces").list(require("../lib/core"), undefined, 20) }); } catch (e) { res.status(500).json({ ok: false, error: e.message }); } });
   app.get("/api/design/themes", (req, res) => {
     const L = require("../lib/designTheme").list(require("../lib/core"));
     res.json({ ok: true, themes: L.map((t) => ({ id: t.id, at: t.at, source: t.source, kind: t.kind, title: t.title, host: t.host, palette: t.palette, fonts: t.fonts, pictures: (t.pictures || []).length })) });

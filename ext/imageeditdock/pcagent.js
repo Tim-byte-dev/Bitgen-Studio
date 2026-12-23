@@ -160,10 +160,24 @@
         }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }
+      // 3.529.0: ✏ a piece made before, opened (kept as it is now first) / its changes done and kept (pcpieceedit.js)
+      if (x.do === "editor_piece" || x.do === "editor_piece_edit") {
+        const PE = root.PCPieceEdit, PD = root.PCDesign; if (!PE) return { ok: false, why: "the piece editor (pcpieceedit.js) is not loaded" };
+        try {
+          if (x.do === "editor_piece") {
+            const o = await PD.alone(() => PE.open(E, { bgi: x.bgi, fresh: x.fresh }));
+            const v = await PD.alone(() => PE.view(E)), dirty = E.S.undo && E.S.undo.length && E.S.undo[E.S.undo.length - 1] !== E.S.savedTop;
+            if (x.keep !== false && !x.fresh && (dirty || !E.S.bgiName)) { const k = await PD.keep(E, null, false); if (k) v.bgi = k.name; }   // what you changed by hand since is part of the version kept
+            return { ok: true, result: JSON.stringify(Object.assign(v, { open: !!o.open })) };
+          }
+          const r = await PD.alone(() => PE.apply(E, x.ops)), k = await PD.keep(E, null, false); await tick(30);
+          return { ok: true, result: JSON.stringify(Object.assign(r, { bgi: k ? k.name : E.S.bgiName, after: await PD.alone(() => PE.view(E)) })) };
+        } catch (e) { return { ok: false, why: String(e && e.message || e) }; }
+      }
       if (x.do === "editor_box") {                                             // 3.360.0: 📦 a whole box from a spec (pcboxdesign.js: Sketcher blank -> net -> panels)
         const PB = root.PCBoxDesign; if (!PB || !PB.run) return { ok: false, why: "the box designer (pcboxdesign.js) is not loaded" };
         try {
-          const r = await PB.run(E, x.spec || {}, { generate: x.generate !== false }); await tick(60);
+          const r = await (root.PCDesign && root.PCDesign.alone ? root.PCDesign.alone : (f) => f())(() => PB.run(E, x.spec || {}, { generate: x.generate !== false })); await tick(60);
           // 3.458.0 (Tim: "when designer creates something save as .bgi file ... so i can work on it later"): the box kept as a .bgi too
           if (x.keep !== false && root.PCDesign && root.PCDesign.keep) { const k = await root.PCDesign.keep(E, r.did ? String(r.did).replace(/^designed the box /, "") + " box" : "box", true); if (k) r.bgi = k.name; }
           return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) };

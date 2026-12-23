@@ -391,7 +391,7 @@
   function extra(m) {
     return (m.npcs && m.npcs.length ? `<div class="qpnpc dim" style="font-size:11.5px;margin-top:3px">👥 ${m.npcs.map((n) => `met ${esc(n.name)}${n.owns ? ", who owns " + esc(n.owns) : ""}`).join(" · ")} - added to 🌍 ▸ 👥 NPCs</div>` : "")   // 3.485.0
       + (m.handoff ? `<div class="qphand dim" style="font-size:11.5px;margin-top:3px">↪ over to ${esc(m.handoff.speaks || m.handoff.to)}</div>` : "")
-      + (m.design ? `<div class="qpdesign dim" style="font-size:11.5px;margin-top:3px">🎨 designing in bitGen: ${esc(m.design.brief)}${m.design.summary ? "<br>" + esc(m.design.summary) : " - the plan is in the prompt chat"}</div>` : "");
+      + (m.design ? `<div class="qpdesign dim" style="font-size:11.5px;margin-top:3px">🎨 ${m.design.edit ? "" : "designing in bitGen: "}${esc(m.design.brief)}${m.design.summary ? "<br>" + esc(m.design.summary) : " - the plan is in the prompt chat"}</div>` : "");
   }
   function bubble(m, i) {
     const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
@@ -526,10 +526,10 @@
   /** 3.407.0 🎨 the designer's DESIGN line: a 🎯 goal on his own LLM (ext/promptdock/ptgoal.js H3Goal.run - its plan card is in the prompt chat);
    *  how it went comes back under his words here */
   async function design(me, j, key) {
-    me.design = { brief: j.design.brief }; paint();
+    me.design = { brief: j.design.brief, edit: j.design.edit ? true : undefined }; paint();
     if (!root.H3Goal || !root.H3Goal.run) { me.design.summary = "the prompt docker is not loaded - open it to let him design"; paint(); return; }
     say(`🎨 ${j.speaks || j.name} is designing - follow the plan in the prompt chat (⏹ stops it)`);
-    let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name, char: j.name || "" }); } catch (e) { out = "⚠ " + (e.message || e); }
+    let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name, char: j.name || "", edit: j.design.edit || null }); } catch (e) { out = "⚠ " + (e.message || e); }
     me.design.summary = String(out || "").split("\n")[0]; if (key === convo()) paint();
     try { root.fetch("/api/designer/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: j.name || "", brief: j.design.brief, summary: me.design.summary }) }).catch(() => {}); } catch (e) { /* only the note */ }
   }

@@ -98,13 +98,13 @@
     return start(t, {});
   }
   /** 3.407.0: a goal a character starts (🎨 Kevin): its own LLM, its name on the card -> the reply text */
-  async function run(t, o) { const x = o || {}; return start(String(t || ""), { llm_file: String(x.llm_file || ""), who: String(x.who || ""), char: String(x.char || x.who || ""), council: null }); }
+  async function run(t, o) { const x = o || {}; return start(String(t || ""), { llm_file: String(x.llm_file || ""), who: String(x.who || ""), char: String(x.char || x.who || ""), edit: x.edit || null, council: null }); }
   async function start(t, x) {
     if (current) return "🎯 a goal is already running - ⏹ stop it first, or send a note from its card";
     const body = { goal: t, llm_file: x.who ? x.llm_file : $("llmSel") ? $("llmSel").value : "",
       files: !!(root.H3AgentTools && root.H3AgentTools.on && root.H3AgentTools.on()), ue: !!(root.H3UeTools && root.H3UeTools.on && root.H3UeTools.on()),
       web: !!(root.H3WebTools && root.H3WebTools.on && root.H3WebTools.on()),
-      who: x.who || "", char: x.char || x.who || "",   // 3.441.0: 🔍 the character looks over his own work before "done" (lib/selfReview.js)
+      edit: x.edit || null, who: x.who || "", char: x.char || x.who || "",   // 3.529.0: edit   // 3.441.0: 🔍 the character looks over his own work before "done" (lib/selfReview.js)
       council: x.council !== undefined ? x.council : root.H3Council && root.H3Council.params ? root.H3Council.params() : null };   // 3.343.0: 🏛 (ptcouncil.js) - null = the single planner
     try { body.app_state = root.H3Voice && root.H3Voice.state ? root.H3Voice.state() : null; } catch (e) { body.app_state = null; }
     const j = await api("/api/agent/goal", body);
@@ -138,7 +138,7 @@
       return v;
     };
     let v = null;
-    try { v = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(x.who ? `🎨 ${x.who} is designing` : "🎯 Working on the goal", watch) : await watch(); }
+    try { v = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(x.who ? `🎨 ${x.who} is ${x.edit ? "changing it" : "designing"}` : "🎯 Working on the goal", watch) : await watch(); }
     finally { current = null; try { root.sessionStorage.removeItem(RUNKEY); } catch (e) { /* fine */ } }
     return summaryOf(v);
   }
