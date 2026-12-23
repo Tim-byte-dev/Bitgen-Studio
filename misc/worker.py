@@ -894,6 +894,16 @@ def _fill_trim_window(g, job):
     a = job.get("audio_start"); d = job.get("audio_dur")
     if a is None and d is None:
         return 0
+    # 3.525.0: a take made in several runs (a scene over 15 s, a learned VRAM limit) - run 2 sings from where run 1
+    # ended; every run used to get the scene's own start again: the first 15 s of its song twice, the lips with them
+    off = float(job.get("_chunk_offset") or 0) / FPS
+    if off > 0 or job.get("_chunk_frames"):
+        if off > 0:
+            a = float(a or 0) + off
+        if d is not None:
+            d = max(1.0 / FPS, float(d) - off)
+            if job.get("_chunk_frames"):
+                d = min(d, float(job["_chunk_frames"]) / FPS)
     hit = 0
     for v in g.values():
         if not isinstance(v, dict):
@@ -6074,6 +6084,7 @@ def main() -> None:
                     # 2.352.0: where this chunk starts in the take (H3_Viggle
                     # cuts its motion video from here; the seam frame repeats)
                     params["_chunk_offset"] = sum(c - 1 for c in chunks[:i - 1])
+                    params["_chunk_frames"] = cframes if n > 1 else 0      # 3.525.0: this run's stretch of the song
                     comfy_generate(params, cfg, seg_mode, seg_refs, first, last,
                                    cframes, seg_out, free_vram=(i == 1))
                     mst = seg_out.with_suffix(".raw.avi")

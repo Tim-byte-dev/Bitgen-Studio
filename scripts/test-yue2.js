@@ -1201,7 +1201,7 @@ console.log("@@PT " + (same && one.trim() === "create screenplay"
   check("both queue paths split: sounds -> refAudios, pictures keep the image walk", (() => {
     // 2.290.0: queueScene's split is a block now (the reference map's
     // metadata rides beside the push); queueRefScene keeps the one-liner
-    return (R.match(/if \(x\.kind === "sound"\) refAudios\.push\(x\.path\);/g) || []).length === 1
+    return (R.match(/if \(x\.kind === "sound"\) snd\(x\.path, chars\.tagOf\(x\.tag \|\| x\.file\), "sound", x\.file\);/g) || []).length === 1      // 3.525.0: named for the reference map
       && R.includes('refAudios.push(x.path);\n        audMeta.push({ file: x.path, tag: xtag, kind: "sound"')
       && R.includes("audio reference(s) (voice clips and chapter sounds)");
   })());
@@ -1673,17 +1673,13 @@ setTimeout(() => {
     && VC.includes('["scStyleSel", "vdWorkflow"].forEach(')
     && VC.includes("function vdStylePost(name, other)")
     && VC.includes('el("vdWorkflow").value = scState.style || VD_FLOWS[0][0];'));
-  check("2.275.0: the intent branch — music_video BEFORE wants: style to MMH3_Music_Video, BOTH selects mirrored, the SAME runWriter, THEN /api/stems/reassign, honest segment line either way",
-    VC.includes("var runWriter = function () {")
+  check("2.275.0: the intent branch — music_video BEFORE wants, BOTH selects mirrored, the SAME runWriter; 3.525.0: the native-audio Workflow (the looping chain it used to pick is retired)",
+    VC.includes("var runWriter = function (more) {")
     && VC.includes('if (it.music_video) {')
     && VC.indexOf("if (it.music_video) {") < VC.indexOf("if (!it.wants) return null;")
-    // 2.293.0: a board already on MMH3_NativeAudio_MV keeps it
-    && VC.includes('? "MMH3_NativeAudio_MV" : "MMH3_Music_Video";')
+    && VC.includes('var mvStyle = "MMH3_NativeAudio_MV";') && !VC.includes('"MMH3_Music_Video";')
     && VC.includes('scPost("/api/scenes/style", { name: mvStyle })')
-    && VC.includes('fetch("/api/stems/reassign", { method: "POST" })')
-    && VC.indexOf("return runWriter();\n            })")
-       < VC.indexOf('fetch("/api/stems/reassign"')
-    && VC.includes("song segment(s) riding the scenes as lipsync audio"));
+    && VC.includes("return runWriter();\n            })"));
 }
 
 // ---- 2.276.0: waveform region volume (Tim: "the vocal separation still

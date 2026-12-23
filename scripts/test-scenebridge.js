@@ -207,7 +207,7 @@ check("queueScene: a standard bridge goes to bridge_worker.py; an AI bridge is F
 check("syncJobs fits an AI bridge before it is filed; the writer counts content scenes; the lyrics block skips bridges",
   RC.indexOf("const f = sceneBridge.fit(src, job.params.bridge_fit);") > 0
   && RC.indexOf("const f = sceneBridge.fit(src, job.params.bridge_fit);") < RC.indexOf("const rr = scenes.recordRender(st, r.n, src, project);")
-  && RC.includes(".filter((sh) => !(sh && sh.bridge)).slice(shots.length)")
+  && RC.includes(".filter((sh) => sh && !sh.bridge).slice(shots.length, nScenes);")
   && RC.includes("const wins = (stL.list || []).filter((r) => !r.bridge)"));
 check("a standard-transition bridge needs no ComfyUI: ▶ / ↻ / Render selected skip the ComfyUI checks when every pick is one",
   RC.includes("return rows.length > 0 && rows.every((r) => r.bridge && r.bridge.type !== sceneBridge.AI);")

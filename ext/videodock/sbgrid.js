@@ -29,6 +29,7 @@
     // 2.574.0 (Tim: "show step number of steps for all generations"): "rendering · step n of total" (was a percentage)
     if (r.status === "running") return { mark: "⏳", word: "rendering" + (r.progress && r.progress.total ? " · step " + r.progress.step + " of " + r.progress.total : "") };
     if (r.error && r.status !== "kept" && r.status !== "rendered") return { mark: "✕", word: "failed" };
+    if (r.edited && r.output) return { mark: "✎", word: "changed since its take" };      // 3.525.0: ↻ renders it as it is now
     if (r.status === "kept") return { mark: "✔", word: "kept" };
     if (r.status === "rendered") return { mark: "●", word: "rendered" };
     return { mark: "", word: "" };
@@ -116,7 +117,7 @@
     const dh = $("sbDetailHead"); if (dh) { dh.classList.toggle("on", view === "grid" && !!sel); const t = dh.querySelector("span"); if (t) t.textContent = sel ? `Scene ${sel} - its full card (every setting):` : ""; }
     if (view !== "grid") return;
     const rows = scenes(), H = root.H3Story || {}, its = new Map((H.items ? H.items() : []).map((x) => [x.n, x]));
-    const key = JSON.stringify([sel, rows.map((r) => [r.n, r.status, r.error, r.output, r.chapter, (r.prompt || []).join("\n"), r.fl_first && r.fl_first.file, r.updated, r.progress && r.progress.pct]),
+    const key = JSON.stringify([sel, rows.map((r) => [r.n, r.id, r.edited, r.status, r.error, r.output, r.chapter, (r.prompt || []).join("\n"), r.fl_first && r.fl_first.file, r.updated, r.progress && r.progress.pct]),
       [...its.values()].map((x) => [x.n, x.at]), rows.map((r) => (H.busy ? H.busy(r.n) : false))]);
     if (key === lastKey) return;
     lastKey = key;

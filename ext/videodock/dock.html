@@ -183,6 +183,8 @@
           <input type="checkbox" id="vdSetKitchen"> Comfy Kitchen (FP8)</label>
         <label style="display:flex;gap:6px;align-items:center" title="Long video (2.872.0): a scene with no song that runs longer than 15 s renders through H3 Long Video - chained 15 s shots, each one starting from the last frame of the one before, so faces and the flow hold. Needs Settings ▸ Add-ons ▸ H3 Long Video.">
           <input type="checkbox" id="vdSetLong"> Long video (H3 Long Video, no-song scenes over 15 s)</label>
+        <label style="display:flex;gap:6px;align-items:center" title="Native audio: a Ref scene gets the last 3 seconds of the scene before as a reference video - it takes over that scene's movement and light, and also how it ENDED (after a close-up, every scene ends in a close-up). Off: a Ref scene is made from its own words, the character sheets and the place's pictures. Cont scenes always get it.">
+          <input type="checkbox" id="vdSetRefTail"> Ref scenes follow the end of the scene before</label>
         <label style="display:flex;flex-direction:column;gap:2px">Upscaler
           <select id="vdSetUpscaler" title="MMH3 Ultimate Upscale - a 3D latent upscaler from ComfyUI's models/latent_upscale_models - or SeedVR2 (video): the take goes through ComfyUI's core SeedVR2 nodes as its own job (any style, the preview's ⏫ SeedVR2 options). The scene's ⏫ (or ⏫ in the scene menubar for the ticked scenes) upscales a take with it. Off = no upscaler">
             <option value="">Off</option><option value="seedvr2">SeedVR2 (video) - the take as its own job</option><option value="dlss5">DLSS 5 (NVIDIA RTX) - the take as its own job</option><option value="rtxvfx">RTX VFX (NVIDIA RTX) - the take as its own job</option><option value="relayvsr">RelayVSR (video, x2 / x4) - the take as its own job</option></select></label>
@@ -657,7 +659,7 @@
            of every scene the board renders. -->
       <div class="grpbar" style="gap:6px;align-items:flex-start">
         <textarea id="scPrefix" rows="3"
-                  placeholder="Shared prompt — character definitions, voice assignments and @tags. Rides in front of every scene. 👥 populates it from the cast."
+                  placeholder="Shared prompt — character definitions, voice assignments and @tags, a LOOK line per character (clothes and hair, the same in every scene) and your own notes. Read by the writer; its LOOK and your notes ride every scene. 👥 populates it from the cast."
                   aria-label="Shared prompt for all scenes"
                   style="flex:1;min-width:0;resize:vertical"></textarea>
         <div style="display:flex;flex-direction:column;gap:4px">
@@ -735,6 +737,9 @@
       <div class="secbody" id="sec-vdrefs"><div id="scRefStrip" class="hint" style="display:none;gap:6px;flex-wrap:wrap;align-items:flex-start"></div></div>
       <!-- 2.391.1 (Tim: "put the scenes in a dropdown" - asked: "Both"): the ▾ Scenes section above, and this PICKER -
            every scene, or only the one chosen (◀ ▶ step through them) -->
+      <!-- 3.525.0: the scene writer at work: which scene, and ⏹ -->
+      <div class="grpbar" id="scWriting" role="status" style="display:none;gap:8px;align-items:center"><span id="scWritingT" style="flex:1;min-width:0"></span>
+        <button class="ghost gbtn" id="scWritingStop" type="button" title="Stop writing after this scene - what is written stays on the board" aria-label="Stop writing scenes">⏹</button></div>
       <div class="grpbar" id="scPickRow" style="gap:6px;align-items:center">
         <button class="ghost gbtn" id="scPickPrev" type="button" title="The scene before" aria-label="Show the scene before">◀</button>
         <select id="scPick" style="flex:1;min-width:0" title="Show every scene, or only the one chosen" aria-label="Which scenes to show"><option value="">All scenes</option></select>

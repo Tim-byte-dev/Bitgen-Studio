@@ -11274,6 +11274,22 @@ function tlClipEnd(name) {
 function tlPlaceScene(o) {
   if (!o || !o.name) return null;
   const dur = Math.max(0.1, +o.dur || 5);
+  /* 3.525.0: ↻ - the new take takes the PLACE of the scene's last one (where it was moved to, its trims, effects, keys). It went on a layer
+     above it, and the old take played on underneath: the song twice at that scene. Ctrl+Z brings the old one back; its file stays */
+  const was = (o.takes || []).map((x) => String(x).split(/[\\/]/).pop()), base = (c) => String((c && c.name) || "").split(/[\\/]/).pop();
+  if (was.length) {
+    let best = null, at = -1;
+    for (const c of (tl.video || []).concat(vLayerClips())) { const k = c && c.src === "video" ? was.lastIndexOf(base(c)) : -1; if (k > at) { at = k; best = c; } }
+    if (best) {
+      const old = best.name, od = +best.dur || 0, a = +best.in || 0, b = Number.isFinite(+best.out) ? +best.out : od;
+      best.name = o.name; best.dur = dur;
+      if (a < 0.02 && b >= od - 0.1) { best.in = 0; best.out = dur; }                       // it was not trimmed: all of the new one
+      else { best.out = Math.min(b, dur); best.in = Math.max(0, Math.min(a, best.out - 0.05)); }
+      tlSave(); renderTimeline();
+      logLine(`[timeline] scene ${o.n || "?"}: ${o.name} in the place of ${old} at ${(+best.start || 0).toFixed(2)}s`);
+      return best;
+    }
+  }
   const prevEnd = o.after ? tlClipEnd(o.after) : null;
   const start = Math.max(0, prevEnd !== null ? prevEnd : (+o.start || 0));
   const clip = { name: o.name, dur, in: 0, out: dur, opacity: 1, start, src: "video" };

@@ -83,12 +83,12 @@ const SC = require("../lib/scenes");
     RC.includes("const q = autoRender.queueWritten(stW, [sceneBridge.contentN(stW, i) || i]);"));   // 2.358.0: bridges sit between
   check("the seed normalize drew is written back into the shot (a scene rendering from a partial save renders the final plan's seed)",
     RC.includes("shots[k].seed = ps.seed;"));
-  check("staged BLANK scenes past the written ones stay on the board while the writer works",
-    RC.includes(".filter((sh) => sh && segBoard.isBlank(sh.prompt));")
-    && RC.includes("scenes.save(scenes.fromPlan(withStaged, st0), b.project);"));
+  check("the scenes past the written ones (blank or, 3.525.0, written) stay on the board while the writer works",
+    RC.includes(".filter((sh) => sh && !sh.bridge).slice(shots.length, nScenes);")
+    && RC.includes("savePlaced(scenes.fromPlan(withStaged, st0), b.project);"));
   check("ONE card: the LLM is stopped and its card settled BEFORE the written scenes queue",
     RC.indexOf("core.stopLlama();", RC.indexOf('ar.mode === "after"'))
-      < RC.indexOf("shots.map((_, k) => sceneBridge.contentN(stW, k + 1) || k + 1));")
+      < RC.indexOf("shots.map((_, k) => sceneBridge.contentN(stW, k + 1) || k + 1).slice(from - 1));")   // 3.525.0: only what was written now
     && RC.includes("await core.gpuSettle(ar.devices.llm);"));
   check("a ComfyUI that cannot come up takes OUR queued scenes back out and says so",
     RC.includes('arNotes.push("▶ as written stopped: " + why);')

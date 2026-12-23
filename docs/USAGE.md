@@ -161,7 +161,7 @@ In the **Video** docker's **Characters** section:
 
    | | |
    |---|---|
-   | **Ref** | a new shot from the references (character sheets, location pictures); on Native audio the previous take's end rides as a transition video |
+   | **Ref** | a new shot from the references (character sheets, location pictures). ⚙ **Ref scenes follow the end of the scene before** (off) also gives it that take's last 3 seconds |
    | **First** | starts **exactly** on a frame of the previous take (fl2va — no character sheets) |
    | **Cont** | opens on that frame **with** the cast sheets, so the character stays consistent |
    | **Trans** | travels from that frame to the new location's picture |
@@ -186,8 +186,28 @@ In the **Video** docker's **Characters** section:
    **⇄** swap the character. **⏫** upscales a take you like with the ⚙
    upscaler (no new render).
 8. **🎬 Compile** (at the top of the StoryBoard) joins the rendered takes
-   into one film, in scene order. From 2.391.0 the board no longer has its
+   into one film, in scene order, and says which scenes have no take yet or
+   were changed after theirs. From 2.391.0 the board no longer has its
    own 🎬 Produce and ⇥ Timeline buttons.
+
+**The film is planned first (3.525.0).** Before it writes scene 1, the LLM makes one short plan of the whole film: what
+happens in each scene, its time of day, and **one look for each character** (clothes and hair). bitGen gives every scene its own
+**shot** - wide, two-shot, full-length, head and shoulders, over the shoulder, pulling back - so no two in a row are alike and
+none ends on a mouth.
+- The looks go into the **shared prompt** as **LOOK (the same in every scene):**, one line per character. Change them there:
+  every later scene and every render uses your words.
+- Your own lines in the shared prompt ride every scene too, and stay when a new film is written.
+- **✍ writing scene 5 of 16** shows while it works; **⏹** stops after that scene. When the model fails half-way, bitGen asks
+  whether to **write on from there** - the scenes before stay.
+
+**What you did stays (3.525.0).** Putting a scene in or taking one out leaves the other scenes' takes, ✔ and upscales alone. Words you
+typed on a card and have not saved are marked **● not saved** (**💾** keeps them, **↺** puts the old text back, **▶** saves them
+first). Changing a scene while it renders keeps the render. **✎ changed since this take** means the picture is of the old words,
+or of another stretch of the song: **↻** renders it as it is now. A redone scene **takes its old take's place on the Timeline**
+(Ctrl+Z brings the old one back; its file stays in Video assets).
+
+**Chapters** - **＋** puts the scenes on the board away with their takes, pictures and First / Last frames, and **📂** beside the
+chapter's name brings them back as they were. Movies keep the scenes' own pictures too.
 
 The **info line** at the bottom of the StoryBoard is the same height as the
 status bar. It shows the docker's latest message; hover it to read the whole
@@ -222,7 +242,11 @@ start, save and reload whole movies (cast, chapters, scenes and renders).
 2. Press **🎤** (*create music video*) in the prompt dock and describe it;
    the writer uses the song's segments as the scenes and makes the characters
    sing their lines.
-3. Every scene lip-syncs its own window of the song.
+3. Every scene lip-syncs its own window of the song. A take is exactly as long as its window, so the takes meet without a gap or
+   a doubled beat. A window over 15 seconds renders in joined runs, each on its own stretch of the song.
+
+The lip-sync needs the **Native audio** Workflow. The other Workflows (H3_Video_Ref, FastH3 Omni, H3 AnyFlow, H3 Singularity V3) make
+their own sound; their scenes are as long as the cards say and use the scene's own pictures and its 🌍 place.
 
 ## LTX 2.5 (first / last frame, lipsync, audio to video)
 

@@ -62,8 +62,8 @@ const J = (x) => JSON.stringify(x);
   check("materialize: a board with no windows lines its scenes up end to end from their lengths (24 fps, 5 s when unknown)",
     J(bare.list.map((x) => [x.audio_start, x.audio_dur])) === "[[0,5],[5,10],[15,5]]",
     bare.list.map((x) => [x.audio_start, x.audio_dur]));
-  check("framesFor: the clip follows its duration on the H3 grid, capped at the 362-frame single run",
-    T.framesFor(8) === 192 && T.framesFor(5) === 124 && T.framesFor(40) === 362);
+  check("framesFor: the clip is exactly its duration (3.525.0 - the worker renders the grid length and cuts it), capped when a ceiling is given",
+    T.framesFor(8) === 192 && T.framesFor(5) === 120 && T.framesFor(9) === 216 && T.framesFor(40, 362) === 362 && T.framesFor(40) === 960);
 }
 
 // ---- 2. the board -------------------------------------------------------------------
@@ -174,7 +174,7 @@ console.log("@@FL " + JSON.stringify(out));`;
     && RC.includes('app.post("/api/scenes/:n/fl/delete"') && RC.includes('app.get("/api/scenes/:n/fl/:slot"')
     && RC.includes("rp = sceneTiming.ripple(st, r.n, { start: startCh, dur: durCh });")
     // 2.519.0: 2.503.0 caps by CEIL (the learned ceiling G.ceiling, raised for a Long-video style) instead of G.ceiling itself
-    && RC.includes("const CEIL = h3Long.modelCeiling(grid, G.ceiling, longScene);") && RC.includes("frames = sceneTiming.framesFor(audioWin.dur, CEIL);")
+    && RC.includes("const CEIL = h3Long.modelCeiling(grid, G.ceiling, longScene);") && RC.includes("frames = sceneTiming.framesFor(audioWin.dur, 0, audioWin.start);")
     && RC.includes('flFirst: sceneRefs.slotFor(project, r, "first"),'));
   check("insert: windows made explicit BEFORE the numbers move, then the new scene pushes the rest",
     RC.indexOf("sceneTiming.materialize(st);") < RC.indexOf("let out = scenes.fromPlan(norm, st);", RC.indexOf('app.post("/api/scenes/insert"'))

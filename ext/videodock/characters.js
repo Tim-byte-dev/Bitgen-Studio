@@ -471,6 +471,8 @@
     // a PROBED silent file says so (2.161.0) — audio === false is a real
     // ffprobe answer, never a guess; absent means the probe was unavailable
     if (r.audio === false) b += (b ? " · " : "") + "🔇 silent file (no audio track)";
+    if (r.edited && r.output && r.status !== "running") b += (b ? " · " : "") + '<span data-scedited="' + r.n + '" style="color:var(--tiger,#f59e2c)" title="The scene was changed after this take was made (its words, or its stretch of the song) - ↻ renders it as it is now">✎ changed since this take</span>';   // 3.525.0
+    if (scDraft[r.id] != null) b += (b ? " · " : "") + '<span data-scunsaved="' + r.n + '" style="color:var(--tiger,#f59e2c)">● not saved</span> <button class="ghost" type="button" data-scundraft="' + r.n + '" title="Put the saved text back" aria-label="Put scene ' + r.n + '\'s saved text back" style="padding:0 4px;font-size:.68rem">↺</button>';
     return b;
   }
 
@@ -693,7 +695,7 @@
     return ov;
   }
   function scNextOf(n) {
-    return (scState.list || []).filter(function (x) { return x.n > n; })
+    return (scState.list || []).filter(function (x) { return x.n > n && !x.bridge; })
       .sort(function (a, b) { return a.n - b.n; })[0] || null;
   }
   function scStripBlock(r) {
@@ -926,6 +928,33 @@
       + "</div>";                                 // the below block
   }
 
+  /* 3.525.0: words typed into a scene's box and not saved yet, by the scene's id - the next poll used to put the stored text back the moment
+     the box lost the focus. They stay (the badge says so) until 💾, ▶ or ↺ */
+  var scDraft = {};
+  function scTextOf(r) { return (r.prompt || []).join("\n"); }
+  function scDraftKeep(r, v) { if (!r) return; if (v === scTextOf(r)) delete scDraft[r.id]; else scDraft[r.id] = v; }
+  function scSaveDrafts(ns) {
+    var L = (scState.list || []).filter(function (r) { return ns.indexOf(r.n) >= 0 && scDraft[r.id] != null; }), p = Promise.resolve(true);
+    L.forEach(function (r) {
+      p = p.then(function (ok) {
+        if (!ok) return false;
+        return scPost("/api/scenes/" + r.n + "/prompt", { text: scDraft[r.id] }).then(function (d) { if (d && d.ok) { delete scDraft[r.id]; return true; } return false; });
+      });
+    });
+    return p;
+  }
+  /* 3.525.0: the ticks, the picked scene and the hidden filmstrips follow the SCENE - they were kept by number, so after an insert 🗑 took
+     the scenes beside the ticked ones */
+  var scIdOfN = {};
+  function scFollow(list) {
+    var nOf = {}, now = {}; list.forEach(function (r) { nOf[r.id] = r.n; now[r.n] = r.id; });
+    var move = function (m) { var o = {}; Object.keys(m).forEach(function (n) { var id = scIdOfN[n], k = id === undefined ? n : nOf[id]; if (k !== undefined && now[k] !== undefined) o[k] = m[n]; }); return o; };
+    if (Object.keys(scIdOfN).length && JSON.stringify(scIdOfN) !== JSON.stringify(now)) {
+      scChecked = move(scChecked); scFilmHidden = move(scFilmHidden); scStripPos = move(scStripPos);
+      if (scSel && scIdOfN[scSel] !== undefined) scSel = nOf[scIdOfN[scSel]] || 0;
+    }
+    scIdOfN = now;
+  }
   function scCard(r) {
     // the whole prompt is EDITABLE on the card (2.146.0, by instruction):
     // a textarea holding every line, an icon-only 💾 beside it. Clicks in
@@ -999,7 +1028,7 @@
       + 'title="Edit scene ' + r.n + "'s prompt — 💾 saves it\" "
       + 'aria-label="Prompt for scene ' + r.n + '" '
       + 'style="width:100%;resize:vertical;font:inherit">'
-      + esc((r.prompt || []).join("\n")) + "</textarea>"
+      + esc(scDraft[r.id] != null ? scDraft[r.id] : (r.prompt || []).join("\n")) + "</textarea>"
       + '<div class="hint">' + scBadge(r) + "</div>"
       // 2.384.0: the progress bar while the scene renders
       + (r.status === "running" && r.progress && !r.progress.queued
@@ -1204,6 +1233,7 @@
   function scPaint() {
     if (scEditing()) return;          // never wipe an unsaved edit mid-keystroke
     var list = scState.list || [];
+    scFollow(list);
     if (el("scSecCount")) {                   // 2.391.1: the Scenes dropdown's title counts them
       var nRun = list.filter(function (r) { return r.status === "running"; }).length;
       el("scSecCount").textContent = list.length ? "(" + list.length + (nRun ? " · " + nRun + " rendering" : "") + ")" : "";
@@ -1250,7 +1280,11 @@
         ev.stopPropagation();
         scPost("/api/scenes/" + b.dataset.scup + "/upscale"); }); });
     Array.prototype.forEach.call(el("scList").querySelectorAll("[data-scedit]"),
-      function (t) { t.addEventListener("click", function (ev) { ev.stopPropagation(); }); });
+      function (t) { t.addEventListener("click", function (ev) { ev.stopPropagation(); });
+        t.addEventListener("input", function () { scDraftKeep((scState.list || []).find(function (x) { return String(x.n) === t.dataset.scedit; }), t.value); }); });   // 3.525.0
+    Array.prototype.forEach.call(el("scList").querySelectorAll("[data-scundraft]"),
+      function (b) { b.addEventListener("click", function (ev) { ev.stopPropagation();
+        var r = (scState.list || []).find(function (x) { return String(x.n) === b.dataset.scundraft; }); if (r) delete scDraft[r.id]; scPaint(); }); });
     /* 2.288.0: anchor radios, audio-window inputs, and the filmstrip. */
     // 2.299.2: clicks inside a scene's type group never reach the card
     // (its select-and-repaint swallowed the pick)
@@ -1443,8 +1477,9 @@
       function (b) { b.addEventListener("click", function (ev) {
         ev.stopPropagation();
         var t = el("scList").querySelector('[data-scedit="' + b.dataset.scsave + '"]');
+        var r = (scState.list || []).find(function (x) { return String(x.n) === b.dataset.scsave; });
         scPost("/api/scenes/" + b.dataset.scsave + "/prompt",
-               { text: t ? t.value : "" }); }); });
+               { text: t ? t.value : "" }).then(function (d) { if (d && d.ok && r) { delete scDraft[r.id]; scPaint(); } }); }); });
     // EDIT DIALOG (2.179.0): ✎ opens #scEditDlg — sized by the SAME CSS
     // rule as #settings, so the two can never drift apart. The dialog reads
     // the freshest text from the card's inline editor (unsaved edits ride
@@ -1656,6 +1691,7 @@
                   { text: wantText != null ? wantText : haveText })
       .then(function (d) {
         if (d && d.error) return d;      // the save's refusal already shows
+        delete scDraft[r.id];            // 3.525.0
         return scPost("/api/scenes/" + n + verb, scWithBasic());
       });
   }
@@ -1684,6 +1720,7 @@
       // 2.377.0: a take synced to the board song ("song") sits AT its song time, never after the previous take
       window.tlPlaceScene({ n: r.n, name: r.output, label: "Scene " + r.n,
         after: prev && r.tl_from !== "song" ? prev.output : "",
+        takes: (r.takes || []).concat(r.upscaled ? [r.upscaled] : []).filter(function (x) { return x !== r.output; }),   // 3.525.0: the scene's earlier takes
         start: Number.isFinite(r.tl_start) ? r.tl_start : 0,
         dur: Number.isFinite(r.tl_dur) ? r.tl_dur : (r.length || 141) / 24 });
       fetch("/api/scenes/" + r.n + "/placed", { method: "POST",
@@ -1692,13 +1729,24 @@
     });
   }
 
+  /* 3.525.0: ✍ writing scene 5 of 16 · ⏹ (the server says it - it is still there after a reload, and in a second window) */
+  function scWritingPaint(w) {
+    var box = el("scWriting"); if (!box) return;
+    box.style.display = w ? "flex" : "none"; if (!w) return;
+    el("scWritingT").textContent = "✍ writing scene " + w.i + " of " + w.n + (w.stopping ? " - stops after it" : "…");
+    el("scWritingStop").disabled = !!w.stopping;
+  }
+  if (el("scWritingStop")) el("scWritingStop").addEventListener("click", function () {
+    el("scWritingStop").disabled = true;
+    fetch("/api/screenplay/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function () { return scRefresh(); }).catch(function () {});
+  });
   var scFollowed = null;
   function r0job(r) { return r.job || r.upjob; }
   function scRefresh() {
     return fetch("/api/scenes").then(function (r) { return r.json(); })
       .then(function (d) {
         scState = d && d.list ? d : scState;
-        scPaint();
+        scPaint(); scWritingPaint(d && d.writing);
         scPlacesLoad().then(function (changed) { if (changed) scPaint(); });   // 3.466.0: 🌍 the places for the scenes' dropdowns
         scPlaceFresh();          // 2.291.0: fresh takes -> the timeline dock
         // THE CONSOLE FOLLOWS THE RENDER (2.158.0, Tim: "it says it's
@@ -1718,7 +1766,7 @@
         // "rendered" without the user touching the board
         var busy = (scState.list || []).some(function (r) {
           return r.status === "running" || r.upjob; })
-          || (scState.pending || []).length > 0
+          || (scState.pending || []).length > 0 || !!scState.writing      // 3.525.0: the writer's own progress, after a reload too
           || !!(window.ScQedit && window.ScQedit.busy(scState.list));   // 2.337.0: a ✎ first frame being made
         clearTimeout(scTimer);
         // 2.384.0: a scene RENDERING is watched faster - its step count and bar move
@@ -1768,7 +1816,13 @@
                 + " — edit its prompt on the board, then ▶";
             });
         }
-        var runWriter = function () {
+        /* 3.525.0: a writer that fails or is stopped at scene 12 of 16 can carry on from there - the 11 are on the board already */
+        var goOn = function (j, why) {
+          if (!j || !(j.from > 1) || !(j.n >= j.from) || !window.appConfirm) return Promise.resolve(why);
+          return Promise.resolve(window.appConfirm(why + "\n\nScenes 1 - " + (j.from - 1) + " are on the board. Write on from scene " + j.from + " of " + j.n + "?"))
+            .then(function (yes) { return yes ? runWriter({ from: j.from, n: j.n }) : why + "\nScenes 1 - " + (j.from - 1) + " stay on the board."; });
+        };
+        var runWriter = function (more) {
         /* 2.293.0: the board REFRESHES while the writer works - each scene
            appears the moment it is saved (and, with ▶ as written, starts
            rendering) instead of all at once when the writer returns */
@@ -1776,13 +1830,14 @@
         var stopLive = function (x) { clearInterval(liveTimer); return x; };
         return fetch("/api/screenplay", { method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ brief: text,
+          body: JSON.stringify({ brief: text, from: more && more.from, n: more && more.n,
             // the model the user PICKED in the prompt dock rides along
             // (2.145.0) — without it the route fell back to the first .gguf
             llm_file: (document.getElementById("llmSel") || {}).value || undefined }) })
           .then(function (r) { return r.json(); })
           .then(function (j) {
-            if (j.error) return "⚠ " + j.error;
+            if (j.error) { clearInterval(liveTimer); scRefresh(); return goOn(j, "⚠ " + j.error); }
+            if (j.stopped != null) { scRefresh(); return "⏹ Stopped - scene" + (j.stopped === 1 ? " 1 is" : "s 1 - " + j.stopped + " are") + " on the board (" + j.n + " were planned)."; }
             if (!j.ok) return "⚠ the screenplay would not render: "
               + (j.errors || []).join("; ")
               // the repair-pass notes (2.154.0) — what was tried and why it
@@ -1831,8 +1886,9 @@
              it - the ask used to switch every board to MMH3_Music_Video,
              undoing the user's own pick. Its scenes render against the
              board song's windows, so there is no segment binding to redo. */
-          var mvStyle = scState.style === "MMH3_NativeAudio_MV"
-            ? "MMH3_NativeAudio_MV" : "MMH3_Music_Video";
+          /* 3.525.0: always the native one. MMH3_Music_Video is the retired looping chain: from any other Workflow the ask switched the board
+             to it, the scenes were written in ITS grammar ((S1), <d>…), and the next repaint moved the board on to the native flow with them */
+          var mvStyle = "MMH3_NativeAudio_MV";
           return scPost("/api/scenes/style", { name: mvStyle })
             .then(function () {
               if (el("scStyleSel")) el("scStyleSel").value = mvStyle;
@@ -1840,25 +1896,9 @@
               return runWriter();
             })
             .then(function (msg) {
-              if (mvStyle === "MMH3_NativeAudio_MV")
-                return "🎤 Music video — the board's workflow is "
-                  + "MMH3_NativeAudio_MV (each scene renders its own window "
-                  + "of the board song).\n" + msg;
-              return fetch("/api/stems/reassign", { method: "POST" })
-                .then(function (r) { return r.json(); })
-                .then(function (j) {
-                  var seg = (j && j.error)
-                    ? "🎵 " + j.error
-                    : "🎵 " + ((j && j.assigned) || []).length
-                      + " song segment(s) riding the scenes as lipsync audio"
-                      + (j && j.note ? " (" + j.note + ")" : "");
-                  return "🎤 Music video — the board's workflow is "
-                    + "MMH3_Music_Video.\n" + msg + "\n" + seg;
-                })
-                .catch(function () {
-                  return "🎤 Music video — the board's workflow is "
-                    + "MMH3_Music_Video.\n" + msg;
-                });
+              return "🎤 Music video — the board's workflow is "
+                + "MMH3_NativeAudio_MV (each scene renders its own window "
+                + "of the board song).\n" + msg;
             });
         }
         if (!it.wants) return null;
@@ -2263,7 +2303,7 @@
     // THE MOVIE FILE MENU (2.150.0, by instruction). No native confirm() —
     // Electron has none (the 2.95.x rule) — so New ARMS on the first press
     // and fires on the second within 6 seconds, stated in the notes line.
-    var mvArm = null;
+    var mvArm = null, mvMine = "";
     function mvMovies() {
       return fetch("/api/movies").then(function (r) { return r.json(); })
         .then(function (d) {
@@ -2295,7 +2335,11 @@
     el("mvSave").addEventListener("click", function () {
       var n = el("mvName").value.trim();
       if (!n) { el("scNotes").textContent = "name the movie first"; return; }
-      scPost("/api/movies/save", { name: n }).then(function (d) {
+      // 3.525.0: another movie's name asks first (it wrote over it); the one loaded or saved last is just saved again
+      var opt = Array.prototype.filter.call(el("mvSel").options, function (o) { return o.value && o.textContent.replace(/ \(\d+ sc\)$/, "").toLowerCase() === n.toLowerCase(); })[0];
+      var askS = opt && mvMine !== n.toLowerCase() && window.appConfirm ? window.appConfirm("There is a movie \u201c" + n + "\u201d already. Replace it with this board?") : Promise.resolve(true);
+      Promise.resolve(askS).then(function (yes) { return yes ? scPost("/api/movies/save", { name: n }) : null; }).then(function (d) {
+        if (d && d.ok) mvMine = String(d.name || n).toLowerCase();
         if (d && d.ok) {
           el("scNotes").textContent = 'saved "' + d.name + '" — ' + d.files
             + " cast file(s), " + d.renders + " render(s)"
@@ -2335,12 +2379,16 @@
     (el("mvLoadMovie") || el("mvLoad")).addEventListener("click", function () {
       var id = el("mvSel").value;
       if (!id) { el("scNotes").textContent = "pick a saved movie first"; return; }
-      scPost("/api/movies/load", { name: id }).then(function (d) {
+      var up = (scState.list || []).length, askL = up && window.appConfirm
+        ? window.appConfirm("Load this movie? It takes the place of the " + up + " scene" + (up > 1 ? "s" : "") + " on the board"
+          + (el("mvName").value.trim() ? "" : " - they are not saved as a movie yet (💾)") + ". Rendered files stay in the gallery.") : Promise.resolve(true);   // 3.525.0
+      Promise.resolve(askL).then(function (yes) { return yes ? scPost("/api/movies/load", { name: id }) : null; }).then(function (d) {
+        if (d && d.ok) { scChecked = {}; scDraft = {}; }
         if (d && d.ok) {
           el("scNotes").textContent = 'loaded "' + d.name + '" — ' + d.characters
             + " character(s), " + d.renders + " render(s) in the gallery"
             + ((d.missing || []).length ? " · missing: " + d.missing.join(", ") : "");
-          el("mvName").value = d.name;
+          el("mvName").value = d.name; mvMine = String(d.name).toLowerCase();
           refresh(); envRefresh();
         }
       });
@@ -2604,8 +2652,10 @@
         var dlg = el("scEditDlg");
         var n = dlg.dataset.scene;
         if (!n) return dlg.close();
-        scPost("/api/scenes/" + n + "/prompt", { text: el("scEditText").value })
-          .then(function () { dlg.close(); })
+        var rE = (scState.list || []).find(function (x) { return String(x.n) === String(n); }), txt = el("scEditText").value;
+        scPost("/api/scenes/" + n + "/prompt", { text: txt })
+          // 3.525.0: a refused text was gone with the dialog - it stays on the card, not saved
+          .then(function (d) { if (rE) { if (d && d.ok) delete scDraft[rE.id]; else scDraft[rE.id] = txt; scPaint(); } dlg.close(); })
           .catch(function () { dlg.close(); });
       });
     }
@@ -2613,7 +2663,7 @@
       var ns = Object.keys(scChecked).map(function (k) { return parseInt(k, 10); })
         .sort(function (a, b) { return a - b; });
       if (!ns.length) { el("scNotes").textContent = "tick at least one scene first"; return; }
-      scPost("/api/scenes/render", scWithBasic({ scenes: ns })).then(function (d) {
+      scSaveDrafts(ns).then(function (ok) { return ok ? scPost("/api/scenes/render", scWithBasic({ scenes: ns })) : null; }).then(function (d) {   // 3.525.0: ▶ on one card saved its words first, ▶ Selected rendered the old ones
         if (d && d.ok) {
           scChecked = {}; scSyncSelAll();
           el("scNotes").textContent = d.queued + " scene(s) queued — they render "

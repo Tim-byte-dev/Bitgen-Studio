@@ -89,8 +89,8 @@ const envs = [{ name: "Rooftop", tag: "rooftop" }];
   check("storyOnly: the recalled chat keeps its story, loses an old plan's (S1) and <d>",
     M.storyOnly('User: a heist. "@jinx (S1), low:", "<d>[English] Go.</d>" at the pier')
       === 'User: a heist. "@jinx, low:", "" at the pier');
-  check("...a clean native prompt comes back untouched with no changes",
-    M.cleanPrompt("@vera walks.\n@vera " + M.SING).changes.length === 0);
+  check("...a clean native prompt comes back as it was, only held at head and shoulders (3.525.0) - once",
+    (() => { const t = "@vera walks.\n@vera " + M.SING, a = M.cleanPrompt(t), b = M.cleanPrompt(a.text); return a.text === t + "\n\n" + M.FRAMING && a.changes.length === 1 && b.changes.length === 0 && b.text === a.text; })());
 }
 
 // ---- 3. the wiring --------------------------------------------------------------------

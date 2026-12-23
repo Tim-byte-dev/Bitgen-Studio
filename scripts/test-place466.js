@@ -71,7 +71,7 @@ const P = "t_place466_" + process.pid;
     check("forScene: one scene's place", /THIS SCENE IS SET IN: Kevins house - Kitchen/.test(SP.forScene(P, 1)) && SP.forScene(P, 9) === "");
     // ---- 3. wired in: the writer, the routes, the card
     const RC = fs.readFileSync(path.join(ROOT, "routes", "characters.js"), "utf8"), RI = fs.readFileSync(path.join(ROOT, "routes", "index.js"), "utf8");
-    check("the screenplay writer and an added scene are told the board's places; a rewrite its scene's place", (RC.match(/require\("\.\.\/lib\/scenePlace"\)\.forProject\(b\.project\)/g) || []).length === 2 && /require\("\.\.\/lib\/scenePlace"\)\.forScene\(b\.project, r\.n\)/.test(RC));
+    check("the screenplay writer and an added scene are told the board's places; a rewrite its scene's place", (RC.match(/require\("\.\.\/lib\/scenePlace"\)\.forProject\(b\.project\)/g) || []).length === 3 /* 3.525.0: + the film's plan */ && /require\("\.\.\/lib\/scenePlace"\)\.forScene\(b\.project, r\.n\)/.test(RC));
     check("routes/scenePlace.js is mounted from routes/index.js, before the board's own routes", RI.indexOf('require("./scenePlace").mount(app)') > 0 && RI.indexOf('require("./scenePlace").mount(app)') < RI.indexOf('require("./characters").mount(app)'));
     const V = fs.readFileSync(path.join(ROOT, "ext", "videodock", "characters.js"), "utf8");
     check("the scene card: a 🌍 dropdown (each location, \"anywhere in it\", each part) that posts to /api/scenes/:n/place", /function scPlaceSel\(r\)/.test(V) && /\+ scPlaceSel\(r\)/.test(V) && /\/api\/scenes\/" \+ sel\.dataset\.scplace \+ "\/place"/.test(V) && /\(anywhere in it\)/.test(V) && /fetch\("\/api\/scenes\/places"\)/.test(V));

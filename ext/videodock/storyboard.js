@@ -120,8 +120,18 @@
     s.innerHTML = `<option value="">= the prompt docker's (${esc((list.find((x) => x.id === main) || {}).name || "none")})</option>` + list.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
     s.value = cur && list.some((x) => x.id === cur) ? cur : "";
   }
+  /* 3.525.0: a scene is its ID - its number moves with every insert and delete. The pictures stood under the wrong scenes until the next look
+     (20 s), and one being made when a scene was put in before it was filed on the neighbour */
+  const rowsNow = () => { const st = root.bgScenes && root.bgScenes.state ? root.bgScenes.state() : null; return (st && st.list) || []; };
+  const idOf = (n) => (rowsNow().find((r) => r.n === n) || {}).id, nOf = (id, n) => (id === undefined ? n : (rowsNow().find((r) => r.id === id) || {}).n);
+  function follow() {
+    const L = rowsNow(); if (!L.length) return;
+    const all = [...items.values()]; if (!all.some((it) => it.id !== undefined && (L.find((r) => r.n === it.n) || {}).id !== it.id)) return;
+    items.clear(); for (const it of all) { const n = nOf(it.id, it.n); if (n !== undefined) items.set(n, Object.assign({}, it, { n })); }
+  }
   /* ---- the thumbnails on the scene cards (the board repaints #scList - added again each time) */
   function paintCards() {
+    follow();
     if (H3Story.onPaint) { try { H3Story.onPaint(); } catch (e) { /* the grid's */ } }   // 2.565.0: the grid view too
     const list = $("scList"); if (!list) return;
     list.querySelectorAll(".sccard[data-sc]").forEach((c) => {
@@ -145,6 +155,7 @@
   }
   async function make(n) {
     if (busy.has(n)) return;
+    const id = idOf(n), n0 = n;
     const style = styleNow();
     if (!style) { say("pick an image model first (Settings ▸ Image makes one)"); return; }
     const st = imageStyles().find((x) => x.id === style) || {};
@@ -169,11 +180,12 @@
         }
       }
       if (!j || j.status !== "done") throw new Error(`the picture job ${j ? j.status : "did not answer"}`);
+      n = nOf(id, n); if (n === undefined) throw new Error("the scene is not on the board any more - the picture is in the gallery");      // 3.525.0
       const it = await post(`/api/storyboard/${n}/fromjob`, { job: job.id, style: st.name || style, prompt: plan.prompt });
       items.set(n, it); say(`scene ${n}: storyboard picture ready`);
       if (opts.autoFirst) await useAs(n, "first", { anchor: true, quiet: true });      // 2.565.0: the scene starts on it
     } catch (e) { say(`⚠ scene ${n}: ${e.message}`); }
-    finally { busy.delete(n); paintCards(); }
+    finally { busy.delete(n0); paintCards(); }
   }
   /** 2.568.0: change it - the scene picker (characters.js, slot "sb"); picked() lands here when one is chosen */
   function change(n) {
@@ -186,9 +198,9 @@
     if (opts.autoFirst) await useAs(n, "first", { anchor: true, quiet: true });
   }
   async function allMissing() {
-    const ns = [...($("scList") || doc).querySelectorAll(".sccard[data-sc]")].map((c) => +c.dataset.sc).filter((n) => !items.has(n));
+    const ns = [...($("scList") || doc).querySelectorAll(".sccard[data-sc]")].map((c) => +c.dataset.sc).filter((n) => !items.has(n)).map((n) => [idOf(n), n]);
     if (!ns.length) return say("every scene has its storyboard picture");
-    for (const n of ns) await make(n);
+    for (const [id, n0] of ns) { const n = nOf(id, n0); if (n !== undefined) await make(n); }
   }
   async function useAs(n, slot, o) {
     const it = items.get(n); if (!it) return;

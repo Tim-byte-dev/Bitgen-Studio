@@ -912,6 +912,23 @@ function queueScene(project, n, opts) {
         : "cleaned for the native-audio render (the song is the voice): ")
         + cl.changes.join(", "));
     }
+    /* 3.525.0: the global prompt's LOOK (each character's clothes and hair, the same in every scene) and the user's own notes ride
+       every native render - the prefix itself never did, and each scene dressed them as its own words happened to say */
+    {
+      const FP = require("../lib/filmPlan"), pre = ((st.plan || {}).prompt_prefix || []);
+      const add = FP.lookFor(pre, jobPrompt), own = mvWriter.ownNotes(pre);
+      if (add.length) notes.push(`the LOOK of ${add.length} character(s) from the global prompt`);
+      if (own) { add.push(own); notes.push("your own notes from the global prompt"); }
+      if (add.length) jobPrompt += "\n\n" + add.join("\n");
+    }
+    /* 3.525.0: the end of the scene before rode every Ref scene as <Video 1> ("carry its motion and look into this new shot"): a take
+       that ended on a close-up made the next one end there too, a little darker each time. Now only when the ⚙ asks for it; Cont keeps it */
+    if (contTake && !["continue"].includes(String(r.anchor || "reference"))
+        && !renderSettings.read(core.projDir(project || core.getProject())).ref_tail) {
+      contTake = null;
+      if (!["first", "transition", "last"].includes(String(r.anchor || "reference")))        // a Ref scene uses nothing of it: not said
+        for (let q = missing.length - 1; q >= 0; q--) if (/^continues .* from (its final|the picked) frame/.test(missing[q])) missing.splice(q, 1);
+    }
     const naPrompt = jobPrompt;
     const p = nativeAudio.plan({
       anchor: r.anchor, prompt: jobPrompt, imgMeta, audMeta,
@@ -960,8 +977,10 @@ function queueScene(project, n, opts) {
      renders that many frames (snapped to the H3 grid, capped at the
      single-run ceiling), not the board's one default length */
   if (conv && convName === "MMH3_NativeAudio_MV" && !upExport && audioWin
-      && Number.isFinite(audioWin.dur) && audioWin.dur > 0)
-    frames = sceneTiming.framesFor(audioWin.dur, CEIL);
+      && Number.isFinite(audioWin.dur) && audioWin.dur > 0) {
+    frames = sceneTiming.framesFor(audioWin.dur, 0, audioWin.start);   // 3.525.0: exactly its stretch of the song - longer than one run = joined runs
+    if (frames > CEIL) notes.push(`${Math.round(frames / 24 * 10) / 10} s is longer than one run (${(CEIL / 24).toFixed(1)} s): joined runs, each on its own stretch of the song`);
+  }
   /* 2.358.0: an AI bridge renders the H3 length that COVERS its gap (17n+5 frames, the next one up) over a
      song window that long, then is fitted to the gap exactly when it lands (sceneBridge.fit in syncJobs) */
   let bridgeFit = null;
@@ -980,7 +999,8 @@ function queueScene(project, n, opts) {
     const secs = [Number(r.audio_dur), Number(sh2.seconds)].find((x) => Number.isFinite(x) && x > 0);
     if (secs) {
       frames = sceneTiming.framesFor(secs, CEIL);
-      notes.push(`no song: the scene runs ${Math.round(secs * 10) / 10}s (${frames} frames)`);
+      notes.push(`no song: the scene runs ${Math.round(frames / 24 * 10) / 10}s (${frames} frames)`
+        + (secs * 24 > CEIL + 1 ? ` - one run is ${(CEIL / 24).toFixed(1)} s at most; tick ⚙ Long video for its ${Math.round(secs * 10) / 10} s` : ""));   // 3.525.0: was cut without a word
     }
   }
   /* 2.302.0 (Tim: "add a trim first frame checkbox ... right now if i use
@@ -1159,6 +1179,11 @@ function queueRefScene(project, st, r) {
     ? { ...style, loras: tempLoras.merge(style.loras, extraV) } : style;
   const notes = [...castL.notes];   // 3.424.0
   const referenceFiles = [], referenceNames = [], refAudios = [];
+  /* 3.525.0: the model knows its references ONLY as <Picture n> / <Audio n> / <Video n> (lib/refMap.js) - this flow sent them without a
+     word and left the @tags in the prompt, so nothing said which picture was whom. im / au: what each one is */
+  const im = [], au = [], nameOf = {};
+  const pic = (file, name, tag, kind, label) => { referenceFiles.push(file); referenceNames.push(name); im.push({ file, name, tag, kind, label }); };
+  const snd = (file, tag, kind, label) => { refAudios.push(file); au.push({ file, tag, kind, label }); };
   // 2.225.0: a cast member WITH an extracted RefMod rides their MOD (the
   // worker splices Load+Apply before the sampler) and their sheet stays
   // OUT of the 9-image walk — that is the whole point: identity via the
@@ -1166,18 +1191,17 @@ function queueRefScene(project, st, r) {
   // without a mod keep the 2.223.16 sheet ride. Voices always ride.
   const castMods = [];
   for (const c of chars.cast(project)) {
+    const ctag = chars.tagOf(c.tag || c.name); nameOf[ctag.toLowerCase()] = c.name;
     if (c.refmod) {
       castMods.push(c.refmod);
       notes.push(c.name + ": rides refmod " + c.refmod + " (sheet freed)");
     } else {
       const pick = chars.referenceImage(c, project);
-      if (pick) {
-        referenceFiles.push(path.join(chars.charDir(c.name, project), pick));
-        referenceNames.push(pick);
-      } else notes.push(c.name + ": no sheet");
+      if (pick) pic(path.join(chars.charDir(c.name, project), pick), pick, ctag, "sheet", c.name);
+      else notes.push(c.name + ": no sheet");
     }
     for (const v of (c.voices || []))
-      refAudios.push(path.join(chars.charDir(c.name, project), v));
+      snd(path.join(chars.charDir(c.name, project), v), ctag + "_voice", "voice", c.name);
   }
   // 2.224.0: CLOTHING rides right after the sheets (identity, then what
   // it wears), ahead of environments and chapter pictures inside the
@@ -1187,22 +1211,26 @@ function queueRefScene(project, st, r) {
   for (const w of activeClothing(project, r.n)) {
     const wp = chars.clothingPath(w.char, w.file, project);
     if (fs.existsSync(wp)) {
-      referenceFiles.push(wp); referenceNames.push(w.file); wornN++;
+      pic(wp, w.file, chars.tagOf(w.tag || w.type), "clothing", `${w.char}: ${w.type}`); wornN++;
     } else notes.push(w.char + ": clothing picture " + w.file + " is missing from the dataset");
   }
+  /* 3.525.0: the scene's OWN pictures (＋ on its card, its 🌍 place) - they only rode the native-audio board */
+  { const sr = sceneRefs.forRender(project, r);
+    for (const x of sr.refs) pic(x.file, x.name, "", "scene", x.label);
+    notes.push(...sr.missing); }
   for (const e of envs.list(project)) {
     const v = envs.extractView(e.name, project,
                                { width: core.getConfig().defaults.width,
                                  height: core.getConfig().defaults.height });
-    if (v.ok) { referenceFiles.push(v.view); referenceNames.push(path.basename(v.view)); }
+    if (v.ok) pic(v.view, path.basename(v.view), chars.tagOf(e.tag || e.name), "location", e.name);
     else notes.push(v.error || (e.name + ": no environment view"));
   }
   const cr = chapterRefs.forChain(project, r.chapter || "", r.n);
   // 2.266.0: chapter SOUNDS ride the audio references (after the cast's
   // voices, inside the export's 3-audio cap); pictures keep the 9-walk
   for (const x of cr.refs) {
-    if (x.kind === "sound") refAudios.push(x.path);
-    else { referenceFiles.push(x.path); referenceNames.push(x.file); }
+    if (x.kind === "sound") snd(x.path, chars.tagOf(x.tag || x.file), "sound", x.file);
+    else pic(x.path, x.file, chars.tagOf(x.tag || x.file), "reference", x.file);
   }
   notes.push(...cr.missing);
   if (referenceFiles.length > extendVideo.MAX_REF_IMAGES)
@@ -1223,17 +1251,27 @@ function queueRefScene(project, st, r) {
   // slots; the worker's prune/grow machinery fills slot 0 and prunes the
   // rest). A missing prior is a NOTE, never a refusal — Tim renders out
   // of order; the scene then stands alone.
-  const refVids = [];
+  const refVids = []; let priorName = "";
   if (n > 1) {
     const prior = extendVideo.priorTake(st, n, project);
     if (!prior.error) {
-      refVids.push(prior.abs);
+      refVids.push(prior.abs); priorName = prior.name;
       notes.push("continues scene " + (n - 1) + "'s take (" + prior.name
         + ") as a video reference");
     } else notes.push(prior.error + " — this scene renders standalone");
   }
-  const frames = Math.min(G.ceiling, extendVideo.extendFrames(
+  let frames = Math.min(G.ceiling, extendVideo.extendFrames(
     project, scenes.chainOverrides(project), screenplay.DEFAULTS.length));
+  /* 3.525.0: a scene with its own Duration (its card, a song segment) is that long - every scene came out at the board's one length, so
+     on the Timeline a 15 s song scene was 5.9 s of picture and 9 s of black */
+  { const w0 = sceneTimeline.windowFor(st, n);
+    if (Number.isFinite(w0.dur) && w0.dur > 0) {
+      frames = sceneTiming.framesFor(w0.dur, G.ceiling, w0.start);
+      if (w0.dur * 24 > G.ceiling + 1) notes.push(`${Math.round(w0.dur * 10) / 10} s is longer than one run here - ${(frames / 24).toFixed(1)} s`);
+    }
+    if (st.audio) notes.push(flow + " makes its own sound: the board's song is not sung in it (the Native audio Workflow lip-syncs it)"); }
+  if (["first", "transition"].includes(String(r.anchor || ""))) notes.push(flow + " always follows the scene before by its take - First and Trans start on an exact frame on the Native audio Workflow");
+  const map = refMap.compose(im, au, refVids.map((f) => ({ file: f, kind: "take", label: `scene ${n - 1}'s take${priorName ? " (" + priorName + ")" : ""} - this scene carries on from it` })));
   const pipeline = framePlan.resolveAuto("auto", frames, G.ceiling);
   const plan = framePlan.planChunks(frames, G.ceiling, grid, false, G.ceiling);
   const d = core.getConfig().defaults;
@@ -1244,8 +1282,8 @@ function queueRefScene(project, st, r) {
   const job = core.makeJob({
     mode: "ref2va",
     upscale: false,
-    prompt: require("../lib/naturalLook").scene(require("../lib/characterLoras").withTriggers(((st.plan || {}).prompt_prefix || [])
-      .concat(r.prompt || []).filter(Boolean).join("\n") || ("scene " + n), castL.triggers), castL),   // 3.424.0: 🧬 its trigger words; 3.428.0: 🙂 natural
+    prompt: require("../lib/naturalLook").scene(require("../lib/characterLoras").withTriggers(map.prompt(((st.plan || {}).prompt_prefix || [])
+      .concat(r.prompt || []).filter(Boolean).join("\n") || ("scene " + n)).replace(/(^|[^\w@<])@([A-Za-z][\w-]*)/g, (m, a, t) => (nameOf[t.toLowerCase()] && !map.tags[t.toLowerCase()] ? a + nameOf[t.toLowerCase()] : m)), castL.triggers), castL),   // 3.424.0: 🧬 its trigger words; 3.428.0: 🙂 natural
     video_style: rs.video_style,   // pin every mode to ref2va.json (workflows: {})
     video_style_id: style.id || null, video_style_name: style.name,
     width: rs.width, height: rs.height, frames, steps: rs.steps, cfg: rs.cfg,
@@ -1282,6 +1320,8 @@ function queueRefScene(project, st, r) {
  * board's song slice for the lipsync variants).
  */
 function queueLtxScene(project, st, r) {
+  // 3.525.0: the global prompt's LOOK - the same clothes and hair in every scene
+  { const lk = require("../lib/filmPlan").lookFor((st.plan || {}).prompt_prefix, (r.prompt || []).join("\n")); if (lk.length) r = { ...r, prompt: (r.prompt || []).concat(lk) }; }
   const ltx = require("../lib/ltx");
   const sceneFrames = require("../lib/sceneFrames");
   const all = styles.read(core.STYLES_DIR, "video").filter((x) => ltx.isLtxStyle(x));
@@ -1318,6 +1358,10 @@ function queueLtxScene(project, st, r) {
   scenes.save(scenes.starting(st, r.n, job.id).state, project);
   return { job, notes: [out.note, ...(rs.notes || []), ...castL.notes] };
 }
+
+/* 3.525.0: the scene writer's progress, per project: {i, n, stop} - GET /api/scenes says it, POST /api/screenplay/stop ends it after the scene it is on */
+const WRITING = new Map();
+const writingKey = (p) => String(p || core.getProject());
 
 function mount(app) {
   // 2.378.0: the CURRENT project's temp/ per request + JSON errors (lib/tempUpload) - a folder fixed at start was
@@ -1745,7 +1789,9 @@ function mount(app) {
     if (!cast.length) return res.status(400).json({
       error: "add at least one character first - a screenplay with no cast has "
            + "no @tags it is allowed to use" });
-    const brief = chars.briefing(b.project);
+    /* 3.525.0: the chapter being written is not its own past - its last draft was told as "what has happened to them so far", and a film
+       without chapters got the previous film's scenes */
+    const brief = chars.briefing(b.project, new Set(["chapter"].concat((scenes.load(b.project).list || []).map((r) => String(r.chapter || "").toLowerCase())).filter(Boolean)));
     // The subject definitions and voice assignments are generated from the
     // profiles and handed over ready-made: they are facts about the cast, and a
     // model asked to invent them re-describes a character differently in every
@@ -1801,7 +1847,11 @@ function mount(app) {
       : "";
     res.set("X-Shared-Prefix", savedValid ? "board"
                              : savedPrefix ? "notes" : "generated");
-    const writerPrefix = savedValid ? savedPrefix : prefix;
+    /* 3.525.0: notes the user typed into the empty box (no "subject_definitions:" first) were read by the writer and then REPLACED by the
+       generated text - they stay in it now, under a heading of their own (a @tag that is nobody's would refuse the plan: the word stays) */
+    const knownTag = new Set([...cast.map((c) => c.tag || c.name), ...envs.list(b.project).map((e) => e.tag || e.name), ...chapterRefs.tags(b.project)].map((t) => String(t).toLowerCase()));
+    let writerPrefix = savedValid ? savedPrefix
+      : savedPrefix ? prefix.concat(["", mvWriter.NOTES], savedPrefix.map((l) => String(l).replace(/@([A-Za-z0-9_]+)/g, (m, t) => (knownTag.has(t.toLowerCase()) ? m : t))).filter((l) => l.trim())) : prefix;
     // 2.275.0: the addenda (music_video's lyric lock + lipsync rules among
     // them) are matched on the USER'S OWN brief and ride the WRITER's
     // system message — the model that writes the scenes gets the rules,
@@ -1892,12 +1942,12 @@ function mount(app) {
       // one-shot path. Engaged when the brief names a scene count >= 2;
       // a count-less brief keeps the classic single call.
       let notesProbe = "";
-      let nScenes = screenplay.sceneCount(askText);
+      let nScenes = parseInt(b.n, 10) > 0 ? Math.min(400, parseInt(b.n, 10)) : screenplay.sceneCount(askText);   // 3.525.0: b.n = a writer that carries on knows it
       /* 2.323.0 (Tim: "the llm counts the scenes (or we have a txt file with
          number of scenes)"): the video docker's Scenes field, else
          projects/<p>/scenes.txt, else the request's number, else the LLM
          (below). A loaded song's segments still win (next block). */
-      { const pk = sceneCount.pick(scenes.load(b.project).scene_count,
+      if (!b.from) { const pk = sceneCount.pick(scenes.load(b.project).scene_count,
           core.projDir(b.project || core.getProject()), nScenes);
         if (pk) { nScenes = pk.n; notesProbe = `${pk.n} scene(s) - from ${pk.source}`; } }
       /* 2.285.0 (Tim: "have the llm create number of scenes = number of
@@ -1953,6 +2003,41 @@ function mount(app) {
       }
       if (nScenes >= 1 && b.single !== true) {
         const shots = [];
+        /* 3.525.0: b.from = carry on from scene k (a model that failed at scene 12 of 16 used to start the film again): the scenes
+           before it are read off the board and stay as they are */
+        const FP = require("../lib/filmPlan");
+        let from = Math.max(1, Math.min(nScenes, parseInt(b.from, 10) || 1));
+        if (from > 1) {
+          const have = ((scenes.load(b.project).plan || {}).shots || []).filter((sh) => sh && !sh.bridge);
+          let k = 0; while (k < from - 1 && have[k] && !segBoard.isBlank(have[k].prompt)) k++;
+          from = k + 1; shots.push(...have.slice(0, k).map((sh) => ({ ...sh })));
+        }
+        const W = { i: from, n: nScenes, stop: false }; WRITING.set(writingKey(b.project), W);
+        res.on("close", () => { if (WRITING.get(writingKey(b.project)) === W) WRITING.delete(writingKey(b.project)); });
+        /* 3.525.0: the film planned first (lib/filmPlan.js) - what each scene shows, its light and its shot, one look per character */
+        let film = from > 1 ? FP.safe(scenes.load(b.project).film) : null;
+        if (film && film.scenes.length !== nScenes) film = null;
+        if (!film && nScenes > 1) {
+          let ans = null;
+          try {
+            const words = new Map([...String(lyricsNote).matchAll(/^scene (\d+) \([^)]*\): (?:SUNG - "(.*)"|instrumental.*)$/gm)].map((m) => [+m[1], m[2] || ""]));
+            const pr = await llmChat.complete(core, { messages: FP.messages({ n: nScenes, brief: askText, cast, song: native && wMode === "song",
+              windows: words.size ? Array.from({ length: nScenes }, (_, k) => ({ n: k + 1, words: words.get(k + 1) || "", known: words.has(k + 1) })) : [],
+              places: require("../lib/scenePlace").forProject(b.project), notes: (convo ? "THE STORY SO FAR IN THE CHAT:\n" + mvWriter.storyOnly(convo) : "") }),
+              max_tokens: Math.max(1200, Math.min(6000, 400 + nScenes * 110)), llm_file: b.llm_file });
+            ans = pr && pr.ok !== false ? screenplay.parseReply(pr.text || "") : null;
+          } catch { ans = null; }
+          film = FP.make(nScenes, ans, cast);
+          notesProbe += (notesProbe ? "; " : "") + (ans && Array.isArray(ans.scenes) ? "the film planned first: a moment, a light and a shot for each scene, one look per character"
+            : "the model gave no plan of the film - each scene still gets its own shot");
+        }
+        if (film) {
+          writerPrefix = FP.withLook(writerPrefix, film.look);
+          try { scenes.save({ ...scenes.load(b.project), film }, b.project); } catch { /* the notes still ride */ }
+        }
+        const lookNote = (() => { const L = Object.values(FP.lookOf(writerPrefix)); return L.length ? "\n\nTHE LOOK OF THE CAST - the same in EVERY scene (say it when you say what they wear, never anything else):\n"
+          + L.map((x) => `- @${x.tag} ${x.text}`).join("\n") : ""; })();
+        const near = [];
         const nativeFixes = [];      // 2.294.0: deterministic repairs, said
         /* 2.293.0 (Tim: "can we populate each scene as they are created so
            users with 2 gpu's can start rendering while waiting for new
@@ -1991,7 +2076,9 @@ function mount(app) {
           }
           return why;
         });
-        for (let i = 1; i <= nScenes; i++) {
+        for (let i = from; i <= nScenes; i++) {
+          if (W.stop) break;
+          W.i = i;
           const sofar = shots.length
             ? "\n\nSCENES ALREADY WRITTEN (the story so far — continue it "
               + "directly, do not restart or repeat):\n"
@@ -2003,7 +2090,7 @@ function mount(app) {
               + "its length is set for you; write the action and lip-sync "
               + "to fill exactly that stretch of the song."
             : "";
-          const ask = segLine + `\n\nWrite ONLY scene ${i} of ${nScenes} — a NEW scene `
+          const ask = segLine + lookNote + FP.sceneNote(film, i) + `\n\nWrite ONLY scene ${i} of ${nScenes} — a NEW scene `
             + "that CONTINUES the story after the scenes already written; "
             + "never rewrite or repeat an earlier scene — as ONE JSON "
             + 'object {"shots":[{ ... exactly one shot ... }]} — no prose, '
@@ -2044,6 +2131,9 @@ function mount(app) {
               ? `That is a COPY of an earlier scene. Write scene ${i} of `
                 + `${nScenes} — a NEW scene with NEW action that continues `
                 + "the story. Reply with ONLY the JSON."
+              : why === "near"
+              ? `That is almost the same scene as scene ${near[near.length - 1]}. Write scene ${i} of ${nScenes} again with a DIFFERENT action`
+                + ((film && film.scenes[i - 1] || {}).beat ? ` - ${film.scenes[i - 1].beat}` : "") + ". Reply with ONLY the JSON."
               : why === "native"
               // 2.294.0: the music-video rules it broke, in words
               ? `That scene breaks the music-video rules: ${nativeProbs.join("; ")}. `
@@ -2061,7 +2151,7 @@ function mount(app) {
               llm_file: b.llm_file });
             if (!ri || ri.ok === false)
               return res.status(ri?.status || 500).json({ error:
-                `scene ${i}/${nScenes}: ` + (ri?.error || "the model did not answer") });
+                `scene ${i}/${nScenes}: ` + (ri?.error || "the model did not answer"), scenes_written: shots.length, n: nScenes, from: i });
             lastRaw = ri.text || "";
             const p = screenplay.parseReply(lastRaw);
             if (p && Array.isArray(p.shots) && p.shots.length) {
@@ -2070,6 +2160,9 @@ function mount(app) {
               const key = promptKey(cand);
               if (!key) { why = "not-json"; continue; }
               if (shots.some((s0) => promptKey(s0) === key)) { why = "duplicate"; continue; }
+              // 3.525.0: the same scene in slightly other words (the check above only knew exact copies) - asked for once more
+              const twin = attempt === 0 ? shots.findIndex((s0) => FP.alike(s0, cand) >= 0.85) : -1;
+              if (twin >= 0) { why = "near"; near.push(twin + 1); continue; }
               if (native) {
                 /* 2.294.0: dialogue markup, speaker IDs, invented tags or
                    no singing line - one correcting retry names them; the
@@ -2106,7 +2199,7 @@ function mount(app) {
               + (screenplay.parseProblem(lastRaw) || "unrecognized reply")
               + (lastRaw.trim() ? ` · it said: "${lastRaw.trim().slice(0, 160)}`
                                 + `${lastRaw.trim().length > 160 ? "…" : ""}"` : ""),
-            scenes_written: shots.length });
+            scenes_written: shots.length, n: nScenes, from: i });      // 3.525.0: the page offers to carry on from here
           shot.id = `clip_${String(i).padStart(2, "0")}`;
           if (segMap && segMap.durations && segMap.durations[i - 1] > 0)
             // 2.285.0: the scene lasts exactly its segment - seconds x 24
@@ -2133,8 +2226,8 @@ function mount(app) {
                while the writer works - before, the first save dropped them
                and the board shrank to the scenes written so far */
             // 2.358.0: the board's BRIDGES are not the writer's - fromPlan weaves them back in
-            const staged = ((st0.plan || {}).shots || []).filter((sh) => !(sh && sh.bridge)).slice(shots.length)
-              .filter((sh) => sh && segBoard.isBlank(sh.prompt));
+            // 3.525.0: and the WRITTEN ones past it - a rewrite that failed or was stopped at scene 3 had already taken scenes 4 … off the board
+            const staged = ((st0.plan || {}).shots || []).filter((sh) => sh && !sh.bridge).slice(shots.length, nScenes);
             const withStaged = staged.length
               ? { ...partial, shots: partial.shots.concat(staged) } : partial;
             require("../lib/scenePlace").savePlaced(scenes.fromPlan(withStaged, st0), b.project);   // 3.501.0: + the writer's places
@@ -2164,7 +2257,7 @@ function mount(app) {
             } catch { /* best-effort */ }
             const stW = scenes.load(b.project);
             const q = autoRender.queueWritten(stW,
-              shots.map((_, k) => sceneBridge.contentN(stW, k + 1) || k + 1));
+              shots.map((_, k) => sceneBridge.contentN(stW, k + 1) || k + 1).slice(from - 1));   // 3.525.0: only what was written now
             scenes.save(q.state, b.project);
             arQueued.push(...q.queued);
             syncJobs(b.project);
@@ -2172,6 +2265,9 @@ function mount(app) {
           if (!why) arNotes.push(`${arQueued.length} scene(s) queued to render `
             + (ar.mode === "live" ? "as they were written" : "now the writer is done"));
         }
+        // 3.525.0: ⏹ - what is written is on the board already; the rest of the board stays as it was
+        if (W.stop && shots.length < nScenes) return res.json({ ok: true, stopped: shots.length, n: nScenes, from: shots.length + 1, plan: null, errors: [],
+          warnings: [`stopped after scene ${shots.length} of ${nScenes}`].concat(arNotes), rendering: { mode: ar.mode, queued: arQueued }, cast: cast.map((c) => c.tag) });
         const plan = { prompt_prefix: writerPrefix, shots };
         let norm = screenplay.normalize(plan, scenes.chainOverrides(b.project));
         if (notesProbe) { /* carried into notes below */ }
@@ -2359,7 +2455,11 @@ function mount(app) {
     const b = req.body || {};
     const cast = chars.cast(b.project);      // 2.216.0: the actors IN the scene
     const plan = { ...(b.plan || {}) };
-    if (b.regenerate_prefix !== false) plan.prompt_prefix = screenplay.buildPrefix(cast,
+    /* 3.525.0: the global prompt that is ON the board (the user's own, or the one the writer just wrote with) stays - every written
+       screenplay used to replace it with a generated one, and the user's lines in it were gone */
+    const boardPre = ((scenes.load(b.project).plan || {}).prompt_prefix || []).map(String).join("\n").trim();
+    const keepPre = boardPre && /^subject_definitions:/.test(boardPre) && (plan.prompt_prefix || []).map(String).join("\n").trim() === boardPre;
+    if (b.regenerate_prefix !== false && !keepPre) plan.prompt_prefix = screenplay.buildPrefix(cast,
       { ...b, refParagraphs: chapterRefs.prefixParagraphs(b.project),
         locations: locationPrefix.lines(envs.list(b.project)) });
     const vnorm = screenplay.normalize(plan, scenes.chainOverrides(b.project));
@@ -2642,7 +2742,12 @@ function mount(app) {
         return pr || qd ? { ...r2, progress: pr || { queued: true } } : r2;
       }) };
     } catch { /* the board still answers */ }
-    res.json({ project: req.query.project || core.getProject(), ...st });
+    const wr = WRITING.get(writingKey(req.query.project));
+    res.json({ project: req.query.project || core.getProject(), ...st, ...(wr ? { writing: { i: wr.i, n: wr.n, stopping: wr.stop } } : {}) });
+  });
+  app.post("/api/screenplay/stop", (req, res) => {           // 3.525.0: ⏹ - after the scene being written
+    const w = WRITING.get(writingKey((req.body || {}).project)); if (w) w.stop = true;
+    res.json({ ok: true, writing: w ? { i: w.i, n: w.n } : null });
   });
 
   /** Re-derive the board from an edited plan. Validated first — the last
@@ -2739,7 +2844,7 @@ function mount(app) {
     // named note — the add NEVER breaks because the model is down.
     if (text && b.raw !== true) {
       try {
-        const cast2 = chars.list(b.project);
+        const cast2 = chars.cast(b.project);      // 3.525.0: the actors IN the film (the check below refuses anyone else)
         // 2.294.0: a native-audio board adds its scenes by ITS rules
         const nativeAdd = mvWriter.isNative(st.style);
         const addMode = mvWriter.modeOf(st);    // 2.323.0
@@ -2871,9 +2976,12 @@ function mount(app) {
    *  not its scenes), and the gallery keeps every rendered file. */
   app.post("/api/scenes/clear", (req, res) => {
     const b = req.body || {};
+    if (stillRendering(b.project, res)) return;                 // 3.525.0
     const st = scenes.load(b.project);
     const plan = { ...(st.plan || {}), shots: [] };
     if (!Array.isArray(plan.prompt_prefix)) plan.prompt_prefix = [];
+    if ((st.list || []).length) scenes.save(require("../lib/sceneKeep").retire(b.project, st), b.project);   // 3.525.0: the next scene 1 is not dressed in this one's pictures
+    st.film = undefined; st.pending = [];
     res.json({ ok: true, cleared: (st.list || []).length,
                ...scenes.save(scenes.fromPlan(plan, st), b.project) });
   });
@@ -3007,8 +3115,9 @@ function mount(app) {
     for (const f of files) {
       let id = String(f.id || ""); let k = plan.shots.length + 1;
       while (!id || used.has(id)) { id = `clip_${String(k).padStart(2, "0")}`; k++; }
-      used.add(id);
-      plan.shots.push({ id, prompt: f.prompt || [], seed: f.seed });
+      if (id !== String(f.id || "") && f.row) f.row = { ...f.row, refs: undefined, fl_first: undefined, fl_last: undefined, qedit: undefined };   // its pictures live under the id another scene has
+      used.add(id); f.newId = id;
+      plan.shots.push({ id, prompt: f.prompt || [], seed: f.seed, ...((f.row || {}).bridge ? { bridge: f.row.bridge } : {}) });
     }
     const norm = screenplay.normalize(plan, scenes.chainOverrides(b.project));
     const v = screenplay.validate(norm, chars.cast(b.project), envs.list(b.project), chapterRefs.tags(b.project));
@@ -3017,9 +3126,16 @@ function mount(app) {
     let out = scenes.fromPlan(norm, st);
     // the loaded shots carry the chapter they were saved under
     out.list.forEach((r) => {
-      if (files.some((f) => String(f.id) === String(r.id)))
+      if (files.some((f) => String(f.newId) === String(r.id)))
         out = scenes.setChapter(out, r.n, ch).state;
     });
+    // 3.525.0: with its take, its stretch of the song, its place and pictures (they came back as bare words, unrendered)
+    for (const f of files) {
+      const r = out.list.find((x) => String(x.id) === String(f.newId)); if (!r || !f.row) continue;
+      const row = { ...f.row };
+      if (row.output && !fs.existsSync(path.join(core.projDir(b.project || core.getProject()), "video", path.basename(row.output)))) { row.output = ""; row.upscaled = ""; row.status = "idle"; }
+      require("../lib/sceneKeep").wear(r, row, r.n - f.n);
+    }
     res.json({ ok: true, loaded: files.length, chapter: ch,
                ...scenes.save(out, b.project), warnings: v.warnings });
   });
@@ -3112,7 +3228,7 @@ function mount(app) {
     const st = scenes.load(b.project);
     const r = scenes.at(st, req.params.n);
     if (!r) return res.status(404).json({ error: `no scene ${req.params.n}` });
-    const was = sceneTimeline.windowFor(st, r.n);
+    const was = sceneTimeline.windowFor(st, r.n), wasAll = sceneTiming.windowsById(st);
     const ns = b.start === "" || b.start === null || b.start === undefined ? NaN : +b.start;
     const nd = b.dur === "" || b.dur === null || b.dur === undefined ? NaN : +b.dur;
     r.audio_start = Number.isFinite(ns) ? ns : undefined;
@@ -3126,6 +3242,7 @@ function mount(app) {
     let rp = { changed: [] };
     if (b.ripple !== false && (startCh || durCh))
       rp = sceneTiming.ripple(st, r.n, { start: startCh, dur: durCh });
+    sceneTiming.markMoved(st, wasAll);          // 3.525.0: a take of another stretch of the song says so
     scenes.save(st, b.project);
     res.json({ ok: true, n: r.n, audio_start: r.audio_start ?? null,
                audio_dur: r.audio_dur ?? null, rippled: rp.changed,
@@ -3404,7 +3521,7 @@ function mount(app) {
     const st = scenes.load(b.project);
     const src = scenes.at(st, req.params.n);
     if (!src) return res.status(404).json({ error: `no scene ${req.params.n}` });
-    const next = scenes.at(st, src.n + 1);
+    const next = (st.list || []).filter((x) => x.n > src.n && !x.bridge).sort((x, y) => x.n - y.n)[0];   // 3.525.0: not the ⇄ bridge between (it always goes frame to frame)
     if (!next) return res.status(400).json({ error:
       `scene ${src.n} is the last - there is no next scene to start from `
       + "this frame" });
@@ -3474,12 +3591,16 @@ function mount(app) {
     const b = req.body || {};
     const r = scenes.addChapter(scenes.load(b.project), b.name);
     if (!r.chapter) return res.status(400).json({ error: "a chapter needs a name" });
+    if (stillRendering(b.project, res)) return;
     // A NEW CHAPTER CLEARS THE BOARD (2.150.0, by instruction: "when user
     // adds a chapter clear all the scenes and prepare for a new chapter").
     // Scene records, the render queue and the plan's shots go; the shared
     // prompt_prefix and the chapter list stay; every rendered take is
     // already a file in the project's Video assets and is not touched.
-    const cleared = { ...r.state, list: [], pending: [],
+    // 3.525.0: its scenes are put away under ids of their own, with their pictures (lib/sceneKeep.js) - ⤒ loads them back as they were
+    const chapters = r.state.chapters;
+    if ((r.state.list || []).length) scenes.save(require("../lib/sceneKeep").retire(b.project, r.state), b.project);
+    const cleared = { ...r.state, chapters, list: [], pending: [], film: undefined,
                       plan: r.state.plan ? { ...r.state.plan, shots: [] } : null };
     res.json({ ok: true, ...scenes.save(cleared, b.project),
                note: `chapter "${r.chapter}" ready — the board is cleared for its `
@@ -3505,6 +3626,17 @@ function mount(app) {
     const st = scenes.load(project);
     const rows = (ns || []).map((n) => scenes.at(st, n)).filter(Boolean);
     return rows.length > 0 && rows.every((r) => r.bridge && r.bridge.type !== sceneBridge.AI);
+  }
+  /** 3.525.0: the board is about to be put away while a scene renders - its take would land with no scene to go to */
+  function stillRendering(project, res) {
+    const ns = (syncJobs(project).list || []).filter((r) => { const j = r.job && core.jobs.get(r.job); return j && !j.finished; }).map((r) => r.n);
+    if (ns.length) res.status(409).json({ error: `scene ${ns.join(", ")} is still rendering - its take would have no scene to go to. Wait for it, or stop it in the Queue` });
+    return ns.length > 0;
+  }
+  /** 3.525.0: a scene started by hand leaves the render queue - it rendered now and then once more when its turn came */
+  function unqueue(project, n) {
+    const st = scenes.load(project), r = scenes.at(st, n);
+    if (r && (st.pending || []).includes(r.id)) scenes.save({ ...st, pending: st.pending.filter((id) => id !== r.id) }, project);
   }
   async function ensureComfyUp(res) {
     try {
@@ -3571,6 +3703,7 @@ function mount(app) {
     if (!await ensureComfyUp(res)) return;
     { const eb = await ensureChainBase(scenes.load(b.project).style);
       if (!eb.ok) return res.status(503).json({ error: eb.error }); } }
+    unqueue(b.project, req.params.n);
     const r = queueScene(b.project, parseInt(req.params.n, 10),
                          { upscale: !!b.upscale });
     if (r.error) return res.status(r.status || 500).json({ error: r.error, notes: r.notes });
@@ -3668,6 +3801,7 @@ function mount(app) {
     if (!ffOnly) { const eb = await ensureChainBase(st.style);
       if (!eb.ok) return res.status(503).json({ error: eb.error }); }
     scenes.save(scenes.redo(st, rec.n).state, b.project);
+    unqueue(b.project, rec.n);
     const r = queueScene(b.project, rec.n);
     if (r.error) return res.status(r.status || 500).json({ error: r.error, notes: r.notes });
     res.json({ ok: true, job: core.jobDict(r.job), notes: r.notes });
@@ -3698,8 +3832,9 @@ function mount(app) {
       const dur = core.probeDuration(p) || 0;
       if (!dur) return res.status(400).json({
         error: `cannot read the length of scene ${o.n}'s take (${o.name})` });
-      tl.video.push({ name: path.basename(o.name), start: t, dur, in: 0, out: dur });
-      t += dur;
+      const vis = sceneTimeline.visible(st, o.n, dur);          // 3.525.0
+      tl.video.push({ name: path.basename(o.name), start: t, dur, in: 0, out: vis });
+      t += vis;
     }
     // 2.373.0: with 🎤 on, each kept take's karaoke overlay rides a Karaoke layer on top, at the take's start
     try {
@@ -3740,6 +3875,7 @@ function mount(app) {
 
   app.post("/api/movies/load", (req, res) => {
     const b = req.body || {};
+    if (stillRendering(b.project, res)) return;                 // 3.525.0
     const r = movies.load(b.name, b.project);
     if (r.error) return res.status(404).json(r);
     // the loaded cast must exist in the tmp chain before anything renders
@@ -3749,6 +3885,7 @@ function mount(app) {
 
   app.post("/api/movies/new", (req, res) => {
     const b = req.body || {};
+    if (stillRendering(b.project, res)) return;                 // 3.525.0
     const r = movies.newMovie(b.project);
     syncTmp(b.project, "movie new");
     res.json({ ...r, ...syncJobs(b.project) });
@@ -3778,10 +3915,12 @@ function mount(app) {
       const dur = core.probeDuration(src) || 0;
       if (!dur) return res.status(400).json({
         error: `cannot read the length of scene ${o.n}'s take (${path.basename(src)})` });
-      clips.push({ path: src, in: 0, out: null, dur, start: t, opacity: 1 });
-      t += dur;
+      const vis = sceneTimeline.visible(st, o.n, dur);          // 3.525.0
+      clips.push({ path: src, in: 0, out: vis < dur ? vis : null, dur, start: t, opacity: 1 });
+      t += vis;
     }
     const missingRaw = outs.filter((o, i) => !masters[i]).map((o) => o.n);
+    const old = (st.list || []).filter((r) => r.output && r.edited).map((r) => r.n), none = (st.list || []).filter((r) => !r.output && !r.bridge).map((r) => r.n);   // 3.525.0: said, not silent
     const timeline = { video: clips, video_layers: [], audio: [], images: [],
                        keep_original_audio: true };
     timeline.scene_end = tlspan.sceneEnd(timeline);
@@ -3794,10 +3933,12 @@ function mount(app) {
     });
     res.json({ ok: true, job: core.jobDict(job),
                scenes: outs.map((o) => o.name), from_masters: fromMasters,
-               note: fromMasters
+               note: (fromMasters
                  ? `compiling from ${outs.length} lossless master(s) - one encode, near-transparent`
                  : `scene(s) ${missingRaw.join(", ")} have no lossless master (rendered before 2.301.0, `
-                   + "or the raw folder was cleared) - compiling from the mp4 takes" });
+                   + "or the raw folder was cleared) - compiling from the mp4 takes")
+                 + (old.length ? ` · ⚠ scene(s) ${old.join(", ")} changed after their take - the film shows the old take (↻ renders it again)` : "")
+                 + (none.length ? ` · ⚠ scene(s) ${none.join(", ")} have no take yet - not in the film` : "") });
   });
 
   app.post("/api/produce", (req, res) => {
@@ -3835,8 +3976,9 @@ function mount(app) {
       const dur = core.probeDuration(p) || 0;
       if (!dur) return res.status(400).json({
         error: `cannot read the length of scene ${o.n}'s take (${o.name})` });
-      clips.push({ path: p, in: 0, out: null, dur, start: t, opacity: 1 });
-      t += dur;
+      const vis = sceneTimeline.visible(st, o.n, dur);          // 3.525.0
+      clips.push({ path: p, in: 0, out: vis < dur ? vis : null, dur, start: t, opacity: 1 });
+      t += vis;
     }
     // The compile timeline's `video` is the FLAT base-track clip array — the
     // same allow-listed shape /api/timeline/compile builds (see routes/index

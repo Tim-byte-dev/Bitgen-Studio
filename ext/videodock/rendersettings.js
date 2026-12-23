@@ -51,6 +51,7 @@
     el("vdSetSpectrum").checked = !!s.spectrum;
     el("vdSetKitchen").checked = !!s.kitchen;
     if (el("vdSetLong")) el("vdSetLong").checked = !!s.long_run;              // 2.503.0
+    if (el("vdSetRefTail")) el("vdSetRefTail").checked = !!s.ref_tail;          // 3.525.0
     var up = el("vdSetUpscaler");
     if (s.upscaler && ![].some.call(up.options, function (o) { return o.value === s.upscaler; })) {
       var o = document.createElement("option");
@@ -91,6 +92,7 @@
       sage: el("vdSetSage").checked, spectrum: el("vdSetSpectrum").checked,
       kitchen: el("vdSetKitchen").checked,
       long_run: el("vdSetLong") ? el("vdSetLong").checked : false,            // 2.503.0: Long video
+      ref_tail: el("vdSetRefTail") ? el("vdSetRefTail").checked : false,      // 3.525.0
       upscaler: el("vdSetUpscaler").value, upscale_res: el("vdSetUpRes").value,
       upscale_auto: el("vdSetUpAuto").checked,
       png_size: el("vdSetPngSize").value, png_upscaler: el("vdSetPngUp").value,
@@ -120,7 +122,7 @@
         }).catch(function (e) { msg("not saved: " + e.message); });
     }, 250);
   }
-  ["vdSetRes", "vdSetAspect", "vdSetSage", "vdSetSpectrum", "vdSetKitchen", "vdSetLong",
+  ["vdSetRes", "vdSetAspect", "vdSetSage", "vdSetSpectrum", "vdSetKitchen", "vdSetLong", "vdSetRefTail",
    "vdSetUpscaler", "vdSetUpRes", "vdSetUpAuto", "vdSetPngSize", "vdSetPngUp", "vdSetH3Fit"].forEach(function (id) {
     if (el(id)) el(id).addEventListener("change", save);
   });
