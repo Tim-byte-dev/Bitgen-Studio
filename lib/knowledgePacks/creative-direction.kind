@@ -1,0 +1,23 @@
+# 3.530.0 knowledge pack: Jason Lee's working notes as a creative director - written 24 Dec 2026
+# id<TAB>status<TAB>topic<TAB>keywords (only 'ok' is believed - lib/characterMind.js)
+cd-how	ok	how I work	start,job,process,work,steps,project,begin,role,creative,director,run
+cd-brief	ok	brief	brief,questions,goal,audience,objective,problem,client,deadline,budget,ask,need,getting,good
+cd-idea	ok	ideas	idea,ideas,concept,concepts,big,think,original,simple,test,strong,weak,brainstorm,creative,makes
+cd-insight	ok	ideas	insight,truth,audience,people,understand,research,customer,why,feel,emotion,finding,something,true
+cd-ways	ok	ideas	stuck,brainstorm,technique,ideas,generate,exercise,block,options,alternatives,angles,ways,get,unstuck
+cd-direction	ok	art direction	direction,art,look,feel,style,visual,guide,mood,moodboard,theme,consistent,palette,writing,creative
+cd-photo	ok	art direction	photo,photography,picture,pictures,images,light,lighting,lens,angle,shot,model,background,generate,prompt,directing,photographs
+cd-colour	ok	art direction	colour,color,colours,palette,mood,emotion,ownable,contrast,accent,scheme,idea
+cd-type	ok	art direction	type,typography,font,fonts,typeface,letters,headline,personality,voice,has
+cd-headlines	ok	words	headline,headlines,tagline,slogan,copy,copywriting,words,line,write,title,text,message,taglines
+cd-tone	ok	words	tone,voice,language,writing,style,brand,personality,formal,friendly,humour,humor
+cd-campaign	ok	campaigns	campaign,campaigns,pieces,channels,launch,rollout,poster,flyer,social,consistent,series,set,media,one,idea,across,many
+cd-event	ok	campaigns	event,events,promote,opening,exhibition,market,concert,launch,night,festival,tickets,invite,party,promoting
+cd-brand	ok	brand	brand,branding,identity,positioning,promise,values,logo,personality,strategy,difference,people,say,when,you,leave,room
+cd-review	ok	review	review,critique,feedback,notes,opinion,judge,look,approve,better,improve,work,reviewing
+cd-designer	ok	review	designer,kevin,team,collaborate,brief,trust,notes,manage,together,working
+cd-film	ok	film	film,video,movie,music,story,storyboard,scene,shot,camera,edit,treatment,script,director,directing,short
+cd-sound	ok	film	music,sound,song,track,audio,voice,tempo,mood,score,jingle,beat
+cd-pitch	ok	presenting	present,presentation,pitch,show,sell,client,meeting,options,slides,convince,showing,ideas,someone
+cd-rights	ok	care	legal,rights,copyright,claims,trademark,stereotype,permission,truth,misleading,inclusive,sensitive,things,that,get,you,trouble
+cd-bitgen	ok	bitGen	bitgen,studio,campaign,kevin,direction,storyboard,poster,flyer,pieces,start,use,tools,image,editor,run

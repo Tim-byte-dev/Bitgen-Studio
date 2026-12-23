@@ -15,6 +15,7 @@
 (function (root) {
   "use strict";
   const LABEL = /^\s*[*_`>•-]*\s*[A-Z][A-Z_]{1,15}(?:\s[A-Z_]{2,15})?\s*[*_`]*\s*:/;
+  const BLOCK = /^[\s*_`>•#-]*(?:DIRECTION|JOBS?|PIECES|NOTES?)[*_`]*\s*:/;
   const MAYBE = /^\s*[*_`>•-]*\s*[A-Z][A-Z_ ]{0,20}$/;   // could still turn into "DESIGN:" - held back while the line grows
   /** the words Tim may see so far (pure) */
   function visible(raw) {
@@ -25,8 +26,10 @@
     const call = t.search(/<tool(?:_call)?>|<function=|```tool|(?:^|\n)\s*\{\s*"(?:name|tool)"\s*:/i); if (call >= 0) t = t.slice(0, call);
     if (/(?:^|\n)\s*(?:<t?o?o?l?|<f?u?n?c?|```t?o?o?|\{\s*"?)$/i.test(t) && /[<`{]\s*\S{0,8}$/.test(t)) t = t.replace(/[<`{][^\n]{0,10}$/, "");   // maybe one starting
     const lines = t.split("\n"), last = lines.pop();
-    const keep = lines.filter((l) => !LABEL.test(l));
-    if (!LABEL.test(last) && !(last.length < 24 && MAYBE.test(last) && last.trim().length > 0)) keep.push(last);
+    // 3.530.0: 💡 the lines under the creative director's DIRECTION: / JOBS: / NOTES: (idea: …, - A3 poster …) belong to it
+    let blk = false; const under = (l) => /^\s*(?:[-*•–]|\d+[.)])\s/.test(l) || /^[\s*_`>•-]*(?:idea|concept|audience|for|tone|look|pictures?|colou?rs?|palette|fonts?|type|line|tagline|avoid|never|don'?ts?)[*_`]*\s*:/i.test(l);
+    const keep = lines.filter((l) => { if (LABEL.test(l)) { blk = BLOCK.test(l); return false; } if (blk && (!l.trim() || under(l))) return false; blk = false; return true; });
+    if (!LABEL.test(last) && !(blk && (/^[\s*_`>•–-]*[\w']{0,12}$/.test(last) || under(last))) && !(last.length < 24 && MAYBE.test(last) && last.trim().length > 0)) keep.push(last);
     return keep.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\s+/, "");
   }
   /** what of a text is spoken: no *actions*, no *🔊 cues*, no markdown marks (pure) */

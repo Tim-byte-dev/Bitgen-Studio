@@ -16984,6 +16984,32 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 💡 Jason Lee, your creative director (3.530.0)
+
+**Jason Lee** finds the idea, sets the look and the tone, sends the pieces to your designer and looks over what comes back. Kevin makes
+the pieces, Jason decides what they should say.
+
+- **Add him:** ✨ quick prompt ▸ 🎭 ▸ **💡 Add your creative director (Jason Lee)…** ▸ OK (type another name to make one of that name). Then give
+  him an LLM: right-click his name ▸ 🧠. He has a life of his own, a designed voice and **21 notes** on briefs, ideas, art direction, colour,
+  headlines, tone of voice, campaigns, events, brand, reviewing work, film, music and rights. Add **🎨 Kevin** too - without a designer Jason's
+  own LLM makes the pieces.
+- **Ask for ideas:** *"I need an idea for the Tiger Art open day"*. He gives two or three, says which one he would pick, and why.
+- **💡 The creative direction:** say *"love it, set that"* (or *"go with the second one"*). A card under his words shows the idea, who it is for, the tone,
+  how every picture looks, the colours, the fonts, the line and what to avoid. It is **kept with the project** and used for:
+  - every design Kevin makes - its colours, fonts and the look of its AI pictures. A colour or font **you** name for one piece wins, and so does
+    *"the same as the last poster"*;
+  - the StoryBoard, when the LLM writes your film or adds a scene - the idea, the tone and the look.
+  - *"Make the colours red and cream"* changes only that. **✕ Take it off** on the card (or telling him) stops it, **↶** puts it back.
+- **Get the pieces made:** *"get Kevin on an A3 poster, an A5 flyer and a business card, title …, Sat 20 Dec 10am"*. Up to six, made **one after
+  another**, each with its own 🎯 plan card; the list under his words shows which is being made. When one is done **Jason looks at it** and says what he
+  thinks. If something is not right he sends it back to Kevin **once** with his notes, looks again, and leaves the rest to you. **⏹** on the plan card
+  stops that piece and the rest of the list.
+- **Ask what he thinks:** *"what do you think of the flyer?"*. He looks at the piece's picture first, then tells you what works and what does not.
+  *"Send that to him"* sends his notes to Kevin, who changes that piece.
+- To look at a picture he needs a model that sees (his own, or the 👁 vision model). Without one he judges from the words, size and colours only, and says so.
+- **Any character can have the job:** ✏ character editor ▸ Profile ▸ **☑ 💡 Creative director**.
+- He gets **no** mail, calendar, texts, location or maps - those stay Sam's. In a 👥 group chat he only talks.
+
 ## 🎨 Kevin Smith, your graphic designer - and 🤝 specialists who pass you on (3.407.0)
 
 **Kevin Smith** (he goes by **Kevin**) is a graphic designer who designs **with bitGen's own tools**, the way Sam is your assistant.

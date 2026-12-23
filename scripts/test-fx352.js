@@ -32,7 +32,7 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
   check("…what it uses now: 🧭 when llm_prompt, else its own file, else nothing", W.llmValue({ llm_prompt: true, llm_file: "a.gguf" }) === "@prompt" && W.llmValue({ llm_file: "/m/a.gguf" }) === "a.gguf" && W.llmValue({}) === "" && W.llmValue(null) === "");
   const rows = W.rowsOf(["Zed", { name: "Ann" }, "Zed", ""], "Zed");
   check("🎭 our list: 💬 bitGen assistant, the characters A-Z (once, marked as characters, the one answering on), ＋ Add new… and ⤓ Import… last",
-    rows.map((r) => r.value).join("|") === "|Ann|Zed|__assistant|__designer|__new|__import"   /* 3.407.0: 🎨 */ && rows[1].char && rows[2].on && !rows[0].on && !rows[3].char, rows);
+    rows.map((r) => r.value).join("|") === "|Ann|Zed|__assistant|__designer|__director|__new|__import"   /* 3.407.0: 🎨 */ && rows[1].char && rows[2].on && !rows[0].on && !rows[3].char, rows);
   check("…right-click / ⋯ beside a name: ✏ Edit <name>… (the Video docker's character card) and 🧠 its LLM (✓ = now), saved by POST /api/characters/llm; Escape / a click outside closes",
     /✏ Edit \$\{esc\(name\)\}…/.test(QW) && /data-more=/.test(QW) && /oncontextmenu/.test(QW) && /#chList \.chcard/.test(QW) && /"\/api\/characters\/llm"/.test(QW) && /e\.key === "Escape"/.test(QW) && /\$\{c\.value === cur \? "✓ " : ""\}/.test(QW));
   check("the LLM chat uses it: the 🎭 box opens our list, 🧠 #qpLlm beside it while a character answers, the question carries the prompt docker's LLM; qpwho.js loads before quickchat.js",

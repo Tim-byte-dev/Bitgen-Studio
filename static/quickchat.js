@@ -122,6 +122,7 @@
       + (names.length ? `<optgroup label="🎭 Your characters - specialists">${names.map((n) => `<option value="${e(n)}"${n === picked ? " selected" : ""}>🎭 ${e(n)}</option>`).join("")}</optgroup>` : "")
       + ((chars || []).some((c) => c && c.assistant) ? "" : `<option value="__assistant">🗂 Add your assistant (Samantha Guy)…</option>`)
       + ((chars || []).some((c) => c && c.designer) ? "" : `<option value="__designer">🎨 Add your designer (Kevin Smith)…</option>`)   // 3.407.0 (Tim: "can i get a graphic designer character made(Kevin Smith)")   // 3.385.0: not once she is made   // 3.383.0 (Tim: "let the quickprompt docker add the new assistant call her Samantha Guy")
+      + ((chars || []).some((c) => c && c.director) ? "" : `<option value="__director">💡 Add your creative director (Jason Lee)…</option>`)   // 3.530.0
       + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
   }
   const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions, actsShown };
@@ -214,13 +215,14 @@
       if (v === "__new") { w.value = S.who; addNew(); return; }
       if (v === "__import") { w.value = S.who; importChars(); return; }
       if (v === "__assistant") { w.value = S.who; addAssistant(); return; }
+      if (v === "__director") { w.value = S.who; addDirector(); return; }   // 3.530.0
       if (v === "__designer") { w.value = S.who; addDesigner(); return; }   // 3.407.0
       setWho(v);
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
     // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
-    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName, onLook: (j) => { tipFor(j); say("👗 " + (j.line || "")); },
-      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else if (v === "__designer") addDesigner(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], directors: () => S.directors || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName, onLook: (j) => { tipFor(j); say("👗 " + (j.line || "")); },
+      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else if (v === "__designer") addDesigner(); else if (v === "__director") addDirector(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
     fillWho();
     if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);
     setCtx(S.auto ? S.last : LS.get("ctx", "general"), true);
@@ -232,6 +234,7 @@
     let L = []; try { L = (await (await root.fetch("/api/characters")).json()).characters || []; } catch (e) { return; }
     S.speaks = {}; L.forEach((c) => { S.speaks[c.name] = (c.bitgen && c.bitgen.speaksAs) || c.name; });   // 3.386.0: "Sam is typing…"
     S.chars = L.map((c) => c.name); S.assistants = L.filter((c) => c.assistant).map((c) => c.name);
+    S.directors = L.filter((c) => c.director).map((c) => c.name);   // 3.530.0: 💡 Jason
     S.designers = L.filter((c) => c.designer).map((c) => c.name);   // 3.407.0: 🎨 Kevin   // 3.385.0: 🗂 shown by name once made
     if (doc.activeElement === w && !force) { const keep = w.value; w.innerHTML = whoOptions(L, S.who); w.value = keep; return; }
     w.innerHTML = whoOptions(L, S.who);
@@ -261,6 +264,19 @@
       say(`🎨 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.pack && j.pack.entries ? ` - ${j.pack.entries} notes on print, type, colour, brand and packaging` : ""}${j.guide && j.guide.pieces ? `, and the guide to the image editor, 📏 Sketcher and timeline (${j.guide.pieces} parts)` : ""}${j.llm_file ? "" : " - pick his 🧠 LLM (right-click his name)"}`);
       return j;
     } catch (e) { say("🎨 " + (e.message || e), true); return null; }
+  }
+  /** 3.530.0 💡 make (or find) the creative director - Jason Lee (lib/directorJason.js) - and talk with him here */
+  async function addDirector() {
+    const q = "Your creative director's name (he finds the idea, sets the look, the colours and the tone of the project, sends the pieces to your designer and looks them over; Jason Lee ran a creative department):";
+    const nm = typeof root.askText === "function" ? await root.askText("💡 Your creative director", q, "Jason Lee") : "Jason Lee";
+    if (nm == null || !String(nm).trim()) return null;
+    try {
+      const go = async () => { const r = await root.fetch("/api/director/ensure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: String(nm).trim() }) }); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
+      const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💡 making your creative director", go) : await go();
+      await fillWho(true); setWho(j.name);
+      say(`💡 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.designer ? ` - ${((S.speaks || {})[j.designer]) || j.designer} makes the pieces` : " - add your 🎨 designer too, to make the pieces"}${j.llm_file ? "" : "; pick his 🧠 LLM (right-click his name)"}`);
+      return j;
+    } catch (e) { say("💡 " + (e.message || e), true); return null; }
   }
   /** ＋ Add new character: the Video docker's NEW (its dialog) */
   /** 3.383.0 🗂 make (or find) the assistant - Samantha Guy, called Sam, who knows the college + ACT employment law (lib/assistantCal.js) -
@@ -379,7 +395,7 @@
     const nm = ((S.speaks || {})[m.who]) || m.who, at = +(m.at || m.t || 0), W = root.H3ChatWhen;
     // 3.438.0: "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam" (static/chatwhen.js) - not while it is typing
     const lab = W && at && !m.thinking ? `<span data-at="${at}" data-who="${esc(nm)}">${esc(W.label(at, nm))}</span>` : esc(nm);
-    return `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.designers || []).includes(m.who) ? "🎨" : "🎭"} ${lab}</span>`;
+    return `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.directors || []).includes(m.who) ? "💡" : (S.designers || []).includes(m.who) ? "🎨" : "🎭"} ${lab}</span>`;
   }
   /** 3.438.0: your own line in a talk with a character - "12:50 : you" */
   function youTag(m) { const at = +(m.at || m.t || 0), W = root.H3ChatWhen; return m.role === "user" && W && at && (m.to || S.who) ? `<span class="qptag" data-at="${at}" data-who="you">${esc(W.label(at, "you"))}</span>` : ""; }
@@ -391,6 +407,7 @@
   function extra(m) {
     return (m.npcs && m.npcs.length ? `<div class="qpnpc dim" style="font-size:11.5px;margin-top:3px">👥 ${m.npcs.map((n) => `met ${esc(n.name)}${n.owns ? ", who owns " + esc(n.owns) : ""}`).join(" · ")} - added to 🌍 ▸ 👥 NPCs</div>` : "")   // 3.485.0
       + (m.handoff ? `<div class="qphand dim" style="font-size:11.5px;margin-top:3px">↪ over to ${esc(m.handoff.speaks || m.handoff.to)}</div>` : "")
+      + (root.H3Director ? root.H3Director.directionHtml(m.direction) + root.H3Director.jobsHtml(m.jobs) : "")   // 3.530.0: 💡
       + (m.design ? `<div class="qpdesign dim" style="font-size:11.5px;margin-top:3px">🎨 ${m.design.edit ? "" : "designing in bitGen: "}${esc(m.design.brief)}${m.design.summary ? "<br>" + esc(m.design.summary) : " - the plan is in the prompt chat"}</div>` : "");
   }
   function bubble(m, i) {
@@ -506,6 +523,7 @@
     if (j && j.ok && j.npcs && j.npcs.length) { me.npcs = j.npcs; paint(); }
     if (j && j.ok && j.want) { me.want = j.want; paint(); }   // 3.499.0: 🖼 it asks for something in your reference pictures   // 3.485.0: 👥 met someone (🌍 ▸ 👥 NPCs)
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
+    else if (j && j.ok && root.H3Director && root.H3Director.mine(j)) direct(me, j, key);   // 3.530.0: 💡 the creative director's
     else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it
     else if (j && j.ok && j.photos) photos(me, j);               // 3.420.0: 🖼 photos for a website - the window to pick them
     return me.text;
@@ -532,6 +550,15 @@
     let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name, char: j.name || "", edit: j.design.edit || null }); } catch (e) { out = "⚠ " + (e.message || e); }
     me.design.summary = String(out || "").split("\n")[0]; if (key === convo()) paint();
     try { root.fetch("/api/designer/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: j.name || "", brief: j.design.brief, summary: me.design.summary }) }).catch(() => {}); } catch (e) { /* only the note */ }
+  }
+  /** 3.530.0 💡 the creative director: his direction as a card, his list of pieces made one by one, his notes on a piece (static/director.js) */
+  async function direct(me, j, key) {
+    const d = j.direction; if (d) me.direction = d.now ? { name: d.now.name || "", at: d.now.at, lines: d.lines } : { off: true };
+    if (j.jobs) me.jobs = j.jobs; if (j.design) me.design = { brief: j.design.brief, edit: true };
+    paint(); if (!j.jobs && !j.design) return;
+    say(`💡 ${j.speaks || j.name} has it in hand - follow the plan in the prompt chat (⏹ stops it)`);
+    await root.H3Director.run(j, { speaks: j.speaks || j.name, say: (t) => decide(j.name, t), paint: () => { if (j.design) me.design.summary = j.design.summary; if (key === convo()) paint(); } });
+    if (j.design && me.design.summary) try { root.fetch("/api/designer/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: j.name || "", brief: j.design.brief, summary: me.design.summary }) }).catch(() => {}); } catch (e) { /* only the note */ }
   }
   /** 3.420.0 🖼 the designer's PHOTOS line: the window comes up (static/photoprep.js) - Tim picks the photos, he prepares them; how it went
    *  comes back as his message (kept in the talk - decide) */

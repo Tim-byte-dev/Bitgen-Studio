@@ -236,7 +236,8 @@
               // 3.394.0: 🌐 on for an assistant (Sam) unless turned off, for any other character only when ticked (lib/characterMind.js webOn)
               if (el("chWeb")) el("chWeb").checked = p.web === true || (!!p.assistant && p.web !== false);
               // 3.407.0: 🎓 what it is best at (lib/characterTeam.js) - Sam / Kevin show their built-in one as the hint
-              if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.director ? "built in: creative director - ideas, campaigns, the look and the tone, reviewing the work" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              if (el("chDirector")) el("chDirector").checked = p.director === true;   // 3.530.0: 💡
               // 3.454.0: 🎨 the designer tick - set, or (never set) a designer's Specialty, as lib/designerKevin.js isDesigner
               if (el("chDesigner")) el("chDesigner").checked = p.designer === true || (p.designer !== false && /\b(?:graphic|designer|art director|illustrator|branding|logos?|posters?|print design|layout artist)\b/i.test(String(p.specialty || "")));
               try { window.chTabShow("chTabProfile"); } catch (er) {} // 2.216.0: open on Profile
@@ -306,6 +307,7 @@
         backstory: el("chBackstoryIn") ? el("chBackstoryIn").value : "",
         web: el("chWeb") ? el("chWeb").checked : undefined,   // 3.394.0: 🌐
         specialty: el("chSpecialty") ? el("chSpecialty").value : undefined,   // 3.407.0: 🎓
+        director: el("chDirector") ? el("chDirector").checked : undefined,   // 3.530.0: 💡
         designer: el("chDesigner") ? el("chDesigner").checked : undefined }) })   // 3.454.0: 🎨
       .then(function (r) { return r.json(); })
       .then(function (d) {

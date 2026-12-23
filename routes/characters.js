@@ -1436,9 +1436,11 @@ function mount(app) {
         scenes: b.scenes || existing?.scenes || "all",
         ...(typeof b.web === "boolean" ? { web: b.web } : {}),   // 3.394.0: 🌐 the character editor's "Can search the web"
         ...(typeof b.specialty === "string" ? { specialty: b.specialty.replace(/\s+/g, " ").trim().slice(0, 300) } : {}),   // 3.407.0: 🎓 lib/characterTeam.js
+        ...(typeof b.director === "boolean" ? { director: b.director } : {}),   // 3.530.0: 💡 the editor's Creative director tick
         ...(typeof b.designer === "boolean" ? { designer: b.designer } : {}) }, b.project);   // 3.454.0: 🎨 the editor's Designer tick
       // 3.454.0: newly a designer - the design knowledge pack + the house style (their own persona kept; lib/designerKevin.js ensure)
       if (b.designer === true && !(existing && existing.designer === true)) { try { require("../lib/designerKevin").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still a designer */ } }
+      if (b.director === true && !(existing && existing.director === true)) { try { require("../lib/directorJason").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still the director */ } }   // 3.530.0
       chars.buildComposite(p.name, b.project);   // the stitch (2.168.0)
       syncTmp(b.project, "character saved");
       res.json({ ok: true, character: p });
@@ -1906,6 +1908,7 @@ function mount(app) {
             ? mvWriter.guide(cast, envs.list(b.project), chapterRefs.tags(b.project), wMode)
             : screenplay.guide(cast, envs.list(b.project)))
           + require("../lib/scenePlace").forProject(b.project)   // 3.466.0: 🌍 the places the scenes are set in - their parts, the things in them
+          + require("../lib/creativeDirection").forFilm(b.project)   // 3.530.0: 💡 the project's creative direction
           + globalFirst
           + lyricsNote
           + (briefAddenda ? "\n\n" + briefAddenda : "")
@@ -2023,7 +2026,7 @@ function mount(app) {
             const words = new Map([...String(lyricsNote).matchAll(/^scene (\d+) \([^)]*\): (?:SUNG - "(.*)"|instrumental.*)$/gm)].map((m) => [+m[1], m[2] || ""]));
             const pr = await llmChat.complete(core, { messages: FP.messages({ n: nScenes, brief: askText, cast, song: native && wMode === "song",
               windows: words.size ? Array.from({ length: nScenes }, (_, k) => ({ n: k + 1, words: words.get(k + 1) || "", known: words.has(k + 1) })) : [],
-              places: require("../lib/scenePlace").forProject(b.project), notes: (convo ? "THE STORY SO FAR IN THE CHAT:\n" + mvWriter.storyOnly(convo) : "") }),
+              places: require("../lib/scenePlace").forProject(b.project), direction: require("../lib/creativeDirection").forFilm(b.project), notes: (convo ? "THE STORY SO FAR IN THE CHAT:\n" + mvWriter.storyOnly(convo) : "") }),
               max_tokens: Math.max(1200, Math.min(6000, 400 + nScenes * 110)), llm_file: b.llm_file });
             ans = pr && pr.ok !== false ? screenplay.parseReply(pr.text || "") : null;
           } catch { ans = null; }
@@ -2855,6 +2858,7 @@ function mount(app) {
                   + "\n\n" + mvWriter.castLine(cast2)
                 : screenplay.guide(cast2, envs.list(b.project)))
               + require("../lib/scenePlace").forProject(b.project)   // 3.466.0: 🌍 the board's places for the new scene too
+              + require("../lib/creativeDirection").forFilm(b.project)   // 3.530.0
               + chapterRefs.refsBrief(b.project)
               // 2.192.0: the board's shared prompt rides the thinking add
               // too — the new scene must be consistent with what fronts

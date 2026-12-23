@@ -1742,6 +1742,8 @@
       <!-- 3.454.0 (Tim: "kevin is still resisting"): 🎨 makes ANY character the designer - he starts designs in bitGen (image editor, AI pictures,
            print PDF) and bitGen starts them when his model says it can't (lib/designerKevin.js isDesigner) -->
       <label>Designer</label><label style="display:flex;gap:6px;align-items:center;font-size:12px" title="🎨 This character designs in bitGen: posters, flyers, cards, logos - built in the image editor with AI pictures and proofed into a print PDF. When its model answers 'I can't make a PDF' or offers HTML, bitGen makes it anyway. Also on when its Specialty says designer / graphic / posters (untick to turn that off)."><input type="checkbox" id="chDesigner"> 🎨 Designs in bitGen (image editor, AI pictures, print PDF)</label>
+      <!-- 3.530.0 (Tim: "can you create a creative director, lets call him Jason Lee"): 💡 any character can have the job (lib/directorJason.js) -->
+      <label>Director</label><label style="display:flex;gap:6px;align-items:center;font-size:12px" title="💡 This character is your creative director: comes up with the idea, sets the project's creative direction (look, colours, fonts, tone, the line), sends the pieces to your designer one by one, looks at each when it is done and gives notes."><input type="checkbox" id="chDirector"> 💡 Creative director (sets the direction, briefs the designer, looks over the work)</label>
     </div>
     <!-- 3.401.0: 🧠 the thesis parts (static/charmind.js fills them) -->
     <div id="chTabAssets" class="chtab" data-mind="assets" style="display:none"></div>
@@ -3628,6 +3630,7 @@
 <script src="/static/charselfie.js"></script>
 <script src="/static/charpics.js"></script>   <!-- 3.514.0: ✏ a character's pictures - order, take out, where new ones go -->
 <script src="/static/refwant.js"></script>   <!-- 3.499.0: 🖼 "can I have that?" - a character asks for something in the reference pictures -->   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
+<script src="/static/director.js"></script>   <!-- 3.530.0: 💡 the creative director - his direction card, his list of pieces, his notes (H3Director) -->
 <script src="/static/quickchat.js"></script>   <!-- 3.265.0: ✨ the quick prompt (Ctrl+Space) - chat + generate per docker -->
 <script src="/static/testerbar.js"></script>   <!-- 3.185.0: 🧪 a tester says whether this version works (status bar) -->
 <script src="/static/selftest.js"></script>   <!-- 3.365.0: 🔬 Self-test - bitGen runs the checklist itself, an admin confirms (status bar; admins only) -->
@@ -10439,6 +10442,7 @@ async function chatSend(text, opts) {
         if (el && r.want && window.H3RefWant) H3RefWant.card(el, r.want, r.speaks || r.who, { name: r.who });   // 3.499.0: 🖼 "can I have that?"
         if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [], spoken: !!r.spoken });   // 3.447.0: spoken = said as it streamed   // 3.421.0: 🎭 its voice + its sounds
         if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
+        else if (window.H3Director && H3Director.mine(r)) await H3Director.chat(el, r);   // 3.530.0: 💡 the creative director - his direction, the pieces one by one, his notes (static/director.js)
         else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)
           const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who, char: r.who || "", edit: r.design.edit || null });   // 3.441.0: char = his profile (🔍 he looks it over in his own voice)
           const e2 = chatAdd("assistant", out); const w2 = e2 && e2.querySelector(".who"); if (w2) chatWho(w2, r.speaks || r.who); }
