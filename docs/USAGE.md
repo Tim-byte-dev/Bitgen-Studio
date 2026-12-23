@@ -5130,7 +5130,9 @@ The statusbar's **🎓 LoRA** button opens the LoRA trainer docker. It trains a 
    - **Trigger word**: a made-up word, e.g. `t1m_style`. It is put in front of every caption.
    - **Rank / alpha, steps, learning rate, batch, optimizer, sizes** (512 / 768 / 1024…).
    - **Caption dropout, flip, Low VRAM, quantize**.
-   - **Save every / keep**, **samples every** and the **sample prompts** (`[trigger]` is your trigger word).
+   - **Save every** and **keep every save** (on: no numbered save is deleted while it trains; off: only the last few stay),
+     **samples every** and the **sample prompts** (`[trigger]` is your trigger word). Set *Samples every* to the same number as
+     *Save every* and each save has pictures of its own.
    - **📄 YAML** shows the ai-toolkit config the form makes. Edit it and press **✎ Use my YAML** to train with
      yours; **↺ Back to the generated one** returns to the form's.
    - **💾 Save** keeps the job.
@@ -5144,6 +5146,20 @@ The statusbar's **🎓 LoRA** button opens the LoRA trainer docker. It trains a 
 
 When the run finishes, the LoRA is copied into ComfyUI's `loras/trained` folder with a Model manager card (the trigger
 word as its keyword) and the last sample as its picture. It is ready to pick in 🧩 the Model manager.
+
+**💾 The LoRA at each save (3.522.0).** A LoRA is sometimes better after 2000 steps than after 3000. **Run & samples** lists every
+save of the run - step 500, 1000 … and the end - with the sample pictures made at that step. Click a picture to see it big; **← →**
+there show the same prompt at the other steps. When you know which one you like:
+
+- **💾 Save** copies it into the last folder you saved a LoRA in (the first time: ComfyUI's `loras/trained`) as
+  `<name>_2000.safetensors`. It never writes over another file. In a ComfyUI LoRA folder it also gets its Model manager card
+  and its own step's picture, and the LoRA lists have it at once.
+- **Shift + click 💾** lets you choose the folder and the file name. That folder is the one 💾 uses from then on.
+- **🗑 Delete** removes that save (it asks). Copies you made with 💾 stay.
+
+A run you started afresh, or with another model, keeps its saves under **Earlier runs**. If you train on with more steps, the
+LoRA the run had ended with stays in the list too. The files take room on the disk: the list says how much. Fine-tuned
+checkpoints are whole models and keep 3 saves at most, as before.
 
 **⤓ Export job** downloads config.yaml plus the dataset as a .zip, to train on a bigger machine (a RunPod pod's
 ai-toolkit).

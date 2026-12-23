@@ -249,7 +249,9 @@
         : '<span class="lnote">not offered for this model by ai-toolkit</span>') + "</div>"
       + "<h5>Saving and samples</h5>"
       + '<label for="ltSave">Save every (steps)</label><input id="ltSave" type="number" min="50" step="50" value="' + s.save_every + '">'
-      + '<label for="ltKeep">Keep the last</label><input id="ltKeep" type="number" min="1" max="100" value="' + s.keep + '">'
+      + '<label for="ltKeep">Keep the last</label><div style="display:flex;gap:8px;align-items:center"><input id="ltKeep" type="number" min="1" max="100" value="' + s.keep + '" style="width:70px"' + (s.keep_all !== false && !full ? " disabled" : "") + ">"
+      // 3.522.0 (Tim: "keep lora saves (lora_500) etc."): a full fine-tune's saves are whole models - 3 at most
+      + (full ? '<span class="lnote">3 at most - each is a whole model</span>' : '<label title="Every numbered save stays on the disk - compare them in Run & samples and 💾 the one that suits. Off: ai-toolkit deletes all but the last ones as it goes"><input type="checkbox" id="ltKeepAll"' + (s.keep_all !== false ? " checked" : "") + "> keep every save</label>") + "</div>"
       + '<label for="ltSampEvery">Samples every</label><input id="ltSampEvery" type="number" min="0" step="50" value="' + s.sample_every + '" title="0 = no samples">'
       + "<span></span><span></span>"
       // 3.498.0 (Tim: "seperate the sample prompts into individual inputs, allow user to add , remove prompts")
@@ -331,6 +333,7 @@
         filters: mode === "dir" ? null : [{ label: "Models", exts: [".safetensors", ".ckpt", ".pt", ".bin", ".gguf"] }, { label: "All files", exts: [] }] })
         .then(function (r) { if (!r) return; var p = mode === "dir" ? r.path : (r.paths || [])[0] || r.path; if (p) pathSet(p); });
     };
+    if ($("ltKeepAll")) $("ltKeepAll").addEventListener("change", function () { $("ltKeep").disabled = $("ltKeepAll").checked; });   // 3.522.0
     if ($("ltPathFile")) $("ltPathFile").onclick = function () { pick("file"); };
     if ($("ltPathDir")) $("ltPathDir").onclick = function () { pick("dir"); };
     if ($("ltPathClr")) $("ltPathClr").onclick = function () { pathSet(""); };
@@ -384,7 +387,7 @@
       caption_dropout: +v("ltDrop"), flip: $("ltFlip").checked, low_vram: $("ltLow").checked, quantize: $("ltQuant").checked,
       layer_offload: $("ltOff") ? $("ltOff").checked : j.settings.layer_offload, offload_tr: $("ltOffTr") ? +v("ltOffTr") : j.settings.offload_tr, offload_te: $("ltOffTe") ? +v("ltOffTe") : j.settings.offload_te,
       param_swap: $("ltSwap") ? $("ltSwap").checked : false, swap_factor: $("ltSwapF") ? +v("ltSwapF") : 0.9,
-      save_every: +v("ltSave"), keep: +v("ltKeep"), sample_every: +v("ltSampEvery"), sample_prompts: [].slice.call(document.querySelectorAll("#ltSPs .ltSP")).map(function (i) { return i.value.trim(); }),
+      save_every: +v("ltSave"), keep: +v("ltKeep"), keep_all: $("ltKeepAll") ? $("ltKeepAll").checked : true, sample_every: +v("ltSampEvery"), sample_prompts: [].slice.call(document.querySelectorAll("#ltSPs .ltSP")).map(function (i) { return i.value.trim(); }),
       sample_refs: [].slice.call(document.querySelectorAll("#ltSPs .lsp")).map(rowRefs), notes: v("ltNotes") };
   }
   function postSettings(s) {
@@ -668,11 +671,13 @@
         + '<div class="lbar" style="margin-top:4px"><label for="ltBBase">Base</label><select id="ltBBase"><option value="">reading ComfyUI\'s models…</option></select>'
         + '<label for="ltBStr">Strength</label><input id="ltBStr" type="number" min="-2" max="2" step="0.05" value="1" style="width:70px">'
         + '<label for="ltBOut">Name</label><input id="ltBOut" value="' + esc(j.name + "_merged") + '" style="width:160px"><button type="button" id="ltBGo"' + (live ? " disabled" : "") + ">" + (live && (rj.params || {}).mode === "lora_merge" ? "⧉ baking…" : "⧉ Bake") + '</button></div></div>' : "")
-      + (r.checkpoints && r.checkpoints.length ? '<div class="lnote" style="margin-top:6px">checkpoints: ' + esc(r.checkpoints.join(", ")) + "</div>" : "")
+      + (k === "lora" && root.H3LoraSaves ? '<div id="ltSavesAt"></div>' : "")   // 3.522.0
+      + (k !== "lora" && r.checkpoints && r.checkpoints.length ? '<div class="lnote" style="margin-top:6px">checkpoints: ' + esc(r.checkpoints.join(", ")) + "</div>" : "")
       + (r.samples && r.samples.length ? '<div style="margin-top:6px"><b>Samples</b> <span class="lnote">(newest last)</span>' + ((j.settings.sample_refs || []).some(function (x) { return x && x.length; }) && ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).refs || {}).sample ? ' <span class="lwarn" id="ltSampRefs">⚠ made with the prompts\' own reference pictures - they look like those. To see what the LoRA learned, take the pictures off the sample prompts (Job)</span>' : "") + '<div class="lsamp">' + r.samples.slice(-24).map(function (f) {
         return /\.(mp4|webm)$/i.test(f) ? '<video src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '" muted loop controls></video>' : '<img loading="lazy" alt="' + esc(f) + '" title="' + esc(f) + '" src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '">';
       }).join("") + "</div></div>" : "");
     paintTrainOn(j, k);
+    if ($("ltSavesAt")) root.H3LoraSaves.mount($("ltSavesAt"), j.name, { live: live || !!(S.st.orphan && S.st.orphan.name === j.name), say: say, key: (r.checkpoints || []).join() + "|" + (r.samples || []).length + "|" + ((r.last || {}).ended || "") });
     var lg = host.querySelectorAll(".llog"); for (var li = 0; li < lg.length; li++) lg[li].scrollTop = lg[li].scrollHeight;   // the newest line in view
     var startRun = function (fresh) {
       // 3.503.0: a save that failed stops here with ITS reason (it went on, and the start's own answer hid it)

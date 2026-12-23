@@ -48,7 +48,7 @@ const pr = cfg.config.process[0];
 check("buildConfig: job extension, one sd_trainer process, forward slashes in paths", cfg.job === "extension" && cfg.config.name === "me" && pr.type === "sd_trainer"
   && pr.training_folder === "C:/proj/lora/me/output" && pr.datasets[0].folder_path === "C:/proj/lora/me/dataset", cfg);
 check("buildConfig: network lora rank/alpha, save, trigger_word, flip, steps", pr.network.type === "lora" && pr.network.linear === 32 && pr.network.linear_alpha === 16
-  && pr.trigger_word === "t1m" && pr.datasets[0].flip_x === true && pr.train.steps === 1200 && pr.save.max_step_saves_to_keep === 4 && pr.datasets[0].caption_ext === "txt", pr);
+  && pr.trigger_word === "t1m" && pr.datasets[0].flip_x === true && pr.train.steps === 1200 && pr.save.max_step_saves_to_keep === 9999 /* 3.522.0: every save is kept */ && pr.datasets[0].caption_ext === "txt", pr);
 check("buildConfig: sample prompts keep [trigger] (ai-toolkit fills it from trigger_word)", pr.sample.prompts[0] === "[trigger] portrait", pr.sample);
 const cte = LT.PRESETS.find((p) => !p.full && BP(p.id).train.cache_text_embeddings);
 if (cte) {
