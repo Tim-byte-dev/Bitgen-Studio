@@ -158,7 +158,7 @@
     }
     function move(ev) {
       if (!D) { const h = hover(ev); if (h) { V.setHover({ vertex: h.vertex }); return true; } return false; }
-      if (!(ev.buttons & 1)) { if (D.mode === "solidface" && D.moved) ctx.restore(D.before); if (D.mode === "partmove" && root.PPMoveParts) root.PPMoveParts.back(D.pm); D = null; return false; }   // 3.196.0: a lost release - the face goes back
+      if (!(ev.buttons & 1)) { cancel(); return false; }   // 3.196.0: a lost release - the face goes back
       if (!D.moved && Math.hypot(ev.clientX - D.x0, ev.clientY - D.y0) < 4) return true;
       D.moved = true;
       if (D.mode === "verts") {
@@ -213,6 +213,13 @@
       let r = null;
       try { if (Math.abs(d) > 1e-6 || Math.abs(tw) > 1e-9) r = X().extrude(M(), fid, d, { twist: tw }); } catch (e) { r = null; }
       ctx.redraw(); return r;
+    }
+    /** 3.516.0: a drag given up (Esc, Ctrl+Z, a lost release): what it moved goes back - it stayed changed, with no undo step -> was there one */
+    function cancel() {
+      const d = D; D = null; if (!d) return false;
+      if (d.mode === "partmove") { if (root.PPMoveParts) root.PPMoveParts.back(d.pm); } else if (d.moved) ctx.restore(d.before);
+      if (d.moved) { V.preview({}); ctx.vcbValue(""); }
+      return !!d.moved;
     }
     function up() {
       const d = D; D = null; if (!d) return false;
@@ -346,7 +353,7 @@
       ctx.commit("fillet", b); ctx.setSel({ f: [], e: [], k: [], p: [] });
       ctx.status("◠ " + ok + " edge" + (ok > 1 ? "s" : "") + " rounded (" + fmt(r) + ")" + (why ? " · some could not be: " + why : "")); K.refresh();
     }
-    return { down, move, up, vcb, wants, panel, hover, vertexAt, last: () => last, cancel: () => { D = null; } };
+    return { down, move, up, vcb, wants, panel, hover, vertexAt, last: () => last, cancel };
   }
   root.PPEdit = { create };
 })(typeof window !== "undefined" ? window : globalThis);

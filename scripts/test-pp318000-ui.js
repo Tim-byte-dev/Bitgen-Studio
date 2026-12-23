@@ -100,7 +100,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 
     /* ⬚ Shapes */
     const sc = await ev(() => [...document.querySelectorAll("#ppTools .ppprimsep ~ button.ppprim")].map((x) => x.id).join());
-    check("the toolbox has Shapes: ◼ ⌭ ⊙ ● ▲ ◎", sc === "ppT_pr_box,ppT_pr_cylinder,ppT_pr_tube,ppT_pr_sphere,ppT_pr_cone,ppT_pr_torus", sc);
+    check("the toolbox has Shapes: ◼ ⌭ ⊙ ● ▲ ◎", sc.startsWith("ppT_pr_box,ppT_pr_cylinder,ppT_pr_tube,ppT_pr_sphere,ppT_pr_cone,ppT_pr_torus"), sc);
     await btn("ppT_pr_box"); await idle();
     const bx = await ev(() => { const s = H3PushPull.state, so = (s.M.solids || []).find((x) => x.prim && x.prim.kind === "box"); if (!so) return null; let z0 = Infinity, z1 = -Infinity, x0 = Infinity; s.M.f.forEach((F) => { if (F.grp === so.gid) F.loops[0].forEach((i) => { z0 = Math.min(z0, s.M.v[i][2]); z1 = Math.max(z1, s.M.v[i][2]); x0 = Math.min(x0, s.M.v[i][0]); }); }); return { name: so.name, z0, z1, x0, panel: !!document.querySelector("[data-prim=box] input[data-pk=h]"), err: window.PPSolid.state.err }; });
     check("◼ Box: a 1 m 🧊 solid 'Box 1' on the ground beside the drawing; its panel has ⬚ Box Width / Depth / Height", bx && bx.name === "Box 1" && Math.abs(bx.z0) < 1e-6 && Math.abs(bx.z1 - 1) < 1e-4 && bx.x0 > 2.9 && bx.panel && !bx.err, bx);

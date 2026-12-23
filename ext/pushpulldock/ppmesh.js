@@ -64,7 +64,24 @@
     const P = loop.map((i) => M.v[i]), n = norm(G().newell(P)), d = dot(n, P[0]);
     return P.every((p) => Math.abs(dot(n, p) - d) < 1e-6);
   }
-  /** a one-loop face that is no longer flat -> triangles (a fan from its first corner), same material / group */
+  /** 3.516.0: a loop cut into triangles ear by ear, seen along its mean normal (a fan from the first corner ran outside an L-shaped face) */
+  function ears(M, loop) {
+    const g = G(), n = norm(g.newell(loop.map((i) => M.v[i]))), B = g.basis(n), P = new Map(loop.map((i) => [i, [dot(M.v[i], B.u), dot(M.v[i], B.w)]]));
+    const X = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), L = loop.slice(), out = [];
+    while (L.length > 3) {
+      let best = -1, q = -Infinity;
+      for (let i = 0; i < L.length; i++) {
+        const ia = L[(i + L.length - 1) % L.length], ib = L[i], ic = L[(i + 1) % L.length], a = P.get(ia), b = P.get(ib), c = P.get(ic), ar = X(a, b, c);
+        if (ar <= 1e-12 || L.some((k) => k !== ia && k !== ib && k !== ic && X(a, b, P.get(k)) >= -1e-12 && X(b, c, P.get(k)) >= -1e-12 && X(c, a, P.get(k)) >= -1e-12)) continue;
+        const e = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1])), v = ar / (e * e);
+        if (v > q + 1e-9) { q = v; best = i; }
+      }
+      if (best < 0) best = 0;                                                 // crossed by itself: any corner
+      out.push([L[(best + L.length - 1) % L.length], L[best], L[(best + 1) % L.length]]); L.splice(best, 1);
+    }
+    out.push(L); return out;
+  }
+  /** a one-loop face that is no longer flat -> triangles, same material / group */
   function splitBent(M, ids) {
     const touch = ids ? new Set(ids) : null;
     const out = [];
@@ -72,7 +89,7 @@
       if (touch && !F.loops.some((l) => l.some((i) => touch.has(i)))) return;
       if (F.loops.length !== 1 || flat(M, F.loops[0])) return;
       const l = F.loops[0], k = M.f.indexOf(F);
-      const T = []; for (let i = 1; i + 1 < l.length; i++) T.push({ id: i === 1 ? F.id : nid(M), loops: [[l[0], l[i], l[i + 1]]], mat: F.mat, grp: F.grp });
+      const T = ears(M, l).map((t, i) => ({ id: i ? nid(M) : F.id, loops: [t], mat: F.mat, grp: F.grp }));
       M.f.splice(k, 1, ...T); out.push(F.id);
     });
     return out;

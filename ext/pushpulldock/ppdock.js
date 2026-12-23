@@ -32,7 +32,7 @@
   try { if (root.localStorage.getItem("h3.g.pushpulldock") == null) { root.localStorage.setItem("h3.g.pushpulldock", "1"); $("pushpulldock").classList.add("dockgone"); } } catch (e) { /* fine */ }
   const G = () => root.PPGeo, O = () => root.PPOut;
   const PALETTE = ["#d8d2c4", "#f4f4f4", "#c8a882", "#8b5a2b", "#b5523b", "#9aa3ad", "#6b7280", "#3f3f46", "#1f2937", "#7fb3d5", "#a7c7e7", "#5b8c5a", "#8fbc8f", "#e9c46a", "#e76f51", "#264653"];
-  const S = { M: null, V: null, T: null, name: "model 1", undo: [], redo: [], sel: { f: [], e: [], k: [] }, group: null, color: "#c8a882", saveT: 0, booted: false, over: false, dirty: false };
+  const S = { M: null, V: null, T: null, name: "model 1", undo: [], redo: [], sel: { f: [], e: [], k: [] }, group: null, color: "#c8a882", saveT: 0, rev: 0, project: "", booted: false, over: false, dirty: false };
 
   function msg(t) { const m = $("ppMsg"); if (m) m.textContent = t || ""; }
   /** 2.631.0: the View ▾ dropdown lists the model's cameras ("📷 Camera 1" ...) - picked = the view from it */
@@ -77,14 +77,18 @@
     info();
   }
   function commit(label, before) {
-    if (before != null) { S.undo.push(before); if (S.undo.length > 200) S.undo.shift(); S.redo = []; }
+    if (before != null) { S.undo.push(before); if (S.undo.length > 200) S.undo.shift(); S.redo = []; trim(S.undo); }
     G().gc(S.M); setModel(S.M, true);
-    S.dirty = true; soon();
+    changed();
     test("pp_" + String(label || "edit").split(" ")[0].replace(/\//g, ""), String(S.M.f.length));
   }
+  /** 3.516.0: 200 steps of a big model were many GB: the oldest go when they are over UNDO_MB together (5 stay whatever their size) */
+  const UNDO_MB = 400;
+  function trim(L) { let n = 0; for (let i = L.length - 1; i >= 0; i--) { n += L[i].length; if (n > UNDO_MB * 1048576 && L.length - i > 5) { L.splice(0, i + 1); return; } } }
+  function changed() { S.dirty = true; S.rev++; soon(); }
   function restore(json) { setModel(G().fromJson(JSON.parse(json)), true); }
-  function undo() { if (!S.undo.length) { msg("↶ nothing to undo"); return; } S.redo.push(snapshot()); restore(S.undo.pop()); S.dirty = true; soon(); msg("↶ undone"); }
-  function redo() { if (!S.redo.length) { msg("↷ nothing to redo"); return; } S.undo.push(snapshot()); restore(S.redo.pop()); S.dirty = true; soon(); msg("↷ redone"); }
+  function undo() { if (S.T && S.T.dropStep && S.T.dropStep()) return; if (!S.undo.length) { msg("↶ nothing to undo"); return; } S.redo.push(snapshot()); restore(S.undo.pop()); changed(); msg("↶ undone"); }
+  function redo() { if (S.T && S.T.dropStep) S.T.dropStep(); if (!S.redo.length) { msg("↷ nothing to redo"); return; } S.undo.push(snapshot()); restore(S.redo.pop()); changed(); msg("↷ redone"); }
   function test(k, v) { try { if (root.H3TestEvent) root.H3TestEvent(k, v); } catch (e) { /* the 🧪 list */ } }
 
   /* ---------------- files */
@@ -93,12 +97,32 @@
   function save(quiet) {
     if (!S.M) return Promise.resolve(null);
     S.name = nameNow(); clearTimeout(S.saveT);
-    return api("/api/pushpull/" + encodeURIComponent(S.name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: G().toJson(S.M), view: S.V ? S.V.state() : null }) })
-      .then((j) => { S.dirty = false; try { root.localStorage.setItem("pp.last", S.name); } catch (e) { /* fine */ } if (!quiet) msg("💾 " + j.name + " saved in the project"); test("pp_saved", j.name); return j; })
+    const rev = S.rev;                                                       // 3.516.0: a change made while it was being saved is still to be saved
+    return S.saving = api("/api/pushpull/" + encodeURIComponent(S.name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: G().toJson(S.M), view: S.V ? S.V.state() : null, project: S.project || undefined }) })
+      .then((j) => { if (S.rev === rev) S.dirty = false; try { root.localStorage.setItem("pp.last", S.name); } catch (e) { /* fine */ } if (!quiet) msg("💾 " + j.name + " saved in the project"); test("pp_saved", j.name); return j; })
       .catch((e) => { msg("not saved: " + e.message); return null; });
   }
   function soon() { clearTimeout(S.saveT); S.saveT = setTimeout(() => save(true), 1500); }
-  function open(name) {
+  /** 3.516.0: before another model is taken: this one's last change is in its file - drop = it is being deleted (a save still waiting, or on
+   *  its way, brought the deleted model back) */
+  async function settle(drop) {
+    clearTimeout(S.saveT); if (S.T && S.T.dropStep) S.T.dropStep();
+    if (S.saving) await S.saving;
+    if (drop) S.dirty = false; else if (S.dirty && S.M) await save(true);
+    clearTimeout(S.saveT);
+  }
+  /** is there another model of this name (capitals aside) in the project */
+  const taken = (name, but) => api("/api/pushpull").then((j) => (j.models || []).some((x) => x.name.toLowerCase() === String(name).toLowerCase() && x.name.toLowerCase() !== String(but || "").toLowerCase())).catch(() => false);
+  /** a name nobody has: "house", "house 2" ... (a model brought in never writes over one) */
+  const freeName = (name) => api("/api/pushpull").then((j) => { const L = new Set((j.models || []).map((x) => x.name.toLowerCase())); let n = name; for (let i = 2; L.has(n.toLowerCase()); i++) n = name + " " + i; return n; });
+  const mayReplace = async (name, but) => !(await taken(name, but)) || !root.H3Ask || root.H3Ask.ok("There is already a model called \"" + name + "\" in this project. Replace it with this one? (Its drawing is lost.)", "Replace the model?");
+  async function remove(name) {
+    await settle(true);
+    try { await api("/api/pushpull/" + encodeURIComponent(name), { method: "DELETE" }); } catch (e) { msg("not deleted: " + e.message); return; }
+    await newModel(); msg("🗑 " + name + " deleted - in the project's recycle bin");
+  }
+  async function open(name) {
+    await settle();
     return api("/api/pushpull/" + encodeURIComponent(name)).then((j) => {
       S.name = name; $("ppName").value = name; S.undo = []; S.redo = []; S.group = null; paintGroup();
       setModel(G().fromJson(j.model)); if (S.T && S.T.arch) S.T.arch.setSel(null); if (j.view && S.V) S.V.restore(j.view); else if (S.V) S.V.extents();
@@ -107,9 +131,10 @@
     }).catch((e) => msg("not opened: " + e.message));
   }
   function freshName(list) { let n = 1; const names = new Set((list || []).map((x) => x.name)); while (names.has("model " + n)) n++; return "model " + n; }
-  function newModel() {
-    if (S.dirty) save(true);
+  async function newModel() {
+    await settle();
     return api("/api/pushpull").then((j) => {
+      S.project = j.project || S.project;
       S.name = freshName(j.models); $("ppName").value = S.name; S.undo = []; S.redo = []; S.group = null; paintGroup();
       setModel(G().newModel()); if (S.T && S.T.arch) S.T.arch.setSel(null); if (S.V) S.V.view("iso"); msg("＋ a new model - draw a rectangle (R) on the ground, then Push/Pull (P) it");
     });
@@ -129,8 +154,8 @@
   function openMenu(at) {
     api("/api/pushpull").then((j) => {
       const L = j.models || [];
-      menu(anc(at, "ppFile"), [{ head: L.length ? "The project's models" : "No models in this project yet" }].concat(L.map((x) => ({ label: x.name + "  ·  " + new Date(x.saved).toLocaleString(), run: () => { if (S.dirty) save(true); open(x.name); } })))
-        .concat(L.some((x) => x.name === nameNow()) ? [{ head: "This model" }, { label: "🗑 Delete \"" + nameNow() + "\" (to the recycle bin)", run: () => api("/api/pushpull/" + encodeURIComponent(nameNow()), { method: "DELETE" }).then(() => { msg("🗑 " + nameNow() + " deleted"); newModel(); }).catch((e) => msg(e.message)) }] : []));
+      menu(anc(at, "ppFile"), [{ head: L.length ? "The project's models" : "No models in this project yet" }].concat(L.map((x) => ({ label: x.name + "  ·  " + new Date(x.saved).toLocaleString(), run: () => open(x.name) })))
+        .concat(L.some((x) => x.name === nameNow()) ? [{ head: "This model" }, { label: "🗑 Delete \"" + nameNow() + "\" (to the recycle bin)", run: () => remove(nameNow()) }] : []));
     }).catch((e) => msg(e.message));
   }
 
@@ -455,11 +480,17 @@
     $("pushpulldock").addEventListener("pointerenter", () => { S.over = true; });
     $("pushpulldock").addEventListener("pointerleave", () => { S.over = false; });
     let last = null; try { last = root.localStorage.getItem("pp.last"); } catch (e) { last = null; }
-    const L = await api("/api/pushpull").catch(() => ({ models: [] }));
+    const L = await api("/api/pushpull").catch(() => ({ models: [] })); S.project = L.project || "";
+    await rescue(L);
     if (last && (L.models || []).some((x) => x.name === last)) await open(last);
     else if ((L.models || []).length) await open(L.models[0].name);
     else { S.name = freshName([]); $("ppName").value = S.name; msg("draw a rectangle (R) on the ground, then Push/Pull (P) it up - type exact sizes any time (the box on the right)"); }
     test("pp_ready", "1");
+  }
+  async function rescue(L) {
+    let r = null; try { r = JSON.parse(root.localStorage.getItem("pp.rescue") || "null"); root.localStorage.removeItem("pp.rescue"); } catch (e) { r = null; }
+    if (!r || !r.name || !r.body) return;
+    try { await api("/api/pushpull/" + encodeURIComponent(r.name), { method: "POST", headers: { "Content-Type": "application/json" }, body: r.body }); if (L && !(L.models || []).some((x) => x.name === r.name) && JSON.parse(r.body).project === S.project) L.models = [{ name: r.name }].concat(L.models || []); } catch (e) { /* its project is gone */ }
   }
   function wire() {
     $("ppSave").onclick = () => save(false);
@@ -493,7 +524,7 @@
     if ($("ppProj")) $("ppProj").onclick = (e) => (root.PPProject && root.PPProject.pop ? root.PPProject.pop(e.currentTarget, root.H3PushPull) : msg("📽 projecting did not load (ppproject.js)"));   // 3.6.0
     if ($("ppScene")) $("ppScene").onclick = () => (root.H3PicScene ? root.H3PicScene.open() : msg("🧱 Picture → 3D scene did not load (ppscene.js)"));   // 2.975.0
     $("ppCol").oninput = (e) => setColor(e.target.value);
-    $("ppName").addEventListener("change", () => { const was = S.name; S.name = nameNow(); if (S.name !== was && S.M) save(false); });
+    $("ppName").addEventListener("change", async () => { const was = S.name, n = nameNow(); if (n === was || !S.M) return; clearTimeout(S.saveT); if (!(await mayReplace(n, was))) { $("ppName").value = was; msg("the name stays \"" + was + "\""); if (S.dirty) soon(); return; } save(false); });
     $("ppVcb").addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter" && root.PPSolid && root.PPSolid.vcb && root.PPSolid.vcb($("ppVcb").value)) { e.preventDefault(); $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); return; }   // 3.136.0: a 🧊 solid tool's distance / angle / radius
@@ -530,10 +561,18 @@
     }, true);
     doc.addEventListener("keyup", (e) => { if (S.T) S.T.keyUp(e); }, true);
     setInterval(() => { if (!S.booted) boot(); }, 700);
-    root.addEventListener("beforeunload", () => { if (S.dirty && S.M) { try { navigator.sendBeacon("/api/pushpull/" + encodeURIComponent(nameNow()), new Blob([JSON.stringify({ model: G().toJson(S.M), view: S.V ? S.V.state() : null })], { type: "application/json" })); } catch (e) { /* fine */ } } });
+    // 3.516.0: the last change when the window goes - to the project it belongs to (another one may be open already); a beacon takes 64 KB, a
+    // bigger model waits in the browser's store and is saved at the next start (rescue)
+    root.addEventListener("beforeunload", () => {
+      if (!S.dirty || !S.M) return; if (S.T && S.T.dropStep) S.T.dropStep();
+      const body = JSON.stringify({ model: G().toJson(S.M), view: S.V ? S.V.state() : null, project: S.project || undefined });
+      try { root.localStorage.setItem("pp.last", nameNow()); } catch (e) { /* fine */ }
+      let sent = false; try { sent = body.length < 60000 && navigator.sendBeacon("/api/pushpull/" + encodeURIComponent(nameNow()), new Blob([body], { type: "application/json" })); } catch (e) { sent = false; }
+      if (!sent) try { root.localStorage.setItem("pp.rescue", JSON.stringify({ name: nameNow(), body })); } catch (e) { /* over the store's size: the last 1.5 s are lost */ }
+    });
   }
   wire();
   root.H3PushPull = { state: S, open, save, newModel, undo, redo, toProject, toTimeline, toEditor, importModel, enterGroup, erase, separate, tool: (n) => S.T && S.T.use(n), boot, setColor,
     setSel: (s) => { S.sel = Object.assign({ f: [], e: [], k: [], p: [] }, s || {}); if (S.V) S.V.setSel(S.sel); info(); },   // 2.667.0: the objects panel picks a shape
-    zoomSel, menu, msg, api, nameNow, glbOut, openMenu, exportMenu, importMenu, sendMenu, guard, info, download, meshes, lightsOut, commit, snapshot, leavePlan: () => { if (S.P && S.P.on()) setPlan(false, true); } };   // 2.663.0: + leavePlan (ppplane.js ⊥ Look at)   // 2.639.0: + commit / snapshot (ppoutline.js)
+    zoomSel, settle, remove, mayReplace, freeName, menu, msg, api, nameNow, glbOut, openMenu, exportMenu, importMenu, sendMenu, guard, info, download, meshes, lightsOut, commit, snapshot, leavePlan: () => { if (S.P && S.P.on()) setPlan(false, true); } };   // 2.663.0: + leavePlan (ppplane.js ⊥ Look at)   // 2.639.0: + commit / snapshot (ppoutline.js)
 })(typeof window !== "undefined" ? window : globalThis);

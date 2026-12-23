@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.516.0", "sk-corner", "test-planar516 (18) + test-sketchaudit516-ui (14)");
+  M("3.516.0", "sk-esc", "test-sketchaudit516-ui (14)");
+  M("3.516.0", "sk-files", "test-sketchaudit516-ui (14) + test-planar516 (18); the capitals on Windows - for a person");
+  M("3.516.0", "sk-rclick", "test-sketchaudit516-ui (14) + test-pp321400-ui (14)");
+  M("3.516.0", "sk-emboss", "test-emboss516 (4: every 15 degrees round a cylinder)");
   M("3.515.0", "lt-learns", "test-subjects515 (11) + test-subjects515-ui (7); a real style LoRA - for a person");
   M("3.515.0", "lt-move", "test-subjects515-ui (7)");
   M("3.514.0", "char-pics", "test-charpics514 (10) + test-charpics514-ui (7); a real 📷 - for a person");

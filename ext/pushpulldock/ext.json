@@ -5,6 +5,7 @@
   "html": "dock.html",
   "scripts": [
     "ppgeo.js",
+    "ppplanar.js",
     "ppglb.js",
     "ppproject.js",
     "ppmatcache.js",

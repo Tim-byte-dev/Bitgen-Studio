@@ -55,16 +55,16 @@ const C = { home: "12 Example St, Ainslie ACT 2602", work: "1 College Rd, Bruce 
     check("view: the key never comes back - only its last 4; the addresses do", v.google.on && v.google.hasKey && v.google.tail === "1234" && !JSON.stringify(v).includes("AIzaTEST") && v.home === C.home);
     check("the key is one of lib/secrets.js's encrypted keys (maps.google.key)", require(path.join(ROOT, "lib", "secrets.js")).isKeyPath ? require(path.join(ROOT, "lib", "secrets.js")).isKeyPath("maps.google.key") : /"maps\.google\.key"/.test(rd("lib", "secrets.js")));
     const seen = []; MP.FETCH.fn = async (url, body, headers) => { seen.push({ url, body, headers }); return TR; };
-    r = await MP.route({ from: "here", to: "City Interchange", mode: "bus", when: "2026-12-17T08:30:00+11:00" }, { home: C.home, loc: C.loc });
+    r = await MP.route({ from: "here", to: "City Interchange", mode: "bus", when: "2099-12-17T08:30:00+11:00" }, { home: C.home, loc: C.loc });
     const q = seen[0];
     check("with the key: computeRoutes, the key + an Essentials field mask (no traffic-aware routing), TRANSIT, from the phone's position, leave at 8:30",
       q.url === "https://routes.googleapis.com/directions/v2:computeRoutes" && q.headers["X-Goog-Api-Key"] === "AIzaTEST1234" && q.headers["X-Goog-FieldMask"] === MP.FIELDS && /routes\.legs\.steps\.transitDetails/.test(MP.FIELDS)
-      && q.body.travelMode === "TRANSIT" && q.body.origin.location.latLng.latitude === -35.2809 && q.body.destination.address === "City Interchange" && q.body.departureTime === "2026-12-16T21:30:00.000Z" && !q.body.routingPreference && q.body.regionCode === "au", q);
+      && q.body.travelMode === "TRANSIT" && q.body.origin.location.latLng.latitude === -35.2809 && q.body.destination.address === "City Interchange" && q.body.departureTime === "2099-12-16T21:30:00.000Z" && !q.body.routingPreference && q.body.regionCode === "au", q);
     check("…the answer: distance, time, the bus legs, and the link", r.via === "google" && r.duration === "31 mins" && r.legs.some((l) => l.line === "R3" && l.depart === "8:42 am") && /bus R3/.test(r.summary) && /travelmode=transit/.test(r.url));
-    seen.length = 0; await MP.route({ from: "home", to: "work", mode: "drive", arrive: "2026-12-17T09:00:00+11:00" }, {});
+    seen.length = 0; await MP.route({ from: "home", to: "work", mode: "drive", arrive: "2099-12-17T09:00:00+11:00" }, {});
     check("arrive-by goes only with transit (a drive asked to arrive by 9 is routed for now - never as leaving at 9); home / work from Settings", seen[0].body.origin.address === C.home && seen[0].body.destination.address === C.work && !seen[0].body.arrivalTime && !seen[0].body.departureTime);
-    seen.length = 0; await MP.route({ from: "here", to: "Civic", mode: "bus", arrive: "2026-12-17T09:00:00+11:00" }, { loc: C.loc });
-    check("…arrive by 9 on the bus -> arrivalTime", seen[0].body.arrivalTime === "2026-12-16T22:00:00.000Z" && !seen[0].body.departureTime);
+    seen.length = 0; await MP.route({ from: "here", to: "Civic", mode: "bus", arrive: "2099-12-17T09:00:00+11:00" }, { loc: C.loc });
+    check("…arrive by 9 on the bus -> arrivalTime", seen[0].body.arrivalTime === "2099-12-16T22:00:00.000Z" && !seen[0].body.departureTime);
     MP.FETCH.fn = async () => { throw Object.assign(new Error("Google said: API key not valid"), { status: 502 }); };
     check("Google's own error comes back as it is", await throws(() => MP.route({ to: "Civic" }, { loc: C.loc }), /API key not valid/));
 

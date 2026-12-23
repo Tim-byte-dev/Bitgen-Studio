@@ -444,10 +444,25 @@
       }
       return false;
     }
+    /** 3.516.0: a part being dragged goes back where it was (Esc, Ctrl+Z or a lost release kept it moved, with no undo step) -> was there one */
+    function dropDrag() {
+      const D = st.drag; if (!D) return false; st.drag = null; V.preview({});
+      if (D.moved && D.before) { ctx.restore(D.before); ctx.vcbValue(""); return true; }
+      return false;
+    }
+    /** Ctrl+Z in the middle of a step: a drag goes back, a wall run loses its last point, another half-made part goes -> done? */
+    function dropStep(baseTool) {
+      if (dropDrag()) { ctx.status("↶ the drag taken back"); return true; }
+      if (!owns(baseTool)) return false;
+      if (st.pts && st.pts.length > 1) { st.pts.pop(); V.preview({}); ctx.status("↶ the last point taken back"); return true; }
+      if (!Object.keys(st).filter((k) => k !== "roof" && k !== "last").length) return false;
+      st = {}; V.preview({}); ctx.status("↶ that step taken back"); return true;
+    }
     /** 2.647.0 (Tim: "esc deselects all tools and changes to orbit mode in all views"): a wall run of 2+ points is kept, any
      *  other step dropped, nothing picked - true when there was something to drop (pptools then goes to 🔄 Orbit) */
     function escape(baseTool) {
       let did = false;
+      if (dropDrag()) did = true;
       if (owns(baseTool) && baseTool === "wall" && st.pts && st.pts.length >= 2) { finishWall(false); did = "kept"; }
       if (Object.keys(st).length) { st = {}; V.preview({}); did = did || true; }
       if (asel) { setSel(null, true); did = did || true; }
@@ -649,7 +664,7 @@
         AV() && AV().setHover(th ? (th.k >= 0 ? { ak: "wpt", room: th.room, edge: th.edge, k: th.k } : { ak: "wtop", room: th.room, edge: th.edge, k: th.seg }) : near ? AV().resolve(h) : null);   // 2.624.0: a wall's top shows what a press takes
         return false;
       }
-      if (!(ev.buttons & 1)) { st.drag = null; V.preview({}); return false; }
+      if (!(ev.buttons & 1)) { dropDrag(); return false; }
       if (!D.moved && Math.hypot(ev.clientX - D.x0, ev.clientY - D.y0) < 4) return true;
       D.moved = true;
       if (D.mode === "ctrlwait") {                                       // 2.688.0: a Ctrl press dragged - the plain press, held to an axis
@@ -1571,7 +1586,7 @@
       const rooms = A.rooms.filter((R) => R.closed).length, walls = A.rooms.length - rooms;
       return [n(rooms, "room"), n(walls, "wall"), n(A.ops.filter((o) => o.kind === "door").length, "door"), n(A.ops.filter((o) => o.kind === "window").length, "window"), n(A.roofs.length, "roof"), n(A.lights.length, "light"), n(A.stairs.length, "stairs"), n(A.slabs.length, "floor")].filter(Boolean).join(" · ");
     }
-    return { joineryAt: (p, z, spec, rot) => joineryAt(AR(), p, z || 0, spec, rot || 0), escape, picked, setMore, gizmo: () => gizmo, furnishRoom, lookThrough, leaveThrough, through: () => (through ? through.id : null), camShots, camLocation, lastCam: () => last, owns, use, down, move, up, dbl, vcb, key, selectDown, selectMove, selectUp, selectDbl, eraseAt, paintAt, sel: () => asel, setSel, props, summary, state: () => st, opts: O, roofAll, TOOLS, HINT, VCB };
+    return { joineryAt: (p, z, spec, rot) => joineryAt(AR(), p, z || 0, spec, rot || 0), escape, dropStep, picked, setMore, gizmo: () => gizmo, furnishRoom, lookThrough, leaveThrough, through: () => (through ? through.id : null), camShots, camLocation, lastCam: () => last, owns, use, down, move, up, dbl, vcb, key, selectDown, selectMove, selectUp, selectDbl, eraseAt, paintAt, sel: () => asel, setSel, props, summary, state: () => st, opts: O, roofAll, TOOLS, HINT, VCB };
   }
   root.PPArchTools = { create, TOOLS, HINT, VCB, OPT0 };
 })(typeof window !== "undefined" ? window : globalThis);

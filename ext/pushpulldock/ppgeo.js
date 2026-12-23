@@ -27,6 +27,7 @@
 (function (root) {
   "use strict";
   const EPS = 1e-6, PEPS = 1e-5;
+  const PL = () => root.PPPlanar || null;   // 3.516.0: faces on one plane split / cancel (ppplanar.js; none = as before)
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
@@ -118,7 +119,8 @@
     const pl = dot(n, P[0]);
     if (P.some((p) => Math.abs(dot(n, p) - pl) > 1e-5)) return null;              // not flat
     // the host: a coplanar face (same group) this loop sits strictly inside
-    const host = M.f.find((F) => sameGroup(F.grp, opt.grp) && coplanar(M, F, P) && (() => {
+    const exact = PL() && root.polygonClipping;                            // 3.516.0: a face with holes is ppplanar.js's (the new shape may go round one)
+    const host = M.f.find((F) => sameGroup(F.grp, opt.grp) && !(exact && F.loops.length > 1) && coplanar(M, F, P) && (() => {
       const H = facePlane(M, F), B = basis(H.n), o2 = H.p, outer = loopPts(M, F.loops[0]).map((q) => to2(q, o2, B));
       const holes = F.loops.slice(1).map((l) => loopPts(M, l).map((q) => to2(q, o2, B)));
       const mine = P.map((q) => to2(q, o2, B));
@@ -128,6 +130,10 @@
     else if (Math.abs(n[2]) > 1 - 1e-9 && Math.abs(P[0][2]) < 1e-9 && n[2] < 0 && !opt.keepWinding) { P.reverse(); n = mul(n, -1); }   // on the ground: up
     const loop = P.map((p) => vAt(M, p));
     const F = { id: nextId(M), loops: [loop], mat: opt.mat != null ? opt.mat : host ? host.mat : null, grp: opt.grp || null };
+    // 3.516.0: a shape over (part of) a face, touching its edge, round several - the faces under it are split along it
+    if (!host && PL() && root.polygonClipping) {
+      M.f.push(F); const N = PL().draw(M, F) || F, ks = faceEdgeKeys(N); M.e = M.e.filter((E) => !ks.has(edgeKey(E.a, E.b))); return N;
+    }
     // coplanar faces of the group inside this loop -> its holes
     if (!host) {
       const B = basis(n), o2 = P[0], mine = P.map((q) => to2(q, o2, B));
@@ -197,17 +203,31 @@
   /* ---------------- push / pull */
   function pushPull(M, fid, dist) {
     const F = face(M, fid); if (!F) throw new Error("no such face");
-    const d = +dist; if (!Number.isFinite(d) || Math.abs(d) < 1e-6) return { mode: "none", face: F.id };
-    const n = faceNormal(M, F), off = mul(n, d);
+    let d = +dist; if (!Number.isFinite(d) || Math.abs(d) < 1e-6) return { mode: "none", face: F.id };
+    const n = faceNormal(M, F);
     const inner = innerFaces(M, F);
     const vs = new Set(); F.loops.forEach((l) => l.forEach((i) => vs.add(i)));
     const others = M.f.filter((G) => G !== F && !inner.includes(G) && G.loops.some((l) => l.some((i) => vs.has(i))));
     const host = hostOf(M, F);
-    const lone = !others.length && !host;
-    const square = !host && others.length && others.every((G) => Math.abs(dot(faceNormal(M, G), n)) < 1e-6);
+    let lone = !others.length && !host;
+    // 3.516.0: a cut ends at the far side (it came out of it inside out); a plain box may be pushed past its other end
+    const plain = PL() ? PL().prism(M, F, n) : false; if (PL() && !lone && !plain) d = PL().limit(M, F, n, d);
+    const square = !host && others.length && others.every((G) => Math.abs(dot(faceNormal(M, G), n)) < 1e-6) && (!PL() || plain || PL().clear(M, F, n, d));
+    // 3.516.0: a face with a border of its own (a floor beside a box, one of two floors side by side) is no solid's side: it stays as the bottom
+    if (!lone && !host && !square && PL()) { const ks = new Set(); others.forEach((H) => faceEdgeKeys(H).forEach((k) => ks.add(k))); if (loopEdges(F.loops[0]).some(([a, b]) => !ks.has(edgeKey(a, b)))) lone = true; }
+    const off = mul(n, d);
     if (square) {                                            // the sides stretch
+      // 3.516.0: a face in its hole (⧈ Offset, a shape drawn on it) stays where it is - the ring alone moves, with new sides round the hole
+      const sides = [];
+      inner.forEach((I) => {
+        const low = new Map(); I.loops[0].forEach((i) => low.set(i, vNew(M, M.v[i])));
+        const h = F.loops.slice(1).find((l) => sameSet(l, I.loops[0])); if (h) loopEdges(h).forEach(([a, b]) => sides.push({ id: nextId(M), loops: [[low.get(a), low.get(b), b, a]], mat: F.mat, grp: F.grp }));
+        I.loops = [I.loops[0].map((i) => low.get(i))].concat(I.loops.slice(1));
+      });
+      M.f.push(...sides);
       vs.forEach((i) => { M.v[i] = clean(add(M.v[i], off)); });
-      const th = through(M, F); if (th) return { mode: "through", face: th.id };
+      const th = PL() && root.polygonClipping ? null : through(M, F); if (th && !PL()) return { mode: "through", face: th.id };
+      const end = settled(M, [F].concat(sides), others); if (th || end.gone) return { mode: "through", face: (end.face || th || F).id };
       return { mode: "move", face: F.id };
     }
     const map = new Map();
@@ -218,15 +238,23 @@
       sides.push({ id: nextId(M), loops: [lone && d < 0 ? q.slice().reverse() : q], mat: F.mat, grp: F.grp });
     }));
     const top = { id: nextId(M), loops: F.loops.map((l) => l.map((i) => map.get(i))), mat: F.mat, grp: F.grp };
-    // the faces in its holes go with it - not from a lone face (a ring pulled up into walls keeps the room's floor)
-    if (!lone) inner.forEach((G) => { G.loops = G.loops.map((l) => l.map((i) => (map.has(i) ? map.get(i) : vNew(M, add(M.v[i], off))))); });
+    // the faces in its holes stay where they are (a ring pulled up into walls keeps the floor - 3.516.0: on a solid too)
     if (lone) {
       if (d > 0) F.loops = F.loops.map((l) => l.slice().reverse());        // the bottom faces down
       else top.loops = top.loops.map((l) => l.slice().reverse());
     } else M.f.splice(M.f.indexOf(F), 1);
     M.f.push(...sides, top);
-    if (!lone) { const th = through(M, top, sides); if (th) return { mode: "through", face: th.id }; }
+    if (lone && others.length) settled(M, [top].concat(sides), []);
+    if (!lone) { const th = PL() && root.polygonClipping ? null : through(M, top, sides), end = settled(M, [top].concat(sides), []); if (th || end.gone) return { mode: "through", face: (end.face || th || top).id }; }
     return { mode: lone ? "solid" : "extrude", face: top.id };
+  }
+  /** 3.516.0: after a push - faces back to back on one plane cancel, faces without a size go, a solid pushed through itself is turned the
+   *  right way out. list[0] = the pushed face -> {gone (it went, or lost some of its room), face (one still there)} */
+  function settled(M, list, round) {
+    if (!PL()) return { gone: false, face: null };
+    const T = list[0], had = M.f.includes(T), r = PL().settle(M, list); PL().tidy(M, list.concat(round));
+    const H = r.lost.get(T) || null;
+    return { gone: !had || !!H || !M.f.includes(T), face: H && M.f.includes(H) ? H : M.f.includes(T) ? T : null };
   }
   /** a pushed face T now lying on a face G that faces the other way (the far side of the solid), inside it: T goes and
    *  G gets a hole there - a hole through. The same outline as G: both go (the solid is open there) -> G | null */

@@ -35,17 +35,21 @@
   const safe = (n) => String(n || "").replace(/[^\w .()-]+/g, "_").slice(0, 80).trim();
   async function saveAs() {
     const h = H(); const n = safe(await ask("Save the model as", h.nameNow() + " copy", "Save")); if (!n) return;
+    if (n.toLowerCase() !== h.nameNow().toLowerCase() && !(await h.mayReplace(n))) { h.msg("not saved - \"" + n + "\" is another model"); return; }
+    await h.settle();                                                        // 3.516.0: this one's last change stays in it, the copy starts there
     $("ppName").value = n; await h.save(false);
   }
   async function rename() {
     const h = H(), old = h.nameNow(); const n = safe(await ask("Rename \"" + old + "\" to", old, "Rename")); if (!n || n === old) return;
-    $("ppName").value = n; const j = await h.save(true);
-    if (j) { try { await h.api("/api/pushpull/" + encodeURIComponent(old), { method: "DELETE" }); } catch (e) { /* it was never saved */ } h.msg("✎ renamed to " + j.name); }
+    if (!(await h.mayReplace(n, old))) { h.msg("not renamed - \"" + n + "\" is another model"); return; }
+    // 3.516.0: the file itself is renamed (a copy saved, then the old one deleted: on Windows "house" -> "House" deleted both)
+    await h.settle(); await h.save(true);
+    try { const j = await h.api("/api/pushpull/" + encodeURIComponent(old) + "/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: n, over: true }) }); $("ppName").value = h.state.name = j.name; try { root.localStorage.setItem("pp.last", j.name); } catch (e) { /* fine */ } h.msg("✎ renamed to " + j.name); }
+    catch (e) { h.msg("not renamed: " + e.message); }
   }
   async function del() {
     const h = H(), n = h.nameNow(); const yes = await ask("Delete \"" + n + "\"? (it goes to the recycle bin) - type DELETE", "", "Delete"); if (!yes || yes.toUpperCase() !== "DELETE") { h.msg("not deleted"); return; }
-    try { await h.api("/api/pushpull/" + encodeURIComponent(n), { method: "DELETE" }); h.msg("🗑 " + n + " deleted"); } catch (e) { h.msg("not deleted: " + e.message); }
-    await h.newModel();
+    await h.remove(n);
   }
   function fromComputer() {
     const i = doc.createElement("input"); i.type = "file"; i.accept = ".pp3d,.json,.glb,.gltf,.obj,.step,.stp";
@@ -55,7 +59,7 @@
         if (/\.(step|stp)$/i.test(f.name) && root.PPStep) { await root.PPStep.bringFile(f); return; }   // 3.307.0: ⤒ a STEP file = a solid (ppstep.js)
         if (/\.(pp3d|json)$/i.test(f.name)) {
           const j = JSON.parse(await f.text()), model = j && (j.model || (Array.isArray(j.v) ? j : null)); if (!model) throw new Error("that is not a Sketcher model");
-          const name = safe(f.name.replace(/\.(pp3d|json)$/i, "")) || "imported";
+          const name = await h.freeName(safe(f.name.replace(/\.(pp3d|json)$/i, "")) || "imported");   // 3.516.0: never over a model of that name
           await h.api("/api/pushpull/" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, view: j.view || null }) });
           await h.open(name); h.msg("📂 " + name + " - from this computer, now kept in the project");
         } else { const u = URL.createObjectURL(f); try { await h.importModel(f.name, u); } finally { setTimeout(() => URL.revokeObjectURL(u), 30000); } }
@@ -75,7 +79,7 @@
     const h = H(); if (!h || !root.PPImport) return null;
     try {
       const m = await h.api("/api/house/" + encodeURIComponent(slug)), r = root.PPImport.fromHouse(m);
-      const name = safe(r.name) || "house";
+      const name = await h.freeName(safe(r.name) || "house");
       await h.api("/api/pushpull/" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: r.model, view: null }) });
       await h.open(name);
       if (h.state.V) h.state.V.extents();

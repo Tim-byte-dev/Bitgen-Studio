@@ -75,7 +75,7 @@
     const freshLast = () => !!(lastMv && lastMv.n === undoN() && lastMv.M === M());
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
-    function reset() { FW = null; if (FD && root.PPFaceDrag) { root.PPFaceDrag.cancel(FD); FD = null; } if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
+    function reset() { FW = null; if (FD && root.PPFaceDrag) { root.PPFaceDrag.cancel(FD); FD = null; } if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (((st.erasing && st.n) || (st.node != null && st.moved)) && st.before) ctx.restore(st.before); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
     function use(name) {
       if (TT && TT.owns(name)) {                                         // 2.653.0
         reset(); tool = name; if (AT) AT.use(null); V.leftDrag(""); V.canvas.style.cursor = "crosshair";
@@ -453,6 +453,8 @@
     }
 
     /* ---- the tools' work */
+    /** 3.516.0: a face whose corners no longer lie on one plane is folded into flat ones (as when a corner is dragged - ppmesh.js) */
+    const fold = (vs) => { if (root.PPMesh && root.PPMesh.splitBent) root.PPMesh.splitBent(M(), vs); };
     function lineTo(p) {
       const m = M(), before = ctx.snapshot(), from = st.pts[st.pts.length - 1];
       if (st.pts.length >= 3 && v3.len(v3.sub(p, st.pts[0])) < 1e-6) {
@@ -573,7 +575,7 @@
       let sel = ctx.sel(); const sel0 = JSON.parse(JSON.stringify(sel || {}));
       if (st.copy) { sel = g.copyOf(m, sel); ctx.setSel(Object.assign({ k: [] }, sel)); }
       const vs = st.copy ? g.selVerts(m, sel) : selVerts();
-      g.move(m, vs, t); commit(st.copy ? "copy" : "move", before);
+      g.move(m, vs, t); fold(vs); commit(st.copy ? "copy" : "move", before);
       lastMv = { kind: "move", before, vs: vs.slice(), sel0, copy: !!st.copy, t: t.slice(), at: v3.add(g.bbox(M(), vs).center, [0, 0, 0]), n: undoN(), M: M() };
       ctx.status("✥ " + (st.copy ? "copied " : "moved ") + g.fmtLen(v3.len(t)));
       st = {}; V.preview({});
@@ -587,13 +589,13 @@
     function finishRotate(a) {
       if (st.PM) { const h = st.PM, c = st.c; st = {}; V.preview({}); lastMv = null; Promise.resolve(root.PPMoveParts.commit(h, { c, deg: a })).then((ok) => { if (ok && h.fid) lastMv = { kind: "rotate", PM: h, c, deg: a, at: c, n: undoN(), M: M() }; }); return; }   // 3.198.0
       if (st.live) liveBack();
-      const before = ctx.snapshot(), vs0 = selVerts(); g.rotateZ(M(), vs0, st.c, a); commit("rotate", before);
+      const before = ctx.snapshot(), vs0 = selVerts(); g.rotateZ(M(), vs0, st.c, a); fold(vs0); commit("rotate", before);
       lastMv = { kind: "rotate", before, vs: vs0.slice(), c: st.c.slice(), deg: a, at: st.c.slice(), n: undoN(), M: M() };
       ctx.status("⟳ " + (+a.toFixed(2)) + "°"); st = {}; V.preview({});
     }
     function finishScale(k) {
       if (!(k > 1e-4)) return;
-      const before = ctx.snapshot(), vs = selVerts(), c = st.c || g.bbox(M(), vs).center; g.scale(M(), vs, c, k); commit("scale", before);
+      const before = ctx.snapshot(), vs = selVerts(), c = st.c || g.bbox(M(), vs).center; g.scale(M(), vs, c, k); fold(vs); commit("scale", before);
       ctx.status("⤡ × " + (+k.toFixed(3))); st = {}; V.preview({});
     }
     function previewOffset(d) {
@@ -630,8 +632,8 @@
       const m = M();
       let vs = L.vs;
       if (L.copy) { const sel = g.copyOf(m, L.sel0); ctx.setSel(Object.assign({ k: [] }, sel)); vs = g.selVerts(m, sel); }
-      if (L.kind === "rotate") { g.rotateZ(m, vs, L.c, o.deg); commit("rotate", L.before); ctx.status("⟳ changed to " + (+o.deg.toFixed(2)) + "°"); }
-      else { g.move(m, vs, o.t); commit(L.copy ? "copy" : "move", L.before); ctx.status("✥ changed to " + g.fmtLen(v3.len(o.t))); }
+      if (L.kind === "rotate") { g.rotateZ(m, vs, L.c, o.deg); fold(vs); commit("rotate", L.before); ctx.status("⟳ changed to " + (+o.deg.toFixed(2)) + "°"); }
+      else { g.move(m, vs, o.t); fold(vs); commit(L.copy ? "copy" : "move", L.before); ctx.status("✥ changed to " + g.fmtLen(v3.len(o.t))); }
       lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: g.bbox(M(), vs).center }, { vs, n: undoN(), M: M() });
       return true;
     }
@@ -699,7 +701,19 @@
     /* 2.648.0 (Tim: "if in orbit mode and the user press esc go to select, esc any other time will go to orbit mode - do
        not dock the maximized docker when esc is pressed"): in 🔄 Orbit, Esc = ➤ Select; any other time = 🔄 Orbit - and
        always ours (a maximized Sketcher is never docked by Esc) */
+    /** 3.516.0: Ctrl+Z in the middle of a step takes back THAT step (the drag went on over the model the undo had just put back) -> true = done;
+     *  a line run: its last point goes with the line that is undone */
+    function dropStep() {
+      if (root.PPSolid && root.PPSolid.sess && root.PPSolid.sess()) { root.PPSolid.cancel(); return true; }   // a fillet / shell … being set up: Ctrl+Z took the step BEFORE it
+      if (ED && ED.cancel && ED.cancel()) { ctx.status("↶ the drag taken back"); return true; }
+      if (AT && AT.dropStep && AT.dropStep(tool)) return true;
+      if (AT && AT.owns(tool)) return false;
+      if (tool === "line" && st.pts && st.pts.length > 1) { st.pts.pop(); V.preview({}); return false; }
+      if (!Object.keys(st).filter((k) => k !== "copy").length && !FD && !FW) return false;
+      reset(); ctx.status("↶ that step taken back"); return true;
+    }
     function escape() {
+      if (root.PPSolid && root.PPSolid.sess && root.PPSolid.sess()) { root.PPSolid.cancel(); return true; }   // 3.516.0: Esc over the view = the panel's ✕ Cancel (it went on, half made)
       const wasOrbit = tool === "orbit";
       // 3.199.0 (Tim: "when in rotate or orbit mode esc changes back to move if something is selected")
       if ((tool === "rotate" || tool === "orbit") && (hasSel() || (root.PPBrep && root.PPBrep.picked().length))) { reset(); toMove(); return true; }
@@ -753,7 +767,7 @@
     }
     function keyUp(e) { if (e.key === "Shift" && lock != null && lastSnap && lastSnap.axis === lock) { lock = null; } }
     use("select");
-    return { last: () => (freshLast() ? lastMv : null), redoLast, escape, state: () => st, use, name: () => tool, cancel: reset, key, keyUp, vcb, down, move, up, dbl, TOOLS: ALL, HINT, sides: () => sides, arch: AT, edit: ED, terrain: TT };
+    return { last: () => (freshLast() ? lastMv : null), redoLast, escape, dropStep, state: () => st, use, name: () => tool, cancel: reset, key, keyUp, vcb, down, move, up, dbl, TOOLS: ALL, HINT, sides: () => sides, arch: AT, edit: ED, terrain: TT };
   }
   // 2.986.0 (pure): what an arrow key does - ↑ ↓ ← → pan (a tenth of the view, Shift: a third); Ctrl+↑ / Ctrl+↓ zoom in / out
   // (×1.15, Shift ×1.15³), Ctrl+← everything in view (reset), Ctrl+→ zoom to what is picked. While a tool is half-way (a line

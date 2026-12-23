@@ -1015,7 +1015,9 @@
       if (!c || c.key !== mk) { c = { key: mk, refs: B3().sizeRefs(g.mesh, f.type, be, bv) }; sizeMemo.set(g.mesh, c); }
       if (!c.refs.length) return out;
       const K = B3().SIZE_K[f.type], P3 = (R, r) => [0, 1, 2].map((i) => R.C[i] - (R.s[i] + R.t[i]) * r * K), V = V3();
-      const R = c.refs.slice().sort((a, b2) => V.screen(toW(P3(a, bv)))[2] - V.screen(toW(P3(b2, bv)))[2])[0];   // the nearest the eye
+      // the nearest the eye - of those inside the view (3.516.0: zoomed in, the handle sat past its edge, out of reach)
+      const cv = V.canvas || {}, W = cv.clientWidth || 0, H = cv.clientHeight || 0, L = c.refs.map((x) => ({ x, q: V.screen(toW(P3(x, bv))) })).sort((a, b2) => a.q[2] - b2.q[2]);
+      const R = (L.find((y) => y.q[2] < 1 && y.q[0] > 20 && y.q[1] > 20 && y.q[0] < W - 20 && y.q[1] < H - 20) || L[0]).x;
       out.push({ kind: "size", k, v, word: f.type === "fillet" ? "Radius" : "Distance", chamfer: f.type === "chamfer", at: (r) => toW(P3(R, r)), edge: toW(R.C) });
     }
     return out;

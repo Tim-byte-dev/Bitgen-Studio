@@ -67,7 +67,7 @@
     });
     ["pointerdown", "pointerup", "click", "contextmenu", "wheel"].forEach((t) => m.addEventListener(t, (e) => e.stopPropagation()));
     doc.body.appendChild(m);
-    if (p && root.PPFaceMenu && root.PPFaceMenu.openMenu) { try { root.PPFaceMenu.openMenu(p, [x - 90, y + 112]); } catch (e) { /* its own menu failed - the ring is still there */ } }
+    if (p && root.PPFaceMenu && root.PPFaceMenu.openMenu) { try { root.PPFaceMenu.openMenu(p, [x, y], [x - 90, y + 112]); } catch (e) { /* its own menu failed - the ring is still there */ } }
     return true;
   }
   /* ---- 🔎 search */

@@ -1414,8 +1414,11 @@
       const inv = B3.layInv(sk.kind, sk.prm, op.at), lo = sk.lo - eps - sk.tol * 10, hi = sk.hi + eps + sk.tol * 10;
       const keep = sols.filter((x) => {
         const m = x.mesh({ tolerance: Math.max(sk.tol, h * 0.05), angularTolerance: 0.3 }), V = m.vertices, Tr = m.triangles, n = Tr.length / 3, k = Math.max(1, Math.floor(n / 24));
-        let yes = 0, all = 0;
-        for (let t = 0; t < n; t += k) { const c = [0, 1, 2].map((j) => (V[Tr[3 * t] * 3 + j] + V[Tr[3 * t + 1] * 3 + j] + V[Tr[3 * t + 2] * 3 + j]) / 3), w = inv(c); all++; if (w.h >= lo && w.h <= hi && B3.inProfiles(op.profiles, [w.x, w.y])) yes++; }
+        // 3.516.0: a point on the outline itself (the piece's cut sides) has no say - rounding put it in or out, and at one place in five round
+        // a cylinder the right piece was thrown away ("nothing was raised"); its four neighbours a hair away disagree = on the outline
+        const e = Math.max(sk.tol * 4, sk.span * 1e-3), near4 = (x, y) => [[e, e], [-e, e], [e, -e], [-e, -e]].filter((q) => B3.inProfiles(op.profiles, [x + q[0], y + q[1]])).length;
+        const vote = (step) => { let yes = 0, all = 0; for (let t = 0; t < n; t += step) { const c = [0, 1, 2].map((j) => (V[Tr[3 * t] * 3 + j] + V[Tr[3 * t + 1] * 3 + j] + V[Tr[3 * t + 2] * 3 + j]) / 3), w = inv(c), m = near4(w.x, w.y); if (m === 1 || m === 2 || m === 3) continue; all++; if (w.h >= lo && w.h <= hi && m === 4) yes++; } return [yes, all]; };
+        let [yes, all] = vote(k); if (all < 4 && k > 1) [yes, all] = vote(1);
         return all && yes * 2 > all;
       });
       if (!keep.length) throw new Error("nothing was " + (emb ? "raised" : "sunk") + " - is the sketch on the solid?");

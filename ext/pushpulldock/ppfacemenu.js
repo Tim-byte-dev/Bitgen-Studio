@@ -208,7 +208,8 @@
       ["⇧ Push/Pull…", "Push the face out as a block (a boss) or in (a minus - a pocket)", () => S.startPick(so.id, "pushface", { dist: String(nice(span * 0.1)), ref: h.ref })],
       ["⧈ Inset outline…", "A new outline inside the face, pushed in or out", () => S.startPick(so.id, "offsetface", { inset: L.inset || String(nice(span * 0.05)), depth: "0", ref: h.ref })]] };
   }
-  function openMenu(p, at) {
+  /** at = where the click was (what is under it), put = where the menu goes (3.516.0: under the ring - it looked for the edge / face THERE) */
+  function openMenu(p, at, put) {
     closeMenu(); stopWait(true);
     const L = itemsFor(p, at); if (!L) return false;   // 3.214.0: + where (a 🧊 solid's edge is found under it - ppcurves)
     css();
@@ -220,7 +221,7 @@
     L.items.forEach(([txt, title, fn]) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = () => { closeMenu(); fn(); }; m.appendChild(x); });
     v.appendChild(m);
     const vr = v.getBoundingClientRect(), mw = m.offsetWidth || 200, mh = m.offsetHeight || 130;
-    m.style.left = Math.max(4, Math.min(vr.width - mw - 4, at[0] - vr.left)) + "px"; m.style.top = Math.max(4, Math.min(vr.height - mh - 52, at[1] - vr.top)) + "px";
+    m.style.left = Math.max(4, Math.min(vr.width - mw - 4, (put || at)[0] - vr.left)) + "px"; m.style.top = Math.max(4, Math.min(vr.height - mh - 52, (put || at)[1] - vr.top)) + "px";
     setTimeout(() => { const off = (e) => { if (!m.contains(e.target)) { closeMenu(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true); }, 0);
     return true;
   }
