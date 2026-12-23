@@ -384,15 +384,16 @@
   }
   function changed() { const I = X(); H().St.book = null; I.changed(); hidePlan(); }
   function add() {
+    X().step();                                             // 3.518.0: ↶ takes a constant back too
     try {
       const r = upsert(list(), { name: $("sckName").value, amount: $("sckAmt").value, every: $("sckEvery").value, start: $("sckStart").value, desc: $("sckDesc").value, end: $("sckEnd").value || null, kind: dlg.querySelector('[name="sckKind"]:checked').value, manual: !$("sckAuto").checked });
       pick = r.k.id; changed(); paintList(); paintAddLabel(r.k);
       msg(r.made ? `📌 ${r.k.name} added - ⟳ Bring up to date puts its entries in the ledger` : r.replaced ? `📌 ${r.k.name}: the amount from ${dmy($("sckStart").value)} changed` : `📌 ${r.k.name}: ${money(+$("sckAmt").value)} from ${dmy($("sckStart").value)} - the dates before keep the earlier amount`);
       $("sckStart").value = "";
-    } catch (e) { msg("✗ " + e.message, true); }
+    } catch (e) { H().St.undo.pop(); msg("✗ " + e.message, true); }
   }
-  function removeConst(id) { const L = list(), i = L.findIndex((x) => x.id === id); if (i < 0) return; const n = L[i].name; L.splice(i, 1); if (pick === id) pick = null; changed(); paintList(); msg(`🗑 ${n} deleted - its entries already in the ledger stay`); }
-  function removeRate(id, i) { const k = list().find((x) => x.id === id); if (!k) return; const R = sorted(k); if (R.length < 2) return removeConst(id); k.rates = R.filter((_, j) => j !== i); changed(); paintList(); msg(`🗑 that amount of ${k.name} deleted`); }
+  function removeConst(id) { const L = list(), i = L.findIndex((x) => x.id === id); if (i < 0) return; X().step(); const n = L[i].name; L.splice(i, 1); if (pick === id) pick = null; changed(); paintList(); msg(`🗑 ${n} deleted - its entries already in the ledger stay`); }
+  function removeRate(id, i) { const k = list().find((x) => x.id === id); if (!k) return; const R = sorted(k); if (R.length < 2) return removeConst(id); X().step(); k.rates = R.filter((_, j) => j !== i); changed(); paintList(); msg(`🗑 that amount of ${k.name} deleted`); }
   function hidePlan() { pending = null; if ($("sckPlan")) { $("sckPlan").hidden = true; $("sckApply").hidden = true; } }
   /** ⟳ Bring up to date: what would change, shown first */
   function preview() {

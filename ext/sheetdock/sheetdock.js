@@ -25,12 +25,16 @@
  *   2.824.0      charts on the sheet (sheet.charts, sheetchart.js): 📊 Chart ▾ from the selection, drawn over the cells,
  *                dragged / sized (the corner), double-click = edit, Delete; ranges follow inserted rows; ⤒ Import /
  *                ⤓ Export ▾ = sheetio.js; ✨ Dashboard = sheetdash.js
+ *   3.518.0      the audit: a file is never written over unasked, what you typed is entered before Save / a tool, a filter's hidden rows are
+ *                left alone, cut cells keep the formulas that read them, a copied cell fills the cells picked, Alt+Enter = a new line, another
+ *                sheet's cell clicked into a formula, column widths undone (double-click its edge = as wide as its contents) - the rules are
+ *                sheetedit.js
  */
 (function (root) {
   "use strict";
   const doc = root.document; if (!doc) return;
   const $ = (id) => doc.getElementById(id);
-  const C = () => root.SheetCalc;
+  const C = () => root.SheetCalc, E = () => root.SheetEdit;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const DW = 90, DH = 22, HW = 44, HH = 22;
   const newSheet = (name) => ({ name, cells: {}, cols: {}, rows: {}, merges: [], freeze: { r: 0, c: 0 } });
@@ -40,18 +44,32 @@
   const A = (c, r) => C().addr(c, r);
 
   /* ---------------------------------------------------------------- the model */
-  function book() { if (!St.book) St.book = new (C().Book)(W.sheets); St.book.sheets = W.sheets; St.book.consts = W.constants || null; return St.book; }   // 2.826.0: =Rent reads the 📌 constants
+  function book() { if (!St.book) St.book = new (C().Book)(W.sheets); St.book.sheets = W.sheets; St.book.consts = W.constants || null; St.book.hidden = hiddenRows; return St.book; }   // 2.826.0: =Rent reads the 📌 constants
   function changed(noDraft) { St.dirty = true; book().recalc(); if (!noDraft) draft(); paint(); }
-  function snapshot() { return JSON.stringify({ sheets: W.sheets, active: W.active }); }
-  function step() { St.undo.push(snapshot()); if (St.undo.length > 80) St.undo.shift(); St.redo = []; }
+  // 3.518.0: the 📌 constants and the ledger's name too (undo put the sheets back and left them); at most 80 steps or ~60 MB of them
+  function snapshot() { return JSON.stringify({ sheets: W.sheets, active: W.active, constants: W.constants, ledger: W.ledger }); }
+  function trim(list) { let n = 0; for (let i = list.length - 1; i >= 0; i--) { n += list[i].length; if (list.length - i > 80 || (n > 6e7 && i < list.length - 1)) { list.splice(0, i + 1); break; } } }
+  function step(snap) { St.undo.push(typeof snap === "string" ? snap : snapshot()); trim(St.undo); St.redo = []; }
   function undo(redo) {
     const from = redo ? St.redo : St.undo, to = redo ? St.undo : St.redo;
     if (!from.length) return msg(redo ? "nothing to redo" : "nothing to undo");
-    to.push(snapshot()); const s = JSON.parse(from.pop()); W.sheets = s.sheets; W.active = Math.min(s.active, W.sheets.length - 1);
+    if (St.edit) dropEdit();
+    to.push(snapshot()); trim(to); const s = JSON.parse(from.pop()); W.sheets = s.sheets; W.active = Math.min(s.active, W.sheets.length - 1);
+    W.constants = s.constants || []; W.ledger = s.ledger || null;
     St.book = null; changed(); tabs();
   }
   let draftT = 0;
-  function draft() { clearTimeout(draftT); draftT = setTimeout(() => { try { root.localStorage.setItem("h3.sheet.draft", JSON.stringify(W)); } catch (e) { /* too big for the browser - Save keeps it */ } }, 600); }
+  /* the open workbook kept as you work: in this browser, or (3.518.0) with the project when it is big - a 5 MB workbook filled the space
+     every setting of the app shares, and then an OLD draft came back at the next start */
+  const BIG = 1500000;
+  function draftNow(leaving) {
+    clearTimeout(draftT); draftT = 0;
+    const body = JSON.stringify(Object.assign({}, W, { dirty: St.dirty })), key = "h3.sheet.draft";
+    try { if (body.length < BIG) { root.localStorage.setItem(key, body); return; } } catch (e) { /* no room - with the project, below */ }
+    try { root.localStorage.setItem(key, JSON.stringify({ kept: true, name: W.name })); } catch (e) { try { root.localStorage.removeItem(key); } catch (er) { /* fine */ } }
+    if (!leaving) api("POST", "/api/sheets/draft", { doc: { sheets: W.sheets, active: W.active, constants: W.constants, ledger: W.ledger }, name: W.name, file: W.file, project: W.project, dirty: St.dirty }).catch((e) => msg("✗ the draft was not kept - 💾 Save the workbook (" + e.message + ")", true));
+  }
+  function draft() { clearTimeout(draftT); draftT = setTimeout(draftNow, (St.undo.length && St.undo[St.undo.length - 1].length > BIG) ? 4000 : 600); }
   const cellAt = (c, r) => sh().cells[A(c, r)];
   function setRaw(c, r, v) {
     const k = A(c, r), cell = sh().cells[k] || {};
@@ -64,10 +82,10 @@
   }
   const style = (c, r) => (cellAt(c, r) || {}).s || {};
   function setStyle(c, r, fn) { const k = A(c, r), cell = sh().cells[k] || {}; cell.s = Object.assign({}, cell.s || {}); fn(cell.s, cell); for (const x of Object.keys(cell.s)) if (cell.s[x] == null || cell.s[x] === false || cell.s[x] === "") delete cell.s[x]; if (!Object.keys(cell.s).length) delete cell.s; if (Object.keys(cell).length) sh().cells[k] = cell; else delete sh().cells[k]; }
-  function eachSel(fn) { const s = norm(St.sel); for (let r = s.r1; r <= s.r2; r++) for (let c = s.c1; c <= s.c2; c++) fn(c, r); }
+  function eachSel(fn) { const s = norm(St.sel), hid = hiddenRows(); for (let r = s.r1; r <= s.r2; r++) if (!hid.has(r) || s.r1 === s.r2) for (let c = s.c1; c <= s.c2; c++) fn(c, r); }
   const norm = (s) => ({ r1: Math.min(s.r1, s.r2), r2: Math.max(s.r1, s.r2), c1: Math.min(s.c1, s.c2), c2: Math.max(s.c1, s.c2) });
   function used(S) { let r = -1, c = -1; for (const k of Object.keys((S || sh()).cells)) { const p = C().parseAddr(k); if (p.r > r) r = p.r; if (p.c > c) c = p.c; } return { r, c }; }
-  function shown(c, r) { const v = book().get(W.active, c, r), cell = cellAt(c, r) || {}; return F() ? F().render(v, codeOf(cell)).text : C().format(v, cell.f, (cell.s || {}).dp); }
+  function shown(c, r, si) { si = si == null ? W.active : si; const v = book().get(si, c, r), cell = W.sheets[si].cells[A(c, r)] || {}; return F() ? F().render(v, codeOf(cell)).text : C().format(v, cell.f, (cell.s || {}).dp); }
 
   /* ---------------------------------------------------------------- 2.823.0 looks */
   const F = () => root.SheetFmt;
@@ -118,11 +136,16 @@
     for (const g of sh().merges || []) { const [a, b] = g.split(":").map((x) => C().parseAddr(x)); for (let r = a.r; r <= b.r; r++) for (let c = a.c; c <= b.c; c++) m.set(c + "," + r, { r1: a.r, c1: a.c, r2: b.r, c2: b.c, master: r === a.r && c === a.c }); }
     return m;
   }
-  /* the filter's hidden rows */
-  function hiddenRows() {
-    const f = sh().filter, out = new Set(); if (!f || !f.cols) return out;
-    const end = f.r2 > f.r ? f.r2 : used().r;
-    for (let r = f.r + 1; r <= end; r++) for (const [c, allow] of Object.entries(f.cols)) if (Array.isArray(allow) && !allow.includes(shown(+c, r))) { out.add(r); break; }
+  /* the filter's hidden rows (of a sheet; the one open when none is named) - worked out once per recalculation */
+  let HID = { memo: null, by: {} };
+  function hiddenRows(si) {
+    si = si == null ? W.active : si;
+    const S = W.sheets[si], f = S && S.filter; if (!f || !f.cols || !Object.keys(f.cols).length) return new Set();
+    const B = book(); if (HID.memo !== B.memo) HID = { memo: B.memo, by: {} };
+    const key = si + "|" + JSON.stringify(f); if (HID.by[key]) return HID.by[key];
+    const out = HID.by[key] = new Set(), found = [], end = f.r2 > f.r ? f.r2 : used(S).r;   // (set first: a SUBTOTAL in the filtered column asks for it again)
+    for (let r = f.r + 1; r <= end; r++) for (const [c, allow] of Object.entries(f.cols)) if (Array.isArray(allow) && !allow.includes(shown(+c, r, si))) { found.push(r); break; }
+    found.forEach((r) => out.add(r));
     return out;
   }
 
@@ -156,7 +179,7 @@
   }
 
   /* ---------------------------------------------------------------- drawing */
-  let raf = 0;
+  let raf = 0, PICS = { memo: null, by: {} };         // a chart is drawn again only when something changed, not at every scroll
   const paintSoon = () => { if (!raf) raf = root.requestAnimationFrame(() => { raf = 0; paint(); }); };
   function paint() {
     const g = $("shGrid"), pane = $("shPane"); if (!g || !pane || !St.booted) return;
@@ -231,7 +254,8 @@
       for (const ch of sh().charts) {
         const x = HW + ch.x - g.scrollLeft, y = HH + ch.y - g.scrollTop;
         if (x > vw || y > vh || x + ch.w < HW || y + ch.h < HH) continue;
-        let pic = ""; try { pic = root.SheetChart.svg(ch, root.SheetChart.data(get, ch.range, label), ch.w - 2, ch.h - 2, look); } catch (e) { pic = ""; }
+        const ck = W.active + JSON.stringify(ch) + JSON.stringify(look); if (PICS.memo !== book().memo) PICS = { memo: book().memo, by: {} };
+        let pic = PICS.by[ck]; if (pic == null) { try { pic = root.SheetChart.svg(ch, root.SheetChart.data(get, ch.range, label, (r) => G.hid.has(r)), ch.w - 2, ch.h - 2, look); } catch (e) { pic = ""; } PICS.by[ck] = pic; }
         h.push(`<div class="ch${St.chart === ch.id ? " on" : ""}" data-ch="${esc(ch.id)}" data-noi18n title="${esc(ch.title || "Chart")} - drag to move, the corner to size, double-click to change, Delete to remove" style="left:${x}px;top:${y}px;width:${ch.w}px;height:${ch.h}px">${pic}<span class="chr" data-chr="${esc(ch.id)}"></span></div>`);
       }
     }
@@ -257,7 +281,7 @@
     const cell = cellAt(St.act.c, St.act.r) || {}, S = cell.s || {};
     $("shName").value = A(St.act.c, St.act.r);
     const hideF = sh().protect && S.hide;
-    if (!St.edit || St.edit.from !== "fx") $("shFormula").value = cell.v == null || hideF ? "" : cell.v;
+    if (!St.edit) $("shFormula").value = hideF ? "" : E().editText(cell.v, cell.f);
     $("shFormula").readOnly = locked(St.act.c, St.act.r);
     const code = codeOf(cell), det = F() ? F().detect(code) : { cat: "General" };
     $("shFmt").value = det.cat === "Date" ? (code === LONG_DATE ? "LongDate" : "ShortDate") : det.cat;
@@ -267,7 +291,8 @@
     const s = norm(St.sel), el = $("shStat"); if (!el) return;
     if (s.r1 === s.r2 && s.c1 === s.c2) { el.textContent = ""; return; }
     let n = 0, sum = 0, cnt = 0;
-    for (let r = s.r1; r <= Math.min(s.r2, s.r1 + 5000); r++) for (let c = s.c1; c <= s.c2; c++) { const v = book().get(W.active, c, r); if (v !== "" && v != null) cnt++; if (typeof v === "number") { n++; sum += v; } }
+    const u = used(), hid = hiddenRows();           // every cell picked (it stopped at 5,000 rows and showed the sum of those); a filter's hidden rows are not counted
+    for (let r = s.r1; r <= Math.min(s.r2, u.r); r++) if (!hid.has(r)) for (let c = s.c1; c <= Math.min(s.c2, u.c); c++) { const v = book().get(W.active, c, r); if (v !== "" && v != null) cnt++; if (typeof v === "number") { n++; sum += v; } }
     el.textContent = n ? `Sum ${C().format(sum)} · Average ${C().format(sum / n)} · Count ${cnt}` : `Count ${cnt}`;
   }
   const LONG_DATE = "dddd, d mmmm yyyy";
@@ -302,6 +327,14 @@
     St.sel = extend ? { r1: St.sel.r1, c1: St.sel.c1, r2: r, c2: c } : { r1: r, c1: c, r2: r, c2: c };
     reveal(c, r); paint();
   }
+  /** the cell one step on from (c, r): past a merged block (→ on a merged cell went back into it) and a filter's hidden rows */
+  function next(c, r, dc, dr) {
+    const m = mergeMap().get(c + "," + r), hid = hiddenRows();
+    let nc = dc > 0 ? (m ? m.c2 : c) + dc : dc < 0 ? (m ? m.c1 : c) + dc : c, nr = dr > 0 ? (m ? m.r2 : r) + dr : dr < 0 ? (m ? m.r1 : r) + dr : r;
+    while (dr && hid.has(nr) && nr > 0) nr += Math.sign(dr);
+    if (nr < 0 || hid.has(nr)) nr = r; if (nc < 0) nc = c;
+    return { c: nc, r: nr };
+  }
   function reveal(c, r) {
     const g = $("shGrid"), G = St.geo = geometry(); if (!g) return;
     if (c >= G.fc) { const x0 = G.colX[c], x1 = G.colX[c + 1], left = g.scrollLeft + G.colX[G.fc], right = g.scrollLeft + g.clientWidth - HW; if (x0 < left) g.scrollLeft = x0 - G.colX[G.fc]; else if (x1 > right) g.scrollLeft = x1 - g.clientWidth + HW + 4; }
@@ -312,9 +345,9 @@
   function startEdit(text, from) {
     if (guard({ r1: St.act.r, c1: St.act.c, r2: St.act.r, c2: St.act.c })) return;
     const cell = cellAt(St.act.c, St.act.r) || {};
-    St.edit = { c: St.act.c, r: St.act.r, from: from || "cell", orig: cell.v == null ? "" : cell.v };
+    St.edit = { c: St.act.c, r: St.act.r, si: W.active, from: from || "cell", orig: E().editText(cell.v, cell.f) };
     if (from === "fx") return;
-    let ed = EDIT; if (!ed) { ed = EDIT = doc.createElement("input"); ed.id = "shEdit"; ed.type = "text"; ed.spellcheck = false; ed.addEventListener("keydown", editKey); ed.addEventListener("input", () => { $("shFormula").value = ed.value; }); if (root.SheetType) root.SheetType.attach(ed); }   // 3.42.0: names offered, argument tips, F4, Ctrl+;
+    let ed = EDIT; if (!ed) { ed = EDIT = doc.createElement("textarea"); ed.id = "shEdit"; ed.rows = 1; ed.wrap = "off"; ed.spellcheck = false; ed.addEventListener("keydown", editKey); ed.addEventListener("input", () => { if (St.edit) St.edit.point = null; $("shFormula").value = ed.value; placeEditor(); }); if (root.SheetType) root.SheetType.attach(ed); }   // 3.42.0: names offered, argument tips, F4, Ctrl+;
     $("shPane").appendChild(ed);
     ed.value = text != null ? text : St.edit.orig; placeEditor(); ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length);
     $("shFormula").value = ed.value;
@@ -325,24 +358,56 @@
     if (ed.parentNode !== $("shPane")) { const had = doc.activeElement === ed || !doc.activeElement || doc.activeElement === doc.body; $("shPane").appendChild(ed); if (had) ed.focus({ preventScroll: true }); }
     const m = G.mm.get(St.edit.c + "," + St.edit.r), c2 = m ? m.c2 : St.edit.c, r2 = m ? m.r2 : St.edit.r;
     ed.style.left = xOf(G, St.edit.c) + "px"; ed.style.top = yOf(G, St.edit.r) + "px";
-    ed.style.width = Math.max(G.colX[c2 + 1] - G.colX[St.edit.c], 90) + "px"; ed.style.height = (G.rowY[r2 + 1] - G.rowY[St.edit.r]) + "px";
+    ed.style.width = Math.max(G.colX[c2 + 1] - G.colX[St.edit.c], 90) + "px"; 
+    const lines = ed.value.split("\n").length;                   // 3.518.0: several lines in a cell (an <input> dropped them the moment the cell was opened)
+    ed.style.height = Math.max(G.rowY[r2 + 1] - G.rowY[St.edit.r], lines > 1 ? lines * 16 + 6 : 0) + "px";
   }
+  function newLine(el) { const a = el.selectionStart; el.value = el.value.slice(0, a) + "\n" + el.value.slice(el.selectionEnd); el.setSelectionRange(a + 1, a + 1); el.dispatchEvent(new Event("input", { bubbles: true })); }
+  /** the edit let go of, nothing written */
+  function dropEdit() { const ed = EDIT, X = St.edit; St.edit = null; if (ed) ed.remove(); if (root.SheetType) root.SheetType.hide(); if (X && X.si !== W.active && W.sheets[X.si]) { W.active = X.si; tabs(); } }
   function commit(dc, dr) {
-    const E = St.edit; if (!E) return;
-    const ed = E.from === "fx" ? null : EDIT, v = E.from === "fx" ? $("shFormula").value : ed ? ed.value : E.orig;
-    St.edit = null; if (ed) ed.remove(); if (root.SheetType) root.SheetType.hide();
-    if (v !== E.orig) { step(); setRaw(E.c, E.r, v); changed(); }
+    const X = St.edit; if (!X) return;
+    const ed = X.from === "fx" ? null : EDIT; let v = X.from === "fx" ? $("shFormula").value : ed ? ed.value : X.orig;
+    dropEdit();                                             // (back on the cell's own sheet when another one was being clicked in)
+    if (v !== X.orig) {
+      step(); if (St.clip && St.clip.cut) St.clip = null;
+      const cell = cellAt(X.c, X.r) || {};
+      v = v[0] === "=" ? E().closeBrackets(v) : E().entry(v, cell.f);
+      setRaw(X.c, X.r, v); autoLook(X.c, X.r, v); changed();
+    }
     $("shGrid").focus({ preventScroll: true });
-    if (dc || dr) go(E.c + (dc || 0), E.r + (dr || 0)); else paint();
+    if (dc || dr) { const n = next(X.c, X.r, dc || 0, dr || 0); go(n.c, n.r); } else paint();
   }
-  function cancel() { const ed = EDIT; St.edit = null; if (ed) ed.remove(); if (root.SheetType) root.SheetType.hide(); $("shGrid").focus({ preventScroll: true }); paint(); }
+  /** what a typed entry does to its cell's looks: a formula takes the format of what it reads (=TODAY() showed 46379); lines = wrapped */
+  function autoLook(c, r, v) {
+    const cell = cellAt(c, r); if (!cell) return;
+    if (v[0] === "=" && !cell.f) { const f = E().formatOf(v, (sheet, cc, rr) => { const S = sheet == null ? sh() : W.sheets.find((x) => x.name.toLowerCase() === String(sheet).toLowerCase()), k = S && S.cells[A(cc, rr)]; return k ? k.f : null; }); if (f) cell.f = f; }
+    const n = v[0] === "=" ? 1 : v.split("\n").length;
+    if (n > 1) { cell.s = Object.assign({}, cell.s, { wrap: true }); if ((sh().rows[r] || DH) < n * 15 + 6) sh().rows[r] = n * 15 + 6; }
+  }
+  function cancel() { dropEdit(); $("shGrid").focus({ preventScroll: true }); paint(); }
   function editKey(e) {
-    if (e.key === "Enter") { e.preventDefault(); commit(0, e.shiftKey ? -1 : 1); }
+    if (e.key === "Enter" && e.altKey) { e.preventDefault(); newLine(e.target); }
+    else if (e.key === "Enter") { e.preventDefault(); commit(0, e.shiftKey ? -1 : 1); }
     else if (e.key === "Tab") { e.preventDefault(); commit(e.shiftKey ? -1 : 1, 0); }
+    else if ((e.ctrlKey || e.metaKey) && /^s$/i.test(e.key)) { e.preventDefault(); save(); }
     else if (e.key === "Escape") { e.preventDefault(); cancel(); }
     e.stopPropagation();
   }
-  const typingFormula = () => { const E = St.edit; if (!E) return null; const el = E.from === "fx" ? $("shFormula") : EDIT; return el && /^=/.test(el.value) && /[=(,+\-*/^&<>:;]\s*$/.test(el.value.slice(0, el.selectionStart)) ? el : null; };
+  /** the box a formula is being typed in when a click should put a cell's address there: after an operator / a bracket, or right after an
+   *  address the last click put in (another click changes it, as in Excel) */
+  const typingFormula = () => {
+    const X = St.edit; if (!X) return null; const el = X.from === "fx" ? $("shFormula") : EDIT; if (!el || !/^=/.test(el.value)) return null;
+    if (X.point && el.selectionStart === el.selectionEnd && el.selectionStart === X.point.p + X.point.n) return el;
+    X.point = null; return /[=(,+\-*/^&<>:;]\s*$/.test(el.value.slice(0, el.selectionStart)) ? el : null;
+  };
+  /** another sheet while a formula is typed: it opens to click in, the formula goes on in the ƒx bar */
+  function lookAt(i) {
+    const X = St.edit, bar = $("shFormula");
+    if (X.from !== "fx") { const p = EDIT.selectionStart; bar.value = EDIT.value; bar.setSelectionRange(p, p); X.from = "fx"; EDIT.remove(); }
+    W.active = i; const g = $("shGrid"); g.scrollLeft = 0; g.scrollTop = 0; tabs(); paint(); bar.focus({ preventScroll: true });
+    msg(`click a cell of "${W.sheets[i].name}" for the formula - Enter puts it in ${A(X.c, X.r)}`);
+  }
 
   /* ---------------------------------------------------------------- fill handle */
   function fill(src, to, ctrl) {
@@ -350,16 +415,17 @@
     step();
     const s = norm(src), h = s.r2 - s.r1 + 1, w = s.c2 - s.c1 + 1, down = to.r2 > s.r2 || to.r1 < s.r1;
     // 3.42.0: the series per line (Excel's AutoFill - sheetfill.js): numbers, dates, times, Item 1, Jan / Mon; Ctrl swaps
-    const plans = new Map(), planOf = (c, r) => {
+    const hid = hiddenRows(), plans = new Map(), planOf = (c, r) => {
       const key = down ? "c" + c : "r" + r;
       if (!plans.has(key)) {
         const line = down ? Array.from({ length: h }, (_, i) => cellAt(c, s.r1 + i) || {}) : Array.from({ length: w }, (_, i) => cellAt(s.c1 + i, r) || {});
-        plans.set(key, root.SheetFill ? root.SheetFill.plan(line, { ctrl: !!ctrl, parse: C().parseInput }) : null);
+        plans.set(key, root.SheetFill && ctrl !== "copy" ? root.SheetFill.plan(line, { ctrl: !!ctrl, parse: C().parseInput }) : null);
       }
       return plans.get(key);
     };
     for (let r = to.r1; r <= to.r2; r++) for (let c = to.c1; c <= to.c2; c++) {
       if (r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2) continue;
+      if (hid.has(r) && down) continue;                        // a filter's hidden rows keep what they have
       const sr = s.r1 + (((r - s.r1) % h) + h) % h, sc = s.c1 + (((c - s.c1) % w) + w) % w, srcCell = cellAt(sc, sr) || {};
       const P = planOf(c, r), got = P ? P(down ? r - s.r1 : c - s.c1) : null;
       let v = srcCell.v;
@@ -375,37 +441,56 @@
 
   /* ---------------------------------------------------------------- clipboard */
   function copy(cut) {
-    const s = norm(St.sel), rows = [], cells = [];
-    for (let r = s.r1; r <= s.r2; r++) { const row = [], crow = []; for (let c = s.c1; c <= s.c2; c++) { row.push(shown(c, r).replace(/[\t\n]/g, " ")); crow.push(JSON.parse(JSON.stringify(cellAt(c, r) || {}))); } rows.push(row.join("\t")); cells.push(crow); }
-    const text = rows.join("\n");
-    St.clip = Object.assign({ sheet: W.active, text, cells, cut: !!cut }, s);
-    paint(); msg(cut ? "✂ cut - paste where it goes" : "copied");
+    const s = norm(St.sel), rows = [], cells = [], hid = cut ? new Set() : hiddenRows(), at = [], u = used();   // a filter's hidden rows are not copied
+    if (cut && guard(s)) return null;
+    const r2 = Math.min(s.r2, Math.max(s.r1, u.r)), c2 = Math.min(s.c2, Math.max(s.c1, u.c));                    // a whole column = down to its last cell
+    for (let r = s.r1; r <= r2; r++) { if (hid.has(r)) continue; const row = [], crow = []; for (let c = s.c1; c <= c2; c++) { row.push(shown(c, r)); crow.push(JSON.parse(JSON.stringify(cellAt(c, r) || {}))); } rows.push(row); cells.push(crow); at.push(r); }
+    const text = E().toTsv(rows);
+    St.clip = Object.assign({ sheet: W.active, from: sh(), text, cells, at, cut: !!cut }, s, { r2, c2 });
+    paint(); msg(cut ? "✂ cut - paste where it goes" : hid.size && at.length <= r2 - s.r1 ? `copied (${at.length} rows - the hidden ones are left out)` : "copied");
     return text;
   }
   function paste(text) {
-    const at = norm(St.sel), Q = St.clip;
-    { const lines = String(text || "").replace(/\r/g, "").replace(/\n$/, "").split("\n"); if (guard({ r1: at.r1, c1: at.c1, r2: at.r1 + lines.length - 1, c2: at.c1 + Math.max(...lines.map((l) => l.split("\t").length)) - 1 })) return; }
+    const at = norm(St.sel), Q = St.clip, own = !!(Q && text != null && text.replace(/\r/g, "") === Q.text);
+    const src = own ? Q.cells : E().parseTsv(text), h = src.length, w = Math.max(...src.map((x) => x.length));
+    // 3.518.0: more cells picked than were copied (a whole number of times) = all of them filled, as in Excel
+    const sh1 = at.r2 - at.r1 + 1, sw = at.c2 - at.c1 + 1, many = !(own && Q.cut) && sh1 % h === 0 && sw % w === 0 && sh1 * sw <= 500000, H1 = many ? sh1 : h, W1 = many ? sw : w;
+    const to = { r1: at.r1, c1: at.c1, r2: at.r1 + H1 - 1, c2: at.c1 + W1 - 1 };
+    if (guard(to)) return;
+    const S = sh(), home = own && Q.cut ? W.sheets.indexOf(Q.from) : -1;
+    if (own && Q.cut && home < 0) { St.clip = null; return msg("the cells that were cut are not there any more", true); }
     step();
-    if (Q && text != null && text.replace(/\r/g, "") === Q.text) {
-      Q.cells.forEach((row, i) => row.forEach((cell, j) => {
-        const r = at.r1 + i, c = at.c1 + j, k = A(c, r), o = JSON.parse(JSON.stringify(cell));
-        if (o.v && o.v[0] === "=" && !Q.cut) o.v = C().shiftFormula(o.v, r - (Q.r1 + i), c - (Q.c1 + j));
-        if (Object.keys(o).length) W.sheets[W.active].cells[k] = o; else delete W.sheets[W.active].cells[k];
-      }));
-      if (Q.cut) { const src = W.sheets[Q.sheet]; for (let r = Q.r1; r <= Q.r2; r++) for (let c = Q.c1; c <= Q.c2; c++) { const inside = Q.sheet === W.active && r >= at.r1 && r < at.r1 + Q.cells.length && c >= at.c1 && c < at.c1 + Q.cells[0].length; if (!inside) delete src.cells[A(c, r)]; } St.clip = null; }
-      St.sel = { r1: at.r1, c1: at.c1, r2: at.r1 + Q.cells.length - 1, c2: at.c1 + Q.cells[0].length - 1 };
-    } else {
-      const lines = String(text || "").replace(/\r/g, "").replace(/\n$/, "").split("\n");
-      lines.forEach((ln, i) => ln.split("\t").forEach((v, j) => setRaw(at.c1 + j, at.r1 + i, v)));
-      St.sel = { r1: at.r1, c1: at.c1, r2: at.r1 + lines.length - 1, c2: at.c1 + Math.max(...lines.map((l) => l.split("\t").length)) - 1 };
+    if (own && Q.cut) {                                      // moved: the cells first out, then in; what reads them follows
+      const src0 = W.sheets[home], rect = { r1: Q.r1, c1: Q.c1, r2: Q.r2, c2: Q.c2 }, dr = at.r1 - Q.r1, dc = at.c1 - Q.c1, base = { src: src0.name, dst: S.name, rect, dr, dc };
+      for (let r = Q.r1; r <= Q.r2; r++) for (let c = Q.c1; c <= Q.c2; c++) delete src0.cells[A(c, r)];
+      Q.cells.forEach((row, i) => row.forEach((cell, j) => { const k = A(at.c1 + j, at.r1 + i); delete S.cells[k]; }));
+      for (const X of W.sheets) for (const cell of Object.values(X.cells)) if (cell.v && cell.v[0] === "=") cell.v = E().moveRefs(cell.v, Object.assign({ cur: X.name, now: X.name }, base));
+      Q.cells.forEach((row, i) => row.forEach((cell, j) => { if (!Object.keys(cell).length) return; const o = JSON.parse(JSON.stringify(cell)); if (o.v && o.v[0] === "=") o.v = E().moveRefs(o.v, Object.assign({ cur: src0.name, now: S.name }, base)); S.cells[A(at.c1 + j, at.r1 + i)] = o; }));
+      St.clip = null;
+    } else for (let i = 0; i < H1; i++) for (let j = 0; j < W1; j++) {
+      const r = at.r1 + i, c = at.c1 + j, cell = src[i % h][j % w];
+      if (!own) { if (cell !== undefined) setRaw(c, r, cell); continue; }
+      const k = A(c, r), o = JSON.parse(JSON.stringify(cell || {}));
+      if (o.v && o.v[0] === "=") o.v = C().shiftFormula(o.v, r - Q.at[i % h], c - (Q.c1 + (j % w)));
+      if (Object.keys(o).length) S.cells[k] = o; else delete S.cells[k];
     }
+    St.sel = to; St.act = { r: to.r1, c: to.c1 };
     changed();
   }
 
   /* ---------------------------------------------------------------- rows / columns */
-  function shiftCells(axis, at, n) {
+  /** delete the rows picked - with a filter on, only those shown (the hidden ones went with them, unseen) */
+  function deleteRows(r1, r2) {
     if (guardSheet()) return;
-    step();
+    const hid = hiddenRows(), runs = []; let kept = 0;
+    for (let r = r1; r <= r2; r++) { if (hid.has(r)) { kept++; continue; } const l = runs[runs.length - 1]; if (l && l[1] === r - 1) l[1] = r; else runs.push([r, r]); }
+    if (!runs.length) return;
+    step(); for (const [a, b] of runs.reverse()) shiftCells("r", a, -(b - a + 1), true);
+    if (kept) msg(`only the rows shown were deleted - ${kept} hidden row${kept === 1 ? "" : "s"} kept`);
+  }
+  function shiftCells(axis, at, n, quiet) {
+    if (guardSheet()) return;
+    if (!quiet) step();
     const S = sh(), next = {};
     for (const [k, cell] of Object.entries(S.cells)) {
       const p = C().parseAddr(k), i = axis === "r" ? p.r : p.c;
@@ -421,16 +506,21 @@
     for (const X of W.sheets) for (const cell of Object.values(X.cells)) if (cell.v && cell.v[0] === "=") cell.v = C().adjustRefs(cell.v, S.name, X.name, axis, at, n);
     if (S.charts) S.charts = S.charts.map((ch) => Object.assign(ch, { range: C().adjustRefs("=" + ch.range, S.name, S.name, axis, at, n).slice(1) })).filter((ch) => !/#REF!/.test(ch.range));
     const F = S.filter;      // the filter's block grows / shrinks with the rows (its picked values go with their columns)
-    if (F && axis === "r") { if (F.r >= at) F.r = Math.max(at, F.r + n); if (F.r2 >= at) F.r2 = Math.max(F.r, F.r2 + n); }
+    if (F && axis === "r" && n < 0 && F.r >= at && F.r < at - n) delete S.filter;      // its headings deleted: no filter
+    else if (F && axis === "r") { if (F.r >= at) F.r = Math.max(at, F.r + n); if (F.r2 >= at) F.r2 = Math.max(F.r, F.r2 + n); }
     if (F && axis === "c") { const cols = {}; for (const [c, v] of Object.entries(F.cols || {})) { const i = +c; if (n < 0 && i >= at && i < at - n) continue; cols[i >= at ? i + n : i] = v; } F.cols = cols; if (F.c1 >= at) F.c1 = Math.max(at, F.c1 + n); if (F.c2 >= at) F.c2 = Math.max(F.c1, F.c2 + n); }
     changed();
   }
 
   /* ---------------------------------------------------------------- table tools */
   function tableRange() {
-    const s = norm(St.sel);
-    if (s.r1 !== s.r2 || s.c1 !== s.c2) return s;
-    if (used().r < 0) return null;
+    const s = norm(St.sel), u = used();
+    if (u.r < 0) return null;
+    // whole rows / columns picked by their headers: as far as the sheet goes
+    if (s.r1 !== s.r2 || s.c1 !== s.c2) return s.r1 > u.r || s.c1 > u.c ? null : { r1: s.r1, c1: s.c1, r2: Math.min(s.r2, u.r), c2: Math.min(s.c2, u.c) };
+    return region();
+  }
+  function region() {
     // the block round the active cell (its "current region"): grown while a row or column next to it has something in it
     const has = (c, r) => r >= 0 && c >= 0 && !!cellAt(c, r) && cellAt(c, r).v != null && cellAt(c, r).v !== "";
     const R = { r1: St.act.r, c1: St.act.c, r2: St.act.r, c2: St.act.c };
@@ -448,25 +538,31 @@
   }
   function sort(desc) {
     if (guardSheet()) return;
-    const R = tableRange(); if (!R) return msg("nothing to sort", true);
-    const key = St.act.c;
+    let R = tableRange(); if (!R) return msg("nothing to sort", true);
+    const key = St.act.c, f = sh().filter, B = book(), val = (c, r) => B.get(W.active, c, r);
+    // 3.518.0: ONE column picked (by its header) in a table: the rows go together - only that column moved and every row was mixed up
+    if (R.c1 === R.c2) { const whole = St.act.r; if (cellAt(R.c1, R.r1) == null || cellAt(R.c1, R.r1).v == null) for (let r = R.r1; r <= R.r2; r++) { const x = cellAt(R.c1, r); if (x && x.v != null) { St.act = { r, c: key }; break; } }
+      const T = region(); St.act = { r: whole, c: key }; if (T && T.c2 > T.c1) R = { r1: Math.max(R.r1, T.r1), r2: Math.min(R.r2, T.r2), c1: T.c1, c2: T.c2 }; }
+    if (f && R.r1 <= f.r && R.r2 > f.r) R.r1 = f.r;
+    for (const g of mergeMap().values()) if (g.r1 <= R.r2 && g.r2 >= R.r1 && g.c1 <= R.c2 && g.c2 >= R.c1) return msg("there are merged cells in the table - unmerge them to sort it", true);
+    const rowOf = (r, fn) => { const o = []; for (let c = R.c1; c <= R.c2; c++) o.push(fn(c, r)); return o; };
     let r1 = R.r1;
-    const head = (r) => { for (let c = R.c1; c <= R.c2; c++) { const v = book().get(W.active, c, r); if (typeof v === "number") return false; } return true; };
-    if (R.r2 > R.r1 && head(R.r1) && !head(R.r1 + 1)) r1 = R.r1 + 1;    // a header row stays on top
+    const top = []; for (let r = R.r1; r <= Math.min(R.r2, R.r1 + 40); r++) top.push(rowOf(r, val));
+    if (R.r2 > R.r1 && ((f && f.r === R.r1) || E().headerRow(top, [rowOf(R.r1, style), rowOf(R.r1 + 1, style)]))) r1 = R.r1 + 1;    // the headings stay on top
     step();
     const rows = [];
-    for (let r = r1; r <= R.r2; r++) { const cells = []; for (let c = R.c1; c <= R.c2; c++) cells.push(cellAt(c, r) || null); rows.push({ cells, r, k: book().get(W.active, key, r) }); }
-    const val = (v) => (v === "" || v == null ? null : v);
-    rows.sort((a, b) => { const x = val(a.k), y = val(b.k); if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1; const n = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" }); return desc ? -n : n; });
+    for (let r = r1; r <= R.r2; r++) rows.push({ cells: rowOf(r, (c, q) => cellAt(c, q) || null), r, k: val(key, r) });
+    const kind = (v) => (v === "" || v == null ? 9 : typeof v === "number" ? 0 : typeof v === "string" ? 1 : typeof v === "boolean" ? 2 : 3);   // Excel's order; empty cells last both ways
+    rows.sort((a, b) => { const x = kind(a.k), y = kind(b.k); if (x === 9 || y === 9) return x - y; const n = x !== y ? x - y : x === 0 ? a.k - b.k : x === 1 ? a.k.localeCompare(b.k, undefined, { numeric: true, sensitivity: "base" }) : x === 2 ? a.k - b.k : 0; return desc ? -n : n; });
     // a row's formulas go with it: its relative references move by as many rows (=B2*C2 sorted to row 4 = =B4*C4)
     rows.forEach((row, i) => row.cells.forEach((cell, j) => { const k = A(R.c1 + j, r1 + i), dr = r1 + i - row.r; if (cell && dr && typeof cell.v === "string" && cell.v[0] === "=") cell.v = C().shiftFormula(cell.v, dr, 0); if (cell) sh().cells[k] = cell; else delete sh().cells[k]; }));
-    changed(); msg(`sorted ${rows.length} rows by column ${C().colName(key)} ${desc ? "Z → A" : "A → Z"}`);
+    changed(); msg(`sorted ${rows.length} rows by column ${C().colName(key)} ${desc ? "Z → A" : "A → Z"}` + (r1 > R.r1 ? " (the headings stay on top)" : ""));
   }
   function toggleFilter() {
     if (guardSheet()) return;
-    step();
-    if (sh().filter) { delete sh().filter; changed(); return msg("filter off - every row shown"); }
+    if (sh().filter) { step(); delete sh().filter; changed(); return msg("filter off - every row shown"); }
     const R = tableRange(); if (!R) return msg("type a table first (its first row = the headings)", true);
+    step();
     sh().filter = { r: R.r1, r2: R.r2, c1: R.c1, c2: R.c2, cols: {} }; changed();
     msg("⏷ filter: ▾ on a heading picks the values shown");
   }
@@ -486,8 +582,9 @@
     });
   }
   function toggleFreeze() {
+    const F = sh().freeze, G = St.geo || geometry(), g = $("shGrid");
+    if (!F.r && !F.c && g && (G.rowY[St.act.r] > g.clientHeight * 0.75 || G.colX[St.act.c] > g.clientWidth * 0.75)) return msg(`❄ that would freeze ${St.act.r} row(s) and ${St.act.c} column(s) - more than the window shows. Pick a cell nearer the top left`, true);
     step();
-    const F = sh().freeze;
     if (F.r || F.c) sh().freeze = { r: 0, c: 0 };
     else sh().freeze = { r: St.act.r || (St.act.c ? 0 : 1), c: St.act.c };
     changed(); msg(sh().freeze.r || sh().freeze.c ? `❄ frozen: ${sh().freeze.r} row(s), ${sh().freeze.c} column(s)` : "unfrozen");
@@ -495,12 +592,11 @@
   function merge() {
     if (guardSheet()) return;
     const s = norm(St.sel), key = A(s.c1, s.r1) + ":" + A(s.c2, s.r2);
-    step();
     const M = sh().merges || (sh().merges = []);
     const hitIdx = M.findIndex((g) => { const [a, b] = g.split(":").map((x) => C().parseAddr(x)); return !(b.r < s.r1 || a.r > s.r2 || b.c < s.c1 || a.c > s.c2); });
-    if (hitIdx >= 0) { M.splice(hitIdx, 1); changed(); return msg("unmerged"); }
+    if (hitIdx >= 0) { step(); sh().merges.splice(hitIdx, 1); changed(); return msg("unmerged"); }
     if (s.r1 === s.r2 && s.c1 === s.c2) return msg("select the cells to merge", true);
-    M.push(key);
+    step(); M.push(key);
     for (let r = s.r1; r <= s.r2; r++) for (let c = s.c1; c <= s.c2; c++) if (r !== s.r1 || c !== s.c1) { const cell = cellAt(c, r); if (cell) delete cell.v; }
     St.act = { r: s.r1, c: s.c1 }; changed(); msg("merged " + key + " (the top-left cell's value kept)");
   }
@@ -525,12 +621,13 @@
     if (r0 < r - 1) f = `=SUM(${A(c, r0 + 1)}:${A(c, r - 1)})`;
     else { let c0 = c - 1; while (c0 >= 0 && typeof book().get(W.active, c0, r) === "number") c0--; if (c0 < c - 1) f = `=SUM(${A(c0 + 1, r)}:${A(c - 1, r)})`; }
     if (!f) return startEdit("=SUM(");
-    step(); setRaw(c, r, f); changed(); msg("Σ " + f);
+    step(); setRaw(c, r, f); autoLook(c, r, f); changed(); msg("Σ " + f);
   }
 
   /* ---------------------------------------------------------------- menus */
   function menu(x, y, html) {
     doc.querySelectorAll(".shmenu").forEach((m) => m.remove());
+    if (!menu.esc) { menu.esc = true; doc.addEventListener("keydown", (e) => { const L = doc.querySelectorAll(".shmenu"); if (e.key === "Escape" && L.length) { e.preventDefault(); e.stopPropagation(); L.forEach((x) => x.remove()); const g = $("shGrid"); if (g) g.focus({ preventScroll: true }); } }, true); }   // 3.518.0: Esc closes one
     const m = doc.createElement("div"); m.className = "shmenu"; m.innerHTML = html; m.style.left = Math.round(x) + "px"; m.style.top = Math.round(y) + "px";
     doc.body.appendChild(m);
     const r = m.getBoundingClientRect(); if (r.bottom > root.innerHeight) m.style.top = Math.max(4, root.innerHeight - r.height - 4) + "px"; if (r.right > root.innerWidth) m.style.left = Math.max(4, root.innerWidth - r.width - 4) + "px";
@@ -548,13 +645,13 @@
     m.addEventListener("click", async (e) => {
       const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; m.remove();
       switch (a.a) {
-        case "cut": case "copy": { const t = copy(a.a === "cut"); try { await root.navigator.clipboard.writeText(t); } catch (er) { /* the browser's own copy keeps it in bitGen */ } break; }
+        case "cut": case "copy": { const t = copy(a.a === "cut"); if (t == null) break; try { await root.navigator.clipboard.writeText(t); } catch (er) { /* the browser's own copy keeps it in bitGen */ } break; }
         case "paste": { let t = St.clip ? St.clip.text : ""; try { t = await root.navigator.clipboard.readText(); } catch (er) { /* bitGen's own */ } paste(t); break; }
         case "rowAbove": shiftCells("r", s.r1, nr); break;
         case "rowBelow": shiftCells("r", s.r2 + 1, nr); break;
         case "colLeft": shiftCells("c", s.c1, nc); break;
         case "colRight": shiftCells("c", s.c2 + 1, nc); break;
-        case "delRows": shiftCells("r", s.r1, -nr); St.sel = { r1: s.r1, c1: s.c1, r2: s.r1, c2: s.c1 }; paint(); break;
+        case "delRows": deleteRows(s.r1, s.r2); St.sel = { r1: s.r1, c1: s.c1, r2: s.r1, c2: s.c1 }; paint(); break;
         case "delCols": shiftCells("c", s.c1, -nc); St.sel = { r1: s.r1, c1: s.c1, r2: s.r1, c2: s.c1 }; paint(); break;
         case "clear": clear(false); break;
         case "clearAll": clear(true); break;
@@ -572,15 +669,17 @@
     m.addEventListener("click", async (e) => {
       const a = (e.target.closest("[data-a]") || {}).dataset.a; if (!a) return; m.remove();
       if (a === "rename") return renameSheet(i);
-      step();
+      const was = snapshot();                                   // (kept only when something is done: a step that did nothing also emptied ↷)
+      if ((a === "left" && i === 0) || (a === "right" && i === W.sheets.length - 1)) return;
+      if (a !== "del") step(was);
       if (a === "protect") { const S = W.sheets[i]; S.protect = !S.protect || undefined; tabs(); changed(); return msg(S.protect ? "🔒 protected: only cells with Locked unticked (Format Cells ▸ Protection) can be changed" : "🔓 unprotected"); }
       if (a === "dup") { const s = JSON.parse(JSON.stringify(W.sheets[i])); s.name = uniqueName(s.name + " (2)"); W.sheets.splice(i + 1, 0, s); W.active = i + 1; }
       else if (a === "left" && i > 0) { const [s] = W.sheets.splice(i, 1); W.sheets.splice(i - 1, 0, s); W.active = i - 1; }
       else if (a === "right" && i < W.sheets.length - 1) { const [s] = W.sheets.splice(i, 1); W.sheets.splice(i + 1, 0, s); W.active = i + 1; }
       else if (a === "del") {
-        if (W.sheets.length < 2) { St.undo.pop(); return msg("a workbook keeps one sheet at least", true); }
-        if (typeof root.appConfirm === "function" && !(await root.appConfirm(`Delete the sheet "${W.sheets[i].name}"? Formulas that use it show #REF!.`, "Delete sheet"))) { St.undo.pop(); return; }
-        W.sheets.splice(i, 1); W.active = Math.min(W.active, W.sheets.length - 1);
+        if (W.sheets.length < 2) return msg("a workbook keeps one sheet at least", true);
+        if (typeof root.appConfirm === "function" && !(await root.appConfirm(`Delete the sheet "${W.sheets[i].name}"? Formulas that use it show #REF!.`, "Delete sheet"))) return;
+        step(was); W.sheets.splice(i, 1); W.active = Math.min(W.active, W.sheets.length - 1);
       }
       St.book = null; tabs(); changed();
     });
@@ -593,7 +692,7 @@
     if (!name || name === old) return;
     if (W.sheets.some((s, k) => k !== i && s.name.toLowerCase() === name.toLowerCase())) return msg("there is a sheet of that name already", true);
     step();
-    const q = (x) => (/^[A-Za-z_][A-Za-z0-9_.]*$/.test(x) ? x : "'" + x.replace(/'/g, "''") + "'");
+    const q = E().quoteName;
     for (const X of W.sheets) for (const cell of Object.values(X.cells)) if (cell.v && cell.v[0] === "=") {
       const T = (() => { try { return C().tokenize(cell.v.slice(1)); } catch (e) { return []; } })(); let out = "", last = 0; const body = cell.v.slice(1);
       for (const t of T) if (t.t === "ref" && t.sheet != null && t.sheet.toLowerCase() === old.toLowerCase()) { out += body.slice(last, t.at) + q(name) + "!" + t.v; last = t.at + t.len; }
@@ -649,24 +748,41 @@
     if (!r.ok) throw new Error((j && j.error) || "HTTP " + r.status);
     return j || {};
   }
+  let saving = null;
   async function save() {
-    const name = ($("shFile").value || "Workbook").trim();
-    try { const r = await api("POST", "/api/sheets/file", { name, doc: { sheets: W.sheets, active: W.active, constants: W.constants, ledger: W.ledger } }); W.name = r.name.replace(/\.bgs$/i, ""); $("shFile").value = W.name; St.dirty = false; draft(); msg("💾 saved " + r.name); }
-    catch (e) { msg("✗ " + e.message, true); }
+    if (St.edit) commit();                                   // 3.518.0: what is being typed is part of it
+    if (saving) return saving;
+    const name = ($("shFile").value || "Workbook").trim(), rev = snapshot();
+    const send = (replace) => fetch("/api/sheets/file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, was: W.file || null, project: W.project || undefined, ask: !replace, doc: { sheets: W.sheets, active: W.active, constants: W.constants, ledger: W.ledger } }) }).then(async (r) => ({ ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) }));
+    saving = (async () => {
+      try {
+        let r = await send(false);
+        if (r.status === 409 && r.j.exists) {                // another workbook has that name: it was written over without a word
+          if (!root.H3Ask || !(await root.H3Ask.ok(`There is already a workbook called "${r.j.name.replace(/\.bgs$/i, "")}" in this project. Replace it with this one? (What is in it now is lost.)`, "Replace the workbook?"))) { msg("not saved - give it another name in the box beside ⤓ Export", true); $("shFile").focus(); $("shFile").select(); return false; }
+          r = await send(true);
+        }
+        if (!r.ok) throw new Error(r.j.error || "HTTP " + r.status);
+        W.file = r.j.name; W.project = r.j.project || W.project; W.name = r.j.name.replace(/\.bgs$/i, ""); $("shFile").value = W.name;
+        St.dirty = snapshot() !== rev; draftNow(); msg("💾 saved " + r.j.name + (r.j.elsewhere ? ` in the project "${r.j.project}" it was opened from` : "")); return true;
+      } catch (e) { msg("✗ " + e.message, true); return false; } finally { saving = null; }
+    })();
+    return saving;
   }
-  async function okToLeave() { return !St.dirty || typeof root.appConfirm !== "function" || await root.appConfirm(`"${W.name}" has changes that are not saved. Leave it?`, "Not saved"); }
+  async function okToLeave() { if (St.edit) commit(); return !St.dirty || typeof root.appConfirm !== "function" || await root.appConfirm(`"${W.name}" has changes that are not saved. Leave it?`, "Not saved"); }
   function upgradeSheets(list) {   // 2.822.0 kept a format as a name + s.dp - now a code
     if (!F()) return list;
     for (const S of list) for (const cell of Object.values(S.cells || {})) if (cell.f && ["number", "currency", "percent", "date", "text"].includes(cell.f)) { cell.f = F().upgrade(cell.f, cell.s && cell.s.dp); if (cell.s) { delete cell.s.dp; if (!Object.keys(cell.s).length) delete cell.s; } }
     return list;
   }
   function load(d, name) {
+    if (St.edit) dropEdit(); if (St.clip) St.clip.cut = St.clip.cut ? null : false; if (St.clip && St.clip.cut === null) St.clip = null;   // 3.518.0: cells cut from the last workbook were taken out of this one
+    St.chart = null; W.file = /\.bgs$/i.test(String(d.name || "")) ? d.name : null; W.project = W.file ? d.project || null : null;          // the file it came from (💾 asks before writing over another)
     W.sheets = upgradeSheets(d.sheets.map((s) => Object.assign(newSheet(s.name), s, { freeze: s.freeze || { r: 0, c: 0 }, merges: s.merges || [] })));
     W.active = Math.min(d.active || 0, W.sheets.length - 1); W.name = name || "Workbook"; $("shFile").value = W.name;
     W.constants = Array.isArray(d.constants) ? d.constants : []; W.ledger = d.ledger && d.ledger.sheet ? { sheet: d.ledger.sheet } : null;   // 2.826.0
     St.book = null; St.undo = []; St.redo = []; St.dirty = false; St.sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; St.act = { r: 0, c: 0 };
     const g = $("shGrid"); if (g) { g.scrollLeft = 0; g.scrollTop = 0; }
-    tabs(); book().recalc(); draft(); paint();
+    tabs(); book().recalc(); draftNow(); paint();
   }
   async function openMenu(btn) {
     let files = []; try { files = (await api("GET", "/api/sheets")).files || []; } catch (e) { return msg("✗ " + e.message, true); }
@@ -691,15 +807,16 @@
     }
     if (St.chart) { St.chart = null; }
     if (e.target.closest(".ft")) { e.preventDefault(); const fr = e.target.getBoundingClientRect(); filterMenu(+e.target.dataset.ft, { x: fr.left, y: fr.bottom + 2 }); return; }
-    if (e.target.dataset.rc != null) { e.preventDefault(); St.drag = { kind: "colw", c: +e.target.dataset.rc, x0: e.clientX, w0: G.colX[+e.target.dataset.rc + 1] - G.colX[+e.target.dataset.rc] }; return; }
-    if (e.target.dataset.rr != null) { e.preventDefault(); St.drag = { kind: "rowh", r: +e.target.dataset.rr, y0: e.clientY, h0: G.rowY[+e.target.dataset.rr + 1] - G.rowY[+e.target.dataset.rr] }; return; }
+    if ((e.target.dataset.rc != null || e.target.dataset.rr != null) && sh().protect) { e.preventDefault(); return void guardSheet(); }
+    if (e.target.dataset.rc != null) { e.preventDefault(); St.drag = { kind: "colw", snap: snapshot(), c: +e.target.dataset.rc, x0: e.clientX, w0: G.colX[+e.target.dataset.rc + 1] - G.colX[+e.target.dataset.rc] }; return; }
+    if (e.target.dataset.rr != null) { e.preventDefault(); St.drag = { kind: "rowh", snap: snapshot(), r: +e.target.dataset.rr, y0: e.clientY, h0: G.rowY[+e.target.dataset.rr + 1] - G.rowY[+e.target.dataset.rr] }; return; }
     if (e.target.id === "shFillH") { e.preventDefault(); St.drag = { kind: "fill", from: norm(St.sel), to: null }; return; }
     if (e.button === 2) { const h = hit(G, x, y); const s = norm(St.sel); if (h.r >= 0 && h.c >= 0 && !(h.r >= s.r1 && h.r <= s.r2 && h.c >= s.c1 && h.c <= s.c2)) go(h.c, h.r); return; }
     if (e.target.dataset.all) { St.sel = { r1: 0, c1: 0, r2: Math.max(0, used().r), c2: Math.max(0, used().c) }; paint(); return; }
     const h = hit(G, x, y);
     // typing a formula: a click puts the cell's address in
     const tf = typingFormula();
-    if (tf && h.r >= 0 && h.c >= 0) { e.preventDefault(); const p = tf.selectionStart, ref = A(h.c, h.r); tf.value = tf.value.slice(0, p) + ref + tf.value.slice(tf.selectionEnd); tf.setSelectionRange(p + ref.length, p + ref.length); St.drag = { kind: "ref", el: tf, p, c: h.c, r: h.r }; $("shFormula").value = tf.value; tf.focus(); return; }
+    if (tf && h.r >= 0 && h.c >= 0) { e.preventDefault(); const X = St.edit, P = X.point, p = P ? P.p : tf.selectionStart, end = P ? P.p + P.n : tf.selectionEnd, pre = X.si !== W.active ? E().quoteName(sh().name) + "!" : "", ref = pre + A(h.c, h.r); tf.value = tf.value.slice(0, p) + ref + tf.value.slice(end); tf.setSelectionRange(p + ref.length, p + ref.length); X.point = { p, n: ref.length }; St.drag = { kind: "ref", el: tf, p, c: h.c, r: h.r, pre }; $("shFormula").value = tf.value; tf.focus(); return; }
     if (St.edit) commit();
     if (h.c < 0 && h.r >= 0) { St.sel = { r1: e.shiftKey ? St.sel.r1 : h.r, c1: 0, r2: h.r, c2: G.nC - 1 }; if (!e.shiftKey) St.act = { r: h.r, c: 0 }; St.drag = { kind: "rows" }; paint(); return; }
     if (h.r < 0 && h.c >= 0) { St.sel = { r1: 0, c1: e.shiftKey ? St.sel.c1 : h.c, r2: Math.max(G.nR - 1, 0), c2: h.c }; if (!e.shiftKey) St.act = { r: 0, c: h.c }; St.drag = { kind: "cols" }; paint(); return; }
@@ -714,14 +831,15 @@
     if (d.kind === "chart" || d.kind === "chartsize") {
       const ch = chartOf(d.id); if (!ch) return;
       const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (!d.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
-      if (!d.moved) { St.undo.push(d.snap); if (St.undo.length > 80) St.undo.shift(); St.redo = []; d.moved = true; }
+      if (!d.moved) { step(d.snap); d.moved = true; }
       if (d.kind === "chart") { ch.x = Math.max(0, Math.round(d.o.x + dx)); ch.y = Math.max(0, Math.round(d.o.y + dy)); }
       else { ch.w = Math.max(120, Math.round(d.o.w + dx)); ch.h = Math.max(90, Math.round(d.o.h + dy)); }
       paintSoon(); return;
     }
+    if ((d.kind === "colw" || d.kind === "rowh") && !d.moved) { if (Math.abs(d.kind === "colw" ? e.clientX - d.x0 : e.clientY - d.y0) < 1) return; d.moved = true; step(d.snap); }   // 3.518.0: ↶ puts a width back
     if (d.kind === "colw") { sh().cols[d.c] = Math.max(24, Math.round(d.w0 + e.clientX - d.x0)); paintSoon(); return; }
     if (d.kind === "rowh") { sh().rows[d.r] = Math.max(14, Math.round(d.h0 + e.clientY - d.y0)); paintSoon(); return; }
-    if (d.kind === "ref") { if (h.r < 0 || h.c < 0) return; const t = d.el, a = A(d.c, d.r), b = A(Math.max(0, h.c), Math.max(0, h.r)), txt = a === b ? a : C().addr(Math.min(d.c, h.c), Math.min(d.r, h.r)) + ":" + C().addr(Math.max(d.c, h.c), Math.max(d.r, h.r)); const end = t.selectionStart; t.value = t.value.slice(0, d.p) + txt + t.value.slice(end); t.setSelectionRange(d.p + txt.length, d.p + txt.length); $("shFormula").value = t.value; return; }
+    if (d.kind === "ref") { if (h.r < 0 || h.c < 0) return; const t = d.el, a = A(d.c, d.r), b = A(Math.max(0, h.c), Math.max(0, h.r)), txt = a === b ? a : C().addr(Math.min(d.c, h.c), Math.min(d.r, h.r)) + ":" + C().addr(Math.max(d.c, h.c), Math.max(d.r, h.r)); const end = t.selectionStart, full = d.pre + txt; t.value = t.value.slice(0, d.p) + full + t.value.slice(end); t.setSelectionRange(d.p + full.length, d.p + full.length); if (St.edit) St.edit.point = { p: d.p, n: full.length }; $("shFormula").value = t.value; return; }
     if (d.kind === "sel" && h.r >= 0 && h.c >= 0) { St.sel = Object.assign({}, St.sel, { r2: h.r, c2: h.c }); paintSoon(); return; }
     if (d.kind === "rows" && h.r >= 0) { St.sel.r2 = h.r; paintSoon(); return; }
     if (d.kind === "cols" && h.c >= 0) { St.sel.c2 = h.c; paintSoon(); return; }
@@ -733,7 +851,7 @@
   }
   function onUp(e) {
     const d = St.drag; St.drag = null; if (!d) return;
-    if (d.kind === "colw" || d.kind === "rowh" || ((d.kind === "chart" || d.kind === "chartsize") && d.moved)) { St.dirty = true; draft(); }
+    if (["colw", "rowh", "chart", "chartsize"].includes(d.kind) && d.moved) { St.dirty = true; draft(); }
     if (d.kind === "fill" && d.to) fill(d.from, d.to, e && (e.ctrlKey || e.metaKey)); else if (d.kind === "fill") paint();   // 3.42.0: Ctrl swaps series / copy
     if (d.kind === "sel" || d.kind === "rows" || d.kind === "cols") status();
   }
@@ -748,7 +866,7 @@
       if (ch && /^Arrow/.test(k)) { e.preventDefault(); if (guardSheet()) return; step(); const d = e.shiftKey ? 10 : 1; if (k === "ArrowLeft") ch.x = Math.max(0, ch.x - d); if (k === "ArrowRight") ch.x += d; if (k === "ArrowUp") ch.y = Math.max(0, ch.y - d); if (k === "ArrowDown") ch.y += d; return changed(); }
       St.chart = null;
     }
-    const move = (dc, dr) => { e.preventDefault(); if (e.shiftKey) { const s = St.sel; go(s.c2 + dc, s.r2 + dr, true); } else go(c + dc, r + dr); };
+    const move = (dc, dr) => { e.preventDefault(); const q = e.shiftKey ? next(St.sel.c2, St.sel.r2, dc, dr) : next(c, r, dc, dr); go(q.c, q.r, e.shiftKey); };
     if (ctl && (k === "z" || k === "Z")) { e.preventDefault(); undo(e.shiftKey); return; }
     if (ctl && (k === "y" || k === "Y")) { e.preventDefault(); undo(true); return; }
     if (ctl && (k === "s" || k === "S")) { e.preventDefault(); save(); return; }
@@ -771,14 +889,18 @@
       cc = Math.max(0, Math.min(cc, lim.c)); rr = Math.max(0, Math.min(rr, lim.r));
       return e.shiftKey ? go(cc, rr, true) : go(cc, rr);
     }
+    if (ctl && !e.altKey && /^[dr]$/i.test(k)) {         // 3.518.0: Ctrl+D / Ctrl+R - the first row / column down / across the cells picked, as in Excel
+      e.preventDefault(); e.stopPropagation(); const s = norm(St.sel), down = /d/i.test(k); if (down ? s.r1 === s.r2 : s.c1 === s.c2) return msg(down ? "pick the cell and the ones under it, then Ctrl+D" : "pick the cell and the ones beside it, then Ctrl+R", true);
+      const keep = Object.assign({}, St.act); fill(down ? { r1: s.r1, c1: s.c1, r2: s.r1, c2: s.c2 } : { r1: s.r1, c1: s.c1, r2: s.r2, c2: s.c1 }, s, "copy"); St.act = keep; return paint();
+    }
     if (ctl) return;                                   // Ctrl+C / X / V: the copy / cut / paste events
     switch (k) {
       case "ArrowDown": return move(0, 1);
       case "ArrowUp": return move(0, -1);
       case "ArrowRight": return move(1, 0);
       case "ArrowLeft": return move(-1, 0);
-      case "Enter": e.preventDefault(); return go(c, r + (e.shiftKey ? -1 : 1));
-      case "Tab": e.preventDefault(); return go(c + (e.shiftKey ? -1 : 1), r);
+      case "Enter": { e.preventDefault(); const q = next(c, r, 0, e.shiftKey ? -1 : 1); return go(q.c, q.r); }
+      case "Tab": { e.preventDefault(); const q = next(c, r, e.shiftKey ? -1 : 1, 0); return go(q.c, q.r); }
       case "Home": e.preventDefault(); return go(0, r);
       case "PageDown": e.preventDefault(); return go(c, r + 20);
       case "PageUp": e.preventDefault(); return go(c, r - 20);
@@ -788,6 +910,13 @@
     }
     if (k.length === 1 && !e.altKey) { e.preventDefault(); startEdit(k); }
   }
+  /** a column as wide as what is in it (double-click its edge) */
+  function fitCol(c) {
+    if (guardSheet()) return; let w = 0; const u = used(), hid = hiddenRows();
+    for (let r = 0; r <= u.r; r++) { const cell = cellAt(c, r); if (!cell || cell.v == null || hid.has(r) || mergeMapHas(c, r)) continue; const f = fontOf(cell.s || {}); for (const ln of shown(c, r).split("\n")) w = Math.max(w, measure(ln, f) + ((cell.s || {}).indent || 0) * 10); }
+    step(); if (w) sh().cols[c] = Math.max(24, Math.min(800, Math.ceil(w) + 14)); else delete sh().cols[c]; changed();
+  }
+  const mergeMapHas = (c, r) => (sh().merges || []).length > 0 && mergeMap().has(c + "," + r);
   function toggleStyle(key) { if (guardSheet()) return; const on = !style(St.act.c, St.act.r)[key]; step(); eachSel((c, r) => setStyle(c, r, (S) => { S[key] = on || null; })); changed(); }
   function styleAll(fn) { if (guardSheet()) return; step(); eachSel((c, r) => setStyle(c, r, fn)); changed(); }
 
@@ -799,20 +928,24 @@
     const g = $("shGrid");
     g.addEventListener("scroll", paintSoon);
     g.addEventListener("pointerdown", onGridDown);
-    g.addEventListener("dblclick", (e) => { const ch = e.target.closest(".ch"); if (ch) { St.drag = null; editChart(ch.dataset.ch, e.clientX, e.clientY); return; } if (e.target.closest(".c")) startEdit(); });
+    g.addEventListener("dblclick", (e) => { const ch = e.target.closest(".ch"); if (ch) { St.drag = null; editChart(ch.dataset.ch, e.clientX, e.clientY); return; } if (e.target.dataset.rc != null) { St.drag = null; return fitCol(+e.target.dataset.rc); }
+      if (e.target.closest(".c")) startEdit(); });
     g.addEventListener("contextmenu", (e) => { e.preventDefault(); if (e.target.closest("#shPane")) cellMenu(e.clientX, e.clientY); });
     g.addEventListener("keydown", onKey);
     g.addEventListener("copy", (e) => { if (St.edit) return; e.preventDefault(); e.clipboardData.setData("text/plain", copy(false)); });
-    g.addEventListener("cut", (e) => { if (St.edit) return; e.preventDefault(); e.clipboardData.setData("text/plain", copy(true)); });
+    g.addEventListener("cut", (e) => { if (St.edit) return; e.preventDefault(); const t = copy(true); if (t != null) e.clipboardData.setData("text/plain", t); });
+    // a tool clicked while a cell is being typed in: the entry first (it was left out of the save / the sort / the format)
+    for (const id of ["shBar1", "shBar2"]) { const bar = $(id); if (bar) for (const ev of ["click", "change"]) bar.addEventListener(ev, (e) => { if (St.edit && !e.target.closest("#shFn, #shFile")) commit(); }, true); }
+    root.addEventListener("pagehide", () => { if (St.edit) { const X = St.edit, v = X.from === "fx" ? $("shFormula").value : EDIT.value; if (v !== X.orig && W.sheets[X.si]) { W.active = X.si; dropEdit(); setRaw(X.c, X.r, v); St.dirty = true; draftT = 1; } } if (draftT) draftNow(true); });
     g.addEventListener("paste", (e) => { if (St.edit) return; e.preventDefault(); paste(e.clipboardData.getData("text/plain")); });
     doc.addEventListener("pointermove", onMove); doc.addEventListener("pointerup", onUp);
     if (root.ResizeObserver) new root.ResizeObserver(paintSoon).observe(g);
     on("shFormula", "focus", () => { if (!St.edit) startEdit(null, "fx"); });
     if (root.SheetType) root.SheetType.attach($("shFormula"), { begin: () => { if (!St.edit) startEdit(null, "fx"); } });   // 3.42.0
-    on("shFormula", "keydown", (e) => { if (!St.edit) startEdit(null, "fx"); if (e.key === "Enter") { e.preventDefault(); commit(0, 1); } else if (e.key === "Escape") { e.preventDefault(); $("shFormula").value = St.edit ? St.edit.orig : ""; cancel(); } else if (e.key === "Tab") { e.preventDefault(); commit(1, 0); } });
-    on("shFormula", "input", () => { const ed = EDIT; if (ed && St.edit && St.edit.from !== "fx") ed.value = $("shFormula").value; });
+    on("shFormula", "keydown", (e) => { if (!St.edit) startEdit(null, "fx"); if (e.key === "Enter" && e.altKey) { e.preventDefault(); newLine(e.target); } else if ((e.ctrlKey || e.metaKey) && /^s$/i.test(e.key)) { e.preventDefault(); e.stopPropagation(); save(); } else if (e.key === "Enter") { e.preventDefault(); commit(0, 1); } else if (e.key === "Escape") { e.preventDefault(); $("shFormula").value = St.edit ? St.edit.orig : ""; cancel(); } else if (e.key === "Tab") { e.preventDefault(); commit(1, 0); } });
+    on("shFormula", "input", () => { if (St.edit) St.edit.point = null; const ed = EDIT; if (ed && St.edit && St.edit.from !== "fx") ed.value = $("shFormula").value; });
     on("shName", "keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); const v = $("shName").value.trim().toUpperCase(), [a, b] = v.split(":"), p = C().parseAddr(a), q = b ? C().parseAddr(b) : null; if (!p) return msg("not a cell address", true); go(p.c, p.r); if (q) { St.sel = { r1: p.r, c1: p.c, r2: q.r, c2: q.c }; paint(); } g.focus(); });
-    on("shTabs", "click", (e) => { const t = e.target.closest(".tab"); if (t) { if (St.edit) commit(); W.active = +t.dataset.i; St.sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; St.act = { r: 0, c: 0 }; g.scrollLeft = 0; g.scrollTop = 0; tabs(); paint(); return; } if (e.target.closest("#shAddSheet")) { step(); W.sheets.push(newSheet(uniqueName("Sheet" + (W.sheets.length + 1)))); W.active = W.sheets.length - 1; tabs(); changed(); } });
+    on("shTabs", "click", (e) => { const t = e.target.closest(".tab"); if (t) { if (+t.dataset.i !== W.active && typingFormula()) return lookAt(+t.dataset.i); if (St.edit) commit(); W.active = +t.dataset.i; St.sel = { r1: 0, c1: 0, r2: 0, c2: 0 }; St.act = { r: 0, c: 0 }; g.scrollLeft = 0; g.scrollTop = 0; tabs(); paint(); return; } if (e.target.closest("#shAddSheet")) { if (St.edit) commit(); step(); W.sheets.push(newSheet(uniqueName("Sheet" + (W.sheets.length + 1)))); W.active = W.sheets.length - 1; tabs(); changed(); } });
     on("shTabs", "dblclick", (e) => { const t = e.target.closest(".tab"); if (t) renameSheet(+t.dataset.i); });
     on("shTabs", "contextmenu", (e) => { const t = e.target.closest(".tab"); if (t) { e.preventDefault(); tabMenu(+t.dataset.i, e.clientX, e.clientY); } });
     on("shNew", "click", async () => { if (!(await okToLeave())) return; load({ sheets: [newSheet("Sheet1")], active: 0 }, "Workbook"); msg("📄 a new workbook"); });
@@ -843,13 +976,19 @@
     on("shSum", "click", autoSum);
     on("shFn", "click", (e) => { const r = e.currentTarget.getBoundingClientRect(), m = menu(r.left, r.bottom + 2, C().FUNCS.map((f) => `<div data-fn="${f}" data-noi18n>${f}</div>`).join("")); m.addEventListener("click", (ev) => { const it = ev.target.closest("[data-fn]"); if (!it) return; m.remove(); if (St.edit && St.edit.from !== "fx") { const ed = EDIT; ed.value += it.dataset.fn + "("; ed.focus(); } else startEdit("=" + it.dataset.fn + "("); }); });
     // the draft kept in this browser comes back
-    try { const dr = JSON.parse(root.localStorage.getItem("h3.sheet.draft") || "null"); if (dr && Array.isArray(dr.sheets) && dr.sheets.length) { W.sheets = upgradeSheets(dr.sheets); W.active = Math.min(dr.active || 0, dr.sheets.length - 1); W.constants = Array.isArray(dr.constants) ? dr.constants : []; W.ledger = dr.ledger || null; W.name = dr.name || "Workbook"; $("shFile").value = W.name; } } catch (e) { /* a fresh workbook */ }
+    const back = (dr) => {
+      if (!dr || !Array.isArray(dr.sheets) || !dr.sheets.length) return;
+      W.sheets = upgradeSheets(dr.sheets.map((x) => Object.assign(newSheet(x.name), x, { freeze: x.freeze || { r: 0, c: 0 }, merges: x.merges || [] }))); W.active = Math.min(dr.active || 0, dr.sheets.length - 1); W.constants = Array.isArray(dr.constants) ? dr.constants : []; W.ledger = dr.ledger || null; W.name = dr.name || "Workbook"; $("shFile").value = W.name;
+      W.file = dr.file || null; W.project = dr.project || null; St.book = null;
+      St.dirty = dr.dirty == null ? W.sheets.some((x) => Object.keys(x.cells).length > 0) : !!dr.dirty;      // 3.518.0: not saved yet = still not saved after a restart (📂 Open dropped it without asking)
+    };
+    try { const dr = JSON.parse(root.localStorage.getItem("h3.sheet.draft") || "null"); if (dr && dr.kept) api("GET", "/api/sheets/draft").then((x) => { if (!St.dirty && !St.edit && !St.undo.length) { back(Object.assign({ name: x.name, file: x.file, project: x.project, dirty: x.dirty }, x.doc)); if (St.booted) { tabs(); paint(); } } }).catch(() => {}); else back(dr); } catch (e) { /* a fresh workbook */ }
     const boot = () => { if (St.booted) return; St.booted = true; tabs(); paint(); };
     const seen = () => !d.classList.contains("dockgone") && !d.classList.contains("collapsed");
     if (root.MutationObserver) new MutationObserver(() => { if (seen()) { boot(); paintSoon(); } }).observe(d, { attributes: true, attributeFilter: ["class"] });
     if (seen()) boot();
   }
-  root.H3Sheet = { W, St, paint, go, startEdit, commit, setRaw, copy, paste, fill, sort, toggleFilter, toggleFreeze, merge, borders, autoSum, shiftCells, save, load, undo, book, shown, renameSheet, setCode, decimalsBy, openFormat,
+  root.H3Sheet = { W, St, paint, go, startEdit, commit, setRaw, copy, paste, fill, sort, toggleFilter, toggleFreeze, merge, borders, autoSum, shiftCells, save, load, undo, book, shown, okToLeave, next, deleteRows, hiddenRows, fitCol, renameSheet, setCode, decimalsBy, openFormat,
     // 2.823.0: for the Format Cells dialog (sheetfmtdlg.js)
     _: { sh, cellAt, style, setStyle, eachSel, norm, step, changed, codeOf, guardSheet, msg, measure, fontOf, okColor, okFont, BSTYLE, PATTERNS, patternUrl, autoInk, fillCss, sideOf, sideCss, DH, DW, tabs, menu } ,
     insertChart, removeChart, editChart };

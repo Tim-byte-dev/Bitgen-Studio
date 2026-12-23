@@ -47,7 +47,7 @@ const CH = require(path.join(ROOT, "ext", "sheetdock", "sheetchart.js")), SD = r
   const grid = { A1: "Region", B1: "Revenue", C1: "Cost", A2: "North", B2: 10, C2: 4, A3: "South", B3: 25, C3: 9 };
   const get = (c, r) => grid[C.addr(c, r)];
   const cd = CH.data(get, "A1:C3");
-  check("chart data: headings = series names, the first column = categories", JSON.stringify(cd) === JSON.stringify({ cats: ["North", "South"], series: [{ name: "Revenue", values: [10, 25] }, { name: "Cost", values: [4, 9] }] }), cd);
+  check("chart data: headings = series names, the first column = categories", JSON.stringify({ cats: cd.cats, series: cd.series }) === JSON.stringify({ cats: ["North", "South"], series: [{ name: "Revenue", values: [10, 25] }, { name: "Cost", values: [4, 9] }] }), cd);
   const ns = CH.niceScale(0, 87, 5);
   check("niceScale 0..87 -> 0..100 by 20; short(): 1.2K, 3.4M", ns.lo === 0 && ns.hi === 100 && ns.step === 20 && CH.short(1234) === "1234" && CH.short(12345) === "12.3K" && CH.short(3400000) === "3.4M", ns);
   const types = CH.TYPES.map((t) => CH.svg({ type: t, title: "T" }, cd, 400, 260));
@@ -84,7 +84,7 @@ const CH = require(path.join(ROOT, "ext", "sheetdock", "sheetchart.js")), SD = r
   const kept = SF.clean({ sheets: [{ name: "D", dash: true, charts: [{ id: "c1", type: "pie", range: "a1:b5", x: 10, y: 20, w: 300, h: 200, colors: ["#fff", "red"] }, { range: "nope" }], cells: { A1: { v: "=SUMPRODUCT(A2:A3)", c: "42" }, A2: { v: "7", c: "x" } } }] }).sheets[0];
   check("sheetFiles.clean: charts kept (bad ones dropped, colours checked), a formula's cached result kept (only on formulas), the dashboard flag", kept.charts.length === 1 && kept.charts[0].range === "A1:B5" && JSON.stringify(kept.charts[0].colors) === '["#fff"]' && kept.cells.A1.c === "42" && !kept.cells.A2.c && kept.dash === true, kept);
   const EXT = JSON.parse(read("ext", "sheetdock", "ext.json")), RT = read("routes", "sheets.js"), PKG = JSON.parse(read("package.json"));
-  check("ext.json: sheetfmt, sheetcalc, sheetchart, sheetdock, sheetfmtdlg, sheetio, sheetdash", /^sheetfmt\.js,sheetcalc\.js,(sheetfill\.js,sheettype\.js,)?sheetchart\.js,sheetdock\.js,sheetfmtdlg\.js,sheetio\.js,sheetdash\.js(,|$)/.test(EXT.scripts.join()))  /* 2.825.0: + sheetai after; 3.42.0: + sheetfill, sheettype after the engine */;
+  check("ext.json: sheetfmt, sheetcalc, sheetchart, sheetdock, sheetfmtdlg, sheetio, sheetdash", /^sheetfmt\.js,sheetcalc\.js,(sheetedit\.js,)?(sheetfill\.js,sheettype\.js,)?sheetchart\.js,sheetdock\.js,sheetfmtdlg\.js,sheetio\.js,sheetdash\.js(,|$)/.test(EXT.scripts.join()))  /* 2.825.0: + sheetai after; 3.42.0: + sheetfill, sheettype after the engine */;
   check("routes: /api/sheets/import, /export, /ai/dashboard; exceljs (MIT) a dependency; server.js untouched", /\/api\/sheets\/import/.test(RT) && /\/api\/sheets\/export/.test(RT) && /\/api\/sheets\/ai\/dashboard/.test(RT) && PKG.dependencies.exceljs && !/sheetXlsx|sheetAi/.test(read("misc", "server.js")));
   check("credits + NOTICE name exceljs", /exceljs/i.test(read("lib", "credits.json")) && /exceljs/i.test(read("misc", "NOTICE.md")));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

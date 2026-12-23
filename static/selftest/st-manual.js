@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.518.0", "sheet-files", "test-sheetaudit518 (28) + test-sheetaudit518-ui (35)");
+  M("3.518.0", "sheet-type", "test-sheetaudit518 (28) + test-sheetaudit518-ui (35)");
+  M("3.518.0", "sheet-move", "test-sheetaudit518 (28) + test-sheetaudit518-ui (35)");
+  M("3.518.0", "sheet-filter", "test-sheetaudit518 (28) + test-sheetaudit518-ui (35)");
+  M("3.518.0", "sheet-excel", "test-sheetaudit518 (28) + test-sheetaudit518-ui (35)");
   M("3.517.0", "lora-dressed", "test-dressed517 (14)");
   M("3.517.0", "lora-everyday", "test-dressed517 (14)");
   M("3.517.0", "yours-worn", "test-dressed517 (14)");

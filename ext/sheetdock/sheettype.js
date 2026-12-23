@@ -56,7 +56,14 @@
     UPPER: "text", VALUE: "text", VAR: "number1, [number2], …", "VAR.P": "number1, [number2], …", "VAR.S": "number1, [number2], …",
     VARP: "number1, [number2], …", VLOOKUP: "lookup_value, table_array, col_index_num, [range_lookup]",
     WEEKDAY: "serial_number, [return_type]", WEEKNUM: "serial_number, [return_type]", WORKDAY: "start_date, days, [holidays]",
-    XLOOKUP: "lookup_value, lookup_array, return_array, [if_not_found], [match_mode]", XOR: "logical1, [logical2], …",
+    XLOOKUP: "lookup_value, lookup_array, return_array, [if_not_found], [match_mode], [search_mode]", XOR: "logical1, [logical2], …",
+    // 3.518.0
+    ADDRESS: "row_num, column_num, [abs_num], [a1], [sheet_text]", AGGREGATE: "function_num, options, ref1, [ref2], …", "CEILING.MATH": "number, [significance]",
+    COMBIN: "number, number_chosen", CORREL: "array1, array2", "FLOOR.MATH": "number, [significance]", FORECAST: "x, known_ys, known_xs",
+    "FORECAST.LINEAR": "x, known_ys, known_xs", GEOMEAN: "number1, [number2], …", HYPERLINK: "link_location, [friendly_name]", INDIRECT: "ref_text",
+    INTERCEPT: "known_ys, known_xs", ISFORMULA: "reference", NUMBERVALUE: "text, [decimal_separator], [group_separator]",
+    OFFSET: "reference, rows, cols, [height], [width]", PERMUT: "number, number_chosen", SLN: "cost, salvage, life", SLOPE: "known_ys, known_xs",
+    SUBTOTAL: "function_num, ref1, [ref2], …", TRANSPOSE: "array",
     YEAR: "serial_number", YEARFRAC: "start_date, end_date, [basis]",
   };
 

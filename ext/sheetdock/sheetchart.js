@@ -18,24 +18,25 @@
   function parseRange(r) { const m = /^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$/.exec(String(r || "").trim().toUpperCase()); if (!m) return null; const a = { c: colIndex(m[1]), r: +m[2] - 1 }, b = m[3] ? { c: colIndex(m[3]), r: +m[4] - 1 } : a; return { c1: Math.min(a.c, b.c), r1: Math.min(a.r, b.r), c2: Math.max(a.c, b.c), r2: Math.max(a.r, b.r) }; }
   const isNum = (v) => typeof v === "number" && isFinite(v);
   const isText = (v) => typeof v === "string" && v !== "";
-  function data(get, range, label) {
+  function data(get, range, label, hidden) {
     const R = parseRange(range); if (!R) return { cats: [], series: [], err: "not a range" };
-    const r2 = Math.min(R.r2, R.r1 + 500), c2 = Math.min(R.c2, R.c1 + 30);
+    const most = 2000, off = (r) => !!(hidden && hidden(r)); let r2 = Math.min(R.r2, R.r1 + most); const c2 = Math.min(R.c2, R.c1 + 30);
     let head = false; for (let c = R.c1 + (c2 > R.c1 ? 1 : 0); c <= c2; c++) if (isText(get(c, R.r1))) head = true;
     const r0 = head ? R.r1 + 1 : R.r1;
     let catCol = false;
     if (c2 > R.c1) { catCol = true; } else { for (let r = r0; r <= r2; r++) if (isText(get(R.c1, r))) catCol = true; }
     const cats = [], series = [];
     // the categories as the cells show them (a date column -> "Nov 2026", not its day number)
-    for (let r = r0; r <= r2; r++) cats.push(catCol ? String(label ? label(R.c1, r) : get(R.c1, r) == null ? "" : get(R.c1, r)) : String(r - r0 + 1));
+    const xs = [];
+    for (let r = r0; r <= r2; r++) if (!off(r)) { xs.push(catCol && isNum(get(R.c1, r)) ? get(R.c1, r) : null); cats.push(catCol ? String(label ? label(R.c1, r) : get(R.c1, r) == null ? "" : get(R.c1, r)) : String(r - r0 + 1)); }
     for (let c = catCol ? R.c1 + 1 : R.c1; c <= c2; c++) {
       const name = head ? String(get(c, R.r1) || "Series " + (series.length + 1)) : "Series " + (series.length + 1), values = [];
-      for (let r = r0; r <= r2; r++) { const v = get(c, r); values.push(isNum(v) ? v : null); }
+      for (let r = r0; r <= r2; r++) { if (off(r)) continue; const v = get(c, r); values.push(isNum(v) ? v : null); }
       if (values.some((v) => v != null)) series.push({ name, values });
     }
     // trailing empty rows (no category, no values) left out
     while (cats.length && !cats[cats.length - 1] && series.every((s) => s.values[cats.length - 1] == null)) { cats.pop(); series.forEach((s) => s.values.pop()); }
-    return { cats, series };
+    return { cats, series, xs: xs.slice(0, cats.length), more: R.r2 > r2 && isNum(get(c2, r2 + 1)) ? most : 0 };   // 3.518.0: xs = the numbers themselves (a scatter of $ or 1,200 lost its x); more = only the first rows are drawn
   }
   function niceScale(min, max, n) {
     if (!isFinite(min) || !isFinite(max)) { min = 0; max = 1; }
@@ -62,6 +63,7 @@
     let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${esc(L.font)}" font-size="${fs}">`;
     if (L.bg !== "none") o += `<rect width="${W}" height="${H}" fill="${L.bg}"/>`;
     let top = 8;
+    if (d.more) o += `<text x="${W - 6}" y="${fs}" text-anchor="end" fill="${L.dim}" font-size="${fs - 2}">first ${d.more} rows</text>`;
     if (spec.title) { o += `<text x="${W / 2}" y="${top + fs + 2}" text-anchor="middle" fill="${L.ink}" font-weight="700" font-size="${fs + 2}">${esc(clip(spec.title, 60))}</text>`; top += fs + 10; }
     const series = d.series || [], cats = d.cats || [];
     if (!series.length || !cats.length) return o + `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="${L.dim}">${esc(d.err || "no numbers in the range")}</text></svg>`;
@@ -107,7 +109,7 @@
     sc.ticks.forEach((t) => { o += `<line x1="${x0}" y1="${Y(t)}" x2="${x1}" y2="${Y(t)}" stroke="${L.line}"${t === 0 ? ' stroke-width="1.5"' : ""}/><text x="${x0 - 5}" y="${Y(t) + fs / 3}" text-anchor="end" fill="${L.dim}">${esc(short(t))}</text>`; });
     const n = cats.length, step = Math.max(1, Math.ceil((n * fs * 4.2) / (x1 - x0)));
     if (type === "scatter") {
-      const xs = cats.map(Number), ok = xs.every(isFinite), xmin = ok ? Math.min(...xs) : 0, xmax = ok ? Math.max(...xs) : n - 1, xsc = niceScale(xmin, xmax, 5), X = (v) => x0 + ((v - xsc.lo) / (xsc.hi - xsc.lo || 1)) * (x1 - x0);
+      const xs = d.xs && d.xs.some((x) => x != null) ? d.xs : cats.map(Number), ok = xs.every((x) => x != null && isFinite(x)), xmin = ok ? Math.min(...xs) : 0, xmax = ok ? Math.max(...xs) : n - 1, xsc = niceScale(xmin, xmax, 5), X = (v) => x0 + ((v - xsc.lo) / (xsc.hi - xsc.lo || 1)) * (x1 - x0);
       xsc.ticks.forEach((t) => { o += `<text x="${X(t)}" y="${y1 + fs + 4}" text-anchor="middle" fill="${L.dim}">${esc(short(t))}</text>`; });
       series.forEach((s, k) => s.values.forEach((v, i) => { if (v == null) return; const xv = ok ? xs[i] : i; o += `<circle cx="${X(xv)}" cy="${Y(v)}" r="3.5" fill="${cols[k % cols.length]}"><title>${esc(short(xv))}, ${esc(short(v))}</title></circle>`; }));
       return o + "</svg>";

@@ -6,6 +6,7 @@
   "scripts": [
     "sheetfmt.js",
     "sheetcalc.js",
+    "sheetedit.js",
     "sheetfill.js",
     "sheettype.js",
     "sheetchart.js",

@@ -127,7 +127,7 @@
     if (!file || !SHEET_RE.test(file.name || "")) return false;
     show();
     for (let i = 0; i < 40 && !(root.H3Sheet && root.H3SheetIO && H().St.booted !== undefined); i++) await new Promise((r) => setTimeout(r, 100));
-    await root.H3SheetIO.importFile(file);
+    if ((await root.H3SheetIO.importFile(file)) === false) return false;
     attachedAt = Date.now();
     if (typeof root.chatAdd === "function") root.chatAdd("assistant", `▦ ${file.name} is open in the spreadsheet - say what to do with it: create a dashboard, format it, received a payment of …`);
     return true;

@@ -133,7 +133,7 @@ async function makeXlsx() {
     await p.$eval("#shExport", (e) => e.click()); await p.waitForSelector('.shmenu [data-x="csv"]');
     const dl2 = p.waitForEvent("download"); await ev(() => document.querySelector('.shmenu [data-x="csv"]').click()); const d2 = await dl2;
     const csv = fs.readFileSync(await d2.path(), "utf8").replace(/^﻿/, "").split("\r\n");
-    check("⤓ Export ▸ CSV: this sheet's values (numbers plain, dates as day numbers)", csv[1].startsWith("Order,Date,Region,Product,Units,Revenue") && csv[2].startsWith("Order-0001,46023,North,Apples,1,2.5"), csv.slice(0, 3));
+    check("⤓ Export ▸ CSV: this sheet's values (numbers plain, 3.518.0: dates as dates)", csv[1].startsWith("Order,Date,Region,Product,Units,Revenue") && csv[2].startsWith("Order-0001,1/01/2026,North,Apples,1,2.5"), csv.slice(0, 3));
     // 💾 + 📂 keep the chart
     await ev(() => { document.getElementById("shFile").value = "ui824 test"; }); await p.$eval("#shSave", (e) => e.click()); await p.waitForTimeout(500); gone.push("ui824 test.bgs");
     const kept = await api("GET", "api/sheets/file?name=" + encodeURIComponent("ui824 test.bgs"));

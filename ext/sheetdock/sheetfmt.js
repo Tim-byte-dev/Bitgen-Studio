@@ -112,7 +112,9 @@
   }
 
   /* ------------------------------------------------------------------ numbers */
-  function roundTo(x, d) { if (d > 15) d = 15; const s = Math.abs(x).toFixed(d); return Number(Math.round(Number(Math.abs(x) + "e" + d)) + "e-" + d).toFixed(d) || s; }
+  function roundTo(x, d) {
+    // 3.518.0: a number JavaScript writes as 2.8e-14 / 1e+21 became "NaN" ($NaN.00 in a balance that is really 0)
+    { const a = Math.abs(x); if (a >= 1e15) return BigInt(Math.round(a)).toString() + (d ? "." + "0".repeat(Math.min(15, d)) : ""); if (a < 1e-6) return a.toFixed(Math.min(15, d)); } if (d > 15) d = 15; const s = Math.abs(x).toFixed(d); return Number(Math.round(Number(Math.abs(x) + "e" + d)) + "e-" + d).toFixed(d) || s; }
   function groupDigits(s) { const m = /^( *)(\d*)$/.exec(s); if (!m) return s; return m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
   /** formats x (>= 0) with the tokens of one number section -> the pieces in order (fill marked) */
   function numPieces(T, x) {

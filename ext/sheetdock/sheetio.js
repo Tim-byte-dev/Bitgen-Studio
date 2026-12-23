@@ -10,7 +10,7 @@
   "use strict";
   function parse(text) {
     let s = String(text || "").replace(/^﻿/, "");
-    const first = s.split(/\r?\n/, 1)[0] || "";
+    const first = (s.split(/\r?\n/, 1)[0] || "").replace(/"(?:[^"]|"")*"/g, "");     // (a comma inside "Smith, John" is not the separator)
     const sep = ["\t", ";", ","].map((c) => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0];
     const SEP = sep[1] > 1 ? sep[0] : ",";
     const rows = []; let row = [], cur = "", q = false;
@@ -26,7 +26,15 @@
     return rows;
   }
   function write(rows) { return rows.map((r) => r.map((v) => { const t = v == null ? "" : String(v); return /[",\r\n]|^\s|\s$/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(",")).join("\r\n") + "\r\n"; }
-  const SheetCSV = { parse, write };
+  /** 3.518.0: a file's words whatever it was saved in: UTF-8, UTF-16, else Windows' own (Excel's plain "CSV" - é, £ came in as �) */
+  function decode(buf) {
+    const b = new Uint8Array(buf);
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b); if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (e) { return new TextDecoder("windows-1252").decode(b); }
+  }
+  /** 0412345678, 007: a number written with a 0 in front stays as it is written (a phone number, a postcode, a code) */
+  const keep = (v) => (/^0[0-9]+$/.test(v) || /^[0-9]{16,}$/.test(v) ? "'" + v : v);
+  const SheetCSV = { parse, write, decode, keep };
   root.SheetCSV = SheetCSV;
   if (typeof module !== "undefined" && module.exports) { module.exports = SheetCSV; return; }
 
@@ -37,21 +45,23 @@
   function download(blob, name) { const a = doc.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   async function importFile(file) {
     const Hs = H(), I = X();
+    if (Hs.okToLeave && !(await Hs.okToLeave())) return false;         // 3.518.0: the open workbook's changes were dropped without asking
     if (/\.(csv|tsv|txt)$/i.test(file.name)) {
-      const rows = parse(await file.text()), cells = {};
-      rows.forEach((r, ri) => r.forEach((v, ci) => { if (v !== "" && ci < 16384) cells[C().addr(ci, ri)] = { v }; }));
+      const rows = parse(decode(await file.arrayBuffer())), cells = {};
+      rows.forEach((r, ri) => r.forEach((v, ci) => { if (v !== "" && ci < 16384) cells[C().addr(ci, ri)] = { v: keep(v) }; }));
       const S = { name: base(file.name).replace(/[\[\]*?:\\/]/g, "").slice(0, 31) || "Sheet1", cells, cols: {}, rows: {}, merges: [], freeze: { r: 0, c: 0 } };
       // typed entries get their format as if typed ($1,200 -> currency, 17/11/2026 -> a date …)
       for (const cl of Object.values(cells)) { const p = C().parseInput(cl.v); if (p.fmt && p.fmt !== "text") cl.f = p.fmt; }
       Hs.load({ sheets: [S], active: 0 }, base(file.name));
-      I.msg(`⤒ ${file.name}: ${rows.length} rows`);
-      return;
+      I.msg(`⤒ ${file.name}: ${rows.length} rows` + (rows.length >= 200000 ? " (the first 200,000)" : ""));
+      return true;
     }
     const r = await fetch("/api/sheets/import?name=" + encodeURIComponent(file.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
     Hs.load(j.doc, base(file.name));
     I.msg(`⤒ ${file.name}: ${j.doc.sheets.length} sheet${j.doc.sheets.length === 1 ? "" : "s"}` + (j.notes && j.notes.length ? " - " + j.notes.join("; ") : ""));
+    return true;
   }
   function pick() {
     // in the page (hidden) - some browsers open no picker for an input that is not
@@ -67,14 +77,16 @@
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "HTTP " + r.status); }
     const fname = decodeURIComponent(r.headers.get("X-File-Name") || name + ".xlsx");
     download(await r.blob(), fname);
+    const note = r.headers.get("X-Notes") ? " - " + decodeURIComponent(r.headers.get("X-Notes")) : "";
     const charts = W.sheets.reduce((n, S) => n + ((S.charts || []).length), 0);
-    I.msg(`⤓ ${fname} - downloaded and kept in the project's sheets folder` + (charts ? ` (charts stay in bitGen's own .bgs - an .xlsx gets their data)` : ""));
+    I.msg(`⤓ ${fname} - downloaded and kept in the project's sheets folder` + (charts ? ` (charts stay in bitGen's own .bgs - an .xlsx gets their data)` : "") + note);
   }
   function exportCsv() {
     const Hs = H(), I = X(), S = Hs.W.sheets[Hs.W.active], B = Hs.book();
     let r2 = -1, c2 = -1; for (const k of Object.keys(S.cells)) { const p = C().parseAddr(k); if (S.cells[k].v != null && S.cells[k].v !== "") { r2 = Math.max(r2, p.r); c2 = Math.max(c2, p.c); } }
     const rows = [];
-    for (let r = 0; r <= r2; r++) { const row = []; for (let c = 0; c <= c2; c++) { const v = B.get(Hs.W.active, c, r); row.push(v == null ? "" : typeof v === "object" ? v.err : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : typeof v === "number" ? String(+v.toPrecision(15)) : v); } rows.push(row); }
+    for (let r = 0; r <= r2; r++) { const row = []; for (let c = 0; c <= c2; c++) { const v = B.get(Hs.W.active, c, r), f = (S.cells[C().addr(c, r)] || {}).f; if (typeof v === "number" && f && root.SheetEdit.isDate(f)) { row.push(Hs.shown(c, r).trim()); continue; }   // 3.518.0: a date goes out as the date (it was 46379)
+      row.push(v == null ? "" : typeof v === "object" ? v.err : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : typeof v === "number" ? String(+v.toPrecision(15)) : v); } rows.push(row); }
     const name = base(doc.getElementById("shFile").value) + (Hs.W.sheets.length > 1 ? " - " + S.name : "") + ".csv";
     download(new Blob(["﻿" + write(rows)], { type: "text/csv" }), name);
     I.msg(`⤓ ${name}: ${rows.length} rows`);

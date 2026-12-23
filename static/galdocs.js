@@ -66,6 +66,7 @@
     const r = await root.fetch(api + encodeURIComponent(f.name)), d = await r.json();
     if (!r.ok || d.error) throw new Error(d.error || "HTTP " + r.status);
     showDock(kind === "slides" ? "slidesdock" : "sheetdock");
+    if (H.okToLeave && !(await H.okToLeave())) return true;      // 3.518.0: the open workbook's changes first
     H.load(d, f.name.replace(/\.(bgk|bgs)$/i, ""));
     return true;
   }
