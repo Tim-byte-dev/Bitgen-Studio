@@ -99,6 +99,7 @@
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     } catch (e) { dropAll(e.message || String(e)); throw e; }
     if (x.onSay) x.onSay(j.say, j);
+    if (j.dressNote && x.onNote) { try { x.onNote(j.dressNote); } catch (e) { /* fine */ } }   // 3.517.0
     let photo = j.photo, photoName = j.photoName;
     // 3.498.0: their 👤 character LoRA is who they are - no portrait made, no photo of them added (lib/characterLoraFace.js)
     const loraOn = !!(j.loraFace && (k === "video" && !(!!j.frame && j.chain !== false) ? j.loraFace.video : j.loraFace.image));
@@ -161,6 +162,7 @@
     return String(prompt || "")
       .replace(/\s*The location is [^.\u27e6]{0,240}? in image \u27e6(\d+)\u27e7 - the ([^.:]{1,30}) is there: the same place, background and light as in image \u27e6\1\u27e7\./g, (s, k) => (M[k] ? s.split("\u27e6" + k + "\u27e7").join(String(M[k])) : ""))
       .replace(/\s*The (person|[^.]{1,60}) is the one in image \u27e6(y?\d+)\u27e7(?: and image \u27e6(\d+)\u27e7)?\./g, (s, w, k, k2) => (M[k] ? s : k2 && M[k2] ? ` The ${w} is the one in image \u27e6${k2}\u27e7.` : ""))
+      .replace(/\s*The [a-z]+ is really wearing the clothes in image \u27e6(\d+)\u27e7 - [^.]*\./g, (s, k) => (M[k] ? s : ""))
       .replace(/ and image \u27e6(\d+)\u27e7/g, (s, k) => (M[k] ? " and image " + M[k] : ""))
       .replace(/\s*The (face|body) exactly as in image \u27e6(\d+)\u27e7( - keep both the same)?\./g, (x, w, k, kb) => (M[k] ? ` The ${w} exactly as in image ${M[k]}${kb || ""}.` : ""))
       .replace(/\(face in image \u27e6(\d+)\u27e7, body in image \u27e6(\d+)\u27e7\)/g, (x, a, b) => (M[a] && M[b] ? `(face in image ${M[a]}, body in image ${M[b]})` : M[a] ? `in image ${M[a]}` : M[b] ? `in image ${M[b]}` : "\u0000"))

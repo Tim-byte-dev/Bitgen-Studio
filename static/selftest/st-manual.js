@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.517.0", "lora-dressed", "test-dressed517 (14)");
+  M("3.517.0", "lora-everyday", "test-dressed517 (14)");
+  M("3.517.0", "yours-worn", "test-dressed517 (14)");
   M("3.516.0", "sk-corner", "test-planar516 (18) + test-sketchaudit516-ui (14)");
   M("3.516.0", "sk-esc", "test-sketchaudit516-ui (14)");
   M("3.516.0", "sk-files", "test-sketchaudit516-ui (14) + test-planar516 (18); the capitals on Windows - for a person");
