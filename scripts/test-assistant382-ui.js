@@ -48,7 +48,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("in a talk with a character the chat docker puts no ↻ Retry / ⧉ Copy under my message", acts.mine && acts.btns === 0, acts);
     // ✓ Agree
     await p.locator("#chatlog .pacard").nth(0).locator(".paok").click();
-    await p.waitForFunction(() => !document.querySelectorAll("#chatlog .pacard")[0].querySelector(".padone").hidden, null, { timeout: 5000 });
+    await p.waitForFunction(() => !!document.querySelectorAll("#chatlog .pacard")[0].querySelector(".padone"), null, { timeout: 5000 });
     const ok1 = await ev(async (d) => { const r = await (await fetch(`/api/calendar/events?from=${d}&to=${d}T23:59`)).json(); return { done: document.querySelectorAll("#chatlog .pacard")[0].querySelector(".padone").textContent, ev: r.events.filter((o) => /^UI382/.test(o.title)).map((o) => ({ t: o.title, s: o.start, e: o.end, uid: o.uid, cal: o.cal })) }; }, D1);
     ok1.ev.forEach((e) => added.push(e));
     check("✓ Agree: the event is in My calendar at that time; the card says so", /✓ in your calendar/.test(ok1.done) && ok1.ev.length === 1 && ok1.ev[0].t === "UI382 Haircut" && ok1.ev[0].s === D1 + "T11:00" && ok1.ev[0].e === D1 + "T11:30" && ok1.ev[0].cal === "personal", ok1);
@@ -58,7 +58,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => /^✓ Fri /.test(document.querySelectorAll("#chatlog .pacard")[1].querySelector(".pasaid").textContent), null, { timeout: 5000 });
     const said = await ev(() => document.querySelectorAll("#chatlog .pacard")[1].querySelector(".pasaid").textContent);
     await p.locator("#chatlog .pacard").nth(1).locator(".pamok").click();
-    await p.waitForFunction(() => !document.querySelectorAll("#chatlog .pacard")[1].querySelector(".padone").hidden, null, { timeout: 5000 });
+    await p.waitForFunction(() => !!document.querySelectorAll("#chatlog .pacard")[1].querySelector(".padone"), null, { timeout: 5000 });
     const mv = await ev(async () => { const r = await (await fetch("/api/calendar/events?from=2020-01-01&to=2035-01-01&cals=personal")).json(); return r.events.filter((o) => o.title === "UI382 Call Sam").map((o) => ({ s: o.start, e: o.end, uid: o.uid, cal: o.cal })); });
     mv.forEach((e) => added.push(e));
     check("✎ Another time: \"friday at 2pm\" said back, then in the calendar on a Friday 2 - 3 pm (the suggested hour long)", /2:00 pm - 3:00 pm/.test(said) && mv.length === 1 && /T14:00$/.test(mv[0].s) && /T15:00$/.test(mv[0].e) && new Date(mv[0].s.slice(0, 10) + "T12:00").getDay() === 5, { said, mv });

@@ -43,7 +43,7 @@ const touch = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.wr
     let r2 = null;
     try { r2 = await (F.install || F.installFlowhmr)({ base: base2, run: fakeRun(calls2, (v) => SA.venvPy(v)), python: "/usr/bin/python3", gpu: { cuda: true, torch: ["cu128"] }, uv: "uv", log: () => {}, fetchRepo: fetch2, git: "git" }); }
     catch (e) { r2 = { ok: false, error: "threw: " + e.message }; }
-    const txt2 = calls2.join("\n");
+    const txt2 = calls2.join("\n"); try { fs.rmSync(base2, { recursive: true, force: true }); } catch (e) { /* a temp folder */ }   // 3.527.0: 415 MB were left behind by each run
     check("FlowHMR: the same - not stopped by 3.13, its environment made with Python 3.10", !(r2 && /is 3\.13/.test(r2.error || "")) && /uv venv --seed -p 3\.10 /.test(txt2), { r2, txt: txt2.slice(0, 600) });
     const hs = fs.readFileSync(path.join(ROOT, "lib/hyworldAddon.js"), "utf8"), fs2 = fs.readFileSync(path.join(ROOT, "lib/flowhmrAddon.js"), "utf8");
     check("both ask pyVersion.venvFor for 3.10 - 3.12 (want 3.10), neither checks the app's Python version itself", /venvFor\(.*want: "3\.10", range: "3\.10 - 3\.12"/.test(hs) && /venvFor\(.*want: "3\.10", range: "3\.10 - 3\.12"/.test(fs2) && !/pythonOk\(ctx/.test(hs) && !/pythonOk\(ctx/.test(fs2));

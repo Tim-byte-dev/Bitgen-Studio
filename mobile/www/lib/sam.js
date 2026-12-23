@@ -134,7 +134,7 @@
   function loadChat() {
     return who().then(function (n) {
       if (!n) { $("samLog").innerHTML = ""; note("No assistant on your PC yet - 🗂 Make Sam."); return; }
-      return X.api("/api/quick/history?ctx=" + encodeURIComponent("char:" + n)).then(function (j) { st.msgs = (j.messages || []).slice(-60); paint(); });
+      return X.api("/api/quick/history?ctx=" + encodeURIComponent("char:" + n)).then(function (j) { st.msgs = (j.messages || []).slice(-60).map(function (m) { if (m.mail && !m.replies) m.replies = m.mail; return m; }); paint(); });   // 3.527.0: the cards kept with her words
     }).catch(function (e) { note(e.message, "bad"); });
   }
   function bubble(m) {
@@ -143,6 +143,7 @@
     d.appendChild(wordsEl(m.text || ""));   // 3.408.0: 📞 her phone numbers tappable
     if (m.typing) { d.classList.add("typing"); d.querySelector(".words").innerHTML = esc((st.speaks || st.name) + " is typing") + '<span class="dots"><i></i><i></i><i></i></span>'; }
     (m.cards || []).forEach(function (s) { d.appendChild(eventCard(s)); });
+    (m.changes || []).forEach(function (c) { d.appendChild(changeCard(c)); });               // 3.527.0: an event already there moved / taken out
     (m.replies || []).forEach(function (r) { d.appendChild(mailCard(r)); });
     if ((m.sources || []).length) d.appendChild(sourcesEl(m.sources));                    // 3.393.0: 🌐 where her answer came from
     if ((m.maps || []).length) d.appendChild(mapsEl(m.maps));                             // 3.395.0: 🗺 the route in Google Maps
@@ -161,7 +162,7 @@
     where().then(function (loc) { return X.api("/api/quick/talk", { method: "POST", json: loc ? { name: st.name, text: t, loc: loc } : { name: st.name, text: t }, timeout: 300000 }); }).then(function (j) {
       me.typing = false;
       if (!j || j.ok === false) { me.text = "⚠ " + ((j && j.error) || "no answer"); paint(); return; }
-      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; me.maps = j.maps || []; me.report = j.report || null; paint();
+      me.text = j.reply || ""; me.cards = j.suggestions || []; me.changes = j.changes || []; me.replies = j.replies || []; me.sources = j.sources || []; me.maps = j.maps || []; me.report = j.report || null; paint();
       speakHer(me.text);
     }, function (e) { me.typing = false; me.text = "⚠ " + e.message; paint(); }).then(function () { st.busy = false; });
   }
@@ -234,19 +235,50 @@
   /* 📅 her event cards */
   function eventCard(s) {
     var c = el("div", "samcard"); c.appendChild(el("div", "ct", "📅 " + (s.title || "")));
-    c.appendChild(el("div", "cw", s.error ? "⚠ " + s.error : (s.said || s.when || "")));
+    c.appendChild(el("div", "cw", s.error ? "⚠ " + s.error : (s.said || s.when || "") + (!s.allDay && s.remind != null ? " · ⏰ " + (+s.remind ? s.remind + " min before" : "at the start") : "")));
     if (s.done) { c.appendChild(el("div", "cd", s.done)); return c; }
-    var row = el("div", "row"), ok = el("button", "btn small go", "✓ Agree"), no = el("button", "btn small", "✗ Not now");
-    ok.type = no.type = "button"; ok.disabled = !!s.error;
+    if (!s.error && s.clash) c.appendChild(el("div", "cw", "⚠ same time as " + s.clash));
+    var row = el("div", "row"), ok = el("button", "btn small go", "✓ Agree"), mv = el("button", "btn small", "✎ Another time"), no = el("button", "btn small", "✗ Not now");
+    ok.type = no.type = mv.type = "button"; ok.disabled = !!s.error;
     ok.onclick = function () { decide(s, "ok"); }; no.onclick = function () { decide(s, "no"); };
-    row.appendChild(ok); row.appendChild(no); c.appendChild(row); return c;
+    mv.onclick = function () { another(c, function (words) { return { text: words + (s.minutes && !/ for /i.test(words) ? " for " + s.minutes + " min" : ""), clash: true }; }, function (r) { s.start = r.start; s.end = r.end; s.allDay = r.allDay; s.said = r.said; s.repeat = r.repeat || null; decide(s, "move"); }); };
+    row.appendChild(ok); row.appendChild(mv); row.appendChild(no); c.appendChild(row); return c;
+  }
+  /** 3.527.0: ✎ Another time - in words, said back by the PC (as on the PC's card) */
+  function another(c, body, go) {
+    if (c.querySelector(".samwhen")) { c.querySelector(".samwhen").focus(); return; }
+    var i = el("input", "samwhen"), said = el("div", "cw", ""), b = el("button", "btn small go", "✓ That time"), got = null, t = 0, n = 0;
+    i.placeholder = "when, in words: tuesday at 3pm"; i.setAttribute("aria-label", "Another time, in words"); b.type = "button"; b.disabled = true;
+    i.oninput = function () {
+      clearTimeout(t); got = null; b.disabled = true; var my = ++n, w = i.value.trim(); if (!w) { said.textContent = ""; return; }
+      t = setTimeout(function () { X.api("/api/calendar/parse", { method: "POST", json: body(w) }).then(function (r) { if (my !== n) return; if (!r.ok) { said.textContent = "⚠ " + (r.error || "?"); return; } got = r; b.disabled = false; said.textContent = "→ " + r.said + (r.clash ? " ⚠ same time as " + r.clash : ""); }, function (e) { said.textContent = "⚠ " + e.message; }); }, 350);
+    };
+    b.onclick = function () { if (got) go(got); };
+    c.appendChild(i); c.appendChild(said); c.appendChild(b); i.focus();
+  }
+  /** 3.527.0: 📅 an event that is in the calendar already - moved or taken out */
+  function changeCard(s) {
+    var c = el("div", "samcard"), cancel = s.act === "cancel"; c.appendChild(el("div", "ct", "📅 " + (cancel ? "Take out: " : "Move: ") + (s.title || "")));
+    c.appendChild(el("div", "cw", cancel ? s.was : s.was + " → " + (s.error ? "⚠ " + s.error : s.said)));
+    if (s.repeat && !s.done) c.appendChild(el("div", "cw", "(only this time - the others stay)"));
+    if (s.done) { c.appendChild(el("div", "cd", s.done)); return c; }
+    if (!s.error && s.clash) c.appendChild(el("div", "cw", "⚠ same time as " + s.clash));
+    var row = el("div", "row"), ok = el("button", "btn small go", cancel ? "✓ Take it out" : "✓ Move it"), mv = el("button", "btn small", "✎ Another time"), no = el("button", "btn small", "✗ Leave it");
+    ok.type = no.type = mv.type = "button"; ok.disabled = !cancel && !!s.error;
+    ok.onclick = function () { decide(s, cancel ? "cancel" : "shift"); }; no.onclick = function () { decide(s, "keep"); };
+    mv.onclick = function () { another(c, function (words) { return { text: words, event: { uid: s.uid, occ: s.occ } }; }, function (r) { s.start = r.start; s.end = r.end; s.allDay = r.allDay; s.said = r.said; decide(s, "shift"); }); };
+    row.appendChild(ok); if (!cancel) row.appendChild(mv); row.appendChild(no); c.appendChild(row); return c;
   }
   function decide(s, kind) {
-    var b = { name: st.name, kind: kind, title: s.title };
-    if (kind === "ok") { b.start = s.start; b.end = s.end; b.allDay = !!s.allDay; b.said = s.said; }
+    if (s.busy) return Promise.resolve(); s.busy = true;                                  // 3.527.0: two quick taps put the event in twice
+    var b = { name: st.name, kind: kind, title: s.title, id: s.id || "" };
+    if (/^(ok|move|shift)$/.test(kind)) { b.start = s.start; b.end = s.end; b.allDay = !!s.allDay; b.said = s.said; b.remind = s.allDay || s.remind == null ? null : s.remind; if (s.repeat && kind !== "shift") b.repeat = s.repeat; }
+    if (/^(shift|cancel)$/.test(kind)) { b.uid = s.uid; b.occ = s.occ; }
     return X.api("/api/assistant/decide", { method: "POST", json: b }).then(function (j) {
-      s.done = kind === "ok" ? "✓ in your calendar" : kind === "no" ? "✗ not added" : "✓"; st.msgs.push({ role: "assistant", text: j.line }); paint(); speakHer(j.line);
-    }, function (e) { note(e.message, "bad"); });
+      s.busy = false;
+      if (j.already) { s.done = j.done || "✓"; paint(); return; }
+      s.done = { ok: "✓ in your calendar", move: "✓ in your calendar", no: "✗ not added", shift: "✓ moved", cancel: "✓ taken out", keep: "✗ left as it is" }[kind] || "✓"; st.msgs.push({ role: "assistant", text: j.line }); paint(); speakHer(j.line);
+    }, function (e) { s.busy = false; note(e.message, "bad"); });
   }
   /* ✉ her reply cards */
   function mailCard(r) {
@@ -257,13 +289,13 @@
     dr.onclick = function () {
       dr.disabled = true; dr.textContent = "✍ drafting…";
       X.api("/api/mail/" + encodeURIComponent(r.acc) + "/ai/reply", { method: "POST", json: { folder: "INBOX", uid: r.uid, ask: r.ask || "" }, timeout: 300000 }).then(function (j) {
-        row.hidden = true; c.appendChild(composer({ acc: r.acc, to: r.email || r.from, subject: replySubject(r.subject), text: j.body || "", done: function (how) {
+        row.hidden = true; c.appendChild(composer({ acc: r.acc, inReplyTo: r.messageId || "", replyTo: { folder: "INBOX", uid: r.uid }, to: r.email || r.from, subject: replySubject(r.subject), text: j.body || "", done: function (how) {
           r.done = how === "sent" ? "📤 sent" : "💾 in your Drafts";
-          X.api("/api/assistant/decide", { method: "POST", json: { name: st.name, kind: how === "sent" ? "sent" : "draft", title: r.subject } }).then(function (k) { st.msgs.push({ role: "assistant", text: k.line }); paint(); speakHer(k.line); }, function () { paint(); });
+          X.api("/api/assistant/decide", { method: "POST", json: { name: st.name, kind: how === "sent" ? "sent" : "draft", title: r.subject, id: r.id || "" } }).then(function (k) { st.msgs.push({ role: "assistant", text: k.line }); paint(); speakHer(k.line); }, function () { paint(); });
         } }));
       }, function (e) { dr.disabled = false; dr.textContent = "✍ Draft it"; note(e.message, "bad"); });
     };
-    no.onclick = function () { X.api("/api/assistant/decide", { method: "POST", json: { name: st.name, kind: "mailno", title: r.subject } }).then(function (j) { r.done = "✗ not now"; st.msgs.push({ role: "assistant", text: j.line }); paint(); }, function (e) { note(e.message, "bad"); }); };
+    no.onclick = function () { X.api("/api/assistant/decide", { method: "POST", json: { name: st.name, kind: "mailno", title: r.subject, id: r.id || "" } }).then(function (j) { r.done = "✗ not now"; st.msgs.push({ role: "assistant", text: j.line }); paint(); }, function (e) { note(e.message, "bad"); }); };
     row.appendChild(dr); row.appendChild(no); c.appendChild(row); return c;
   }
   /** a reply box: the text to edit, 💾 Save to Drafts, 📤 Send (asked first) - o {acc, to, subject, text, inReplyTo, done(how)} */
@@ -274,7 +306,7 @@
     var tx = el("textarea"); tx.rows = 7; tx.value = o.text || ""; tx.setAttribute("aria-label", "The reply");
     var row = el("div", "row"), sv = el("button", "btn small", "💾 Save to Drafts"), se = el("button", "btn small go", "📤 Send"), m = el("p", "msg");
     sv.type = se.type = "button";
-    function body() { return { to: to.value.trim(), subject: su.value.trim(), text: tx.value, inReplyTo: o.inReplyTo || undefined }; }
+    function body() { return { to: to.value.trim(), subject: su.value.trim(), text: tx.value, inReplyTo: o.inReplyTo || undefined, references: o.inReplyTo ? [o.inReplyTo] : undefined, replyTo: o.replyTo || undefined }; }
     sv.onclick = function () {
       if (!tx.value.trim()) { m.textContent = "Nothing to save yet."; return; }
       X.api("/api/mail/" + encodeURIComponent(o.acc) + "/draft", { method: "POST", json: body(), timeout: 60000 }).then(function () { w.innerHTML = ""; w.appendChild(el("div", "cd", "💾 in your Drafts")); if (o.done) o.done("draft"); }, function (e) { m.textContent = "⚠ " + e.message; });
@@ -385,7 +417,7 @@
       if (!m.seen) { m.seen = true; r.classList.remove("unread"); X.api("/api/mail/" + encodeURIComponent(st.acc) + "/flags", { method: "POST", json: { folder: "INBOX", uid: m.uid, seen: true } }).catch(function () { /* fine */ }); }
       var row = el("div", "row"), ai = el("button", "btn small go", "✍ Draft a reply"), mine = el("button", "btn small", "✏ Write one"), ask = el("button", "btn small", "🗂 Ask " + (st.speaks || "Sam"));
       ai.type = mine.type = ask.type = "button";
-      var addComp = function (text) { row.hidden = true; w.appendChild(composer({ acc: st.acc, to: bareAddr(b.replyTo && b.replyTo.length ? b.replyTo : b.from || m.from), subject: replySubject(b.subject || m.subject), text: text || "", inReplyTo: b.messageId || m.messageId || "" })); };
+      var addComp = function (text) { row.hidden = true; w.appendChild(composer({ acc: st.acc, to: bareAddr(b.replyTo && b.replyTo.length ? b.replyTo : b.from || m.from), subject: replySubject(b.subject || m.subject), text: text || "", inReplyTo: b.messageId || m.messageId || "", replyTo: { folder: "INBOX", uid: m.uid } })); };
       ai.onclick = function () { ai.disabled = true; ai.textContent = "✍ drafting…"; X.api("/api/mail/" + encodeURIComponent(st.acc) + "/ai/reply", { method: "POST", json: { folder: "INBOX", uid: m.uid, ask: "" }, timeout: 300000 }).then(function (j) { addComp(j.body || ""); }, function (e) { ai.disabled = false; ai.textContent = "✍ Draft a reply"; note(e.message, "bad"); }); };
       mine.onclick = function () { addComp(""); };
       ask.onclick = function () { part("chat"); setTimeout(function () { send("What do you make of the email from " + fromOf(b.from || m.from) + " about \"" + (b.subject || m.subject || "") + "\"?"); }, 300); };

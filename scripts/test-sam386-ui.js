@@ -46,7 +46,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     release();
     await p.waitForFunction(() => !document.querySelector("#qpLog .qpm.thinking") && /kettle/.test(document.getElementById("qpLog").textContent), null, { timeout: 8000 });
     const a = await ev(() => { const L = [...document.querySelectorAll("#qpLog .qpm.assistant")].pop(); return { text: L.querySelector(".qptx").textContent, tag: (L.querySelector(".qptag") || {}).textContent, typing: !!document.querySelector("#qpLog .qptyping") }; });
-    check("her answer replaces it, under \"🗂 Sammy\" - only what she says", a.text === "Hey you! *puts the kettle on* How was the drive in?" && a.tag === "🗂 Sammy" && !a.typing, a);
+    check("her answer replaces it, under \"🗂 Sammy\" - only what she says", a.text === "Hey you! *puts the kettle on* How was the drive in?" && /^🗂 (?:.* : )?Sammy$/.test(a.tag) && !a.typing, a);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e.message)); try { release(); } catch (e2) { /* */ } }
   try { await ev(async (n) => { await fetch("/api/characters/" + encodeURIComponent(n), { method: "DELETE" }); await fetch("/api/quick/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: "char:" + n }) });

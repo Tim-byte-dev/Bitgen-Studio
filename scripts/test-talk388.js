@@ -37,7 +37,7 @@ check("random: 60 in a row use most of the lines and never the same one twice in
 check("…the same index as last time is skipped (o.last)", P.sayLine("ok", "X", "Y", { rnd: 0, last: 0 }) === P.SAY.ok[1].replace("{tim}", "Tim").replace("{t}", "X").replace("{w}", "Y"));
 const PA = rd("ext", "promptdock", "ptassistant.js");
 check("every decision says her line: ✓ / ✎ (sayLine(kind, title, niceWhen(start))), ✗, 💾 Drafts, ✗ Not now - and the chat docker shows it as her message",
-  /sayLine\(kind, s\.title, niceWhen\(ev\.start, ev\.said\)\)/.test(PA) && /sayLine\("no", s\.title\)/.test(PA) && /sayLine\("draft", r\.subject\)/.test(PA) && /sayLine\("mailno", r\.subject\)/.test(PA)
+  /said\(who, opt, s, kind, s\.title, when\)/.test(PA) && /said\(who, opt, s, "no", s\.title\)/.test(PA) && /said\(who, opt, r, "draft", r\.subject\)/.test(PA) && /said\(who, opt, r, "mailno", r\.subject\)/.test(PA)
   && /push\(\{ role: "assistant", content: line \}\)/.test(PA) && /root\.chatAdd\("assistant", line\)/.test(PA) && !/[`"']\(Tim (agreed|moved|said|left|saved)/.test(PA));
 // lib/quickChat.decide: her turn
 const QL = require(path.join(ROOT, "lib", "quickChat.js"));
@@ -50,7 +50,7 @@ try {
   check("decide(name, text, \"assistant\"): kept as HER turn (role assistant, who = her) in the quick-prompt talk", h && h.role === "assistant" && h.who === NAME && /tomorrow at 10:00 am/.test(h.text), h);
   QL.decide(NAME, "(a note)");
   check("…without a role it is still Tim's turn (as before)", QL.history("char:" + NAME).slice(-1)[0].role === "user");
-  check("the route passes role assistant through", /b\.role === "assistant" \? "assistant" : "user"/.test(rd("routes", "quickChat.js")) && /role: "assistant" \}\)/.test(QC));
+  check("the route passes role assistant through", /b\.role === "assistant" \? "assistant" : "user"/.test(rd("routes", "quickChat.js")) && /role: "assistant", id: /.test(QC));
 } finally { const d = qdir(); try { for (const f of fs.readdirSync(d)) if (f.includes(QL.keyOf("char:" + NAME))) fs.rmSync(path.join(d, f), { force: true }); } catch (e) { /* none */ } }
 console.log(`RESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

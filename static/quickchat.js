@@ -398,10 +398,11 @@
     // 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons, only use these in
     // image,music or video modes, not llm mode"): a talk is a talk - no buttons under it
     const media = m.media && root.H3Selfie ? root.H3Selfie.mediaHtml(m.media) : "";   // 3.403.0: 🤳 the selfie under her words
+    // 3.527.0: 🧠 Use … for it - before the plain talk's bubbles (since 3.388.0 the words said so and the button was not there in 💬 LLM)
+    if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
     if (!actsShown(($("qpType") || {}).value, S.who)) return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}${m.note ? " note" : ""}" data-i="${i}">${bubbleTag(m)}<span class="qptx">${bubbleText(m)}</span>${media}${extra(m)}</div>`;
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
-    if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
     const tag = m.who && m.role === "assistant" ? bubbleTag(m) : m.role === "user" && !m.gen && youTag(m) ? youTag(m) : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
     return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${media}${extra(m)}${acts}</div>`;
   }
@@ -425,13 +426,14 @@
     L.innerHTML = S.msgs.length ? S.msgs.map(bubble).join("") : S.who ? `<div class="qpempty">🎭 ${esc(S.who)}: ask your specialist (Enter) - it answers with its own LLM, persona and memory; ✨ Generate still makes things for ${esc(CTX[S.ctx])}.</div>`
       : `<div class="qpempty">${esc(CTX[S.ctx])}: chat here (Enter) - the replies come in live - or ✨ Generate straight from the box. Ask how to do anything in bitGen: the assistant reads the Help.</div>`;
     // 3.383.0 🗂 an assistant's event cards under its answer (ext/promptdock/ptassistant.js); a decision goes into this talk (POST /api/quick/decide)
-    if (root.H3Assistant) S.msgs.forEach((m, i) => { const el = (m.cards || m.mail || m.sources || m.opened || m.maps || m.report) && L.querySelector(`.qpm[data-i="${i}"]`); if (!el) return;
+    if (root.H3Assistant) S.msgs.forEach((m, i) => { const el = (m.cards || m.changes || m.mail || m.sources || m.opened || m.maps || m.report) && L.querySelector(`.qpm[data-i="${i}"]`); if (!el) return;
       if (m.report && root.H3Assistant.report) root.H3Assistant.report(el, m.report);   // 3.399.0 📄
       if (m.sources && root.H3Assistant.sources) root.H3Assistant.sources(el, m.sources);   // 3.393.0 🌐
       if (m.opened && root.H3Assistant.opened) root.H3Assistant.opened(el, m.opened);   // 3.459.0 📎
       if (m.maps && root.H3Assistant.maps) root.H3Assistant.maps(el, m.maps);   // 3.395.0 🗺
-      if (m.cards) root.H3Assistant.cards(el, m.cards, m.who, { onDecide: (line) => decide(m.who, line) });
-      if (m.mail) root.H3Assistant.mailCards(el, m.mail, m.who, { onDecide: (line) => decide(m.who, line) }); });   // 3.385.0 ✉
+      if (m.cards) root.H3Assistant.cards(el, m.cards, m.who, { onDecide: (line, c) => decide(m.who, line, c) });
+      if (m.changes && root.H3Assistant.changeCards) root.H3Assistant.changeCards(el, m.changes, m.who, { onDecide: (line, c) => decide(m.who, line, c) });   // 3.527.0
+      if (m.mail) root.H3Assistant.mailCards(el, m.mail, m.who, { onDecide: (line, c) => decide(m.who, line, c) }); });   // 3.385.0 ✉
     // 3.499.0 🖼 "can I have that?" - a character's ask for something in the reference pictures (static/refwant.js); its answer stays on m.want
     if (root.H3RefWant) S.msgs.forEach((m, i) => { const el = m.want && L.querySelector(`.qpm[data-i="${i}"]`); if (el) root.H3RefWant.card(el, m.want, ((S.speaks || {})[m.who]) || m.who, { name: m.who }); });
     L.scrollTop = L.scrollHeight;
@@ -461,9 +463,9 @@
     } catch (e) { me.thinking = false; me.text = "⚠ " + (e.message || e); if (e.need === "llm") Object.assign(me, { need: name }); paint(); }
   }
   // 3.388.0: what the assistant says after a card is decided is HER message (ptassistant.js sayLine), saved as her turn
-  function decide(who, line) {
+  function decide(who, line, card) {
     if (who === S.who) { S.msgs.push({ role: "assistant", text: line, who }); }
-    root.fetch("/api/quick/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, text: line, role: "assistant" }) }).catch(() => {});
+    root.fetch("/api/quick/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, text: line, role: "assistant", id: (card && card.id) || "", done: (card && card.done) || "" }) }).catch(() => {});
     root.setTimeout(paint, 0);
   }
   const say = (t, bad) => { const m = $("qpMsg"); if (m) { m.textContent = t || ""; m.style.color = bad ? "#ff8a80" : ""; } };
@@ -482,7 +484,7 @@
     const voicedQ = () => !!(root.H3Roleplay && root.H3Roleplay.on && root.H3Roleplay.on() && root.H3CharVoice && root.H3CharVoice.on && root.H3CharVoice.on());
     const onText = (v, raw, meta) => {
       if (meta && meta.reset) { st.said = 0; st.last = ""; me.text = root.H3TalkStream.toolLine(meta); me.thinking = false; if (key === convo()) paint(); return; }   // 3.448.0: 🌐
-      st.last = v; if (v) { me.text = v; me.thinking = false; if (key === convo()) paint(); }
+      st.last = v; if (v) { me.text = v; me.thinking = false; if (key === convo()) live(me); }   // 3.527.0: only this bubble - the whole list painted for each word took the keyboard out of a card you were typing in
       if (voicedQ() && root.H3TalkStream) { const sp = root.H3TalkStream.sentences(v, st.said); st.said = sp.next; for (const x of sp.said) { root.H3CharVoice.say(name, x); st.spoke = true; } } };
     const qbody = { name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) };
     const go = async () => { try { const K = root.H3RefKeep; if (K && K.save) await Promise.race([Promise.resolve(K.save()).catch(() => {}), new Promise((ok) => root.setTimeout(ok, 2500))]); } catch (e) { /* fine */ }   // 3.490.0: the reference docker as it is now
@@ -495,7 +497,7 @@
     if (j && j.ok && j.album && root.H3CharAlbum) root.setTimeout(() => { root.H3CharAlbum.open(j.album.name || name).catch(() => {}); }, 300);
     // 3.439.0 🤳 asked for in words / its own choice: its 🤳 / 🎥 into the queue at once (lib/characterShots.js)
     if (j && j.ok && j.shot && j.shot.kind) root.setTimeout(() => { selfie(j.shot.kind === "video" ? "video" : "image", "selfie", { quiet: true, name }); }, 400);
-    if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.replies && j.replies.length) me.mail = j.replies; if (j.sources && j.sources.length) me.sources = j.sources; if (j.opened && j.opened.length) me.opened = j.opened; if (j.maps && j.maps.length) me.maps = j.maps; if (j.report) { me.report = j.report; if (root.H3Assistant && root.H3Assistant.openReport) root.H3Assistant.openReport(j.report); } say(""); }   // 3.399.0: 📄 her report - shown and opened   // 3.383.0: 🗂 the assistant's event cards
+    if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.changes && j.changes.length) me.changes = j.changes; if (j.replies && j.replies.length) me.mail = j.replies; if (j.sources && j.sources.length) me.sources = j.sources; if (j.opened && j.opened.length) me.opened = j.opened; if (j.maps && j.maps.length) me.maps = j.maps; if (j.report) { me.report = j.report; if (root.H3Assistant && root.H3Assistant.openReport) root.H3Assistant.openReport(j.report); } say(""); }   // 3.399.0: 📄 her report - shown and opened   // 3.383.0: 🗂 the assistant's event cards
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
     S.busy = false; if (key === convo()) paint();

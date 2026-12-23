@@ -9,6 +9,7 @@
 //   POST /api/calendar/event {cal, event}        -> {event}          add, or change the one with event.uid (moving it to `cal` too)
 //   POST /api/calendar/event/delete {cal, uid, occ?}  -> {ok, gone, only?}   occ = only that time of a repeating event
 //   POST /api/calendar/parse {text, now?}        -> {ok, start, end, allDay, minutes, said} | {ok: false, error}   "tuesday at 3pm"
+//   POST /api/calendar/event/move {uid, occ?, start, end, allDay} · /event/cancel {uid, occ?}   3.527.0: 🗂 Sam's cards
 //   GET  /api/calendar/due?from&to               -> {due: [{uid, title, start, at, minutes, cal, color}]}   reminders (ms times)
 //   GET  /api/calendar/export?cal=id             -> the .ics file (text/calendar, a download)
 //   POST /api/calendar/import {cal, ics}         -> {added, changed, notes}   merged by UID
@@ -34,7 +35,12 @@ function mount(app) {
     return { event: S().upsert(cal, ev) };
   }));
   app.post("/api/calendar/event/delete", J, (req, res) => send(res, () => { const b = req.body || {}; return S().del(String(b.cal || "personal"), String(b.uid || ""), b.occ || null); }));
-  app.post("/api/calendar/parse", J, (req, res) => send(res, () => { const b = req.body || {}; return C().parseWhen(b.text, b.now ? new Date(+b.now) : new Date()); }));
+  // 3.527.0: an event moved / taken out from one of 🗂 Sam's cards - one time of a repeating event alone (lib/assistantDiary.js)
+  app.post("/api/calendar/event/move", J, (req, res) => send(res, () => ({ event: require("../lib/assistantDiary").move(req.body || {}) })));
+  app.post("/api/calendar/event/cancel", J, (req, res) => send(res, () => require("../lib/assistantDiary").cancel(req.body || {})));
+  app.post("/api/calendar/parse", J, (req, res) => send(res, () => { const b = req.body || {}; const now = b.now ? new Date(+b.now) : new Date(), D = require("../lib/assistantDiary");
+    if (b.event && b.event.uid) { const f = S().find(String(b.event.uid)); if (!f) return { ok: false, error: "that event is not in the calendar any more" }; const e = Object.assign({}, f.event, { occ: b.event.occ || f.event.start }); if (f.event.repeat && b.event.occ) { const len = C().minutesBetween(e.start, e.end); e.start = String(b.event.occ); e.end = C().addMinutes(e.start, len); } const r = D.retime(e, String(b.text || ""), now); return r.error ? { ok: false, error: r.error } : Object.assign({ ok: true }, r); }   // 3.527.0
+    const r = C().parseWhen(b.text, now); if (r.ok && b.clash) r.clash = D.clash(r.start, r.end, r.allDay); return r; }));
   app.get("/api/calendar/due", (req, res) => send(res, () => {
     const to = +req.query.to || Date.now(), from = Math.max(+req.query.from || to - 60000, to - 86400000);   // at most a day back
     return { due: S().due(from, to) };

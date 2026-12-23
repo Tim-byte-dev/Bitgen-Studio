@@ -27,7 +27,7 @@
     return t.kind === "group" ? "👥 " + t.members.map(sp).join(", ") : "🎭 " + sp(t.name);
   }
   /** messages to keep: [{r: "user" | "assistant", t: text, n: who (a character's name; "" = you)}] - the last MAX_KEEP, no empty ones */
-  const keepMsgs = (list) => (list || []).filter((m) => m && String(m.t || "").trim()).slice(-MAX_KEEP).map((m) => Object.assign({ r: m.r === "assistant" ? "assistant" : "user", t: String(m.t).slice(0, 8000), n: String(m.n || "") }, +m.a > 0 ? { a: +m.a } : {}));   // 3.438.0: + when
+  const keepMsgs = (list) => (list || []).filter((m) => m && String(m.t || "").trim()).slice(-MAX_KEEP).map((m) => Object.assign({ r: m.r === "assistant" ? "assistant" : "user", t: String(m.t).slice(0, 8000), n: String(m.n || "") }, +m.a > 0 ? { a: +m.a } : {}, m.x && typeof m.x === "object" ? { x: m.x } : {}));   // 3.438.0: + when  3.527.0: x = what came with it (the assistant's cards …)
   /** a character tab's kept messages -> its talk turns for H3Talk (the last 12) */
   const turnsOf = (msgs) => keepMsgs(msgs).filter((m) => !/^⚠/.test(m.t)).slice(-12).map((m) => ({ role: m.r, content: m.t }));
   /** a group tab's kept messages -> the room's lines (who: a character's name, or "You") */
@@ -79,7 +79,7 @@
   function msgsOf(id) {
     const b = boxOf(id); if (!b) return [];
     return [...b.querySelectorAll(".cm:not(.day)")].filter((e) => e._raw != null && !e.classList.contains("thinkmsg"))
-      .map((e) => Object.assign({ r: e.classList.contains("assistant") ? "assistant" : "user", t: String(e._raw), n: String(e._who || "") }, e._at ? { a: e._at } : {}));   // 3.438.0: when it was said
+      .map((e) => Object.assign({ r: e.classList.contains("assistant") ? "assistant" : "user", t: String(e._raw), n: String(e._who || "") }, e._at ? { a: e._at } : {}, e._x ? { x: e._x } : {}));   // 3.438.0: when it was said
   }
   function save() {
     try {
@@ -282,6 +282,8 @@
   }
 
   /* ---- boot */
+  /** 3.527.0: a kept message's cards, sources … (ext/promptdock/ptassistant.js - it may load after this) */
+  function withIt(el, x, who, n) { const A = root.H3Assistant; if (A && A.restore) { try { A.restore(el, x, who); } catch (e) { /* the words are there */ } } else if (n < 40) root.setTimeout(() => withIt(el, x, who, n + 1), 250); }
   function restore() {
     const d = load(); if (!d || !Array.isArray(d.tabs)) return;
     for (const t of d.tabs) {
@@ -290,7 +292,7 @@
       else if (t.kind === "char" && t.name) S.tabs.push({ id: t.id, kind: "char", name: String(t.name), speaks: t.speaks || {} });
       else continue;
       const msgs = keepMsgs((d.msgs || {})[t.id]);
-      for (const m of msgs) addIn(t.id, m.r, m.t, m.n, m.a ? +m.a : 0);   // 3.438.0: 0 = an old one kept without its time - the name alone
+      for (const m of msgs) { const el = addIn(t.id, m.r, m.t, m.n, m.a ? +m.a : 0); if (el && m.x) { el._x = m.x; withIt(el, m.x, m.n, 0); } }   // 3.438.0: 0 = an old one kept without its time - the name alone
       S.unread[t.id] = 0;
       if (t.kind === "char" && root.H3Talk && root.H3Talk.turns && !(root.H3Talk.turns[t.name] || []).length) root.H3Talk.turns[t.name] = turnsOf(msgs);
     }

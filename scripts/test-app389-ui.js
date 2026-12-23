@@ -103,7 +103,7 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
     check("🔊 no voice for her on the PC: the phone's voice reads her answer, and she says why once", calls.speak === 1 && /phone's voice reads it/.test(a1.msg) && a1.said.some((t) => /GitHub token runs out/.test(t)), { speak: calls.speak, msg: a1.msg, said: a1.said });
     // ✓ Agree - the REAL decide
     speakMode = "file";
-    await p.click("#samLog .samcard .btn.go");
+    await p.dblclick("#samLog .samcard .btn.go");                    // 3.527.0: two quick taps = one event
     await p.waitForFunction(() => /✓ in your calendar/.test(document.getElementById("samLog").textContent), null, { timeout: 8000 });
     await p.waitForTimeout(600);
     const a2 = await p.evaluate(() => ({ last: [...document.querySelectorAll("#samLog .t.pc .words")].pop().textContent, played: window.__played.slice() }));
@@ -115,6 +115,15 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
       /"UI389 Renew GitHub token"/.test(a2.last) && /tomorrow at 10:00 am/.test(a2.last) && !/^\(Tim/.test(a2.last) && hist && hist.role === "assistant" && hist.text === a2.last, { last: a2.last, hist });
     check("…and with a voice on the PC she says it in her voice: /passets/sound/<file>?bgk=<the key>", a2.played.some((u) => /\/passets\/sound\/UI389_says\.wav\?bgk=.+/.test(u)), a2.played);
     if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + "/app389-chat.png" });
+    // 3.527.0: her cards kept with her words are there when the chat opens again - an event moved (its own card), and ✎ Another time in words
+    const keptMsgs = [{ role: "assistant", text: "Later then?", changes: [{ id: "ui389c", act: "move", uid: evs[0].uid, occ: evs[0].occ, cal: "personal", title: evs[0].title, was: "tomorrow, 10:00 am", start: D1 + "T11:00", end: D1 + "T11:30", said: "tomorrow, 11:00 am" }], cards: [{ id: "ui389d", title: "UI389 Walk", minutes: 20, start: D1 + "T07:00", end: D1 + "T07:20", said: "x", remind: 15, clash: "Gym, 7:00 am" }] }];
+    const HU = (u) => u.pathname === "/api/quick/history"; await p.route(HU, (rt) => J(rt, { messages: keptMsgs })); await p.evaluate(() => BGSam.part("chat")); await p.waitForTimeout(600);
+    const kt = await p.evaluate(() => document.getElementById("samLog").textContent);
+    await p.locator("#samLog .samcard", { hasText: "Walk" }).getByText("✎ Another time").click(); await p.fill("#samLog .samwhen", "tomorrow at 6pm"); await p.waitForTimeout(900); await p.getByText("✓ That time").click(); await p.waitForTimeout(700);
+    await p.getByText("✓ Move it").click(); await p.waitForTimeout(700); await p.unroute(HU);
+    const ev2 = (await (await fetch(`${URL_}/api/calendar/events?from=${D1}&to=${D1}T23:59&cals=personal`)).json()).events.filter((e) => /^UI389/.test(e.title)); ev2.forEach((e) => { if (!made.includes(e.uid)) made.push(e.uid); });
+    check("her kept cards on the phone: ✓ Move it moves the event itself; ✎ Another time in words; the clash is said", /same time as Gym/.test(kt) && ev2.length === 2 && ev2.some((e) => e.uid === evs[0].uid && e.start === D1 + "T11:00") && ev2.some((e) => /Walk/.test(e.title) && e.start === D1 + "T18:00" && e.end === D1 + "T18:20" && e.remind[0] === 15), ev2.map((e) => [e.title, e.start, e.remind]));
+    await fetch(URL_ + "/api/calendar/event/move", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid: evs[0].uid, start: D1 + "T10:00", end: D1 + "T10:30" }) }); await fetch(URL_ + "/api/calendar/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cal: "personal", uid: ev2.find((e) => /Walk/.test(e.title)).uid }) });
     // ⚙ her voice
     await p.click("#samVoiceSet"); await p.waitForTimeout(500);
     await p.fill("#samVoiceDesc", "female, middle-aged, moderate pitch, australian accent"); await p.click("#samVoiceSave");

@@ -13955,7 +13955,7 @@ The **📅 Calendar** docker (its button on the bottom bar) is a calendar of you
 - **Day / Week / Month**, ◀ **Today** ▶ (Page Up / Page Down in the calendar). The week starts on Monday; today is marked and a red line
   shows the time now. A click on a day's number (or a week day's heading) opens that day.
 - **＋ New event** - or click an empty hour (week / day), double-click a day (month), click the all-day row. Type **When** in words:
-  *tuesday at 3pm* (the coming Tuesday - today only while 3 pm is still ahead), *tomorrow 9:30 for 2 hours*, *next friday 10am*,
+  *tuesday at 3pm* (the coming Tuesday - today only while 3 pm is still ahead), *tomorrow 9:30 for 2 hours*, *next friday 10am*, *tuesday 2-4pm*, *tomorrow evening at 8*, *the 28th at 2pm*, *tuesday next week*, *every monday at 9am* (3.527.0),
   *20 dec 2pm*, *25/12* (day first), *in 2 hours*, *friday all day* - Starts and Ends fill in and the box says it back
   ("✓ Tue 15 Dec, 3:00 pm - 4:00 pm"). Or set Starts / Ends yourself; **all day** for days, not hours.
 - **Repeats**: every day, week (tick the days - Mon / Wed / Fri), month or year, every N, until a day. A repeating event shows ↻;
@@ -14013,6 +14013,17 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   a gap worth using, and tomorrow's first event - shown as **☀ Sam's morning brief** with 💬 Reply and event cards for anything she
   suggests, and said in her 🔊 voice when she has one. With Sam picked in the chat, the **💌** switch turns it off (it is on for her from the
   start). **⏰ Reminders** from the 📅 Calendar are said by her too ("Tim, Academic Board at 2:00 pm (in 15 min), at Room 3.").
+- **What she can do in your calendar** (3.527.0):
+  - *"what have I got in January?"*, *"am I free on the 8th?"*, *"when was my last physio visit?"* - she is given the days you name and the
+    events your words name, up to a year back and ahead (the next 7 days are always there).
+  - *"move the dentist to Friday at 10"*, *"cancel the dentist"* - a card with **✓ Move it** / **✎ Another time** / **✗ Leave it**, or **✓ Take
+    it out**. The event itself moves, with its place, length and reminder. Of a repeating event only that one time changes.
+  - *"gym every Monday at 7am"* - a repeating event.
+  - **⏰ on the card** is the reminder: 15 minutes before, or at its time when you said *"remind me"* - pick another, or none.
+  - **⚠ same time as …** when something is already on then, and a time that has gone by is not offered.
+  - Her cards stay after a restart and show on the phone; what you decide on one is decided on the other, and she remembers it.
+- **Your mail** (3.527.0): asked about it, she checks your inbox first when the last check is more than 10 minutes old (12 seconds at most). What
+  you have answered already is not brought up again. She opens only web pages her own search found or you gave, never one an email names.
 - It sees the **next 7 days** of your calendars (times, places, tentative ones, repeats) each time you talk - ask "what's on this
   week?", "am I free on Thursday afternoon?", "find me time for a haircut".
 - When it suggests an event, a **card** comes under its answer: **✓ Agree** puts it in My calendar; **✎ Another time** - type when in
@@ -14079,7 +14090,7 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
 - **📱 On your phone** (3.389.0): the bitGen app's **🗂 Sam** tab (build the app again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen
   app ▸ 🔨 Build + install, or let the app ⬆ Update itself):
   - **💬** type or tap 🎙 and speak - it is the same conversation as the PC's ✨ quick prompt. Her 📅 cards: **✓ Agree** puts it in
-    your calendar and she says so; ✉ cards: **✍ Draft it** -> edit -> 💾 Save to Drafts or 📤 Send. Her answers come in her voice
+    your calendar and she says so, **✎ Another time** in words, and moving or taking out an event (3.527.0 - build the app again); ✉ cards: **✍ Draft it** -> edit -> 💾 Save to Drafts or 📤 Send. Her answers come in her voice
     from the PC (or the phone's own voice when she has none yet); ⚙ describes a new voice for her.
   - **📅 Calendar** - the next two weeks, day by day (every calendar); **＋ New**: what + when in words (*tuesday at 3pm*,
     *tomorrow 9:30 for 2 hours*) -> 📅 Add it; tap an event ▸ ✕ Delete (asked first).

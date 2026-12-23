@@ -49,8 +49,11 @@ function mount(app) {
   });
   // 3.399.0: 📄 a card decided on the PC (ext/promptdock/ptassistant.js) -> her actions log (lib/assistantLog.js); kind = the card's
   // decision (ok / move / no / draft / mailno)
+  // 3.527.0: was this card decided already, on the PC or the phone? {name, id} -> {done: "" | "✓ in your calendar …"}
+  app.post("/api/assistant/card", (req, res) => { const b = req.body || {}; try { res.json({ ok: true, done: require("../lib/quickChat").settled(String(b.name || ""), String(b.id || "")) }); } catch (e) { send(res, e); } });
   app.post("/api/assistant/log", (req, res) => {
-    try { const b = req.body || {}, L = require("../lib/assistantLog"), kind = L.fromDecision(String(b.kind || ""));
+    try { const b = req.body || {}, L = require("../lib/assistantLog"), kind = L.fromDecision(String(b.kind || "")); if (kind && b.line) require("../lib/assistantDecide").remember(String(b.name || ""), String(b.line).slice(0, 600), undefined, b.project || undefined); if (kind && b.id) try { require("../lib/quickChat").settle(String(b.name || ""), String(b.id), String(b.done || "✓")); } catch (e) { /* only the mark */ }   // 3.527.0: her words -> her memory
+     
       if (!kind || !String(b.name || "").trim() || !String(b.title || "").trim()) { res.status(400).json({ error: "name, kind (ok / move / no / draft / mailno) and title" }); return; }
       res.json({ ok: !!L.log(String(b.name), { kind, title: String(b.title), when: String(b.when || ""), via: "pc" }, { project: b.project || undefined }) }); }
     catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }

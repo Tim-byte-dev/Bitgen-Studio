@@ -10425,6 +10425,7 @@ async function chatSend(text, opts) {
         const rest = H3TalkStream.sentences(st.last + "\n", st.said).said.join(" "); if (rest && voiced()) H3CharVoice.say(st.name, rest); r.spoken = true; }
       if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) chatWho(w, r.speaks || r.who);   // 3.403.0: the name it goes by (Sam), never "assistant"
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
+        if (el && r.changes && r.changes.length && window.H3Assistant && H3Assistant.changeCards) H3Assistant.changeCards(el, r.changes, r.who);   // 3.527.0: an event already there moved / taken out
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
         if (el && r.opened && r.opened.length && window.H3Assistant && H3Assistant.opened) H3Assistant.opened(el, r.opened);   // 3.459.0: 📎 the emails she opened
