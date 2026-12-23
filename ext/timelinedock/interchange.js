@@ -30,7 +30,7 @@
              seqMarkers: tl.seqMarkers || undefined, captions: tl.captions || undefined };
   }
   function paint() {
-    var tc = tl.tc || { start: "00:00:00:00", fps: 25 };
+    var tc = tl.tc || { start: "00:00:00:00", fps: TLFPS };   // 3.524.0: the timeline's own rate (it said 25)
     dlg.body.innerHTML = '<fieldset><legend>Send to another editor</legend>'
       + '<div class="fx-row"><select id="tixFmt" style="flex:1">' + FMT.map(function (f) { return '<option value="' + f[0] + '">' + esc(f[1]) + "</option>"; }).join("") + "</select></div>"
       + '<div class="fx-row"><label>name <input type="text" id="tixName" value="' + esc((typeof tlName !== "undefined" && tlName) || "timeline") + '" style="width:150px"></label>'

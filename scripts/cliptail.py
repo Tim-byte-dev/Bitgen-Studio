@@ -70,7 +70,7 @@ def render(c, workdir, idx, say, run):
     if not p:
         return c
     out = Path(workdir) / f"tail_{idx:03d}.mkv"
-    a = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{p['start']:.4f}", "-t", f"{p['src_end'] - p['start']:.4f}", "-i", str(src),
+    a = ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, p['start'] - 0.0003):.6f}", "-t", f"{p['src_end'] - p['start']:.4f}", "-i", str(src),
          "-filter_complex", filters(p, info["audio"]), "-map", "[v]", "-c:v", "ffv1", "-level", "3", "-g", "1"]
     if info["audio"]:
         a += ["-map", "[a]", "-c:a", "pcm_s16le"]

@@ -107,7 +107,7 @@ function req(port, method, u, body, type) {
   const lines = cmd.trim().split("\n");
   check("_kf_cmd: sendcmd + colorchannelmixer@tag starting at the first frame's values (opacity x the layer's, the tint)",
     filt === "sendcmd=f=kf3.cmd,colorchannelmixer@kf3=aa=0.5:rr=1.0:gg=1.0:bb=1.0", filt);
-  const mid = lines.find((l) => l.startsWith("0.5000 "));
+  const mid = lines.find((l) => l.startsWith("0.4960 ")   /* 3.524.0: a hair before its frame - rounded up it came a frame late */);
   check("...one line per changed frame; half way: opacity 0.25 (0.5 x the layer's 0.5), red stays 1, green / blue 0.5",
     !!mid && /aa 0\.25,/.test(mid) && /rr 1\.0,/.test(mid) && /gg 0\.502/.test(mid) && /bb 0\.502/.test(mid)
     && !lines.some((l) => parseFloat(l) > 1.6), [mid, lines.length]);

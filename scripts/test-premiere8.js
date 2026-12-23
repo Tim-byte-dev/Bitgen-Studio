@@ -184,7 +184,7 @@ check("textfx presets keep the profile (cleanStyles shape) and only count a lost
 /* ---- 7. wiring */
 const EXT = JSON.parse(read("ext", "timelinedock", "ext.json")).scripts, CV = read("ext", "timelinedock", "canvas.js"), IH = read("static", "index.html"), RC = read("routes", "clipfx.js");
 check("the page: stabilise.js before canvas.js; canvas vidUrl plays the steady file; trimHandles through H3EditTools.trimEdge; the routes for the steady preview",
-  EXT.indexOf("stabilise.js") >= 0 && EXT.indexOf("stabilise.js") < EXT.indexOf("canvas.js") && /TlStab\.url\(c\)/.test(CV) && /ET\.trimEdge\(c, "l"/.test(IH) && /ET\.trimEdge\(c, "r"/.test(IH)
+  EXT.indexOf("stabilise.js") >= 0 && EXT.indexOf("stabilise.js") < EXT.indexOf("canvas.js") && /TlStab\.url\(c\)/.test(CV) && /ET\.trimEdge\(c, side, d\)/.test(IH)
   && /app\.post\("\/api\/clipfx\/stabilise"/.test(RC) && /app\.get\("\/api\/clipfx\/stabilised\/:file"/.test(RC));
 check("clipfx.js: smoothing + locked beside stabilise, the steady preview's state", /id="tfxStabS"/.test(read("ext", "timelinedock", "clipfx.js")) && /id="tfxStabL"/.test(read("ext", "timelinedock", "clipfx.js")) && /tfxStabState/.test(read("ext", "timelinedock", "clipfx.js")));
 check("server.js untouched; package.json 2.413.0 or later", !/stabilise|reframe|trimEdge/.test(read("misc/server.js")) && JSON.parse(read("package.json")).version.localeCompare("2.413.0", undefined, { numeric: true }) >= 0);

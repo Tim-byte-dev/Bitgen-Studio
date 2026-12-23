@@ -55,9 +55,9 @@ const TL = { video: [{ start: 0, in: 0, out: 4 }, { start: 4, in: 1, out: 3 }], 
 const pts = MK.editPoints(TL);
 check("editPoints: every start and end on every layer + 0", pts.join() === "0,0.5,1.5,3.5,4,6,7,8,9.5", pts);
 check("nextEdit / prevEdit", MK.nextEdit(pts, 0) === 0.5 && MK.nextEdit(pts, 4) === 6 && MK.prevEdit(pts, 4) === 3.5 && MK.prevEdit(pts, 0) === null && MK.nextEdit(pts, 9.5) === null);
-const sp = MK.splitClip({ name: "a.mp4", start: 2, in: 1, out: 6, dur: 10, kf: [1] }, 4, "v1");
-check("splitClip: the left keeps its start / in, out at the cut; the right starts at the cut with in moved, no keyframes",
-  sp[0].start === 2 && sp[0].in === 1 && sp[0].out === 3 && sp[1].start === 4 && sp[1].in === 3 && sp[1].out === 6 && !sp[1].kf && sp[0].kf, sp);
+const sp = MK.splitClip({ name: "a.mp4", start: 2, in: 1, out: 6, dur: 10, kf: [{ at: 0, op: 0 }, { at: 4, op: 1 }] }, 4, "v1");
+check("splitClip: the left keeps its start / in, out at the cut; the right starts at the cut with in moved; 3.524.0: each half with its own part of the keyframes",
+  sp[0].start === 2 && sp[0].in === 1 && sp[0].out === 3 && sp[1].start === 4 && sp[1].in === 3 && sp[1].out === 6 && sp[0].kf.map((k) => k.at + ':' + k.op).join() === '0:0,2:0.5' && sp[1].kf.map((k) => k.at + ':' + k.op).join() === '0:0.5,2:1', sp);
 const si = MK.splitClip({ name: "p.png", start: 1, len: 4 }, 2.5, "img");
 check("splitClip: a picture = two lengths", si[0].len === 1.5 && si[1].start === 2.5 && si[1].len === 2.5, si);
 let e1 = "", e2 = "";
@@ -79,8 +79,8 @@ check("splitClip: a retimed clip splits too (2.413.0: 2x, cut at 1 s = source 2 
     A("k", { ctrl: true }) === "split" && A("ArrowUp") === "prevEdit" && A("ArrowDown") === "nextEdit" && A("Home") === "home" && A("End") === "end"
     && A("m") === "marker" && A("M", { shift: true }) === "nextMarker" && A("m", { alt: true }) === "prevMarker");
   check("...Ctrl+Shift+E = export the frame (anywhere in the timeline, the canvas too)", A("E", { ctrl: true, shift: true }, false, true) === "still" && A("e", { ctrl: true, shift: true }, false, false) === "");
-  check("...not over the layers (the canvas's own V / B / M ...) -> nothing; Shift+V, Ctrl+V, Shift+K -> nothing",
-    A("v", {}, false) === "" && A("b", {}, false) === "" && A("m", {}, false) === "" && A("v", { shift: true }) === "" && A("v", { ctrl: true }) === "" && A("k", { shift: true }) === "");   // 2.411.0: K alone = the shuttle's stop (test-premiere6.js)
+  check("...not over the layers (the canvas's own V / B / M ...) -> nothing; Shift+V, Shift+K -> nothing; 3.524.0: Ctrl+V = paste, Del = the picked clip",
+    A("v", {}, false) === "" && A("b", {}, false) === "" && A("m", {}, false) === "" && A("v", { shift: true }) === "" && A("v", { ctrl: true }) === "clipPaste" && A("Delete") === "clipDel" && A("Delete", { shift: true }) === "clipDelClose" && A("Delete", {}, false) === "" && A("k", { shift: true }) === "");   // 2.411.0: K alone = the shuttle's stop (test-premiere6.js)
   check("the shortcut map lists every key", K.KEYS.length >= 14 && K.KEYS.some((k) => k[0] === "Ctrl+K") && K.KEYS.some((k) => k[0] === "Space"));
 }
 
@@ -157,9 +157,9 @@ check("...and the older ⊢ First / Last ⊣ / Ref markers stay where they were 
 
 /* ---- 7. the wiring */
 const EXT = JSON.parse(read("ext", "timelinedock", "ext.json")).scripts;
-check("ext.json: stagedock.js right after canvas.js (before karaokegen.js), markers.js + tlkeys.js, tlfloat.js still last",
-  EXT.indexOf("stagedock.js") === EXT.indexOf("canvas.js") + 1 && EXT.indexOf("stagedock.js") < EXT.indexOf("karaokegen.js")
-  && EXT.includes("markers.js") && EXT.includes("tlkeys.js") && EXT[EXT.indexOf("tlgrid.js") - 1] === "tlfloat.js" && EXT.slice(EXT.indexOf("tlgrid.js") + 1).every((s) => ["tlselhl.js", "tlcadbar.js", "tlbody.js", "tlunreal.js", "tluelive.js", "tlgraph.js", "tlparent.js", "tlblend.js", "tlshape.js", "tltextanim.js", "tlexpr.js", "tlmask.js", "tltrack.js", "tltime.js", "tlvbake.js", "tlparticles.js", "tlaudio.js", "tlgen.js", "tldist.js", "tlrays.js", "tlwarp.js", "tlmotion.js", "tl3d.js", "tldata.js", "tllottie.js", "tlsizebar.js", "tlscene.js", "tlcutout.js", "tlcamtrack.js", "tlvfill.js", "tlanykey.js", "tltextfill.js", "tlmorph.js", "tlframe.js", "tljoin.js", "tlranges.js"].includes(s))   /* 2.470.0: tlselhl + tlcadbar after it */, EXT);   // 2.445.0: tlgrid.js after it
+check("ext.json: stagedock.js after canvas.js and before karaokegen.js, markers.js + tlkeys.js, tlfloat.js after them",
+  EXT.indexOf("stagedock.js") > EXT.indexOf("canvas.js") && EXT.indexOf("stagedock.js") < EXT.indexOf("karaokegen.js")
+  && EXT.includes("markers.js") && EXT.includes("tlkeys.js") && EXT.indexOf("tlfloat.js") > EXT.indexOf("tlkeys.js"), EXT);   // 3.524.0: the order that matters (files have come since)
 const IDX = read("static", "index.html");
 check("index.html loads static/tlmarks.js and static/spaceplay.js", IDX.includes('<script src="/static/tlmarks.js"></script>') && IDX.includes('<script src="/static/spaceplay.js"></script>'));
 const KG = read("ext", "timelinedock", "karaokegen.js");

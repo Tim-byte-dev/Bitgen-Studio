@@ -110,7 +110,7 @@ function rgbAt(f, t) {
     check("speed 200 %: the canvas at 1 s shows the source's 2 s", Math.abs(fast1[0] - plain2[0]) < 6, [fast1, plain2]);
     await p.evaluate(() => { const i = document.getElementById("tfxRev"); i.checked = true; i.dispatchEvent(new Event("change")); });
     const plain38 = await p.evaluate(() => TlCanvas.srcAt(__c, 0.1));
-    check("⇄ reverse: the clip starts at its end (source 3.8 s at 0.1 s)", Math.abs(plain38 - 3.8) < 1e-6, plain38);
+    check("⇄ reverse: the clip starts at its end (source 3.8 s at 0.1 s; 3.524.0: the frame that ENDS there - the one after its out point was shown)", Math.abs(plain38 - (3.8 - 1 / 24)) < 1e-6, plain38);
     const rv = await shot(0.1);
     check("⇄ reverse: the canvas starts bright", rv[0] > fast1[0] + 40, [rv, fast1]);
     await p.evaluate(() => { TlCanvas.paintProps(); const r = document.getElementById("tfxRamp"); r.value = "slow → fast"; r.dispatchEvent(new Event("change")); });

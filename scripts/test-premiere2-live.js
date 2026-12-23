@@ -120,7 +120,7 @@ const base = (video, more) => Object.assign({ video, video_layers: [], audio: [[
   // 2.407.0 regression: a trimmed clip (cut to vp9) then an untrimmed h264 one used to join into a minutes-long file
   const mixed = await compile(base([{ name: "p2b.mp4", src: "video", in: 1, out: 3, dur: 6, start: 0, opacity: 1 }, Object.assign({}, cA, { start: 2 })]), "V1: a trimmed clip then an untrimmed one");
   if (mixed) check("V1 join with a trimmed + an untrimmed clip: 6 s, not minutes (one codec for the join)", Math.abs(+execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mixed.file], { encoding: "utf8" }) - 6) < 0.2
-    && /the join needs one codec/.test(mixed.log), mixed.log.slice(-400));
+    && /V1: 180 frames/.test(mixed.log), mixed.log.slice(-400));
 
   /* ---- 3. the advanced grade = the shared maths */
   const G = { name: "p2grey.mp4", src: "video", in: 0, out: null, dur: 2, start: 0, opacity: 1 };

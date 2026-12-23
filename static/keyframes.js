@@ -196,7 +196,92 @@
     }
     return out.concat(extra).sort(function (a, b) { return a.at - b.at; });
   }
-  return { rove: rove, NUM: NUM, PROPS: PROPS, EASES: EASES, LIMITS: LIMITS, FPS: FPS, ease: ease, hex: hex, rgb: rgb, mixColor: mixColor,
+  /* 3.524.0: A CLIP CUT / SPLIT / TRIMMED AT ITS START takes its keyframes along (they count from the clip's start: they stayed where they
+     were - the fade of a clip cut at 1 s began again at 1 s). slice(kf, a, b) = the keys of the part a..b of the clip, counted from a: the
+     picture and the sound at every moment stay what they were - a key with the values of that moment goes in at a cut, and the tween it
+     cuts is split exactly (an ease is a piece of a Bézier: its two parts are Béziers too; a curved path the same). b null = to the end */
+  function mixP(p, q, f) { return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; }
+  function r5(v) { return Math.round(v * 100000) / 100000; }
+  /** the two parts of an ease at time f of its tween -> {y: the progress there, l, r: [x1, y1, x2, y2] of each part} */
+  function cutEase(k, f) {
+    var b = bzOf(k), P = [[0, 0], [b[0], b[1]], [b[2], b[3]], [1, 1]], lo = 0, hi = 1, s = f;
+    for (var i = 0; i < 50; i++) { var u = 1 - s, x = 3 * u * u * s * P[1][0] + 3 * u * s * s * P[2][0] + s * s * s; if (Math.abs(x - f) < 1e-9) break; if (x < f) lo = s; else hi = s; s = (lo + hi) / 2; }
+    var q0 = mixP(P[0], P[1], s), q1 = mixP(P[1], P[2], s), q2 = mixP(P[2], P[3], s), r0 = mixP(q0, q1, s), r1 = mixP(q1, q2, s), m = mixP(r0, r1, s);
+    var unit = function (p, o, e) { var w = e[0] - o[0], h = e[1] - o[1]; return [w > 1e-9 ? (p[0] - o[0]) / w : 0, Math.abs(h) > 1e-9 ? (p[1] - o[1]) / h : 0]; };
+    var a1 = unit(q0, P[0], m), a2 = unit(r0, P[0], m), c1 = unit(r1, m, P[3]), c2 = unit(q2, m, P[3]);
+    return { y: m[1], l: a1.concat(a2).map(r5), r: c1.concat(c2).map(r5) };
+  }
+  function setEase(k, b) { if (Math.abs(b[0] - b[1]) < 1e-3 && Math.abs(b[2] - b[3]) < 1e-3) { delete k.ease; delete k.bz; } else { k.ease = "bezier"; k.bz = b; } }
+  /** the keys cut at t -> [the ones up to t, the ones from t on (counted from t)] */
+  function cutAt(kf, t) {
+    var ks = (Array.isArray(kf) ? kf : []).filter(function (k) { return k && Number.isFinite(+k.at); }).map(function (k) { return Object.assign({}, k); }).sort(function (a, b) { return a.at - b.at; });
+    var E = 1e-4, skip = { at: 1, ease: 1, bz: 1, to: 1, ti: 1, rove: 1 }, props = {};
+    ks.forEach(function (k) { Object.keys(k).forEach(function (p) { if (!skip[p] && k[p] != null) props[p] = 1; }); });
+    var L = ks.filter(function (k) { return k.at < t - E; }), R = ks.filter(function (k) { return k.at > t + E; }), on = ks.find(function (k) { return Math.abs(k.at - t) <= E; });
+    if (!ks.length) return [[], []];
+    // the moment itself: every property as it is there (a key on the cut keeps its own words)
+    var mid = on ? Object.assign({}, on) : { at: t };
+    Object.keys(props).forEach(function (p) { if (mid[p] == null) { var v = p.charAt(0) === "@" ? anyAt(ks, p, t) : value(ks, t, p); if (v != null) mid[p] = typeof v === "number" ? r5(v) : v; } });
+    var end = Object.assign({}, mid), begin = Object.assign({}, mid);
+    delete end.ease; delete end.bz; delete end.to; delete begin.ti; delete begin.rove; delete end.rove;
+    if (!on && L.length && R.length) {
+      var a = L[L.length - 1], b = R[0], f = (t - a.at) / (b.at - a.at);
+      if (a.ease === "hold") { begin.ease = "hold"; }
+      else {
+        var c = cutEase(a, f);
+        if (a.x != null && b.x != null && (okT(a.to) || okT(b.ti))) {              // the path's own two halves
+          var p0 = [+a.x, +a.y], p3 = [+b.x, +b.y], p1 = okT(a.to) ? [p0[0] + +a.to[0], p0[1] + +a.to[1]] : p0, p2 = okT(b.ti) ? [p3[0] + +b.ti[0], p3[1] + +b.ti[1]] : p3, y = c.y;
+          var q0 = mixP(p0, p1, y), q1 = mixP(p1, p2, y), q2 = mixP(p2, p3, y), r0 = mixP(q0, q1, y), r1 = mixP(q1, q2, y), m = mixP(r0, r1, y);
+          a.to = [r5(q0[0] - p0[0]), r5(q0[1] - p0[1])]; end.ti = [r5(r0[0] - m[0]), r5(r0[1] - m[1])];
+          begin.to = [r5(r1[0] - m[0]), r5(r1[1] - m[1])]; b.ti = [r5(q2[0] - p3[0]), r5(q2[1] - p3[1])];
+        }
+        setEase(a, c.l); setEase(begin, c.r);
+      }
+    }
+    var ln = L.length ? L.concat(R.length || on ? [end] : []) : [end];
+    var rn = [begin].concat(R).map(function (k) { return Object.assign({}, k, { at: Math.round(Math.max(0, k.at - t) * 1e6) / 1e6 }); });
+    return [ln, rn];
+  }
+  /* a "@" key (static/anykeys.js: any setting of a clip) - numbers and colours tween, the rest holds */
+  function anyAt(ks, p, t) {
+    var K = keysFor(ks, p); if (!K.length) return null;
+    if (K.every(function (k) { return typeof k[p] === "number"; })) return value(K, t, p);
+    var h = K[0]; K.forEach(function (k) { if (k.at <= t + 1e-6) h = k; });
+    return h[p];
+  }
+  function slice(kf, a, b) {
+    if (!Array.isArray(kf) || !kf.length) return undefined;
+    var out = kf;
+    if (b != null && Number.isFinite(+b)) out = cutAt(out, +b)[0];
+    if (+a > 1e-6) out = cutAt(out, +a)[1];
+    else if (+a < -1e-6) out = out.map(function (k) { return Object.assign({}, k, { at: Math.round((k.at - a) * 1e6) / 1e6 }); });   // the clip begins earlier: the keys keep their moments
+    return out.length ? out : undefined;
+  }
+  /** a clip's keyframes for the part a..b of it (its own seconds): its ◆ keys and its effects' keys -> c, changed in place */
+  function sliceClip(c, a, b) {
+    var k = slice(c.kf, a, b); if (k) c.kf = k; else delete c.kf;
+    var v = c.fx && c.fx.vfx;
+    if (v && Array.isArray(v.kf) && v.kf.length) {
+      var F = [], at = function (t) { var o = { at: t }; v.kf.forEach(function (q) { Object.keys(q).forEach(function (p) { if (p !== "at" && !(p in o)) o[p] = lin(v.kf, p, t); }); }); return o; };
+      var e = b == null ? Infinity : +b;
+      if (a > 1e-6) F.push(at(+a));
+      v.kf.forEach(function (q) { if (q.at > a - 1e-6 && q.at < e + 1e-6 && !(F.length && Math.abs(F[0].at - q.at) < 1e-4)) F.push(Object.assign({}, q)); });
+      if (e < Infinity && v.kf.some(function (q) { return q.at > e + 1e-6; })) F.push(at(e));
+      F = F.map(function (q) { return Object.assign({}, q, { at: Math.round((q.at - a) * 1e6) / 1e6 }); });
+      c.fx = Object.assign({}, c.fx, { vfx: Object.assign({}, v, { kf: F }) });
+    }
+    return c;
+  }
+  function lin(kf, p, t) {
+    var K = kf.filter(function (k) { return k[p] != null; }).sort(function (a, b) { return a.at - b.at; }), n = K.length;
+    if (t <= K[0].at) return K[0][p]; if (t >= K[n - 1].at) return K[n - 1][p];
+    for (var i = 1; i < n; i++) if (t <= K[i].at) {
+      var f = (t - K[i - 1].at) / Math.max(1e-9, K[i].at - K[i - 1].at), x = K[i - 1][p], y = K[i][p];
+      if (typeof x === "number") return r5(x + (y - x) * f);
+      var o = {}; Object.keys(x).forEach(function (q) { o[q] = r5(+x[q] + ((+y[q] || 0) - +x[q]) * f); }); return o;      // the crop {l, t, r, b}
+    }
+  }
+  return { slice: slice, sliceClip: sliceClip, cutAt: cutAt, rove: rove, NUM: NUM, PROPS: PROPS, EASES: EASES, LIMITS: LIMITS, FPS: FPS, ease: ease, hex: hex, rgb: rgb, mixColor: mixColor,
            keysFor: keysFor, has: has, animates: animates, value: value, snap: snap, set: set, find: find, remove: remove,
            step: step, normalize: normalize, bezier: bezier, bzOf: bzOf, okBz: okBz, okT: okT, EASY: EASY, speed: speed };
 });

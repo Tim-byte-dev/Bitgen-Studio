@@ -40,9 +40,10 @@ $("tlAddVideo").onclick = async () => {
   }
   const name = await askText("Add video", "Which video?", "",
     files.map((f) => f.name));
-  const i = parseInt(name, 10) - 1;
-  if (isNaN(i) || !files[i]) return;
-  tl.video.push({ name: files[i].name, dur: files[i].duration || 5, in: 0, out: files[i].duration || 5, opacity: 1, start: tlVideoLen() });
+  // 3.524.0: the list gives back the NAME since it became buttons - it was read as a number, so nothing was ever added
+  const f = files.find((x) => x.name === name); if (!name) return;
+  if (!f) { appNote(`There is no video "${name}" in the Gallery.`, "Timeline"); return; }
+  tl.video.push({ name: f.name, dur: f.duration || 5, in: 0, out: f.duration || 5, opacity: 1, start: fsnap(tlVideoLen()), src: "output" });
   tlSave(); renderTimeline();
 };
 
@@ -54,11 +55,25 @@ $("tlAddImgTrack").onclick = () => { tl.images.push(mkLayer("I" + (tl.images.len
 
 $("tlAddImage").onclick = () => $("imagepick").click();
 
+/* 3.524.0: the zoom keeps its place - the time under the mouse (Ctrl + wheel over the layers), else the position marker when it is in view,
+   else the start when it is in view, else the middle. It kept the pixels: at 41 s one step of the slider threw the picture you were working on off the screen */
+let zoomX = null;
 $("tlZoom").oninput = () => {
+  const sc = $("tlscroll"), w = sc ? sc.clientWidth : 0, was = PXS;
+  const mk = playhead != null ? LABW + playhead * PXS - sc.scrollLeft : -1;
+  const x = zoomX != null ? zoomX : mk >= LABW && mk <= w ? mk : sc.scrollLeft < 1 ? LABW : (LABW + w) / 2, t = (sc.scrollLeft + x - LABW) / was;
   PXS = zoomToPXS(parseInt($("tlZoom").value, 10));
   store.set("tlzoom", $("tlZoom").value);
   renderTimeline();
+  if (sc) sc.scrollLeft = Math.max(0, LABW + t * PXS - x);
 };
+$("tlscroll") && $("tlscroll").addEventListener("wheel", (e) => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  const z = $("tlZoom"), v = Math.max(0, Math.min(100, +z.value + (e.deltaY < 0 ? 4 : -4))); if (v === +z.value) return;
+  zoomX = Math.max(LABW, e.clientX - $("tlscroll").getBoundingClientRect().left); z.value = v;
+  try { z.dispatchEvent(new Event("input")); } finally { zoomX = null; }
+}, { passive: false });
 
 $("tlClear").onclick = async () => {
   if (!(await appConfirm("Clear the whole timeline?"))) return;
@@ -117,6 +132,8 @@ function tlLayerKeys(X, L) {
 function tlTfKf(c, kind) { return (c.parent || (window.TlExpr && TlExpr.moves && TlExpr.moves(c))) && window.TlParent && TlParent.worldKeys ? TlParent.worldKeys(c, kind || "vl") : { tf: c.tf, kf: c.kf }; }   // 2.497.0: + ƒx expressions
 function tlIsMatte(X, L) { return !!tlLayerKeys(X, L).matteonly; }
 window.TlLayerKeys = tlLayerKeys;
+/** 3.524.0: null = to the file's end. It said so for up to 0.05 s left - a clip cut ONE frame before its end was not cut */
+function tlOut(c) { return c.out < (c.dur || 1e9) - 0.5 / TLFPS + 1e-6 ? c.out : null; }
 function exportBody(X, o) {
   o = o || {};
   const V1 = X.v1 || {};
@@ -125,9 +142,10 @@ function exportBody(X, o) {
   return {
       // 2.406.0: fx = 🎬 speed / reverse / ramp, 🎨 grade + LUT, 🎧 sound clean-up (ext/timelinedock/clipfx.js); dur lets
       // the route size a retimed clip that was never trimmed
-      video: (X.video || []).map(c => ({ name: c.name, src: c.src || "output", in: c.in, out: c.out < (c.dur || 1e9) - 0.05 ? c.out : null, opacity: c.opacity ?? 1, start: c.start || 0,
+      video: (X.video || []).map(c => ({ name: c.name, src: c.src || "output", in: c.in, out: tlOut(c), opacity: c.opacity ?? 1, start: c.start || 0,
                                   dur: c.dur, fx: c.fx || undefined, split: c.split || undefined,   // 2.407.0: J / L cut
                                   ak: tlAnyKeys(c),                                     // 2.516.0: ◇ keyed colour / effect settings
+                                  kf: (c.kf || []).length ? c.kf : undefined,             // 3.524.0: its ◆ opacity / volume keys (they never left the page)
                                   soundOut: c.soundOut || undefined,   // 2.414.0: its sound taken out (🔗, 2.412)
                                   tail: c.tail > 0 ? c.tail : undefined })),   // 2.572.0: ✨ Auto transition - held under the next clip
       video_role: V1.role || "voice",                                   // 2.406.0: the mix (🎚 ducking)
@@ -161,7 +179,7 @@ function exportBody(X, o) {
         // 2.379.0: the canvas's position / scale / rotation (tf, 2.377 - it never left the page before) and the
         // clip's ◆ keyframes (kf: opacity, position, scale, rotation - tweened in the compile)
         clips: clipsOf(L).map(c => ({ name: c.name, src: c.src || "output", in: c.in,
-                             out: c.out < (c.dur || 1e9) - 0.05 ? c.out : null,
+                             out: tlOut(c),
                              opacity: c.opacity ?? 1, start: c.start || 0, ...tlTfKf(c), mbake: c.mbake && c.masks && c.masks.length ? c.mbake : undefined, cut: c.cut && c.cut.use === true && c.cut.file ? { file: c.cut.file, from: c.cut.from, to: c.cut.to, use: true } : undefined, pin: window.TlTrack && TlTrack.workerPin ? TlTrack.workerPin(c) : undefined, tm: window.TlTime && TlTime.clean ? TlTime.clean(c.tm) || undefined : undefined, dbake: c.dbake && window.TlDist && TlDist.live(c) ? c.dbake : undefined, vbake: c.vbake && window.TlVBake && TlVBake.needs(c) ? c.vbake : undefined,   // 2.498.0: ✒ its mask video; 2.499.0: ▢ its corner pin   // 2.495.0: a clip following a parent: its world keys
                              dur: c.dur, fx: c.fx || undefined, ak: tlAnyKeys(c),   // 2.516.0: ◇ keyed colour / effect settings
                              split: c.split || undefined, soundOut: c.soundOut || undefined, tail: c.tail > 0 ? c.tail : undefined, ...tlLayerKeys(X, L) })),   // 2.572.0: tail = ✨ Auto transition   // 2.491.0: blend + matte   // 2.414.0: J / L + 🔗 on V2+ (2.412) reach the compile
@@ -178,7 +196,7 @@ function exportBody(X, o) {
           name: c.name, start: c.start, in: c.in, kf: c.kf,                          // 2.379.0: ◆ volume keyframes
           volume: (L.volume ?? 1) * (c.volume ?? 1), pan: L.pan || undefined,         // 2.415.0: 🎚 the layer's fader x the clip's (as the canvas plays it), its pan
           src: c.src || undefined,                                                   // 2.414.0: a video's sound taken out plays from its file
-          out: c.out < (c.dur || 1e9) - 0.05 ? c.out : null,
+          out: tlOut(c),
           dur: c.dur, fx: c.fx || undefined, role: c.role || L.role || "music" })) })),   // 2.406.0: 🎧 clean-up + its role
       images: (X.images || []).filter(L => live(L) || tlIsMatte(X, L)).map(L => ({
         transition_in: trNorm(L.transitionIn),

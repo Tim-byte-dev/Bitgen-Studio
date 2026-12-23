@@ -87,7 +87,7 @@
   function log(t) { if (typeof logLine === "function") logLine("[ranges] " + t); }
   function label(lk) { try { return typeof lkLabel === "function" ? lkLabel(lk) : lk; } catch (e) { return lk; } }
   function exists(lk) { try { return typeof lkExists === "function" ? lkExists(lk) : false; } catch (e) { return false; } }
-  function typing() { var a = document.activeElement; return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }
+  function typing() { var a = document.activeElement; if (window.H3Space && H3Space.typing) return H3Space.typing(a); return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }   /* 3.524.0: a slider is not typing */
   /** 2.614.0: the preview docker's player playing a clip that is on the timeline (a click on a clip plays it there):
    *  {t: the timeline time, lk} - the clip on the highlighted layer first */
   function playerAt() {
@@ -353,7 +353,7 @@
       var inner = $("tlinner"); if (!inner) return;
       var t = (e.clientX - inner.getBoundingClientRect().left - labw()) / pxs();
       if (t < 0 || e.target.closest(".tlab")) { box.style.display = "none"; return; }
-      var tc = ""; try { var T = tlObj(); tc = root.H3Timecode ? H3Timecode.at(t, (T && T.tc) || { start: "00:00:00:00", fps: 25 }) : ""; } catch (x) { tc = ""; }
+      var tc = ""; try { var T = tlObj(); tc = root.H3Timecode ? H3Timecode.at(t, (T && T.tc) || { start: "00:00:00:00", fps: TLFPS }) : ""; } catch (x) { tc = ""; }
       box.textContent = hoverText(t, fps(), tc);
       box.style.display = "block"; box.style.left = (e.clientX + 12) + "px"; box.style.top = (e.clientY - 26) + "px";
     });

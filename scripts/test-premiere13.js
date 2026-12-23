@@ -68,7 +68,7 @@ check("POST /api/export {preview}: its own file (preview_<id>.mp4), no deliverab
   && /\/api\/tlrender\/adopt/.test(read("routes", "tlrender.js")) && /\/api\/tlrender\/file\/:file/.test(read("routes", "tlrender.js")));
 check("the page's export payload: preview passed, no deliverables / In-Out for it", /preview: o\.preview \|\| undefined/.test(TD) && /deliver: o\.nest \|\| o\.preview \? undefined/.test(TD) && /deliverRange: !o\.nest && !o\.preview/.test(TD));
 check("the canvas: a rendered stretch while PLAYING draws the preview file instead of the layers; ⏱ late frames noted; ▶ resets the meter; the preview kept in step",
-  /var rv = S\.playing && window\.TlRender \? TlRender\.frame\(t\) : null;/.test(CV) && /TlRender\.note\(S\.t, \(now \|\| performance\.now\(\)\) - S\.lastF\)/.test(CV)
+  /var rv = S\.playing && !ONLY && window\.TlRender \? TlRender\.frame\(t\) : null;/.test(CV) && /TlRender\.note\(S\.t, \(now \|\| performance\.now\(\)\) - S\.lastF\)/.test(CV)
   && /TlRender\.resetMeter\(\)/.test(CV) && /TlRender\.sync\(t, play && S\.playing, S\.rate\)/.test(CV));
 check("...the playback resolution: a clip with a look is shrunk (½ / ¼) while playing, its look then worked small; a 3D canvas never",
   /S\.playing && \(S\.res \|\| 1\) < 1 && hasLook && b\.src\.tagName !== "CANVAS" \? shrink\(b\.src, c, S\.res\)/.test(CV) && /cv\._shrunk = true/.test(CV) && /src\.tagName === "CANVAS" && !src\._shrunk/.test(CV));

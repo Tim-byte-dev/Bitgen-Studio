@@ -39,7 +39,7 @@
   function label(lk) { try { return typeof lkLabel === "function" ? lkLabel(lk) : lk; } catch (e) { return lk; } }
   function say(t) { try { if (root.TlCanvas && TlCanvas.say) TlCanvas.say(t); } catch (e) { /* fine */ } if ($("sblog")) $("sblog").textContent = t; }
   function on() { return !!(root.TlEdit && TlEdit.mode() === "frame"); }
-  function typing() { var a = document.activeElement; return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }
+  function typing() { var a = document.activeElement; if (window.H3Space && H3Space.typing) return H3Space.typing(a); return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }   /* 3.524.0: a slider is not typing */
   function trackAt(x, y) {
     var list = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
     for (var i = 0; i < list.length; i++) { var tr = list[i].closest && list[i].closest(".tltrack[data-lk]"); if (tr) return tr; }

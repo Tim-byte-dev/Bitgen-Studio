@@ -46,7 +46,7 @@ check("the route: lib/mixer for every fader (to +6 dB), pan, the master; the pag
   /video_volume: mixer\.gain\(t\.video_volume, 1\)/.test(RI) && /video_pan: mixer\.pan\(t\.video_pan\)/.test(RI) && /master: mixer\.master\(t\.master\)/.test(RI) && /pan: mixer\.pan\(L\.pan\)/.test(RI) && /pan: mixer\.pan\(c\.pan\)/.test(RI)
   && /video_pan: V1\.pan \|\| undefined/.test(TLD) && /master: X\.master \|\| undefined/.test(TLD) && /volume: \(L\.volume \?\? 1\) \* \(c\.volume \?\? 1\), pan: L\.pan \|\| undefined/.test(TLD));
 check("the canvas hands every playing video / sound element to TlMixer.apply (routed only once the mixer is used); 🎚 strips: fader, pan, M, S, meter + the master",
-  /TlMixer\.apply\(v, Ly\.lk, Ly\.L, 1\)/.test(CV) && /TlMixer\.apply\(a, Ly\.lk, Ly\.L, c\.volume == null \? 1 : \+c\.volume\)/.test(CV) && /if \(!r && !need\(\)\) return false;/.test(MJ)
+  /TlMixer\.apply\(v, Ly\.lk, Ly\.L, cvv\)/.test(CV) && /TlMixer\.apply\(a, Ly\.lk, Ly\.L, cva\)/.test(CV) && /if \(!r && !need\(\)\) return false;/.test(MJ)
   && /createStereoPanner/.test(MJ) && /createAnalyser/.test(MJ) && /mx-mute/.test(MJ) && /mx-solo/.test(MJ) && /MASTER/.test(MJ) && JSON.parse(read("ext", "timelinedock", "ext.json")).scripts.includes("mixer.js"));
 
 /* ---- 2. distort */

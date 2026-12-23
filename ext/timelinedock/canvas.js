@@ -192,7 +192,47 @@
   }
   function clipEnd(c, kind) { return (c.start || 0) + (kind === "img" ? imgLen(c) : effDur(c)); }
   // 2.572.0: ✨ Auto transition - a clip with a tail stays on (its frames past its out point, else its last one) under the next
-  function tailOf(c, kind) { return kind !== "img" && c && +c.tail > 0 ? +c.tail : 0; }
+  function tailOf(c, kind) { var j = kind === "v1" ? JOIN.out.get(c) : null; return Math.max(j || 0, kind !== "img" && c && +c.tail > 0 ? +c.tail : 0); }
+  /* 3.524.0: V1's TRANSITION BETWEEN ITS CLIPS, seen and heard here as scripts/v1track.py makes it (only the movie had it): where two clips
+     touch, the next one comes in over the first d seconds of its own time, the one before runs on under it. JOIN.out: clip -> how long it
+     runs on; JOIN.in: clip -> {d, type}. Worked out once a frame. */
+  var JOIN = { out: new Map(), in: new Map() };
+  function joins() {
+    JOIN.out.clear(); JOIN.in.clear();
+    var L = (typeof v1 === "function" ? v1() : tl.v1) || {}, t = L.transitionOut; if (!t || !t.type || t.type === "none") return;
+    var V = (tl.video || []).slice().sort(function (a, b) { return (a.start || 0) - (b.start || 0); }), want = Math.round((+t.dur || 0.5) * FPS);
+    for (var i = 0; i + 1 < V.length; i++) {
+      var e = (V[i].start || 0) + effDur(V[i]); if (Math.abs(e - (V[i + 1].start || 0)) > 0.5 / FPS) continue;
+      var d = Math.max(1, Math.min(want, Math.floor(effDur(V[i]) * FPS / 2 + 1e-6), Math.floor(effDur(V[i + 1]) * FPS / 2 + 1e-6))) / FPS;
+      JOIN.out.set(V[i], d); JOIN.in.set(V[i + 1], { d: d, type: t.type });
+    }
+  }
+  /** V1's own opening / closing: 0 (all colour) .. 1 (the picture), {v, white} | null when there is none now (transitions.py fade_v1) */
+  function v1Edge(t) {
+    var L = (typeof v1 === "function" ? v1() : tl.v1) || {}, a = L.transitionIn, b = L.transitionOut, on = function (x) { return x && x.type && x.type !== "none"; };
+    if (!on(a) && !on(b)) return null;
+    var end = 0; (tl.video || []).forEach(function (c) { end = Math.max(end, (c.start || 0) + effDur(c)); }); if (!(end > 0)) return null;
+    var d = function (x) { return Math.max(0.08, Math.min(+x.dur || 0.5, end / 2)); };
+    if (on(a) && t < d(a)) return { v: Math.max(0, t / d(a)), white: /white/.test(a.type) };
+    if (on(b) && t > end - d(b) && t < end) return { v: Math.max(0, (end - t) / d(b)), white: /white/.test(b.type) };
+    return null;
+  }
+  /** how loud a clip is at t beside its layer's fader: its ◆ volume keys, V1's transitions, a sound layer's In / Out (they were only in the movie) */
+  function clipVol(c, Ly, t) {
+    var v = KF.value(c.kf, t - (c.start || 0), "vol", 1), g = v == null ? 1 : Math.max(0, +v);
+    if (Ly.kind === "v1") {
+      var o = JOIN.out.get(c), i = JOIN.in.get(c), e = v1Edge(t), over = t - (c.start || 0) - effDur(c);
+      if (o && over > 0) g *= Math.max(0, 1 - over / o);
+      if (i && t < (c.start || 0) + i.d) g *= Math.max(0, (t - (c.start || 0)) / i.d);
+      if (e) g *= e.v;
+    } else if (Ly.kind === "aud" && Ly.L) {
+      var first = Ly.clips.every(function (x) { return (x.start || 0) >= (c.start || 0); }), last = Ly.clips.every(function (x) { return (x.start || 0) <= (c.start || 0); }), len = effDur(c);
+      var f = function (tr, into) { if (!tr || !tr.type || tr.type === "none") return 1; return Math.max(0, Math.min(1, into / Math.max(0.08, Math.min(+tr.dur || 0.5, len / 2)))); };
+      if (first) g *= f(Ly.L.transitionIn, t - (c.start || 0));
+      if (last) g *= f(Ly.L.transitionOut, (c.start || 0) + len - t);
+    }
+    return g;
+  }
   function at(c, kind, t) { return t >= (c.start || 0) - 1e-6 && t < clipEnd(c, kind) + tailOf(c, kind) - 1e-6; }
   /* 2.406.0: a clip's 🎬 speed / reverse / ramp (static/clipfx.js - the compile's own segments). srcAt = the source
      second shown at timeline second t; a constant forward speed PLAYS at that rate, a reversed or ramped clip is
@@ -203,10 +243,12 @@
     if (!retimed(c)) {
       var s0 = (c.in || 0) + (t - (c.start || 0));
       // 2.572.0: ✨ a transition tail past the file's end = its last frame (never a seek past the end - the frame would drop)
-      if (+c.tail > 0 && +c.dur > 0 && s0 > +c.dur - 1 / FPS) s0 = Math.max(c.in || 0, +c.dur - 1 / FPS);
+      if ((+c.tail > 0 || JOIN.out.has(c)) && +c.dur > 0 && s0 > +c.dur - 1 / FPS) s0 = Math.max(c.in || 0, +c.dur - 1 / FPS);
       return s0;
     }
-    return FXm().srcTime(Object.assign({}, c, { out: c.out != null ? c.out : c.dur }), t - (c.start || 0));
+    var sv = FXm().srcTime(Object.assign({}, c, { out: c.out != null ? c.out : c.dur }), t - (c.start || 0));
+    // 3.524.0: backwards, the first frame shown is the last one INSIDE the clip (it showed the one after its out point - the movie does not)
+    return c.fx.reverse && !c.fx.remap ? Math.max(+c.in || 0, sv - 1 / FPS) : sv;
   }
   /** 2.515.0: the video element's own time for timeline time t (a cut-out's file starts later in the source) */
   function vidOff(c) { return window.TlCutout && TlCutout.off ? TlCutout.off(c) : 0; }
@@ -630,6 +672,8 @@
       tg.save();
       tg.globalAlpha = opac(c, Ly.L, t);
       tg.translate(b.cx, b.cy); tg.rotate(b.rot * Math.PI / 180);
+      var jn = Ly.kind === "v1" && window.H3TrPrev ? JOIN.in.get(c) : null;                 // 3.524.0: V1's own join
+      if (jn && t < (c.start || 0) + jn.d) H3TrPrev.apply(tg, { type: jn.type, p: (t - (c.start || 0)) / jn.d, dir: "in" }, b.w, b.h);
       if (fst || lst) { var trs = H3TrPrev.at(Ly.L, c, t, clipEnd(c, Ly.kind) - (c.start || 0), c === fst, c === lst); if (trs) H3TrPrev.apply(tg, trs, b.w, b.h); }
       var pow = pic._ow || 1;                                // 2.506.0: ☀ rays / warps reach past the box
       try { tg.drawImage(pic, -b.w * pow / 2, -b.h * pow / 2, b.w * pow, b.h * pow); } catch (e) { /* not decodable yet */ }
@@ -707,6 +751,7 @@
     TlCodec.warm(urls);
   }
   function paintComp0(g, t) {
+    joins();
     if (window.TlCodec && TlCodec.paint) TlCodec.paint();   // 3.39.1: 🎞 decoders of clips not in this paint go quiet
     warmCodec(t);
     g.fillStyle = "#000"; g.fillRect(0, 0, S.W, S.H);
@@ -749,7 +794,12 @@
       if (usedAsMatte[k]) return;
       if (!liveL(Ly.L) && !ONLY) return;
       var special = Ly.L && Ly.kind !== "v1" && ((Ly.L.blend && BLENDS[Ly.L.blend]) || (Ly.L.matte && MATTES[Ly.L.matte] && st0[k + 1]));
-      if (!special) { drawLayer(pg, Ly, t); return; }
+      if (!special) {
+        drawLayer(pg, Ly, t);
+        var ed = Ly.kind === "v1" ? v1Edge(t) : null;                          // 3.524.0: V1 opens from / closes to black (white)
+        if (ed) { pg.save(); pg.globalAlpha = 1 - ed.v; pg.fillStyle = ed.white ? "#fff" : "#000"; pg.fillRect(0, 0, S.W, S.H); pg.restore(); }
+        return;
+      }
       var lc = offC("L"), lg = lc.getContext("2d"); lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalAlpha = 1; lg.globalCompositeOperation = "source-over"; lg.clearRect(0, 0, S.W, S.H);
       drawLayer(lg, Ly, t);
       if (Ly.L.matte && MATTES[Ly.L.matte] && st0[k + 1]) applyMatte(lg, st0[k + 1], Ly.L.matte, t);
@@ -770,6 +820,7 @@
     var ok = true;
     stack().forEach(function (Ly) {
       if (!ok || !liveL(Ly.L)) return;
+      if (Ly.kind === "v1" && (v1Edge(t) || Ly.clips.some(function (c) { var j = JOIN.in.get(c); return j && t >= (c.start || 0) && t < (c.start || 0) + j.d; }))) { ok = false; return; }   // 3.524.0: V1's transition now: 2D
       var fst = null, lst = null;
       if (window.H3TrPrev && (Ly.kind === "vl" || Ly.kind === "img") && Ly.L && ((Ly.L.transitionIn && Ly.L.transitionIn.type !== "none") || (Ly.L.transitionOut && Ly.L.transitionOut.type !== "none"))) {
         Ly.clips.forEach(function (c) { if (c.adjust) return; if (!fst || (c.start || 0) < (fst.start || 0)) fst = c; if (!lst || clipEnd(c, Ly.kind) > clipEnd(lst, Ly.kind)) lst = c; });
@@ -904,6 +955,7 @@
   function keepAudio() { var k = $("tlKeepA"); return !k || k.checked; }
   var PREROLL = 1.0;                                   // 2.612.0: seconds ahead a clip's video is made ready
   function syncMedia(t, play) {
+    joins();
     if (window.TlRender) TlRender.sync(t, play && S.playing, S.rate);   // 2.418.0: ⚡ the rendered preview kept in step
     stack().forEach(function (Ly) {
       if (Ly.kind === "img") return;
@@ -933,8 +985,9 @@
           if (window.TlRetimeSound && seekDriven(c)) TlRetimeSound.stop(c);   // a ramped clip: still (its sound only plays on the <video> path)
           var sa = vsound(c), sw = vidAt(c, t), SR = S.playing ? (S.rate || 1) : 1;
           if (!play || !keepAudio() || !!Ly.L.muted || !!c.soundOut || SR <= 0) { if (!sa.paused) sa.pause(); return; }
-          sa.volume = Math.max(0, Math.min(1, Ly.L.volume == null ? 1 : +Ly.L.volume));
-          if (window.TlMixer) TlMixer.apply(sa, Ly.lk, Ly.L, 1);
+          var cvs = clipVol(c, Ly, t);
+          sa.volume = Math.max(0, Math.min(1, (Ly.L.volume == null ? 1 : +Ly.L.volume) * cvs));
+          if (window.TlMixer) TlMixer.apply(sa, Ly.lk, Ly.L, cvs);
           var spr = Math.max(0.0625, Math.min(16, playRate(c) * SR));
           if (Math.abs((sa.playbackRate || 1) - spr) > 1e-3) { try { sa.playbackRate = spr; } catch (e) { /* out of range */ } }
           if (Math.abs((sa.currentTime || 0) - sw) > 0.2 * Math.max(1, spr)) { try { sa.currentTime = sw; } catch (e) { /* not ready */ } }
@@ -945,8 +998,9 @@
         v = video(c);
         var want = vidAt(c, t);
         v.muted = !play || !keepAudio() || !!Ly.L.muted || seekDriven(c) || (S.rate || 1) < 0 || !!c.soundOut;   // 2.412.0: its sound is a clip of its own   // 2.406.0: a reversed / ramped clip's own file is silent here (2.417.0: TlRetimeSound plays its rendered sound)
-        v.volume = Math.max(0, Math.min(1, Ly.L.volume == null ? 1 : +Ly.L.volume));
-        if (window.TlMixer) TlMixer.apply(v, Ly.lk, Ly.L, 1);                 // 2.415.0: 🎚 through the track's bus (fader, pan, meter)
+        var cvv = clipVol(c, Ly, t);
+        v.volume = Math.max(0, Math.min(1, (Ly.L.volume == null ? 1 : +Ly.L.volume) * cvv));
+        if (window.TlMixer) TlMixer.apply(v, Ly.lk, Ly.L, cvv);                 // 2.415.0: 🎚 through the track's bus (fader, pan, meter)
         var R = S.playing ? (S.rate || 1) : 1;                                // 2.411.0: the shuttle's speed (backwards: seen, not heard)
         var pr = Math.max(0.0625, Math.min(16, playRate(c) * (R > 0 ? R : 1)));
         if (Math.abs((v.playbackRate || 1) - pr) > 1e-3) { try { v.playbackRate = pr; } catch (e) { /* out of range */ } }
@@ -967,8 +1021,9 @@
         if (!on) { if (a && !a.paused) a.pause(); return; }
         a = audio(c);
         var want = (c.in || 0) + (t - (c.start || 0));
-        a.volume = Math.max(0, Math.min(1, (Ly.L.volume == null ? 1 : +Ly.L.volume) * (c.volume == null ? 1 : +c.volume)));
-        if (window.TlMixer) TlMixer.apply(a, Ly.lk, Ly.L, c.volume == null ? 1 : +c.volume);   // 2.415.0: 🎚
+        var cva = (c.volume == null ? 1 : +c.volume) * clipVol(c, Ly, t);
+        a.volume = Math.max(0, Math.min(1, (Ly.L.volume == null ? 1 : +Ly.L.volume) * cva));
+        if (window.TlMixer) TlMixer.apply(a, Ly.lk, Ly.L, cva);   // 2.415.0: 🎚
         if (Math.abs((a.playbackRate || 1) - AR) > 1e-3) { try { a.playbackRate = Math.min(16, AR); } catch (e) { /* out of range */ } }
         if (Math.abs(a.currentTime - want) > 0.2 * Math.max(1, AR)) { try { a.currentTime = want; } catch (e) { /* not ready */ } }
         if (a.paused) a.play().catch(function () { /* autoplay */ });

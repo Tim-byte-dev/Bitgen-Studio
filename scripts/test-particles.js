@@ -63,7 +63,7 @@ check("the compile: rays / anything TlVBake needs bake a picture layer (+ the si
   && /vbake: c\.vbake && window\.TlVBake && TlVBake\.needs\(c\) \? c\.vbake : undefined/.test(TD) && /function vbakeKeys\(c\)/.test(TK) && /\.\.\.tlKeys\.vbakeKeys\(c\),/.test(RI)
   && /seek\(v, (?:\(C\.vidAt \|\| C\.srcAt\)|C\.srcAt)\(c, t\)\)/.test(TV) && /C\.drawClip\(g, c, Ly, t\);/.test(TV) && /TlParent\.bakeAll = function \(\) \{ return Promise\.resolve\(prevBake\.apply\(this, arguments\)\)\.then\(bakeAll\); \};/.test(TV));
 check("worker: a baked video layer's file is an input; its overlay = those frames placed at the centre while it is on (+ its fades), its masks / maps not used, its sound from its own file",
-  /vb_in\[i\] = nxt_in/.test(W) && /parts\.append\(f"\[\{vb_in\[i\]\}:v\]setpts=PTS-STARTPTS\+\{s0:\.3f\}\/TB,format=rgba\{vfade\}\[ov\{i\}\]"\)/.test(W)
+  /vb_in\[i\] = nxt_in/.test(W) && /parts\.append\(f"\[\{vb_in\[i\]\}:v\]setpts=PTS-STARTPTS,\{_to\(s0, dur\)\},format=rgba\{vfade\}\[ov\{i\}\]"\)/.test(W)
   && W.indexOf("if i in vb_in:") < W.indexOf("if i in dmap_in:") && (W.match(/if c\.get\("vbaked"\) and Path\(c\["vbaked"\]\)\.exists\(\):\n\s+continue/g) || []).length === 2);
 check("the page: Shift+click with the 🌫 tool = particles there; the generator kind list has Particles; ☀ Light rays in the Properties (keyable ry_)",
   /add\(Object\.assign\(\{\}, TlParticles\.DEFAULTS, \{ ex: Math\.round\(d\.x0 - W2\), ey: Math\.round\(d\.y0 - H2\) \}\), "Particles"\)/.test(TG) && />Particles<\/option>/.test(TG)

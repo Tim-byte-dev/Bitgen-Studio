@@ -47,7 +47,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await p.waitForTimeout(500);
     const at = (lk, t) => ev(([lk, t]) => {
       const tr = document.querySelector('.tltrack[data-lk="' + lk + '"]'); tr.scrollIntoView({ block: "center", inline: "nearest" });
-      const sc = document.getElementById("tlscroll"); const inner = document.getElementById("tlinner").getBoundingClientRect(), r = tr.getBoundingClientRect();
+      const sc = document.getElementById("tlscroll"); sc.scrollLeft = 0; /* 3.524.0: a zoom keeps its place now */ const inner = document.getElementById("tlinner").getBoundingClientRect(), r = tr.getBoundingClientRect();
       const x = inner.left + LABW + t * PXS; if (x > sc.getBoundingClientRect().right - 20) sc.scrollLeft += x - sc.getBoundingClientRect().right + 200;
       const i2 = document.getElementById("tlinner").getBoundingClientRect();
       return { x: i2.left + LABW + t * PXS, y: r.top + r.height / 2 };
@@ -72,6 +72,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
       s1.sel && s1.sel.frame && s1.lk === "vl:0" && Math.abs(s1.sel.a - f1 / F) < 1e-6 && Math.abs(s1.sel.b - (f1 + 1) / F) < 1e-6 && Math.abs(s1.ph - f1 / F) < 1e-3 && s1.b === 2 && s1.band.includes("▯ frame " + f1) && /Del removes/.test(s1.log), s1);
 
     /* Del */
+    pt = await at("vl:0", t1);
     await p.mouse.move(pt.x, pt.y + 2); await p.keyboard.press("Delete"); await p.waitForTimeout(700);
     const s2 = await ev(() => ({ clips: tl.vlayers[0].clips.map((c) => [c.start, c.in, c.out]).sort((a, b) => a[0] - b[0]), v1: tl.video.map((c) => [c.start, c.in, c.out]), sel: tl.sel, ripple: document.getElementById("tlRipple").checked }));
     const tot = s2.clips.reduce((s, c) => s + (c[2] - c[1]), 0);
@@ -125,7 +126,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await p.mouse.move(pt.x, pt.y); await p.mouse.down(); await p.mouse.move(pt.x + 60, pt.y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400);
     const s9 = await ev(() => ({ sel: tl.sel, starts: tl.vlayers[0].clips.map((c) => c.start) }));
     await p.keyboard.press("Delete"); await p.waitForTimeout(300);
-    check("▸ Select: a drag still moves the clip, no frame selected - and Del with no frame selection takes nothing", !(s9.sel && s9.sel.frame) && s9.starts[1] > 2.05 && await ev(() => tl.vlayers[0].clips.length === 2), { s9, hit });
+    check("▸ Select: a drag still moves the clip, no frame selected - and Del takes the picked clip, not a frame (3.524.0)", !(s9.sel && s9.sel.frame) && s9.starts.length === 2 && s9.starts[1] > 2.05 && await ev(() => tl.vlayers[0].clips.length === 1 && tl.vlayers[0].clips[0].start === 0), { s9, hit });
 
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e)); }

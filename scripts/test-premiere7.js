@@ -62,8 +62,8 @@ check("deliver.py alpha_passes: the export job run twice more (bg black / white,
   /def alpha_passes\(final, say\)/.test(DP) && /pr\.update\(\{"bg": bg, "crf": 10, "out_name": f"\{final\.stem\}__alpha_\{bg\}\.mp4"\}\)/.test(DP) && /tl\["deliver"\] = \[\]/.test(DP)
   && /caps\["srt"\] = False/.test(DP) && /Path\(f\)\.unlink\(missing_ok=True\)/.test(DP));
 check("worker.py: the job file handed to deliver (JOB), bg = what shows where nothing is drawn (gaps, the pad, a see-through V1), out_name, no @@OUT for a pass",
-  /_dl\.JOB = sys\.argv\[1\]/.test(WK) && /bgc = "white" if params\.get\("bg"\) == "white" else "black"/.test(WK) && /color=\{bgc\}:s=\{Wpx\}x\{Hpx\}/.test(WK)
-  && /tpad=stop_mode=add:color=\{bgc\}/.test(WK) && /"color=\{bgc\}"/.test(WK) && /if not params\.get\("bg"\):\s*\n\s*say\("@@OUT " \+ out_name\)/.test(WK));
+  /_dl\.JOB = sys\.argv\[1\]/.test(WK) && /bgc = "white" if params\.get\("bg"\) == "white" else "black"/.test(WK) && /color=\{bgc\}:s=\{W\}x\{H\}/.test(read('scripts', 'v1track.py')) && /bgc=bgc/.test(WK)
+  && /tpad=stop_mode=add:color=\{bgc\}/.test(WK) && /if not params\.get\("bg"\):\s*\n\s*say\("@@OUT " \+ out_name\)/.test(WK));
 
 /* ---- 3. exchange: drop-frame, ranges, clip markers */
 const IX = require(path.join(ROOT, "lib", "interchange.js"));
@@ -120,7 +120,7 @@ check("a video layer (V2+): the J joins the sound track at the layer's volume, t
   ex.length === 1 && ex[0].path === "y" && ex[0].in === 1.5 && ex[0].volume === 0.8 && JSON.stringify(ml[0].clips[0].amute) === "[[2.5,3]]" && !ml[0].clips[1].amute, { ex, ml });
 const RI = read("routes", "index.js");
 check("the route: J / L on the layers (forLayers), a sound clip from a video file plays from it (src), a picture whose sound is out is silent",
-  /splitEdit\.forLayers\(/.test(RI) && /core\.pDir\(c\.src === "video" \? "video" : c\.src === "output" \? "output" : "sound"\)/.test(RI) && /targetsLib\.silentSpans\(/.test(RI) && /m\.amute = m\.amute \|\| \[\]/.test(RI));
+  /splitEdit\.forLayers\(/.test(RI) && /tlSource"\)\.file\(core, c, "sound"\)/.test(RI) && /targetsLib\.silentSpans\(/.test(RI) && /m\.amute = m\.amute \|\| \[\]/.test(RI));
 check("worker.py: a layer clip's amute silences its sound there; a J / L of a retimed clip plays at its speed (atempo chain) / backwards (areverse)",
   /amx = \(",volume=volume=0:enable='"/.test(WK) && /def _atempo\(s\):/.test(WK) && /pre \+= "areverse,"/.test(WK));
 const AT = JSON.parse(py(`import importlib.util

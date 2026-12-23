@@ -1130,7 +1130,10 @@ With the pointer over the timeline's **layers** (the canvas keeps its own keys):
 | Key | Does |
 |---|---|
 | V / B / N / Y / U / F | ▸ Select / ⇤ Ripple / ⇹ Roll / ⇆ Slip / ↔ Slide / ▯ Frame |
-| Del / ⌫ | (▯ Frame) remove the selected frame(s) from their layer - the gap closes |
+| Del / ⌫ | remove the picked clip (V1 too), its place stays empty · **Shift+Del** closes the gap · (▯ Frame) remove the selected frame(s) from their layer - the gap closes |
+| Ctrl+C / X / V | copy / cut the picked clip, paste it at the position marker - on its layer when there is room, else on a new one |
+| Ctrl+D | a copy right after the picked clip |
+| Ctrl + wheel | zoom around the mouse |
 | Ctrl (tap) | while it plays: ▼ a range starts at the position marker on the highlighted layer - tap again where it ends |
 | I / O | In / Out of the ruler selection at the position marker |
 | Ctrl+K | split at the position marker (the selected clip, else the highlighted layer's) |
@@ -1139,6 +1142,17 @@ With the pointer over the timeline's **layers** (the canvas keeps its own keys):
 | M | a marker (on a marker: its name, colour, comment) |
 | Shift+M / Alt+M | next / previous marker |
 | Ctrl+Shift+E | the frame at the position marker as a PNG (over the canvas too) |
+
+**Clips in the hand (3.524.0).** Drag a clip to move it: it lands on a whole frame, and its start or end **meets** the other clips'
+starts and ends, the position marker and the ▼ markers when it comes near (a dashed line shows where; hold **Alt** for no meeting).
+Drag it **up or down onto another layer** of its kind to put it there. Drag an edge to trim it - a left edge takes the clip's start
+along. **Esc** before you let go puts it back; near the left or right edge the timeline scrolls along. The clip's ◆ keyframes stay
+with their pictures when it is trimmed, cut or split.
+
+**What the preview shows is the movie (3.524.0).** ⚙ Compile puts every frame and every sound where the timeline has it, however many
+cuts there are. A **transition on V1** (the ⇤ in its header) comes in over the first frames of the next clip while the one before runs
+on under it: nothing moves, the movie stays as long as the timeline and in step with the song. The preview shows it too, and plays
+the ◆ volume keys and a sound layer's In / Out. V1's own ◆ opacity and volume keys are in the movie.
 
 **Markers** are flags on the ruler: click = go there, drag = move, double-click = name / colour / comment / 🗑. 📝 ✂ Scene
 cuts **as markers** drops one at every shot change instead of cutting. They travel in ⇄ Exchange (XML `<marker>`, EDL

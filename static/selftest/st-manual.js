@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.524.0", "timeline-sync", "test-tlaudit524 (31) + test-tlaudit524-ui (25)");
+  M("3.524.0", "timeline-transition", "test-tlaudit524 (31) + test-tlaudit524-ui (25)");
+  M("3.524.0", "timeline-hands", "test-tlaudit524 (31) + test-tlaudit524-ui (25)");
+  M("3.524.0", "timeline-keys", "test-tlaudit524 (31) + test-tlaudit524-ui (25)");
+  M("3.524.0", "timeline-add", "test-tlaudit524 (31) + test-tlaudit524-ui (25)");
   M("3.523.0", "statusbar-train", "test-trainbar523 (22) + test-trainbar523-ui (12)");
   M("3.523.0", "statusbar-caption", "test-trainbar523 (22) + test-trainbar523-ui (12)");
   M("3.522.0", "lora-saves", "test-lorasaves522 (22) + test-lorasaves522-ui (13)");

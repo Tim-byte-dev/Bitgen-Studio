@@ -55,6 +55,15 @@
   function hideTip() { if (tip) tip.style.display = "none"; }
   var f2 = function (v) { return (+v).toFixed(2); };
 
+  /** 3.524.0: everything the tool changed - a ramp's new key and the ◆ keys were left behind */
+  function take(o, n) { o.in = n.in; o.out = n.out; o.start = n.start; if (n.fx) o.fx = n.fx; if (n.kf) o.kf = n.kf; else delete o.kf; }
+  /** the drag on whole frames: the edge (or the clip) lands on one, slip moves by them */
+  function onFrame(op, c, side, d) {
+    var F = typeof TLFPS === "number" ? TLFPS : 24, fr = function (t) { return Math.round(t * F) / F; };
+    if (op === "slip") return fr(d);
+    var t0 = (+c.start || 0) + (op !== "slide" && side === "r" ? E().len(c) : 0);
+    return fr(t0 + d) - t0;
+  }
   /** what a drag of d timeline seconds would do: {apply(), text} or throws in words */
   function plan(op, c, side, d) {
     var LC = layerClips(c), T = E();
@@ -66,14 +75,14 @@
     if (op === "slide") {
       var nb = T.neighbours(LC.clips, c), s = T.slide(nb.prev, c, nb.next, d);
       return { text: "slide " + (s.moved >= 0 ? "+" : "") + f2(s.moved) + "s  start " + f2(s.c.start), apply: function () {
-        c.start = s.c.start; if (nb.prev) nb.prev.out = s.prev.out; if (nb.next) { nb.next.in = s.next.in; nb.next.start = s.next.start; nb.next.out = s.next.out; }
+        c.start = s.c.start; if (nb.prev) take(nb.prev, s.prev); if (nb.next) take(nb.next, s.next);
       } };
     }
     if (op === "roll") {
       var nb2 = T.neighbours(LC.clips, c), a = side === "r" ? c : nb2.prev, b = side === "r" ? nb2.next : c;
       if (!a || !b) throw new Error("roll needs two touching clips - this edge has no neighbour");
       var rr = T.roll(a, b, d);
-      return { text: "roll " + (rr.moved >= 0 ? "+" : "") + f2(rr.moved) + "s  cut at " + f2(rr.b.start), apply: function () { a.out = rr.a.out; b.in = rr.b.in; b.start = rr.b.start; b.out = rr.b.out; } };
+      return { text: "roll " + (rr.moved >= 0 ? "+" : "") + f2(rr.moved) + "s  cut at " + f2(rr.b.start), apply: function () { take(a, rr.a); take(b, rr.b); } };
     }
     var rp = T.ripple(LC.clips, c, side, d);
     return { text: "ripple " + (rp.moved >= 0 ? "+" : "") + f2(rp.moved) + "s", apply: function () {
@@ -92,14 +101,15 @@
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     var x0 = e.clientX, last = null, err = null, done = el._done;
     var mv = function (ev) {
-      var d = (ev.clientX - x0) / (typeof PXS === "number" ? PXS : 40);
+      var d = onFrame(mode, c, edge, (ev.clientX - x0) / (typeof PXS === "number" ? PXS : 40));
       try { last = plan(mode, c, edge, d); err = null; showTip(ev, last.text); }
       catch (x) { last = null; err = x.message; showTip(ev, "✕ " + err); }
     };
+    var off = function () { window.removeEventListener("pointermove", mv, true); window.removeEventListener("pointerup", up, true); window.removeEventListener("keydown", esc, true); window.removeEventListener("pointercancel", off, true); hideTip(); };
+    var esc = function (ev) { if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); off(); } };      // 3.524.0: nothing was changed yet
     var up = function (ev) {
-      window.removeEventListener("pointermove", mv, true); window.removeEventListener("pointerup", up, true);
-      hideTip();
-      mv(ev);
+      off();
+      mv(ev); hideTip();
       if (Math.abs(ev.clientX - x0) < 3) return;
       if (err) { alert(err); return; }
       if (!last) return;
@@ -110,13 +120,13 @@
       TlCanvas.mark(); if (TlCanvas.paintProps) TlCanvas.paintProps();
       void done;
     };
-    window.addEventListener("pointermove", mv, true); window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointermove", mv, true); window.addEventListener("pointerup", up, true); window.addEventListener("keydown", esc, true); window.addEventListener("pointercancel", off, true);
   }
 
   /* ---------------- timecode beside the position readout */
   function tcText() {
     var T = window.H3Timecode, ph = (typeof playhead === "number" && isFinite(playhead)) ? playhead : 0;
-    var tc = (typeof tl !== "undefined" && tl && tl.tc) || { start: "00:00:00:00", fps: 25 };   // 2.412.0: tl is a page `let` (not window.tl) - the start / rate / drop-frame were never read
+    var tc = (typeof tl !== "undefined" && tl && tl.tc) || { start: "00:00:00:00", fps: typeof TLFPS === "number" ? TLFPS : 24 };   // 2.412.0: tl is a page `let` (not window.tl) - the start / rate / drop-frame were never read
     return T ? T.at(ph, tc) : "";
   }
   function tcLoop() {

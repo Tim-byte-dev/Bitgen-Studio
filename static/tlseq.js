@@ -25,7 +25,7 @@
  *            else its last frame held; the compile renders it first - scripts/cliptail.py) and the next clip's layer
  *            gets the transition In (a dissolve by default; when the next clip's layer is UNDER the one before, the one
  *            before gets it Out instead, over its held frames). Kept on every save while on (after ⛓ Sequential's
- *            arranging); OFF takes away what it added. Clips on V1 itself keep V1's own join (that one overlaps).
+ *            arranging); OFF takes away what it added. Clips on V1 itself keep V1's own join (3.524.0: that one moves nothing either).
  *   🔇 Video sound  mutes / unmutes V1 and every video layer at once - the song on its sound layer plays alone.
  * Pure (Node: scripts/test-tlseq571.js, scripts/test-autotr572.js): eligible, rowsOf, arrange, cuts, planTr.
  */

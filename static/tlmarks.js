@@ -76,6 +76,13 @@
   function prevEdit(pts, t) { var a = (pts || []).filter(function (p) { return p < n(t, 0) - 1e-3; }); return a.length ? a[a.length - 1] : null; }
 
   function bad(msg) { var e = new Error(msg); e.status = 400; return e; }
+  /** 3.524.0: each half with its own part of the clip's ◆ keys (the right half had none, the left kept the ones past its end) */
+  function keysOf(c, l, r, at) {
+    if (!(c.kf && c.kf.length) && !(c.fx && c.fx.vfx && c.fx.vfx.kf)) return;
+    var K = root.H3Keyframes || (typeof require === "function" ? (function () { try { return require("./keyframes.js"); } catch (e) { return null; } })() : null);
+    if (!K) { delete r.kf; return; }
+    K.sliceClip(l, 0, at); K.sliceClip(r, at, null);
+  }
   /** a clip cut in two at the timeline time t. kind "img" = a picture ({start, len}); else {start, in, out}. */
   function splitClip(c, t, kind, minLen) {
     var MIN = n(minLen, 1 / 25), s0 = n(c.start, 0);
@@ -83,7 +90,7 @@
       var len = n(c.len, 3);
       if (!(t > s0 + MIN - EPS && t < s0 + len - MIN + EPS)) throw bad("the position marker is not inside that picture");
       var a = Object.assign({}, c, { len: r4(t - s0) }), b = Object.assign({}, c, { start: r4(t), len: r4(s0 + len - t) });
-      delete b.kf;
+      keysOf(c, a, b, t - s0);
       if (Array.isArray(c.marks)) {         // 2.412.0: a picture's markers count from its start - the right half's move back
         a.marks = c.marks.filter(function (m) { return m.t <= t - s0 + EPS; }).map(function (m) { return Object.assign({}, m); });
         b.marks = c.marks.filter(function (m) { return m.t >= t - s0 - EPS; }).map(function (m) { return Object.assign({}, m, { t: r4(m.t - (t - s0)) }); });
@@ -101,14 +108,14 @@
       var a = F.slice(full, 0, at), b = F.slice(full, at, Lt);
       var Lr = Object.assign({}, c, { in: a.in, out: a.out }), Rr = Object.assign({}, c, { in: b.in, out: b.out, start: r4(t) });
       if (a.fx) Lr.fx = a.fx; if (b.fx) Rr.fx = b.fx;
-      delete Rr.kf; delete Rr.split;
+      keysOf(c, Lr, Rr, at); delete Rr.split;
       if (Array.isArray(c.marks)) { Lr.marks = c.marks.map(function (m) { return Object.assign({}, m); }); Rr.marks = c.marks.map(function (m) { return Object.assign({}, m); }); }
       return [Lr, Rr];
     }
     var i0 = n(c.in, 0), o0 = n(c.out != null ? c.out : c.dur, i0 + 5), cut = i0 + (t - s0);
     if (!(cut > i0 + MIN - EPS && cut < o0 - MIN + EPS)) throw bad("the position marker is not inside that clip");
     var L = Object.assign({}, c, { out: r4(cut) }), R = Object.assign({}, c, { in: r4(cut), start: r4(t) });
-    delete R.kf; delete R.split;
+    keysOf(c, L, R, t - s0); delete R.split;
     if (Array.isArray(c.marks)) { L.marks = c.marks.map(function (m) { return Object.assign({}, m); }); R.marks = c.marks.map(function (m) { return Object.assign({}, m); }); }   // 2.412.0: on their frames, each half shows its own
     return [L, R];
   }

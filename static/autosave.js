@@ -71,6 +71,18 @@
     fetch("/api/projects/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: s }).catch(function () { lastProj = ""; });
   }, PROJECT_EVERY);
 
-  window.H3Autosave = { edited: edited, flush: function () { schedule(true); }, preferLocal: preferLocal, cancel: cancel,
+  /** 3.524.0: what is still waiting goes to the disk NOW -> a promise (rejected in words when it could not be saved). Another timeline was
+   *  opened within 1.5 s of an edit: the edit was gone - the waiting save then wrote the new one */
+  function settle() {
+    if (!timer && !sending) return Promise.resolve();
+    var t0 = Date.now(); if (timer) { clearTimeout(timer); send(); }
+    return new Promise(function (ok, no) {
+      (function look() {
+        if (timer || sending) { if (Date.now() - t0 > 15000) return no(new Error("the open timeline is still being saved")); setTimeout(look, 40); return; }
+        if (last.err) no(new Error("the open timeline could not be saved (" + last.err + ")")); else ok();
+      })();
+    });
+  }
+  window.H3Autosave = { settle: settle, edited: edited, flush: function () { schedule(true); }, preferLocal: preferLocal, cancel: cancel,
                         status: function () { return last; }, pending: function () { return !!timer || sending; } };
 })();

@@ -83,6 +83,7 @@ const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error"].concat(
     const z0 = await mk(0), z60 = await mk(60), z100 = await mk(100);
     check("the F/L and REF marker rows grow with the zoom and never get smaller than 1em", z0.h >= z0.em + 8 - 0.5 && z60.h > z0.h && z100.h > z60.h, [z0, z60, z100]);
     await mk(30);
+    await p.evaluate(() => { document.getElementById("tlscroll").scrollLeft = 0; });   // 3.524.0: the zoom keeps the marker in its place on the screen
 
     // drag the marker while stopped -> the preview shows that frame
     await p.evaluate(() => { setPlayhead(2); renderTimeline(); });

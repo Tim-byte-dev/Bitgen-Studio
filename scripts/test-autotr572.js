@@ -40,7 +40,7 @@ const RI = rd("routes", "index.js"), TD = rd("ext", "timelinedock", "timelinedoc
 check("the tail reaches the compile: the page sends it for V1 and the video layers, the route keeps it for both, the worker renders the tails right after the clip fx",
   (TD.match(/tail: c\.tail > 0 \? c\.tail : undefined/g) || []).length === 2 && (RI.match(/\.\.\.tlKeys\.tailKeys\(c\)/g) || []).length === 2
   && /import cliptail as _ctail/.test(WK) && WK.indexOf("_ctail.prepare(tl") > WK.indexOf("_cfx.prepare(tl") && WK.indexOf("_ctail.prepare(tl") < WK.indexOf('vids = tl["video"]'));
-check("the canvas shows the held clip under the next one (at() runs on through its tail; not for pictures)", /function tailOf\(c, kind\) \{ return kind !== "img" && c && \+c\.tail > 0 \? \+c\.tail : 0; \}/.test(CV) && /t < clipEnd\(c, kind\) \+ tailOf\(c, kind\) - 1e-6/.test(CV));
+check("the canvas shows the held clip under the next one (at() runs on through its tail; not for pictures)", /function tailOf\(c, kind\) \{[^\n]*kind !== "img" && c && \+c\.tail > 0 \? \+c\.tail : 0\); \}/.test(CV) && /t < clipEnd\(c, kind\) \+ tailOf\(c, kind\) - 1e-6/.test(CV));
 check("the bar: ✨ Auto transition + frames + type, 🔇 Video sound; on = kept on every save AFTER ⛓ Sequential's arranging; a transition the user set stays; off takes away only what it added",
   /id="tlAutoTr"/.test(SQ) && /id="tlAutoTrN" type="number" min="1" max="96"/.test(SQ) && /id="tlAutoTrT"/.test(SQ) && /id="tlMuteV"/.test(SQ)
   && SQ.indexOf("if (on()) apply();") < SQ.indexOf("if (atOn()) applyAuto();") && /if \(cur && cur\.type && cur\.type !== "none" && !t\.layer\["auto_" \+ t\.key\]\) continue;/.test(SQ) && /if \(c && c\.autoTail\) \{ delete c\.tail; delete c\.autoTail; \}/.test(SQ));

@@ -228,6 +228,18 @@
           "Split at the position marker (the selected clip, else the highlighted layer's)"
         ],
         [
+          "Del / Shift+Del",
+          "Remove the picked clip (V1 too) / and close its gap"
+        ],
+        [
+          "Ctrl+C / X / V / D",
+          "The picked clip: copy, cut, paste at the position marker (its layer, or a new one when there is no room), a copy right after it"
+        ],
+        [
+          "Ctrl + wheel",
+          "Zoom around the mouse"
+        ],
+        [
           "↑ / ↓",
           "Previous / next edit point"
         ],

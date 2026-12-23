@@ -27,7 +27,7 @@ import hdr as _hdr                 # 2.417.0: HDR sources tone-mapped into the t
 
 def _probe(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
-                        "stream=codec_type,codec_name,r_frame_rate,pix_fmt,width,height,color_transfer,color_primaries:stream_tags=alpha_mode:format=duration",
+                        "stream=codec_type,codec_name,r_frame_rate,pix_fmt,width,height,channels,color_transfer,color_primaries:stream_tags=alpha_mode:format=duration",
                         "-of", "json", str(path)], capture_output=True, text=True)
     try:
         d = json.loads(r.stdout or "{}")
@@ -52,6 +52,7 @@ def _probe(path):
             out["alpha"] = str(tags.get("alpha_mode", "")).strip() == "1" or "a" in str(s.get("pix_fmt") or "")[3:5]
         elif s.get("codec_type") == "audio":
             out["audio"] = True
+            out["mono"] = str(s.get("channels")) == "1"
     try:
         out["dur"] = float((d.get("format") or {}).get("duration") or 0)
     except (TypeError, ValueError):
@@ -183,7 +184,7 @@ def graph(fx, info, src_len, for_video=True):
             parts.append("[vf]null[vx]")
         parts.append("[vx]format=yuva420p[v]" if (info["alpha"] or VF.needs_alpha(vfx)) else "[vx]format=yuv420p[v]")
     if has_a:
-        a = "[0:a]asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo" + (",areverse" if rev else "")
+        a = "[0:a]asetpts=PTS-STARTPTS," + ("pan=stereo|c0=c0|c1=c0," if info.get("mono") else "") + "aformat=sample_rates=48000:channel_layouts=stereo" + (",areverse" if rev else "")
         if len(segs) == 1:
             ch = atempo(float(segs[0]["s"]))
             parts.append(a + "".join("," + f for f in ch) + "[ar]")
@@ -263,7 +264,7 @@ def remap_graph(fx, info, src_len, segs, has_v, has_a, fps, parts):
             parts.append("[vf]null[vx]")
         parts.append("[vx]format=yuva420p[v]" if (info["alpha"] or VF.needs_alpha(vfx)) else "[vx]format=yuv420p[v]")
     if has_a:
-        a = "[0:a]asetpts=PTS-STARTPTS,aformat=sample_rates=48000:channel_layouts=stereo"
+        a = "[0:a]asetpts=PTS-STARTPTS," + ("pan=stereo|c0=c0|c1=c0," if info.get("mono") else "") + "aformat=sample_rates=48000:channel_layouts=stereo"
         sounding = [i for i, p in enumerate(P) if p[0] != "hold"]
         if sounding:
             parts.append(a + f",asplit={len(sounding)}" + "".join(f"[as{i}]" for i in sounding))
@@ -331,7 +332,7 @@ def render(c, workdir, idx, say, run, kind="video"):
     a = ["ffmpeg", "-y", "-loglevel", "error"]
     if info["alpha"] and info["vcodec"] in ("vp9", "vp8") and kind == "video":
         a += ["-c:v", "libvpx-vp9" if info["vcodec"] == "vp9" else "libvpx"]      # keep the alpha plane
-    a += ["-ss", f"{cin:.4f}", "-t", f"{src_len:.4f}", "-i", str(src)]
+    a += ["-ss", f"{max(0.0, cin - 0.0003):.6f}", "-t", f"{src_len:.4f}", "-i", str(src)]      # 3.524.0: an in point written 0.5417 is past its frame (0.541667): the clip began one later
     # 3.26.0: 🎙 the Voice Isolator's file (as long as the source - lib/voiceIso.js) plays as the clip's sound, trimmed alike
     iso = fx.get("iso_file") if has_a else None
     if iso and Path(iso).exists():

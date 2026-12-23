@@ -3156,11 +3156,12 @@ const trap = require("../lib/trap");
     // a manual allow-list entry: leave it out and it silently disappears.
     const timeline = {
       video: t.video.map((c) => ({
-        path: path.join(core.pDir(c.src === "video" ? "video" : "output"), path.basename(c.name)),
+        path: require("../lib/tlSource").file(core, c),
         in: Math.max(0, +c.in || 0), out: +c.out || null,
         dur: +c.dur || null,
         start: Math.max(0, +c.start || 0),
         opacity: Math.min(1, Math.max(0, c.opacity == null ? 1 : +c.opacity)),
+        kf: keyframes.normalize(c.kf),          // 3.524.0: V1's ◆ opacity / volume keyframes
         ...clipFx.clipKeys(c),                  // 2.406.0: fx (speed / reverse / ramp, grade + LUT, sound) + tl_len
         ...tlKeys.tailKeys(c),                  // 2.572.0: ✨ Auto transition - held under the next clip
       })),
@@ -3200,7 +3201,7 @@ const trap = require("../lib/trap");
         transition_in: transitions.normalize(L.transition_in),
         transition_out: transitions.normalize(L.transition_out),
         clips: (L.clips || []).map((c) => ({
-          path: path.join(core.pDir(c.src === "video" ? "video" : "output"), path.basename(c.name)),
+          path: require("../lib/tlSource").file(core, c),
           in: Math.max(0, +c.in || 0), out: +c.out || null,
           dur: +c.dur || null,
           start: Math.max(0, +c.start || 0),
@@ -3225,7 +3226,7 @@ const trap = require("../lib/trap");
       // trackOf() collapses the two so the worker sees one shape.
       audio: (t.audio || []).map((track) => trackOf(track, (c) => ({
         // 2.412.0: a video clip's sound taken out (🔗) plays from the video file itself
-        path: path.join(core.pDir(c.src === "video" ? "video" : c.src === "output" ? "output" : "sound"), path.basename(c.name)),
+        path: require("../lib/tlSource").file(core, c, "sound"),
         start: Math.max(0, +c.start || 0),
         in: Math.max(0, +c.in || 0), out: +c.out || null,
         dur: +c.dur || null,

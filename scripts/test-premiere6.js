@@ -40,7 +40,7 @@ check("canvas.js: shuttle(dir) doubles 1 -> 2 -> 4 -> 8 (no more), -1 -> -8 back
   /function shuttle\(dir\)/.test(CV) && /Math\.min\(8, cur \* 2\)/.test(CV) && /Math\.max\(-8, cur \* 2\)/.test(CV) && /if \(!dir\) \{ pause\(\); return 0; \}/.test(CV)
   && /function step\(n\) \{ pause\(\); go\(fsnap\(S\.t \+ \(n \|\| 1\) \/ FPS\)\)/.test(CV));
 check("...pause() goes back to 1x; play(rate) only takes a number (the ▶ button's click is not a speed); the speed shown beside ▶ (#tlCRate)",
-  /S\.playing = false;\s*S\.rate = 1;/.test(CV) && /S\.rate = typeof rate === "number" && rate \? rate : 1;/.test(CV) && /sr\.id = "tlCRate"/.test(CV)
+  /S\.playing = false;\s*S\.rate = 1;/.test(CV) && /S\.rate = typeof rate === "number" && rate \? rate : \(S\.prate \|\| 1\);/.test(CV) && /sr\.id = "tlCRate"/.test(CV)
   && /shuttle: shuttle, step: step/.test(CV));
 
 /* ---- 3. L over the timeline belongs to the shuttle, not LLM tokens */

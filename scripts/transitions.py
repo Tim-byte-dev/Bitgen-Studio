@@ -148,7 +148,7 @@ def fade_filter(t, where, at, length=None, alpha=False, audio=False):
     is no outgoing clip to wipe away from at the moment a layer begins. So a
     boundary renders the only thing that is meaningful with one picture, a
     dissolve, and the wipe still applies where the same layer's clips MEET
-    (join_v1 / build_xfade_chain). This is deliberate, not a fallback.
+    (scripts/v1track.py). This is deliberate, not a fallback.
     """
     if where not in ("in", "out"):
         raise ValueError("fade direction must be 'in' or 'out', got %r" % (where,))

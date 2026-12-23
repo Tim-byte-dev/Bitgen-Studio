@@ -26,6 +26,7 @@
     ["Del / ⌫", "With frames selected (▯ Frame tool): remove them from their layer, the gap closes - ← / → move the selection a frame"],
     ["I", "In: the ruler selection starts at the position marker"], ["O", "Out: the ruler selection ends at the position marker"],
     ["Ctrl+K", "Split at the position marker (the selected clip, else the highlighted layer's clip under it)"],
+    ["Del / Shift+Del", "Remove the picked clip / and close its gap"], ["Ctrl+C / X / V / D", "The picked clip: copy, cut, paste at the position marker, a copy right after it"],
     ["↑ / ↓", "Previous / next edit point (a clip's start or end on any layer)"], ["Home / End", "The start / end of the timeline"],
     ["M", "Add a marker at the position marker (on a marker: name, colour, comment)"], ["Shift+M", "Next marker"], ["Alt+M", "Previous marker"],
     ["Ctrl+Shift+E", "Export the frame at the position marker as a PNG"],
@@ -147,7 +148,10 @@
     }
     if (!layers) return "";
     if (mods.ctrl && !mods.shift && !mods.alt && lo === "k") return "split";
+    // 3.524.0: the picked clip (tlclipkeys.js)
+    if (mods.ctrl && !mods.shift && !mods.alt && "cxvd".indexOf(lo) >= 0 && lo.length === 1) return { c: "clipCopy", x: "clipCut", v: "clipPaste", d: "clipDup" }[lo];
     if (mods.ctrl || mods.meta) return "";
+    if ((key === "Delete" || key === "Backspace") && !mods.alt) return mods.shift ? "clipDelClose" : "clipDel";
     if (lo === "m") return mods.alt ? "prevMarker" : mods.shift ? "nextMarker" : "marker";
     if (mods.alt) return "";
     if (key === "ArrowUp") return "prevEdit";
@@ -166,6 +170,11 @@
       case "in": if ($("tlSelIn")) { $("tlSelIn").click(); return true; } return false;
       case "out": if ($("tlSelOut")) { $("tlSelOut").click(); return true; } return false;
       case "split": split(); return true;
+      case "clipDel": return TlClipKeys.del(false) || true;
+      case "clipDelClose": return TlClipKeys.del(true) || true;
+      case "clipCopy": case "clipCut": if (String(window.getSelection() || "")) return false; TlClipKeys.copy(a === "clipCut"); return true;      // words marked on the page are copied as words
+      case "clipPaste": return TlClipKeys.paste() || true;
+      case "clipDup": TlClipKeys.dup(); return true;
       case "marker": TlMarks.mark(); return true;                // on a marker already: its editor (M M)
       case "nextMarker": TlMarks.next(); return true;
       case "prevMarker": TlMarks.prev(); return true;

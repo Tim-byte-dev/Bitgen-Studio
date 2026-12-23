@@ -66,7 +66,7 @@
     }).catch(function () { L.textContent = ""; });
   }
   function paint() {
-    var tc = tl.tc || { start: "00:00:00:00", fps: 25 };
+    var tc = tl.tc || { start: "00:00:00:00", fps: TLFPS };   // 3.524.0: the timeline's own rate (it said 25)
     dlg.body.innerHTML = '<fieldset><legend>Formats <button class="ghost" type="button" id="tdlAdd">＋</button>'
       + ' <select id="tdlPack"><option value="">＋ a pack…</option><option value="social">social media (9:16 Reels · 4:5 feed · 1:1 · 16:9)</option><option value="edit">for editing (ProRes + WAV)</option><option value="web">web (H.265 · WebM · GIF)</option><option value="small">smallest (AV1 1080 + 720)</option><option value="overlay">overlay (ProRes 4444 with alpha)</option><option value="hdr">HDR (HDR10 + HLG)</option></select></legend>'
       + '<div id="tdlRows"></div>'

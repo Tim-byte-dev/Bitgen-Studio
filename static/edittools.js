@@ -5,9 +5,9 @@
  * retimed clip converts through its own time map (static/clipfx.js) - 2.413.0: reversed and ramped clips too, frame-exact.
  * Tim: "can we do the pipelines, editing tools, colour and export now, keep track of what is left to do". */
 (function (root, factory) {
-  if (typeof module === "object" && module.exports) module.exports = factory(require("./clipfx.js"));
-  else root.H3EditTools = factory(root.H3ClipFx);
-})(typeof self !== "undefined" ? self : this, function (FX) {
+  if (typeof module === "object" && module.exports) module.exports = factory(require("./clipfx.js"), require("./keyframes.js"));
+  else root.H3EditTools = factory(root.H3ClipFx, null);
+})(typeof self !== "undefined" ? self : this, function (FX, KF0) {
   "use strict";
   var MIN = 0.1, EPS = 0.05;
   function n(v, d) { var x = Number(v); return Number.isFinite(x) ? x : d; }
@@ -73,6 +73,12 @@
     return out;
   }
   function apply(c, t) { var y = copy(c); y.in = t.in; y.out = t.out; if (t.fx) y.fx = t.fx; return y; }
+  /** 3.524.0: an edge moved by d - a LEFT one takes the clip's ◆ keys along (they count from the clip's start) */
+  function cut(c, side, d) {
+    var y = apply(c, trimEdge(c, side, d)), KF = KF0 || (typeof self !== "undefined" ? self.H3Keyframes : null);      // the page loads it after this file
+    if (side === "l" && KF && Math.abs(d) > 1e-9 && ((c.kf && c.kf.length) || (c.fx && c.fx.vfx && c.fx.vfx.kf))) KF.sliceClip(y, d, null);
+    return y;
+  }
 
   /** the clips that touch c on its left / right on the same layer */
   function neighbours(clips, c) {
@@ -96,7 +102,7 @@
   /** ROLL the cut between a (left) and b (right) by d: {a, b, moved} */
   function roll(a, b, d) {
     var lo = Math.max(-(len(a) - MIN), -room(b, "l")), hi = Math.min(room(a, "r"), len(b) - MIN);
-    var dd = clamp(d, lo, hi), A = apply(a, trimEdge(a, "r", dd)), B = apply(b, trimEdge(b, "l", dd));
+    var dd = clamp(d, lo, hi), A = cut(a, "r", dd), B = cut(b, "l", dd);
     B.start = r4(n(b.start, 0) + dd);
     return { a: A, b: B, moved: r4(dd) };
   }
@@ -108,8 +114,8 @@
     if (next) { lo = Math.max(lo, -room(next, "l")); hi = Math.min(hi, len(next) - MIN); }
     var dd = clamp(d, lo, hi), C = copy(c);
     C.start = r4(n(c.start, 0) + dd);
-    var P = prev ? apply(prev, trimEdge(prev, "r", dd)) : prev;
-    var N = next ? apply(next, trimEdge(next, "l", dd)) : next;
+    var P = prev ? cut(prev, "r", dd) : prev;
+    var N = next ? cut(next, "l", dd) : next;
     if (N) N.start = r4(n(next.start, 0) + dd);
     return { prev: P, c: C, next: N, moved: r4(dd) };
   }
@@ -117,7 +123,7 @@
   /** RIPPLE trim c's head ("l") or tail ("r") by d: the layer's clips (copies) with everything after it moved */
   function ripple(clips, c, side, d) {
     var L0 = len(c), end0 = n(c.start, 0) + L0, dd = side === "l" ? clamp(d, -room(c, "l"), L0 - MIN) : clamp(d, -(L0 - MIN), room(c, "r"));
-    var out = (clips || []).map(function (x) { return x === c ? apply(x, trimEdge(x, side, dd)) : x; });
+    var out = (clips || []).map(function (x) { return x === c ? cut(x, side, dd) : x; });
     var C = out[(clips || []).indexOf(c)];
     var delta = len(C) - L0;
     return { clips: out.map(function (x) {

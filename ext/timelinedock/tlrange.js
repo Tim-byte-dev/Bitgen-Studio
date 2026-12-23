@@ -161,7 +161,7 @@
     ref.parentNode.insertBefore(u, ref); ref.parentNode.insertBefore(r, ref);
     paintBtns();
   }
-  function typing() { var a = document.activeElement; return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }
+  function typing() { var a = document.activeElement; if (window.H3Space && H3Space.typing) return H3Space.typing(a); return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))); }   /* 3.524.0: a slider is not typing */
   function onKey(e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || typing()) return;
     var k = String(e.key).toLowerCase(); if (k !== "z" && k !== "y") return;

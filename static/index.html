@@ -786,7 +786,6 @@
   .clip.img .h.l, .clip.img .h.r { border-color: #5f9a6e; }
   .zoomrow { display: flex; align-items: center; gap: 5px; }
   .zoomrow input { width: 90px; accent-color: var(--tiger); }
-  .frameticks span { position: absolute; top: 10px; height: 6px; border-left: 1px solid #4a4234; }
   .tlruler { cursor: text; }
 
   /* 2.383.0 (Tim: "make each layers placeholder a different color"): every layer has its own colour (L.hue, kept
@@ -3719,6 +3718,7 @@
 <script src="/static/charvoicepick.js"></script>  <!-- 3.389.0: 🔊 a character's voice, picked or described (H3CharVoicePick - the 🎭 right-click ▸ 🔊 Voice…) -->
 <script src="/static/menudock.js"></script>  <!-- 3.387.0: ☰ the menu docker - icon buttons that show / hide ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (H3MenuDock) -->
 <script src="/static/multisel.js"></script>  <!-- 2.571.0: select several clips (Shift / Ctrl) in the Gallery, Assets, References - drag them all onto the timeline -->
+<script src="/static/tldrag.js"></script>  <!-- 3.524.0: clips moved, trimmed, put on another layer (H3TlDrag) -->
 <script src="/static/tlseq.js"></script>  <!-- 2.571.0: ⛓ Sequential - the timeline's clips one after the other down the layers -->  <!-- 2.564.0: 🎙 voice chat - talk to the app (routes/voice.js) -->
 <script src="/static/stylerestore.js"></script>
 <script src="/static/folderfilter.js"></script>  <!-- 2.559.0: every folder filter dropdown keeps its folder (folder_filters.cfg) -->
@@ -11335,12 +11335,14 @@ function tlPlaceKaraoke(o) {
 window.tlPlaceKaraoke = tlPlaceKaraoke;
 window.tlNow = () => tl; window.tlNameNow = () => tlName;   // 3.509.0: static/chatfilm.js keeps the open timeline before it opens its own
 async function tlSwitch(name) {
+  if (window.TlCanvas && TlCanvas.pause) TlCanvas.pause();
+  if (window.H3Autosave && H3Autosave.settle) { try { await H3Autosave.settle(); } catch (e) { paintTlSel(); throw new Error(e.message + " - not switched"); } }   // 3.524.0: its last edits first
   const r = await fetch(`/api/timelines/${encodeURIComponent(name)}`);
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || "could not load the timeline");
   tl = Object.assign(EMPTY_TL(), j.tl || {});
   tlName = j.name;
-  playhead = null;
+  playhead = null; tlSelClip = null;
   tlSave(); renderTimeline(); paintTlSel();
   // remember the choice on the project (a plain state save, no media)
   try { navigator.sendBeacon("/api/projects/save", new Blob([JSON.stringify({ data: { timeline: tlName } })], { type: "application/json" })); } catch {}
@@ -11883,7 +11885,7 @@ function clipAt(t) {
   for (const c of tl.video) {
     const d = effDur(c);
     if (t >= (c.start || 0) && t < (c.start || 0) + d)
-      return { clip: c.name, off: (c.fx && window.H3ClipFx && H3ClipFx.retimed(c.fx))     // 2.406.0: a retimed clip's own frame
+      return { clip: c.name, src: c.src, off: (c.fx && window.H3ClipFx && H3ClipFx.retimed(c.fx))     // 2.406.0: a retimed clip's own frame
         ? H3ClipFx.srcTime({ ...c, out: c.out ?? c.dur }, t - (c.start || 0)) : (c.in || 0) + (t - (c.start || 0)) };
   }
   return null;
@@ -11914,7 +11916,8 @@ function captureAt(t) {
                            : (t >= s - 1e-6 && t < s + d - 1e-6);
     if (!inside) return null;
     if (kind === "image") return { kind, clip: c.name, off: 0, src: "image" };
-    const off = (c.in || 0) + Math.min(Math.max(0, t - s), Math.max(0, d - 1 / TLFPS));
+    const into = Math.min(Math.max(0, t - s), Math.max(0, d - 1 / TLFPS));
+    const off = c.fx && window.H3ClipFx && H3ClipFx.retimed(c.fx) ? H3ClipFx.srcTime({ ...c, out: c.out ?? c.dur }, into) : (c.in || 0) + into;   // 3.524.0: a 🎬 retimed clip's own frame
     return { kind, clip: c.name, off, src: c.src };
   };
   const scan = (arr, kind, endPass) => {
@@ -11935,11 +11938,13 @@ function captureAt(t) {
   return null;
 }
 
+/** where a clip's file is served from: a project's Video asset, a finished film, else the Gallery */
+function clipFileUrl(name, src) { const n = encodeURIComponent(name); return src === "video" ? `/passets/video/${n}` : src === "final" ? `/outputs/${n}?where=final` : `/outputs/${n}`; }
 async function grabFrame(clipName, off, src) {
   return new Promise((resolve, reject) => {
     const v = document.createElement("video");
     v.muted = true; v.crossOrigin = "anonymous"; v.preload = "auto";
-    v.src = src === "video" ? `/passets/video/${encodeURIComponent(clipName)}` : `/outputs/${encodeURIComponent(clipName)}`;
+    v.src = clipFileUrl(clipName, src);
     v.onerror = () => reject(new Error("cannot load " + clipName));
     v.onloadedmetadata = () => { v.currentTime = Math.min(off, Math.max(0, v.duration - 0.05)); };
     v.onseeked = () => {
@@ -11951,15 +11956,16 @@ async function grabFrame(clipName, off, src) {
   });
 }
 
-async function previewAt(clipName, off) {
+async function previewAt(clipName, off, from) {
   const p = $("player");
-  const src = `/outputs/${encodeURIComponent(clipName)}`;
-  if (!p.src.endsWith(encodeURIComponent(clipName))) {
+  const src = clipFileUrl(clipName, from);      // 3.524.0: a Video asset is not in the Gallery - its preview waited for ever, and the scrubbing with it
+  if (!p.src.endsWith(src)) {
     curVideo = clipName;
     p.src = src;
     pvImgHide();                                  // 2.214.0: the picture yields
     p.classList.remove("hidden");
-    await new Promise(r => { p.onloadedmetadata = () => { r(); }; });
+    const ok = await new Promise(r => { p.onloadedmetadata = () => r(true); p.addEventListener("error", () => r(false), { once: true }); setTimeout(() => r(false), 8000); });
+    if (!ok) { curVideo = null; $("vtitle").textContent = `${clipName} - could not be shown`; return; }
     if (!p.classList.contains("fit")) { p.style.width = p.videoWidth + "px"; p.style.height = p.videoHeight + "px"; }
     $("vtitle").textContent = clipName;
   }
@@ -11985,7 +11991,7 @@ function setPlayhead(t) {
     p.currentTime = at.off;
     return;
   }
-  previewAt(at.clip, at.off);
+  previewAt(at.clip, at.off, at.src);
 }
 
 function rmMarkerRefs(id) {
@@ -12364,7 +12370,7 @@ function scrubTo(t) {
   const at = clipAt(t);
   if (!at) return;
   scrubBusy = true;
-  Promise.resolve(previewAt(at.clip, at.off)).finally(() => { scrubBusy = false; });
+  Promise.resolve(previewAt(at.clip, at.off, at.src)).finally(() => { scrubBusy = false; });
 }
 
 // Drag the red position marker. Snaps to whole frames and scrubs the preview
@@ -12611,14 +12617,10 @@ function renderTimelineBody() {
     sp.textContent = `${t}s`;
     ruler.appendChild(sp);
   }
-  if (PXS >= 72) {          // individual frame ticks at deep zoom
+  if (PXS >= 72) {          // individual frame ticks at deep zoom (3.524.0: a pattern - they were 400 elements, and only over the first screens)
     ruler.classList.add("frameticks");
-    const step = 1 / 24;
-    for (let t = 0; t <= Math.min(total, ($("tlscroll").clientWidth * 3) / PXS); t += step) {
-      const sp = document.createElement("span");
-      sp.style.left = (LABW + t * PXS) + "px";
-      ruler.appendChild(sp);
-    }
+    ruler.style.backgroundImage = "linear-gradient(90deg, #4a4234 1px, transparent 1px)";
+    ruler.style.backgroundSize = `${PXS / TLFPS}px 6px`; ruler.style.backgroundPosition = `${LABW}px 10px`; ruler.style.backgroundRepeat = "repeat-x";
   }
   ruler.title = "Drag across the ruler to select a time range (shift+drag works on the tracks too)";
   ruler.addEventListener("pointerdown", e => dragSelect(inner, e));
@@ -12651,20 +12653,14 @@ function renderTimelineBody() {
         const im = document.createElement("img");
         strip.appendChild(im);
         if (thumbCache.has(key)) im.src = thumbCache.get(key);
-        else grabFrame(c.name, t).then(f => {
+        else grabFrame(c.name, t, c.src).then(f => {
           const u = URL.createObjectURL(f);
           thumbCache.set(key, u); im.src = u;
         }).catch(() => {});
       }
     }
-    trimHandles(el, c, () => { resolveOverlaps(); tlSave(); renderTimeline(); });
-    dragClip(el, {
-      move: px => { el.style.left = px + "px"; },
-      drop: px => {
-        c.start = Math.max(0, Math.round(((px - LABW) / PXS) * 10) / 10);
-        resolveOverlaps(); tlSave(); renderTimeline();
-      },
-    });
+    trimHandles(el, c, () => { resolveOverlaps(); tlSave(); renderTimeline(); }, "v1");
+    dragClip(el, c, "v1");
     vt.appendChild(el);
   });
   markTrack(vt, "v1");
@@ -12688,11 +12684,8 @@ function renderTimelineBody() {
       kfWire(el, c, "audio", "a:" + ti);   // 2.300.0: double-click = start time (◆ keyframe inside)
       el.title = `starts ${c.start.toFixed(2)}s · in ${c.in.toFixed(1)} out ${c.out.toFixed(1)} — click to select, double-click to set its start time (or add a ◆ keyframe), drag to move, edges to trim`;
       wireRemove(el, () => track.splice(ci, 1));
-      trimHandles(el, c, () => { tlSave(); renderTimeline(); });
-      dragClip(el, {
-        move: px => { el.style.left = px + "px"; },
-        drop: px => { c.start = Math.max(0, Math.round(((px - LABW) / PXS) * 10) / 10); tlSave(); renderTimeline(); },
-      });
+      trimHandles(el, c, () => { tlSave(); renderTimeline(); }, "a:" + ti);
+      dragClip(el, c, "a:" + ti);
       at.appendChild(el);
     });
     markTrack(at, "a:" + ti);
@@ -12717,11 +12710,8 @@ function renderTimelineBody() {
       wireRemove(el, () => track.splice(ci, 1));
       kfWire(el, c, "image", "i:" + ti);   // 2.300.0: double-click = start time (◆ keyframe inside)
       // edges: left moves start (keeping end), right sets duration
-      imgHandles(el, c, () => { tlSave(); renderTimeline(); });
-      dragClip(el, {
-        move: px => { el.style.left = px + "px"; },
-        drop: px => { c.start = Math.max(0, Math.round(((px - LABW) / PXS) * 10) / 10); tlSave(); renderTimeline(); },
-      });
+      trimHandles(el, c, () => { tlSave(); renderTimeline(); }, "i:" + ti);
+      dragClip(el, c, "i:" + ti);
       it.appendChild(el);
     });
     markTrack(it, "i:" + ti);
@@ -12781,11 +12771,8 @@ function renderTimelineBody() {
           }).catch(() => {});
         }
       }
-      trimHandles(el, c, () => { tlSave(); renderTimeline(); });
-      dragClip(el, {
-        move: px => { el.style.left = px + "px"; },
-        drop: px => { c.start = Math.max(0, Math.round(((px - LABW) / PXS) * 10) / 10); tlSave(); renderTimeline(); },
-      });
+      trimHandles(el, c, () => { tlSave(); renderTimeline(); }, "vl:" + ti);
+      dragClip(el, c, "vl:" + ti);
       lt.appendChild(el);
     });
     markTrack(lt, "vl:" + ti);
@@ -12847,11 +12834,19 @@ function renderTimelineBody() {
   inner.ondrop = async e => {
     e.preventDefault();
     const rect = inner.getBoundingClientRect();
-    const sec = Math.max(0, Math.round(((e.clientX - rect.left - LABW) / PXS) * 10) / 10);
+    const sec = fsnap(Math.max(0, (e.clientX - rect.left - LABW) / PXS));
     // 2.571.0: several clips selected in the Gallery / Assets / References - oldest first, each on its own layer (multisel.js)
     if (window.H3Multi && H3Multi.has()) { await H3Multi.dropAt(sec); return; }
     let data;
     try { data = JSON.parse(e.dataTransfer.getData("text/h3clip")); } catch {}
+    // every drop lands on a NEW layer, so an existing arrangement is never
+    // disturbed; V1 is used only while it is still empty
+    const addVideo = (c) => {
+      if (!tl.video.length) { tl.video.push(c); resolveOverlaps(); }
+      else tl.vlayers.push(mkLayer("V" + (tl.vlayers.length + 2), [c]));
+    };
+    const addSound = (c) => tl.audio.push(mkLayer("A" + (tl.audio.length + 1), [c]));
+    const addImage = (c) => tl.images.push(mkLayer("I" + (tl.images.length + 1), [c]));
     // Files dragged straight from the OS onto the timeline: import them into
     // the project's asset folders first (same rules as the Assets dock), then
     // lay each one down on a new layer of the matching type.
@@ -12862,7 +12857,7 @@ function renderTimelineBody() {
           addVideo({ name: up.name, dur: up.duration, in: 0, out: up.duration,
                      opacity: 1, start: at, src: "video" });
         else if (up.kind === "sound")
-          addSound({ name: up.name, start: at, in: 0, out: up.duration });
+          addSound({ name: up.name, dur: up.duration, start: at, in: 0, out: up.duration });
         else if (up.kind === "images")
           addImage({ name: up.name, start: at, len: 3, opacity: 1 });
         // stagger a multi-file drop so the clips do not land on top of each other
@@ -12871,14 +12866,6 @@ function renderTimelineBody() {
       resolveOverlaps(); tlSave(); renderTimeline();
       return;
     }
-    // every drop lands on a NEW layer, so an existing arrangement is never
-    // disturbed; V1 is used only while it is still empty
-    const addVideo = (c) => {
-      if (!tl.video.length) { tl.video.push(c); resolveOverlaps(); }
-      else tl.vlayers.push(mkLayer("V" + (tl.vlayers.length + 2), [c]));
-    };
-    const addSound = (c) => tl.audio.push(mkLayer("A" + (tl.audio.length + 1), [c]));
-    const addImage = (c) => tl.images.push(mkLayer("I" + (tl.images.length + 1), [c]));
     if (data && data.name) {   // gallery render
       addVideo({ name: data.name, dur: data.duration, in: 0, out: data.duration,
                  opacity: 1, start: sec, src: data.where === "final" ? "final" : "output" });
@@ -12932,101 +12919,86 @@ function renderTimelineBody() {
   };
 }
 
-function edgeDrag(el, side, onMove, onDrop) {
-  const hd = el.querySelector(".h." + side);
-  hd.addEventListener("pointerdown", e => {
-    e.stopPropagation();
-    const startX = e.clientX;
-    hd.setPointerCapture(e.pointerId);
-    const mv = ev => onMove((ev.clientX - startX) / PXS);
-    const up = ev => {
-      hd.releasePointerCapture(e.pointerId);
-      window.removeEventListener("pointermove", mv);
-      window.removeEventListener("pointerup", up);
-      onDrop((ev.clientX - startX) / PXS);
-    };
-    window.addEventListener("pointermove", mv);
-    window.addEventListener("pointerup", up);
-  });
-}
-function trimHandles(el, c, done) {
+/* 3.524.0 (the timeline's audit): a clip in the hand - static/tldrag.js holds the drag (a frame grid, clips that meet, Esc, the scrolling at the
+   edge); here is what it does to a clip. A left edge moves the clip's START with it (the clip jumped back to where it had begun), the ◆ keys
+   stay on their moments, and a clip let go over another layer of its kind goes on that layer. */
+const clipKindLen = (c, kind) => kind === "image" ? imgLen(c) : effDur(c);
+function dragSay(c, extra) { const p = $("tlPh"); if (p) p.textContent = `▏${(+c.start || 0).toFixed(3)}s · ${Math.round((+c.start || 0) * TLFPS)}f${extra || ""}`; }
+function trimHandles(el, c, done, lk) {
   el._clip = c; el._done = done;           // 2.407.0: the edit tools (ext/timelinedock/edittools.js) find the clip by its element
-  const base = { in: c.in, out: c.out, left: () => parseFloat(el.style.left), w: () => parseFloat(el.style.width) };
-  // 2.406.0: a retimed clip (🎬 speed / reverse / ramp) - the edges move in TIMELINE seconds. 2.413.0: through the clip's
-  // own time map (static/edittools.js trimEdge) - frame-exact on a ramp (a key at an extended edge), a reversed clip's
-  // left edge its source END
-  const FXm = window.H3ClipFx, ET = window.H3EditTools, ret = !!(FXm && FXm.retimed(c.fx));
-  const dur = c.dur || 1e9, rnd = (v) => Math.round(v * 10) / 10;
-  const put = (t) => { c.in = t.in; c.out = t.out; if (t.fx) c.fx = t.fx; };
-  let l0, w0;
-  edgeDrag(el, "l",
-    d => {
-      if (l0 === undefined) { l0 = base.left(); w0 = base.w(); }
-      const lo = ret ? -ET.room(c, "l") : -(base.in), hi = ret ? ET.len(c) - 0.2 : (base.out - base.in - 0.2);
-      const dd = Math.max(lo, Math.min(hi, d));
-      el.style.left = (l0 + dd * PXS) + "px";
-      el.style.width = Math.max(20, w0 - dd * PXS) + "px";
-    },
-    d => {
-      if (ret) put(ET.trimEdge(c, "l", Math.max(-ET.room(c, "l"), Math.min(ET.len(c) - 0.2, d))));
-      else c.in = Math.max(0, Math.min(base.out - 0.2, rnd(base.in + d)));
-      l0 = w0 = undefined; done();
+  const img = lk && lk.startsWith("i:"), ET = window.H3EditTools;
+  for (const side of ["l", "r"]) {
+    const hd = el.querySelector(".h." + side); if (!hd) continue;
+    hd.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || !window.H3TlDrag) return;
+      e.stopPropagation(); e.preventDefault();
+      const s0 = +c.start || 0, L0 = clipKindLen(c, img ? "image" : "video"), old = { left: el.style.left, width: el.style.width }, min = 3 / TLFPS;
+      // V1 plays one after another: its left edge goes back to the clip before, not into it
+      const wall = lk === "v1" ? Math.max(0, ...tl.video.filter(x => x !== c && (x.start || 0) < s0).map(x => (x.start || 0) + effDur(x))) : 0;
+      const lo = side === "l" ? -Math.min(s0 - Math.min(s0, wall), img ? Infinity : ET.room(c, "l")) : -(L0 - min);
+      const hi = side === "l" ? L0 - min : img ? Infinity : ET.room(c, "r");
+      const at = (ds, ev) => { const t0 = side === "l" ? s0 : s0 + L0, d = Math.max(lo, Math.min(hi, ds)); return Math.max(lo, Math.min(hi, d + H3TlDrag.settle([t0 + d], tl, c, ev))); };
+      H3TlDrag.begin(e, {
+        move: (ds, ev) => {
+          const d = at(ds, ev);
+          el.classList.add("drag");
+          if (side === "l") el.style.left = (LABW + (s0 + d) * PXS) + "px";
+          el.style.width = Math.max(6, (L0 + (side === "l" ? -d : d)) * PXS) + "px";
+          dragSay({ start: side === "l" ? s0 + d : s0 + L0 + d }, ` · ${(L0 + (side === "l" ? -d : d)).toFixed(2)}s long`);
+        },
+        cancel: () => { el.classList.remove("drag"); Object.assign(el.style, old); },
+        drop: (ds, ev) => {
+          const d = at(ds, ev);
+          if (Math.abs(d) < 1e-6) { el.classList.remove("drag"); Object.assign(el.style, old); return; }
+          if (img) c.len = Math.round((L0 + (side === "l" ? -d : d)) * 1e6) / 1e6;
+          else { const t = ET.trimEdge(c, side, d); c.in = t.in; c.out = t.out; if (t.fx) c.fx = t.fx; }
+          if (side === "l") {
+            c.start = Math.round((s0 + d) * 1e6) / 1e6;
+            if (window.H3Keyframes && ((c.kf || []).length || (c.fx && c.fx.vfx && c.fx.vfx.kf))) H3Keyframes.sliceClip(c, d, null);
+            if (img && Array.isArray(c.marks)) c.marks = c.marks.map(m => ({ ...m, t: Math.round((m.t - d) * 1e4) / 1e4 })).filter(m => m.t >= 0);
+          }
+          tlSelClip = c; done();
+        },
+      });
     });
-  let w1;
-  edgeDrag(el, "r",
-    d => {
-      if (w1 === undefined) w1 = base.w();
-      const hi = ret ? ET.room(c, "r") : (dur - base.out), lo = ret ? -(ET.len(c) - 0.2) : (base.in - base.out + 0.2);
-      const dd = Math.min(hi, Math.max(lo, d));
-      el.style.width = Math.max(20, w1 + dd * PXS) + "px";
-    },
-    d => {
-      if (ret) put(ET.trimEdge(c, "r", Math.min(ET.room(c, "r"), Math.max(-(ET.len(c) - 0.2), d))));
-      else c.out = Math.max(c.in + 0.2, Math.min(dur, rnd(base.out + d)));
-      w1 = undefined; done();
-    });
+  }
 }
-function imgHandles(el, c, done) {
-  el._clip = c; el._done = done;           // 2.412.0: clip markers (ext/timelinedock/markers.js) find a picture clip too
-  const base = { start: c.start, len: c.len };
-  edgeDrag(el, "l", d => {
-    const ns = Math.max(0, base.start + d);
-    el.style.left = (LABW + ns * PXS) + "px";
-    el.style.width = Math.max(20, (base.len + (base.start - ns)) * PXS) + "px";
-  }, d => {
-    const ns = Math.max(0, Math.round((base.start + d) * 10) / 10);
-    c.len = Math.max(0.2, base.len + (base.start - ns));
-    c.start = ns;
-    done();
-  });
-  edgeDrag(el, "r", d => {
-    el.style.width = Math.max(20, (base.len + d) * PXS) + "px";
-  }, d => {
-    c.len = Math.max(0.2, Math.round((base.len + d) * 10) / 10);
-    done();
-  });
+/** another row of the timeline under the pointer: {el, lk} | null */
+function rowAt(y) { return trackEls.find(t => { const r = t.el.getBoundingClientRect(); return y >= r.top && y <= r.bottom; }) || null; }
+/** a clip put on another layer (dragged there): the emptied video layer goes, the picked layer is the one it is on now -> "" or why not */
+function clipToLayer(c, lk, to, start) {
+  const dst = lkLayer(to), src = lkLayer(lk), why = H3TlDrag.place(tl, lk, to, c, start);
+  if (why) return why;
+  if (lk.startsWith("vl:") && src && !src.clips.length && !src.path) { const i = tl.vlayers.indexOf(src); if (i >= 0) tl.vlayers.splice(i, 1); }
+  const i = to === "v1" ? -1 : (to.startsWith("vl:") ? tl.vlayers : to.startsWith("a:") ? tl.audio : tl.images).indexOf(dst);
+  tl.selLayer = to === "v1" ? "v1" : to.split(":")[0] + ":" + i;
+  if (lk === "v1" || to === "v1") resolveOverlaps();
+  return "";
 }
-
-function dragClip(el, h2) {
+function dragClip(el, c, lk) {
   el.addEventListener("pointerdown", e => {
-    if (e.target.closest(".cx")) return;
-    const startX = e.clientX, orig = parseFloat(el.style.left);
-    let moved = false;
-    el.setPointerCapture(e.pointerId);
-    const mv = ev => {
-      const d = ev.clientX - startX;
-      if (Math.abs(d) > 4) moved = true;
-      if (moved) { el.classList.add("drag"); h2.move(Math.max(LABW, orig + d)); }
-    };
-    const up = ev => {
-      el.releasePointerCapture(e.pointerId);
-      el.classList.remove("drag");
-      window.removeEventListener("pointermove", mv);
-      window.removeEventListener("pointerup", up);
-      if (moved) { ev.preventDefault(); h2.drop(Math.max(LABW, orig + (ev.clientX - startX))); }
-    };
-    window.addEventListener("pointermove", mv);
-    window.addEventListener("pointerup", up);
+    if (e.target.closest(".cx") || !window.H3TlDrag) return;
+    const kind = lkKind(lk), s0 = +c.start || 0, L0 = clipKindLen(c, kind), left = el.style.left, r0 = el.getBoundingClientRect();
+    const at = (ds, ev) => { const t = Math.max(0, s0 + ds); return Math.max(0, Math.round((t + H3TlDrag.settle([t, t + L0], tl, c, ev)) * 1e6) / 1e6); };
+    const rows = () => trackEls.forEach(t => t.el.classList.remove("tldropto", "tldropno"));
+    const over = ev => { const r = Math.abs(ev.clientY - e.clientY) > 10 ? rowAt(ev.clientY) : null; return r && r.lk !== lk ? r : null; };
+    const put = () => { el.classList.remove("drag"); el.style.left = left; el.style.transform = ""; el.style.zIndex = ""; rows(); };
+    H3TlDrag.begin(e, {
+      move: (ds, ev) => {
+        const t = at(ds, ev), r = over(ev); rows();
+        el.classList.add("drag"); el.style.left = (LABW + t * PXS) + "px";
+        el.style.zIndex = 7; el.style.transform = r ? `translateY(${Math.round(r.el.getBoundingClientRect().top - r0.top + (r0.top - el.parentElement.getBoundingClientRect().top))}px)` : "";
+        if (r) r.el.classList.add(lkKind(r.lk) === kind ? "tldropto" : "tldropno");
+        dragSay({ start: t }, r ? ` → ${lkLabel(r.lk)}` : "");
+      },
+      cancel: put,
+      drop: (ds, ev) => {
+        const t = at(ds, ev), r = over(ev); put();
+        if (r) { const why = clipToLayer(c, lk, r.lk, t); if (why) { appNote("Not moved to " + lkLabel(r.lk) + ": " + why + ".", "Timeline"); return; } }
+        else { c.start = t; if (lk === "v1") resolveOverlaps(); }
+        tlSelClip = c; tlSave(); renderTimeline();
+      },
+    });
   });
 }
 

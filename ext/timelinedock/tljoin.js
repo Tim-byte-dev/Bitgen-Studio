@@ -40,9 +40,23 @@
     if (Math.abs((+t.in || 0) - (h.out != null ? +h.out : 0)) <= hf) return "extend";
     return "file";
   }
+  /** 3.524.0: each part has its own ◆ keys now - a later part's count on from where it begins */
+  function joinKeys(o, ps, kind) {
+    if (!ps.some(function (c) { return c.kf && c.kf.length; })) return o;
+    var at = 0, ks = [], bare = function (k) { return JSON.stringify(Object.assign({}, k, { at: 0 })); };
+    ps.forEach(function (c) {
+      (c.kf || []).forEach(function (k) {
+        var n = Object.assign({}, k, { at: Math.round((k.at + at) * 1e6) / 1e6 }), l = ks[ks.length - 1];
+        if (!(l && Math.abs(l.at - n.at) < 1e-4 && bare(l) === bare(n))) ks.push(n);
+      });
+      at += lenOf(c, kind);
+    });
+    o.kf = ks; return o;
+  }
   /** the one clip: the first part's settings (it starts where the clip did), as long as both */
   function merged(h, t, kind, file) {
     var o = Object.assign({}, h); delete o._tlj;
+    joinKeys(o, [h, t], kind);
     if (file) { o.name = file.name; o.in = 0; o.out = file.dur; o.dur = file.dur; if (file.src) o.src = file.src; else delete o.src; delete o.cut; }
     else if (kind === "image") o.len = Math.round((lenOf(h, kind) + lenOf(t, kind)) * 1e6) / 1e6;
     else o.out = t.out;
@@ -54,7 +68,7 @@
     var m = /^(vl|a|i):(\d+)$/.exec(lk || ""); if (!m) return null;
     return { arr: m[1] === "vl" ? "vlayers" : m[1] === "a" ? "audio" : "images", at: +m[2] + 1, pre: m[1] };
   }
-  var api = { plainPicture: plainPicture, joinKind: joinKind, merged: merged, newSlot: newSlot, lenOf: lenOf, retimed: retimed };
+  var api = { joinKeys: joinKeys, plainPicture: plainPicture, joinKind: joinKind, merged: merged, newSlot: newSlot, lenOf: lenOf, retimed: retimed };
   if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = api; return; }
 
   function $(id) { return document.getElementById(id); }
@@ -149,6 +163,7 @@
     var list = lkClips(lk) || [];
     if (ps.some(function (c) { return list.indexOf(c) < 0; })) { say("✂ Cut - the layer changed meanwhile, the parts stay apart"); return false; }
     var one = kind === "image" && !file ? Object.assign(merged(h, t, "image", null), { len: Math.round(ps.reduce(function (a, c) { return a + lenOf(c, "image"); }, 0) * 1e6) / 1e6 }) : merged(h, t, kind === "image" ? "image" : kind, file);
+    if (ps.length > 2) joinKeys(one, ps, kind);
     var out = list.slice(); out[out.indexOf(h)] = one;
     out = out.filter(function (c) { return ps.indexOf(c) < 1; });
     lkSet(lk, out);

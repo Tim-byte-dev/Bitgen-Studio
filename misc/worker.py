@@ -63,6 +63,7 @@ except Exception as _e2:           # noqa: BLE001 - fall back to the base track
 # 2.406.0: a clip's speed / reverse / ramp, grade + LUT and sound clean-up (rendered once before the compile), the mix's
 # roles + ducking + loudness, and the caption track - each in its own module under scripts/
 import clipfx_render as _cfx      # noqa: E402
+import v1track as _v1t             # noqa: E402  3.524.0: the base track, frame- and sample-exact
 import cliptail as _ctail          # noqa: E402  2.572.0: ✨ Auto transition - a clip held under the next one
 import mixfx as _mixfx            # noqa: E402
 import captions_ass as _caps      # noqa: E402
@@ -4343,38 +4344,6 @@ def has_audio(p: Path) -> bool:
     return bool(r.stdout.strip())
 
 
-def join_v1(segments, transition, final: Path) -> None:
-    """Join the V1 segments, with a transition between them if one is set.
-
-    A cut takes the plain concat path unchanged - concat is stream-copy fast and
-    lossless, so transitions must never cost anything when nobody asked for one.
-    Anything that goes wrong falls back to concat rather than failing the export:
-    losing a wipe is a far better outcome than losing the render.
-    """
-    if _tr is None or not _tr.is_active(transition):
-        concat_segments(segments, final)
-        return
-    n = _tr.normalize(transition)
-    durs = [seg_duration(p) for p in segments]
-    if any(d <= 0 for d in durs):
-        say("[worker] could not probe every segment - falling back to a hard cut")
-        concat_segments(segments, final)
-        return
-    used = _tr.clamp_duration(durs, n["dur"])
-    if used < n["dur"] - 1e-3:
-        # a transition cannot be longer than half the shortest clip it joins
-        say(f"[worker] transition shortened to {used:.2f}s "
-            f"(shortest clip is {min(durs):.2f}s)")
-    total = _tr.joined_length(durs, n["dur"])
-    say(f"[worker] transition: {n['type']} {used:.2f}s across {len(segments)} segments "
-        f"- {sum(durs):.2f}s of clips becomes {total:.2f}s "
-        "(each transition overlaps the two clips it joins)")
-    cmd = _tr.ffmpeg_args(segments, durs, n, final, fps=FPS, audio=True)
-    if run(cmd) != 0 or not final.exists():
-        say("[worker] transition join failed - falling back to a hard cut")
-        concat_segments(segments, final)
-
-
 def fade_v1(allv: Path, tl) -> Path:
     """Apply V1's IN/OUT boundary transitions to the joined base track.
 
@@ -4384,13 +4353,13 @@ def fade_v1(allv: Path, tl) -> Path:
     to white) rather than ramping alpha; there is nothing behind it.
 
     Failure is never fatal: if the pass does not produce a file the un-faded
-    track is returned and the export continues, matching join_v1's policy that
-    losing a transition beats losing the render.
+    track is returned and the export continues, losing a transition beats
+    losing the render.
     """
     if _tr is None:
         return allv
     t_in, t_out = tl.get("video_transition_in"), tl.get("video_transition_out")
-    # NOTE: on V1 the OUT transition does double duty — join_v1 has already used
+    # NOTE: on V1 the OUT transition does double duty — v1track.py has already used
     # it as the xfade BETWEEN adjacent clips, and here it also closes the track.
     want_in, want_out = _tr.is_active(t_in), _tr.is_active(t_out)
     if not want_in and not want_out:
@@ -4410,16 +4379,16 @@ def fade_v1(allv: Path, tl) -> Path:
     # 2.215.0: the faded track keeps the joined track's container, and the
     # encoder follows it - vp9/opus for webm; x264/aac otherwise, which is
     # faster and already what the final .mp4 wants
-    out = allv.parent / ("allv_faded" + allv.suffix)
+    out = Path.cwd() / ("allv_faded" + (allv.suffix if allv.suffix in (".webm", ".mov") else ".mov"))      # 3.524.0: in the job's folder
     webm = allv.suffix == ".webm"
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv),
            "-vf", ",".join(vf)]
     if af and has_audio(allv):
-        cmd += ["-af", ",".join(af), "-c:a", "libopus" if webm else "aac"]
+        cmd += ["-af", ",".join(af), "-c:a", "libopus" if webm else "pcm_f32le" if allv.suffix == ".mov" else "aac"]   # 3.524.0: no second lossy pass, no delay
     cmd += (["-c:v", "libvpx-vp9", "-crf", "34", "-b:v", "0"] if webm
             else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
                   "-pix_fmt", "yuv420p"])
-    cmd += ["-r", str(FPS), str(out)]
+    cmd += [str(out)]                                          # 3.524.0: at the track's own frame rate
     if run(cmd, echo_cmd=False) != 0 or not out.exists():
         say("[worker] V1 boundary fade failed - keeping the un-faded track")
         return allv
@@ -4478,7 +4447,7 @@ def _composite_ops(parts, ops, vprev, fw, fh, span, say):
     see-through picture, gets its alpha multiplied by the matte's alpha / brightness (inverted: 1 - it); a blended
     clip is blended with what is under it in RGB (ffmpeg blend) and laid on by its own alpha."""
     T = max(1.0, float(span or 0) + 1.0)
-    canvas = f"color=c=black@0:s={int(fw)}x{int(fh)}:r={FPS}:d={T:.3f},format=rgba"
+    canvas = f"color=c=black@0:s={int(fw)}x{int(fh)}:r={FPS}:d={T:.3f},settb=AVTB,format=rgba"      # 3.524.0: settb - in 1/24ths a layer's end was one frame late
     mcan, users, n = {}, {}, 0
     for op in ops:
         c = op.get("c") or {}
@@ -4528,7 +4497,7 @@ def _composite_ops(parts, ops, vprev, fw, fh, span, say):
         if m:
             ml, mode = msplit[m["by"]].pop(), m.get("mode")
             if mode in ("luma", "lumainv"):
-                parts.append(f"color=c=black:s={int(fw)}x{int(fh)}:r={FPS}:d={T:.3f}[mk0{i}]")
+                parts.append(f"color=c=black:s={int(fw)}x{int(fh)}:r={FPS}:d={T:.3f},settb=AVTB[mk0{i}]")
                 parts.append(f"[mk0{i}][{ml}]overlay=format=auto,format=gray{',negate' if mode == 'lumainv' else ''}[mk{i}]")
             else:
                 parts.append(f"[{ml}]alphaextract{',negate' if mode == 'alphainv' else ''}[mk{i}]")
@@ -4576,10 +4545,6 @@ def _fc_args(graph):
     fp = Path.cwd() / "filtergraph.txt"
     fp.write_text(graph, encoding="utf-8")
     return ["-/filter_complex", str(fp)] if _FF_MAJOR >= 7 else ["-filter_complex_script", str(fp)]
-
-
-_WEBM_V = {"vp8", "vp9", "av1"}
-_WEBM_A = {"vorbis", "opus"}
 
 
 def _tf_chain(tf):
@@ -4840,7 +4805,7 @@ def _kf_cmd(kf, tag, length, op_static, lop, tint_color, cmd_path):
             if tint:
                 cmds += [f"colorchannelmixer@{tag} rr {cur[1]}", f"colorchannelmixer@{tag} gg {cur[2]}",
                          f"colorchannelmixer@{tag} bb {cur[3]}"]
-            lines.append(f"{tau:.4f} " + ", ".join(cmds) + ";")
+            lines.append(f"{max(0.0, tau - 0.004):.4f} " + ", ".join(cmds) + ";")   # 3.524.0: before its frame (rounded up it came a frame late)
             last = cur
     Path(cmd_path).write_text("\n".join(lines) + "\n")
     init = f"aa={first[0]}" + (f":rr={first[1]}:gg={first[2]}:bb={first[3]}" if tint else "")
@@ -4861,12 +4826,12 @@ def _fit_frame(src, fr, run, say):
     cw, ch = _video_wh(src)
     if (cw, ch) == (w, h):
         return src
-    out = Path(src).with_name(Path(src).stem + f"_frame{w}x{h}.mp4")
+    out = Path.cwd() / (Path(src).stem + f"_frame{w}x{h}.mov")      # 3.524.0: in the job's folder (a clip used whole is its own file), its sound as it is
     vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=bicubic,"
           f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1")
     a = has_audio(src)
     rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-vf", vf]
-             + mp4_args(audio=a, crf="14") + ([] if a else ["-an"]) + [str(out)], echo_cmd=False)
+             + mp4_args(audio=False, crf="14") + (["-c:a", "pcm_f32le"] if a else ["-an"]) + [str(out)], echo_cmd=False)
     if rc != 0 or not out.exists():
         say(f"[worker] the frame size {w}x{h} could not be applied - the V1 size {cw}x{ch} is kept")
         return src
@@ -4906,49 +4871,6 @@ def _stream_codec(p, kind: str) -> str:
                         str(p)], capture_output=True, text=True)
     s = (r.stdout or "").strip()
     return s.splitlines()[0].strip() if s else ""
-
-
-def joined_container(seg) -> str:
-    """The join intermediate's suffix, chosen by what the segments CARRY.
-
-    2.215.0 (Tim's hardware log): the join's whole point is `-c copy` -
-    lossless and instant - and a stream copy only muxes if the container
-    admits the codecs. webm takes vp8/vp9/av1 + vorbis/opus and NOTHING else,
-    so Tim's h264 ComfyUI takes hit "Only VP8 or VP9 or AV1 ... supported for
-    WebM", and the export paid a full vp9 re-encode for a container nobody
-    asked for - the final file is .mp4 anyway. Matroska takes practically
-    everything, so anything not webm-legal joins into .mkv and the copy just
-    works; unknown codecs also go to .mkv, the container that cannot object.
-    The re-encode fallback in concat_segments stays for genuinely mixed-codec
-    segment sets, which no container can save from a copy refusal."""
-    v, a = _stream_codec(seg, "v"), _stream_codec(seg, "a")
-    if v in _WEBM_V and (a in _WEBM_A or not a):
-        return ".webm"
-    say(f"[worker] segments carry {v or 'unknown'}/{a or 'no audio'} - webm cannot hold them")
-    return ".mkv"
-
-
-def concat_segments(segments, final: Path) -> None:
-    lst = final.parent / "concat.txt"
-    lst.write_text("".join(f"file '{Path(s).as_posix()}'\n" for s in segments), encoding="utf-8")
-    say(f"[worker] concatenating {len(segments)} segments -> {final.name}")
-    # try lossless stream copy first
-    rc = run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-              "-i", str(lst), "-c", "copy", str(final)], echo_cmd=False)
-    if rc == 0 and final.exists():
-        return
-    say("[worker] stream copy failed, re-encoding join (slower, one-time)")
-    # the fallback encodes INTO the chosen container's family - vp9/opus for
-    # webm as always; x264/aac otherwise, which is both faster and what the
-    # final .mp4 wants anyway (2.215.0)
-    enc = (["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-c:a", "libopus"]
-           if final.suffix == ".webm"
-           else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-                 "-pix_fmt", "yuv420p", "-c:a", "aac"])
-    rc = run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
-              "-i", str(lst)] + enc + [str(final)], echo_cmd=False)
-    if rc != 0 or not final.exists():
-        fail("ffmpeg concat failed")
 
 
 def main() -> None:
@@ -5364,6 +5286,19 @@ def main() -> None:
         if params.get("out_name"):                  # 2.412.0: an alpha pass writes beside the master, not over it
             out_name = Path(str(params["out_name"])).name
         final = output_dir / out_name
+        # 3.524.0: the project's own movie put back on the timeline: a compile writes over that file while it reads it - it reads a copy
+        _self = None
+        for c in list(vids) + overlays + clips:
+            try:
+                same = final.exists() and Path(c["path"]).resolve() == final.resolve()
+            except OSError:
+                same = False
+            if same:
+                if _self is None:
+                    _self = Path.cwd() / ("the_movie_before" + final.suffix)
+                    shutil.copyfile(final, _self)
+                    say(f"[worker] {final.name} is on the timeline itself - read from a copy while the new one is made")
+                c["path"] = str(_self)
         if not params.get("bg"):
             say("@@OUT " + out_name)
         say(f"[worker] compiling every visible layer -> {final}")
@@ -5384,127 +5319,35 @@ def main() -> None:
             say("[worker] overlay draw order (back to front): "
                 + ", ".join(f"z{c['z'] + 1}@{float(c.get('start') or 0):.2f}s" for c in overlays))
 
-        # 1) cut trimmed clips (re-encode for frame accuracy), pass untrimmed through
-        cut = []
-        for i, v in enumerate(vids, start=1):
-            vin = float(v.get("in") or 0)
-            vout = v.get("out")
-            vop = float(v.get("opacity", 1))
-            trimmed = vin > 0.01 or vout
-            if not trimmed and vop >= 0.995:
-                cut.append(Path(v["path"]))
-                continue
-            seg = Path.cwd() / f"cut_{i:02d}.webm"
-            say(f"[worker] processing clip {i}: {vin:.2f}s -> {vout or 'end'}"
-                + (f", opacity {vop:.0%}" if vop < 0.995 else ""))
-            a = ["ffmpeg", "-y", "-loglevel", "error", "-ss", str(vin)]
-            if vout:
-                a += ["-to", str(vout)]
-            a += ["-i", v["path"]]
-            if vop < 0.995:
-                a += ["-f", "lavfi", "-i", f"color={bgc}",
-                      "-filter_complex",
-                      f"[1:v][0:v]scale2ref[bg][fg0];"
-                      f"[fg0]format=rgba,colorchannelmixer=aa={vop:.3f}[fg];"
-                      f"[bg][fg]overlay=shortest=1[v]",
-                      "-map", "[v]", "-map", "0:a?"]
-            a += ["-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0",
-                  "-c:a", "libopus", str(seg)]
-            if run(a, echo_cmd=False) != 0 or not seg.exists():
-                fail(f"processing of clip {i} failed")
-            cut.append(seg)
+        # 1) THE BASE TRACK - 3.524.0 (scripts/v1track.py): exactly the timeline's frames and samples. The clips were cut into webm
+        # files and joined: 6 ms of drift a cut, one-frame gaps left out, a silent first clip silencing the track, a transition
+        # making the movie shorter than the timeline, and no ◆ keyframes on V1.
+        _xf = tl.get("video_transition_out") or tl.get("video_transition")
+        _xf = _tr.normalize(_xf) if _tr is not None and _tr.is_active(_xf) else None
+        if _xf:
+            _xf = dict(_xf, xfade=(_tr.by_id(_xf["type"]) or {}).get("xfade") or "fade")
+        _lop = max(0.0, min(1.0, float(tl.get("video_opacity", 1) if tl.get("video_opacity") is not None else 1)))
 
-        # 2.407.0: an untrimmed clip passes through as its own file - but when a trimmed one became a vp9 webm segment
-        # and the untrimmed one is an h264 mp4, the join mixed codecs and the concat came out minutes long. One codec
-        # family for the whole set: the passed-through ones are cut too when the set would be mixed.
-        if len({joined_container(p) for p in cut}) > 1:
-            for i, v in enumerate(vids, start=1):
-                if cut[i - 1] != Path(v["path"]):
-                    continue
-                seg = Path.cwd() / f"cut_{i:02d}.webm"
-                say(f"[worker] processing clip {i}: whole clip (the join needs one codec)")
-                if run(["ffmpeg", "-y", "-loglevel", "error", "-i", v["path"], "-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0",
-                        "-c:a", "libopus", str(seg)], echo_cmd=False) != 0 or not seg.exists():
-                    fail(f"processing of clip {i} failed")
-                cut[i - 1] = seg
+        def _v1_look(c, tag):
+            """a V1 clip's opacity: (the filter of its ◆ keys or None, its plain opacity) - x the layer's own"""
+            kf, op = c.get("kf"), float(c.get("opacity", 1) if c.get("opacity") is not None else 1)
+            if kf and _kf_has(kf, "op"):
+                return _kf_cmd(kf, tag, float(c.get("len") or 0) or None, op, _lop, None, Path.cwd() / f"{tag}.cmd"), op * _lop
+            return None, op * _lop
 
-        # gaps between positioned clips -> black filler segments
-        def probe_wh(p):
-            r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
-                                "-show_entries", "stream=width,height",
-                                "-of", "csv=p=0", str(p)],
-                               capture_output=True, text=True)
-            try:
-                ww, hh = r.stdout.strip().split(",")
-                return int(ww), int(hh)
-            except ValueError:
-                fail(f"cannot probe dimensions of {p}")
-
-        starts = [float(v.get("start") or 0) for v in vids]
-        ordered = sorted(range(len(cut)), key=lambda i: starts[i])
-        # 2.215.0: the join container is decided ONCE, from the first real
-        # clip, and the black gap fillers are cut in the SAME codec family -
-        # a vp9 filler between h264 takes would make the segment set mixed
-        # and hand the whole join back to the re-encode fallback.
-        join_suffix = joined_container(cut[ordered[0]])
-        seq, cursor = [], 0.0
-        Wpx = Hpx = None
-        for gi, oi in enumerate(ordered):
-            st = max(starts[oi], cursor)
-            gap = st - cursor
-            if gap > 0.05:
-                if Wpx is None:
-                    Wpx, Hpx = probe_wh(cut[ordered[0]])
-                filler = Path.cwd() / f"gap_{gi:02d}{join_suffix}"
-                say(f"[worker] inserting {gap:.2f}s {bgc} gap")
-                genc = (["-c:v", "libvpx-vp9", "-crf", "40", "-b:v", "0",
-                         "-c:a", "libopus"] if join_suffix == ".webm"
-                        else ["-c:v", "libx264", "-preset", "veryfast",
-                              "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac"])
-                rc = run(["ffmpeg", "-y", "-loglevel", "error",
-                          "-f", "lavfi", "-i", f"color={bgc}:s={Wpx}x{Hpx}:r=24:d={gap:.3f}",
-                          "-f", "lavfi", "-t", f"{gap:.3f}",
-                          "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
-                         + genc + ["-shortest", str(filler)], echo_cmd=False)
-                if rc != 0 or not filler.exists():
-                    fail("gap filler failed")
-                seq.append(filler)
-                cursor += gap
-            seg = cut[oi]
-            if Wpx is None:
-                Wpx, Hpx = probe_wh(seg)
-            seq.append(seg)
-            vv = vids[oi]
-            cursor += max(0.1, (float(vv.get("out") or vv.get("dur") or 0) or 1e9) - float(vv.get("in") or 0)) \
-                      if vv.get("out") else cursor * 0
-            # recompute precisely from probe if trims unknown
-            if not vv.get("out"):
-                r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                                    "-of", "csv=p=0", str(seg)], capture_output=True, text=True)
-                cursor = st + (float(r.stdout.strip() or 0) or 5)
-            else:
-                cursor = st + (float(vv["out"]) - float(vv.get("in") or 0))
-
-        # 2.215.0: the intermediate's NAME matches its BYTES - one segment
-        # keeps its own container (a pure byte copy), several join into
-        # whatever their codecs can STREAM-COPY into (joined_container).
-        if len(seq) == 1:
-            allv = Path.cwd() / ("allv" + (Path(seq[0]).suffix or ".mkv"))
-            shutil.copyfile(seq[0], allv)
-        else:
-            allv = Path.cwd() / ("allv" + join_suffix)
-            if join_suffix != ".webm":
-                say(f"[worker] joining into {allv.name} - the segments' codecs "
-                    "stream-copy there, so the lossless join can actually mux")
-            # the OUT transition is the join between adjacent clips: it is how
-            # the outgoing clip leaves. video_transition is the 2.57.0 key,
-            # still read so an older payload keeps working.
-            join_v1(seq, tl.get("video_transition_out") or tl.get("video_transition"), allv)
+        def _v1_vol(c):
+            return _kf_expr(c.get("kf"), "vol", 1.0, "t") if _kf_has(c.get("kf"), "vol") else ""
+        try:
+            allv, v1fps, v1kept = _v1t.build(tl, Path.cwd(), say, run, bgc=bgc, trans=_tr, xfade=_xf, kfx=_v1_look, volx=_v1_vol,
+                                              need_sound=bool(tl.get("keep_original_audio", True)) and not tl.get("video_muted", False))
+        except RuntimeError as e:
+            fail(str(e))
 
         # V1's own IN and OUT boundary fades: how the base track opens and
         # closes. Done as its own pass right after the join so that everything
         # downstream — including the "no overlays, just copy" fast path below —
         # sees an already-faded track and cannot skip them.
+        _v1f = allv
         allv = fade_v1(allv, tl)
         allv = _fit_frame(allv, tl.get("frame"), run, say)      # 2.513.0: the timeline's own frame size (V1 fitted in)
 
@@ -5521,55 +5364,31 @@ def main() -> None:
         # not take the "nothing to do, just copy" fast path
         v1vol = float(tl.get("video_volume", 1) or 0)
         v1quiet = abs(v1vol - 1) > 1e-3
+        v1mute = bool(tl.get("video_muted", False)) or not tl.get("keep_original_audio", True)   # 3.524.0: "keep clips' own audio" off is off here too
         # pad > 0 disqualifies BOTH fast paths: they transcode allv straight to
         # the final file, so a timeline that outlasts the video track would be
         # cut short again the moment nothing needed compositing.
-        if (not clips and not imgs and not overlays and not v1quiet and not post
-                and pad <= 0 and not tl.get("video_muted", False)):
-            # 2.215.0: when the joined track ALREADY carries mp4-legal codecs
-            # (h264 + aac or no audio - exactly what a stream-copied join of
-            # ComfyUI takes holds), the export is a lossless REMUX: -c copy
-            # keeps the very bytes the renders produced, in seconds. A webm/
-            # VP9 track (or anything else) still transcodes, because an .mp4
-            # must carry H.264/AAC to play everywhere - a webm wearing an
-            # .mp4 extension is never acceptable.
-            _v, _a = _stream_codec(allv, "v"), _stream_codec(allv, "a")
-            if _v == "h264" and _a in ("aac", ""):
-                rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv),
-                          "-c", "copy", "-movflags", "+faststart", str(final)],
-                         echo_cmd=False)
+        if not clips and not imgs and not overlays and pad <= 0 and (v1mute or (not v1quiet and not post)):
+            # 2.215.0: renders joined as they are (h264) are REMUXED - the very bytes they came with, in seconds. 3.524.0: only
+            # those: a track the compile cut or put together (scripts/v1track.py) is a working copy and gets its one encode here;
+            # the sound of joined clips is one exact take, encoded once
+            snd = not v1mute and has_audio(allv)
+            _v, _a = _stream_codec(allv, "v"), _stream_codec(allv, "a") if snd else ""
+            if v1kept and allv == _v1f and _v == "h264":
+                acp = (["-c:a", "copy"] if _a == "aac" else ["-c:a", "aac", "-b:a", "256k"]) if snd else ["-an"]
+                rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv), "-map", "0:v:0"] + (["-map", "0:a:0"] if snd else [])
+                         + ["-c:v", "copy"] + acp + ["-movflags", "+faststart", str(final)], echo_cmd=False)
                 if rc == 0 and final.exists():
-                    _dl.finish(final, tl, say, run)          # 2.407.0
+                    _dl.finish(final, tl, say, run)          # 2.407.0: the deliverables, made from the master
                     say(f"[worker] no overlay layers; losslessly remuxed the video track as {out_name}")
                     sys.exit(0)
                 say("[worker] lossless remux refused - transcoding instead")
             rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv)]
-                     + mp4_args(audio=True, crf=export_crf) + [str(final)], echo_cmd=False)
+                     + mp4_args(audio=snd, crf=export_crf) + ([] if snd else ["-an"]) + [str(final)], echo_cmd=False)
             if rc != 0 or not final.exists():
                 fail("export transcode failed")
             _dl.finish(final, tl, say, run)          # 2.407.0
             say(f"[worker] no overlay layers; exported the video track as {out_name}")
-            sys.exit(0)
-        if (not clips and not imgs and not overlays and pad <= 0 and not post
-                and tl.get("video_muted", False)):
-            say("[worker] muting video track audio")
-            # 2.215.0: same remux rule for the muted path - h264 video copies,
-            # -an drops the audio without touching a single video byte
-            if _stream_codec(allv, "v") == "h264":
-                rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv),
-                          "-c:v", "copy", "-an", "-movflags", "+faststart",
-                          str(final)], echo_cmd=False)
-                if rc == 0 and final.exists():
-                    _dl.finish(final, tl, say, run)          # 2.407.0: the deliverables, made from the master
-                    say(f"[worker] timeline export complete: {out_name}")
-                    sys.exit(0)
-                say("[worker] lossless remux refused - transcoding instead")
-            rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv)]
-                     + mp4_args(audio=False, crf=export_crf) + ["-an", str(final)], echo_cmd=False)
-            if rc != 0 or not final.exists():
-                fail("mute pass failed")
-            _dl.finish(final, tl, say, run)          # 2.407.0: the deliverables, made from the master
-            say(f"[worker] timeline export complete: {out_name}")
             sys.exit(0)
 
         # 2) single ffmpeg pass: image overlays + audio mix
@@ -5581,7 +5400,7 @@ def main() -> None:
         args = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(allv)]
         for c in overlays:                      # video layers, trimmed on input
             oin = float(c.get("in") or 0)
-            ex = ["-ss", str(oin)]
+            ex = ["-ss", f"{max(0.0, oin - 0.0005):.6f}"]      # 3.524.0: 13/24 written 0.541667 is past its frame - the clip began one later
             if c.get("out"):
                 ex += ["-t", str(max(0.05, float(c["out"]) - oin))]
             if has_alpha(c["path"]):          # 2.373.0: keep the karaoke overlay see-through
@@ -5653,6 +5472,16 @@ def main() -> None:
                 vb_in[i] = nxt_in
                 nxt_in += 1
 
+        # 3.524.0: WHEN a layer is on, to the frame. between(t,1.042,2.042) missed frame 25 (it is at 1.0417) and drew one after its end;
+        # clips that touch drew each other's. A moving layer is on from its first frame until its last frame's own time (ffmpeg's overlay
+        # reads `enable` a frame ahead of a stream), so its stream gets one more frame, at its end. A still picture keeps an enable.
+        def _on(a, b):
+            return f"gte(t,{a - 0.004:.4f})*lt(t,{b - 0.004:.4f})"
+
+        def _to(a, ln):                                # after setpts=PTS-STARTPTS: ends at ln seconds, moved to its place (a hair early)
+            end = f"tpad=stop_mode=clone:stop_duration=0.5,trim=end={float(ln) + 0.005:.6f}" if ln else "tpad=stop_mode=clone:stop=1"
+            return f"settb=AVTB,{end},setpts=PTS+{a - 0.002:.6f}/TB"
+
         parts = []
         # THE FIX: extend the base track to the end of the timeline before
         # anything is drawn on it. `overlay` produces as many frames as its
@@ -5690,9 +5519,9 @@ def main() -> None:
                 # overlaid as they are while the clip is on - its sound still comes from the clip's file ([i:a])
                 vfade = "".join("," + f for f in (_fade(c.get("fade_in"), "in", s0, dur, alpha=True),
                                                    _fade(c.get("fade_out"), "out", s1, dur, alpha=True)) if f)
-                parts.append(f"[{vb_in[i]}:v]setpts=PTS-STARTPTS+{s0:.3f}/TB,format=rgba{vfade}[ov{i}]")
+                parts.append(f"[{vb_in[i]}:v]setpts=PTS-STARTPTS,{_to(s0, dur)},format=rgba{vfade}[ov{i}]")
                 ops.append({"src": f"ov{i}", "x": "(main_w-overlay_w)/2", "y": "(main_h-overlay_h)/2",
-                            "en": f"between(t,{s0:.3f},{s1:.3f})", "c": c, "i": i, "eof": True})
+                            "en": "1", "c": c, "i": i, "eof": True})
                 say(f"[worker] {Path(c['path']).name}: baked whole by the page ({Path(c['vbaked']).name})")
                 continue
             src_v = f"[{i}:v]"
@@ -5736,8 +5565,8 @@ def main() -> None:
                        if kf and _kf_has(kf, "op") else f"colorchannelmixer=aa={op:.3f}")
                 parts.append(f"{vin}setpts=PTS-STARTPTS,fps={KF_FPS},format=rgba,scale={max(2, int(fw) - 4)}:{max(2, int(fh) - 4)},"
                              f"pad={int(fw)}:{int(fh)}:2:2:color=black@0,perspective={corners}:sense=destination:eval=frame,"
-                             f"{mix},setpts=PTS+{s0:.3f}/TB{ofade}[ov{i}]")
-                ops.append({"src": f"ov{i}", "x": "0", "y": "0", "en": f"between(t,{s0:.3f},{s1:.3f})", "c": c, "i": i, "eof": True})
+                             f"{mix},{_to(s0, dur)}{ofade}[ov{i}]")
+                ops.append({"src": f"ov{i}", "x": "0", "y": "0", "en": "1", "c": c, "i": i, "eof": True})
                 say(f"[worker] {Path(c['path']).name}: corner-pinned ({len(pin)} key(s))")
                 continue
             if kf:
@@ -5766,7 +5595,7 @@ def main() -> None:
                 echo = tm.get("echo") if isinstance(tm.get("echo"), dict) and moves else None
                 tail = f"[ov{i}]" if not echo else f"[eb{i}]"
                 parts.append(f"{vin}setpts=PTS-STARTPTS,{pq}fps={rate},format=rgba,{'' if moves else tfv}{mix},"
-                             f"setpts=PTS+{s0:.3f}/TB{ofade}{geo}{blur}{tail}")
+                             f"{_to(s0, dur)}{ofade}{geo}{blur}{tail}")
                 if echo:
                     n_e = max(1, min(8, int(echo.get("n") or 3)))
                     dt_e, i0_e, dec_e = max(1.0 / KF_FPS, float(echo.get("dt") or 0.1)), max(0.0, min(1.0, float(echo.get("i0") or 0.6))), max(0.0, min(1.0, float(echo.get("decay") or 0.6)))
@@ -5790,11 +5619,11 @@ def main() -> None:
                 tm0 = c.get("tm") if isinstance(c.get("tm"), dict) else {}
                 post0 = float(tm0.get("post") or 0)
                 pq0 = f"fps={KF_FPS},setpts='floor(T*{post0:.4f}+0.000001)/{post0:.4f}/TB',fps={KF_FPS}," if post0 > 0 else ""   # 2.500.0: posterize time
-                parts.append(f"{vin}setpts=PTS-STARTPTS,{pq0}setpts=PTS-STARTPTS+{s0:.3f}/TB,format=rgba,{tfv}"
+                parts.append(f"{vin}setpts=PTS-STARTPTS,{pq0}setpts=PTS-STARTPTS,{_to(s0, dur)},format=rgba,{tfv}"
                              f"colorchannelmixer=aa={op:.3f}{ofade}[ov{i}]")
             # 2.491.0: composited later, in order (_composite_ops: blend modes + track mattes)
             ops.append({"src": f"ov{i}", "x": f"(main_w-overlay_w)/2{tx}", "y": f"(main_h-overlay_h)/2{ty}",
-                        "en": f"between(t,{s0:.3f},{s1:.3f})", "c": c, "i": i, "eof": True})
+                        "en": "1", "c": c, "i": i, "eof": True})
         for i, c in enumerate(imgs, start=1 + len(overlays)):
             op = float(c.get("opacity", 1))
             s0 = float(c["start"])
@@ -5807,7 +5636,7 @@ def main() -> None:
                 if lut or _vfx.any_vfx(adj.get("vfx")):
                     def _adj_op(vp, i=i, adj=adj, lut=lut, s0=s0, s1=s1):
                         an = _vfx.build(parts, f"[{vp}]", f"[v{i}]", adj.get("vfx") or {}, fw, fh,
-                                        enable=f"between(t,{s0:.3f},{s1:.3f})", tag=f"adj{i}", clip=False, lut=lut,
+                                        enable=_on(s0, s1), tag=f"adj{i}", clip=False, lut=lut,
                                         t0=s0, dur=s1 - s0, fps=FPS,   # 2.412.0: its effect keyframes count from its start
                                         mask=adj.get("mask"))          # 2.416.0: its mask (in the frame; a track from its start)
                         say(f"[worker] adjustment layer {s0:.2f}-{s1:.2f}s: " + ", ".join((["graded"] if lut else []) + an))
@@ -5818,7 +5647,8 @@ def main() -> None:
                 continue
             # a looped still starts at PTS 0; shift it onto the timeline so the
             # fade's absolute st= means the same second the overlay is enabled
-            shift = f"setpts=PTS-STARTPTS+{s0:.3f}/TB," if _fade_any(c) else ""
+            _moving = bool(_fade_any(c) or c.get("_anim"))
+            shift = f"setpts=PTS-STARTPTS,{_to(s0, c['len'])}," if _fade_any(c) else ""
             # 2.415.0: a picture layer's wipe / slide / iris ... drawn as its shape (it is looped into a stream already)
             iin, iout = _shape(parts, f"[{i}:v]", f"[ishp{i}]", c.get("fade_in"), c.get("fade_out"), float(c["len"]), f"bi{i}", say) \
                 if _fade_any(c) and not c.get("_anim") else (False, False)
@@ -5828,9 +5658,9 @@ def main() -> None:
             if c.get("baked"):
                 # 2.490.0: the page's frames, already placed in the picture: overlaid as they are, while the clip is on
                 bsrc = f"[ishp{i}]" if (iin or iout) else f"[{i}:v]"
-                parts.append(f"{bsrc}setpts=PTS-STARTPTS+{s0:.3f}/TB,format=rgba{ifade}[im{i}]")
+                parts.append(f"{bsrc}setpts=PTS-STARTPTS,{_to(s0, c['len'])},format=rgba{ifade}[im{i}]")
                 ops.append({"src": f"im{i}", "x": "(main_w-overlay_w)/2", "y": "(main_h-overlay_h)/2",
-                            "en": f"between(t,{s0:.3f},{s1:.3f})", "c": c, "i": i, "eof": True})
+                            "en": "1", "c": c, "i": i, "eof": True})
                 say(f"[worker] {Path(c['baked']).name}: a baked layer (it follows its parent)")
                 continue
             tfi, tx, ty = _tf_chain(c.get("tf"))       # 2.377.0: an image / text layer placed on the canvas
@@ -5853,14 +5683,14 @@ def main() -> None:
                 if moves:
                     tx = ty = ""
                 parts.append(f"[img{i}]setpts=PTS-STARTPTS,format=rgba,{'' if moves else tfi}{mix},"
-                             f"setpts=PTS+{s0:.3f}/TB{ifade}{geo}[im{i}]")
+                             f"{_to(s0, c['len'])}{ifade}{geo}[im{i}]")
                 say(f"[worker] {Path(c['path']).name}: {len(kf)} keyframe(s) tweened"
                     + (" (position / scale / rotation)" if moves else "") + (" (opacity)" if _kf_has(kf, "op") else "")
                     + (" (colour)" if c.get("_tint") else ""))
             else:
                 parts.append(f"[img{i}]{shift}format=rgba,{tfi}colorchannelmixer=aa={op:.3f}{ifade}[im{i}]")
             ops.append({"src": f"im{i}", "x": f"(main_w-overlay_w)/2{tx}", "y": f"(main_h-overlay_h)/2{ty}",
-                        "en": f"between(t,{s0:.3f},{s1:.3f})", "c": c, "i": i, "eof": False})
+                        "en": "1" if _moving else _on(s0, s1), "c": c, "i": i, "eof": _moving})
         vprev = _composite_ops(parts, ops, vprev, fw, fh, span, say)     # 2.491.0
         vout_lbl = f"[{vprev}]" if (imgs or overlays) else f"[{vbase}]"
 
@@ -5871,6 +5701,11 @@ def main() -> None:
             parts.append(f"[{abase}]volume=volume=0:enable='{_ex}'[abm]")
             abase = "abm"
             say(f"[worker] J / L cuts: {len(_mute)} split edit(s)")
+        def _st(path):                                 # 3.524.0: a mono sound on both sides at its own loudness (as in the preview)
+            return _v1t.MONO + "," if _v1t._probe(path).get("mono") else ""
+        if keep and _st(allv):
+            parts.append(f"[{abase}]{_v1t.MONO}[abst]")
+            abase = "abst"
         mix_in = []
         roles = []                                     # 2.406.0: voice / music / sfx, for the ducking
         pans = []                                      # 2.415.0: 🎚 each input's pan (scripts/mixfx.py pan_inputs)
@@ -5897,9 +5732,9 @@ def main() -> None:
             amx = (",volume=volume=0:enable='" + "+".join(f"between(t,{float(a):.3f},{float(b):.3f})" for a, b in am) + "'") if am else ""
             if _kf_has(c.get("kf"), "vol"):          # 2.379.0: ◆ volume keyframes on a video layer's sound
                 vol = f",asetpts=PTS-STARTPTS,volume=eval=frame:volume='{lvol:.4f}*({_kf_expr(c.get('kf'), 'vol', 1.0, 't')})'"
-                parts.append(f"[{i}:a]{vol[1:]},adelay={ms}|{ms}{amx}[la{i}]")
+                parts.append(f"[{i}:a]{_st(c['path'])}{vol[1:]},adelay={ms}|{ms}{amx}[la{i}]")
             else:
-                parts.append(f"[{i}:a]adelay={ms}|{ms}{vol}{amx}[la{i}]")
+                parts.append(f"[{i}:a]{_st(c['path'])}adelay={ms}|{ms}{vol}{amx}[la{i}]")
             if am:
                 say(f"[worker] {Path(c['path']).name}: silenced under {len(am)} J / L cut(s) on its layer")
             mix_in.append(f"[la{i}]")
@@ -5931,10 +5766,10 @@ def main() -> None:
             if _kf_has(c.get("kf"), "vol"):
                 # 2.379.0: ◆ volume keyframes, tweened per frame of the clip's own time (the layer volume on top)
                 vx = _kf_expr(c.get("kf"), "vol", 1.0, "t")
-                parts.append(f"[{idx}:a]{pre}asetpts=PTS-STARTPTS,volume=eval=frame:volume='{cv:.4f}*({vx})',"
+                parts.append(f"[{idx}:a]{_st(c['path'])}{pre}asetpts=PTS-STARTPTS,volume=eval=frame:volume='{cv:.4f}*({vx})',"
                              f"adelay={ms}|{ms}{afd}[a{idx}]")
             else:
-                parts.append(f"[{idx}:a]{pre}adelay={ms}|{ms}{vol}{afd}[a{idx}]")
+                parts.append(f"[{idx}:a]{_st(c['path'])}{pre}adelay={ms}|{ms}{vol}{afd}[a{idx}]")
             mix_in.append(f"[a{idx}]")
             roles.append(c.get("role") or "music")
             pans.append(c.get("pan") or 0)
@@ -5981,7 +5816,7 @@ def main() -> None:
         # long as its source file, which may be longer than the slot it was
         # given on the timeline, so the mix is trimmed back to the span rather
         # than being allowed to define it.
-        args += ["-t", f"{span:.3f}"]
+        args += ["-t", f"{max(0.05, span - 0.002):.6f}"]          # 3.524.0: never the frame after the end
         args += [str(final)]
         say("@@CMD " + json.dumps(args))
         rc = run(args, echo_cmd=False)
