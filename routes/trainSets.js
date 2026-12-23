@@ -3,7 +3,8 @@
 // datasets" + "add a dropdown to dataset to choose the llm/vllm to use to autocaption. allow user to stop autocaptioning".
 //   GET    /api/trainsets                          {sets: [{ref, kind, name, label, count, captioned}], captioners: [...], use}
 //   POST   /api/trainsets            {name}        ＋ a new dataset -> {ref, sets}
-//   POST   /api/trainsets/remove     {ref}         🗑 a ds: dataset (moved into datasets/.removed/)
+//   POST   /api/trainsets/folder     {path}        3.519.0: 📂 a folder on this PC (or an ai-toolkit) as dataset(s), where it is -> {refs, sets}
+//   POST   /api/trainsets/remove     {ref}         🗑 a ds: dataset (moved into datasets/.removed/); a dir: one is only taken off the list
 //   POST   /api/trainsets/rename     {ref, name}   3.500.0: ✏ a ds: dataset renamed (its folder moved; its jobs follow) -> {ref, jobs, sets}
 //   GET    /api/trainsets/files?ref=               [{file, caption, size, kind}]
 //   POST   /api/trainsets/add?ref=&file=   body = the picture / clip (raw) -> {file}
@@ -25,7 +26,8 @@ function mount(app, ctx) {
   const core = (ctx && ctx.core) || require("../lib/core");
   const wrap = (fn) => async (req, res) => { try { await fn(req, res); } catch (e) { res.status(e.status || 500).json({ error: String((e && e.message) || e) }); } };
   const useNow = () => U.migrate(core, String(((core.getConfig() || {}).loratrain || {}).caption_use || ""));
-  app.get("/api/trainsets", wrap((_req, res) => res.json({ sets: T.sets(), captioners: U.options(core), use: useNow() })));
+  app.get("/api/trainsets", wrap((_req, res) => res.json({ sets: T.sets(), captioners: U.options(core), use: useNow(), aitk_sets: T.R.aitkSets() })));
+  app.post("/api/trainsets/folder", express.json(), wrap((req, res) => { const refs = T.addFolder((req.body || {}).path); res.json({ refs, sets: T.sets() }); }));
   app.post("/api/trainsets", express.json(), wrap((req, res) => { const ref = T.create((req.body || {}).name); res.json({ ref, sets: T.sets() }); }));
   app.post("/api/trainsets/remove", express.json(), wrap((req, res) => res.json({ ok: T.drop((req.body || {}).ref), sets: T.sets() })));
   app.post("/api/trainsets/rename", express.json(), wrap((req, res) => { const b = req.body || {}, ref = T.rename(b.ref, b.name);

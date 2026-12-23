@@ -399,7 +399,7 @@
   }
   /** ＋ New job (static/trainnew.js): its name, what it learns, its pictures - new ones go to datasets/<name> (3.515.0) */
   function newJob() {
-    return Promise.resolve(loadSets()).then(function () { return H3TrainNew.ask({ subjects: S.st.subjects, sets: S.sets, open: S.ref }); }).then(function (o) {
+    return Promise.resolve(loadSets()).then(function () { return H3TrainNew.ask({ subjects: S.st.subjects, sets: S.sets, open: S.ref, pickFolder: pickFolder }); }).then(function (o) {
       if (!o) return null;
       return (o.fresh ? jsend("POST", "/api/trainsets", { name: o.dataset.slice(3) }) : Promise.resolve({})).then(function (d) {
         if (d.error) { say(d.error, "lbad"); return null; }
@@ -428,13 +428,22 @@
   }
   /** the job's dataset ref ("" = its own folder -> job:<name>) */
   function jobRef(j) { return j ? (j.settings.dataset || "job:" + j.name) : null; }
-  function setLabel(ref) { var x = (S.sets || []).find(function (t) { return t.ref === ref; }); return x ? x.label : ref && /^job:/.test(ref) ? "🎓 " + ref.slice(4) + " (the job's own pictures)" : ref ? ref.replace(/^ds:/, "📁 ") : "-"; }
+  function setLabel(ref) { var x = (S.sets || []).find(function (t) { return t.ref === ref; }); return x ? x.label : ref && /^job:/.test(ref) ? "🎓 " + ref.slice(4) + " (the job's own pictures)" : ref ? ref.replace(/^ds:/, "📁 ").replace(/^dir:(.*)-[0-9a-f]{6}$/, "📂 $1").replace(/^aitk:/, "🧰 ") : "-"; }
   function loadSets() {
     return jget("/api/trainsets").then(function (r) {
       if (!r || r.error) return;
-      S.sets = r.sets || []; S.caps = r.captioners || []; S.use = r.use || "";
+      S.sets = r.sets || []; S.caps = r.captioners || []; S.use = r.use || ""; S.aitkSets = r.aitk_sets || "";
       paintSets();
       jget("/api/trainsets/captioning").then(function (c) { if (c && c.busy && !S.capT) pollCap(); });
+    });
+  }
+  /** 3.519.0 (Tim: "add folder select to dataset choice in lora creator so i can use a dataset from previously installed ai-toolkit"): a folder
+   *  picked -> {refs, sets} | {error} | null (closed). An ai-toolkit's own folder = the datasets in it */
+  function pickFolder() {
+    if (!root.FileDialog || !FileDialog.open) return Promise.resolve({ error: "the Open dialog is not ready yet - try again in a moment" });
+    return FileDialog.open({ mode: "dir", multi: false, key: "lt-set", title: "The dataset's folder (or an ai-toolkit: every dataset in it)", start: S.aitkSets || undefined }).then(function (r) {
+      var p = r && (r.path || (r.paths || [])[0]); if (!p) return null;
+      return jsend("POST", "/api/trainsets/folder", { path: p }).then(function (x) { if (!x.error) S.sets = x.sets; return x; });
     });
   }
   function openSet(ref) { if (ref !== S.ref) say(""); S.ref = ref || null; try { localStorage.setItem("h3.lt.ref", S.ref || ""); } catch (e) { /* private window */ } paintSets(); loadDs(); }
@@ -443,7 +452,7 @@
     var list = (S.sets || []).slice();
     if (S.ref && !list.some(function (t) { return t.ref === S.ref; })) list.unshift({ ref: S.ref, label: setLabel(S.ref), count: S.ds.length });
     sel.innerHTML = (S.ref ? "" : '<option value="">- no dataset open -</option>') + list.map(function (t) { return '<option value="' + esc(t.ref) + '"' + (t.ref === S.ref ? " selected" : "") + ">" + esc(t.label) + " (" + (t.count || 0) + ")</option>"; }).join("");
-    if ($("ltSetDel")) $("ltSetDel").disabled = !(S.ref && /^ds:/.test(S.ref));
+    if ($("ltSetDel")) { $("ltSetDel").disabled = !(S.ref && /^(ds|dir):/.test(S.ref)); $("ltSetDel").title = S.ref && /^dir:/.test(S.ref) ? "Take this folder off the list (the folder itself is not touched)" : "Remove this dataset (its folder is moved into datasets/.removed - not deleted)"; }
     if ($("ltSetMove")) $("ltSetMove").style.display = S.ref && /^job:/.test(S.ref) ? "" : "none";   // 3.515.0
     if ($("ltSetRen")) $("ltSetRen").disabled = !(S.ref && /^ds:/.test(S.ref));   // 3.500.0: a character's / location's is named by it
     var j = cur(), note = "";
@@ -453,6 +462,8 @@
       $("ltSetUse").style.display = S.ref && jr !== S.ref ? "" : "none";
       $("ltSetUse").textContent = "Use this one for " + j.name;
     } else if ($("ltSetUse")) $("ltSetUse").style.display = "none";
+    var here = (S.sets || []).find(function (t) { return t.ref === S.ref; });
+    $("ltSetWhere").textContent = here && here.path ? here.path + " - used where it is: nothing is copied; a caption or picture changed here is changed in that folder" : "";
     $("ltSetNote").textContent = note;
     var u = $("ltUse");
     if (u) {
@@ -748,9 +759,9 @@
       + '<div class="ltabs"><button type="button" class="ghost" data-ltab="job">Job</button><button type="button" class="ghost" data-ltab="dataset">Dataset</button><button type="button" class="ghost" data-ltab="run">Run & samples</button></div>'
       + '<div class="lnote" id="ltMsg" aria-live="polite"></div>'
       + '<div class="lpane" id="ltP_job"></div>'
-      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><label for="ltSet" class="lnote">Dataset</label><select id="ltSet" title="Open a dataset - yours (📁), a character\'s (👤), a location\'s (🌍) or an older job\'s own pictures (🎓)"></select>'
-      + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetRen" title="Rename this dataset (its folder is renamed; the jobs that train on it follow)">✏</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
-      + '<button type="button" class="ghost" id="ltSetMove" style="display:none" title="These pictures are inside the job\'s own folder. This moves them to datasets/ under the job\'s name - the job goes on with them there, and any other job can use them">📁 Move into datasets/</button><button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div>'
+      + '<div class="lpane" id="ltP_dataset"><div id="ltDsPics"><div class="lbar"><label for="ltSet" class="lnote">Dataset</label><select id="ltSet" title="Open a dataset - yours (📁), a folder you picked (📂), ai-toolkit\'s (🧰), a character\'s (👤), a location\'s (🌍) or an older job\'s own pictures (🎓)"></select>'
+      + '<button type="button" class="ghost" id="ltSetNew" title="A new, empty dataset">＋ New dataset</button><button type="button" class="ghost" id="ltSetDir" title="Use pictures that are already on this PC - a dataset of an ai-toolkit you installed before, or any folder. Pick the ai-toolkit folder itself to get every dataset in it. Nothing is copied">📂 Folder…</button><button type="button" class="ghost" id="ltSetRen" title="Rename this dataset (its folder is renamed; the jobs that train on it follow)">✏</button><button type="button" class="ghost" id="ltSetDel" title="Remove this dataset (its folder is moved into datasets/.removed - not deleted)">🗑</button>'
+      + '<button type="button" class="ghost" id="ltSetMove" style="display:none" title="These pictures are inside the job\'s own folder. This moves them to datasets/ under the job\'s name - the job goes on with them there, and any other job can use them">📁 Move into datasets/</button><button type="button" class="ghost" id="ltSetUse" style="display:none"></button><span class="lnote" id="ltSetNote"></span></div><div class="lnote" id="ltSetWhere" style="overflow-wrap:anywhere"></div>'
       + '<div class="lbar"><button type="button" id="ltAdd">＋ Pictures…</button><input type="file" id="ltFile" accept="image/*,video/mp4,video/quicktime,video/webm,.mkv,.jfif" multiple hidden>'
       + '<button type="button" class="ghost" id="ltGal">🖼 From the gallery</button><button type="button" class="ghost" id="ltBefAll" style="display:none" title="The before pictures of an edit model, many at once - each goes to the dataset picture with the same file name (cat.png or cat_before.png -> cat.jpg)">⇤ Before pictures…</button><button type="button" class="ghost" id="ltCap" title="The vision model writes a caption for every picture without one">✨ Caption the empty ones</button>'
       + '<button type="button" class="ghost" id="ltCapAll" title="Write every caption again">✨ all</button><button type="button" class="ghost" id="ltCapStop" style="display:none" title="Stop after the picture being described now">⏹ Stop</button>'
@@ -792,7 +803,21 @@
     $("ltUse").onchange = function (e) { S.use = e.target.value; paintEyes(); jsend("POST", "/api/trainsets/use", { use: S.use }); };
     $("ltSet").onchange = function (e) { openSet(e.target.value || null); };
     $("ltSetNew").onclick = function () { S.ref = null; withSet(function () { /* opened */ }); };
+    $("ltSetDir").onclick = function () {
+      pickFolder().then(function (r) {
+        if (!r) return; if (r.error) { say(r.error, "lbad"); return; }
+        openSet(r.refs[0]);
+        say("📂 " + (r.refs.length > 1 ? r.refs.length + " datasets there: " + r.refs.slice(0, 8).map(setLabel).join(", ") + (r.refs.length > 8 ? " …" : "") + " - pick one in the list" : setLabel(r.refs[0]) + " is open") + (cur() && kindOf(cur()) !== "llm" ? " - “Use this one for " + cur().name + "” trains on it" : ""), "lok");
+      });
+    };
     $("ltSetDel").onclick = function () {
+      if (S.ref && /^dir:/.test(S.ref)) {                // 3.519.0: off the list, nothing deleted
+        var fr = S.ref, lab = setLabel(fr), who = ((S.st || {}).jobs || []).filter(function (j) { return j.settings.dataset === fr; }).map(function (j) { return j.name; });
+        Promise.resolve(who.length && root.H3Ask && H3Ask.ok ? H3Ask.ok(who.join(", ") + " train" + (who.length > 1 ? "" : "s") + " on " + lab + ". Take it off the list? (The folder is not touched; 📂 Folder… adds it again.)", "Take a folder off the list") : true).then(function (ok) {
+          if (!ok) return; jsend("POST", "/api/trainsets/remove", { ref: fr }).then(function (r) { if (r.error) { say(r.error, "lbad"); return; } S.sets = r.sets || []; openSet(null); say(lab + " is off the list (its folder is as it was)", "lok"); });
+        });
+        return;
+      }
       if (!S.ref || !/^ds:/.test(S.ref)) return;
       var nm = S.ref.slice(3), users = ((S.st || {}).jobs || []).filter(function (j) { return j.settings.dataset === S.ref; }).map(function (j) { return j.name; });
       var c = root.H3Ask && H3Ask.ok ? H3Ask.ok("Remove the dataset " + nm + "? Its folder is moved into datasets/.removed (not deleted)." + (users.length ? " " + users.join(", ") + " train" + (users.length > 1 ? "" : "s") + " on it." : ""), "Remove a dataset") : Promise.resolve(true);
