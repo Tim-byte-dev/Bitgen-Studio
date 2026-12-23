@@ -10,33 +10,39 @@
 (function (root) {
   "use strict";
   const K = () => root.SlideCore;
-  /** a paragraph's lines in `width` px (words; a word too long for a line is cut) */
+  /** a paragraph's lines in `width` px, broken where the page breaks them: at spaces, after a hyphen, between Chinese / Japanese /
+   *  Thai letters; a word longer than a line is cut (3.520.0: also when it is not the line's first - it ran out of the box) */
+  const WIDE = /[\u0e00-\u0e7f\u3000-\u30ff\u3400-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/;
   function wrap(ctx, text, width) {
-    const out = [], words = String(text).split(/(\s+)/);
+    const out = [], words = [];
+    for (const w of String(text).split(/(\s+)/)) {
+      if (!w) continue;
+      if (/^\s/.test(w)) { words.push(w); continue; }
+      let part = "";
+      for (const ch of w) { if (WIDE.test(ch)) { if (part && !/^[、。，．）」』】！？ー\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]$/.test(ch)) { words.push(part); part = ""; } part += ch; } else { if (part && WIDE.test(part[part.length - 1])) { words.push(part); part = ""; } part += ch; if (ch === "-" && part.length > 1) { words.push(part); part = ""; } } }
+      if (part) words.push(part);
+    }
+    const W = (t) => ctx.measureText(t.replace(/\s+$/, "")).width;
     let line = "";
     for (const w of words) {
-      if (!w) continue;
-      const tryL = line + w;
-      if (ctx.measureText(tryL.replace(/\s+$/, "")).width <= width || !line.trim()) {
-        if (!line.trim() && ctx.measureText(w).width > width && w.trim()) {   // one long word: cut it
-          let part = "";
-          for (const ch of w) { if (ctx.measureText(part + ch).width > width && part) { out.push(part); part = ""; } part += ch; }
-          line = part; continue;
-        }
-        line = tryL;
-      } else { out.push(line.replace(/\s+$/, "")); line = /^\s+$/.test(w) ? "" : w; }
+      if (W(line + w) <= width) { line += w; continue; }
+      if (line.trim()) { out.push(line.replace(/\s+$/, "")); line = ""; if (/^\s+$/.test(w)) continue; }
+      if (W(line + w) <= width) { line += w; continue; }
+      let part = line;                                     // one long word: cut it
+      for (const ch of w) { if (part && ctx.measureText(part + ch).width > width) { out.push(part); part = ""; } part += ch; }
+      line = part;
     }
     out.push(line.replace(/\s+$/, ""));
     return out;
   }
   function drawText(g, it, deck, box) {
     const L = K().textLook(it, deck), T = K().theme(deck), pad = 4, w = box.w - pad * 2;
-    const font = `${L.i ? "italic " : ""}${L.b ? "700" : "400"} ${L.size}px '${L.font}', sans-serif`;
-    g.font = font; g.textBaseline = "alphabetic";
-    const lh = L.size * 1.2, ind = L.bullets ? L.size * 1.1 : 0, rows = [];
-    for (const p of String(it.text || "").split("\n")) {
-      if (!p) { rows.push({ t: "", first: false }); continue; }
-      wrap(g, p, w - ind).forEach((t, i) => rows.push({ t, first: i === 0 }));
+    g.font = `${L.i ? "italic " : ""}${L.b ? "700" : "400"} ${L.size}px '${L.font}', sans-serif`; g.textBaseline = "alphabetic";
+    const lh = L.size * 1.2, em = L.size, mw = K().markW(L) * em, rows = [];
+    for (const p of K().paras(it.text, L)) {
+      const ind = p.lvl * 1.1 * em + (p.mark ? mw : 0);
+      if (!p.t) { rows.push({ t: "", ind }); continue; }
+      const ls = wrap(g, p.t, Math.max(em, w - ind)); ls.forEach((t, i) => rows.push({ t, ind, mark: i === 0 ? p.mark : "", last: i === ls.length - 1 }));
     }
     const total = rows.length * lh;
     let y = box.y + pad + (L.valign === "middle" ? (box.h - pad * 2 - total) / 2 : L.valign === "bottom" ? box.h - pad * 2 - total : 0);
@@ -44,31 +50,41 @@
     for (const r of rows) {
       const base = y + L.size * 0.95;
       if (r.t) {
-        const tw = g.measureText(r.t).width, x0 = box.x + pad + ind;
-        const x = L.align === "center" ? x0 + (w - ind - tw) / 2 : L.align === "right" ? x0 + (w - ind - tw) : x0;
-        if (L.bullets && r.first) { g.fillStyle = T.accent; g.fillText("•", box.x + pad, base); }
-        g.fillStyle = L.color; g.fillText(r.t, x, base);
-        if (L.u) { g.fillRect(x, base + L.size * 0.1, tw, Math.max(1, L.size / 16)); }
+        // 3.520.0: the page's text-indent sits in the line, so a centred / right line moves with its mark
+        const tw = g.measureText(r.t).width, x0 = box.x + pad + r.ind, room = w - r.ind;
+        let x = L.align === "center" ? x0 + (room - tw) / 2 : L.align === "right" ? x0 + room - tw : x0;
+        if (r.mark && L.align === "center") x = box.x + pad + (r.ind - mw) + (w - (r.ind - mw) - (tw + mw)) / 2 + mw;
+        if (r.mark) { g.fillStyle = T.accent; g.fillText(r.mark, x - mw, base); }
+        g.fillStyle = L.color;
+        const gaps = L.align === "justify" && !r.last ? (r.t.match(/ /g) || []).length : 0;
+        if (gaps && "wordSpacing" in g) { g.wordSpacing = Math.max(0, room - tw) / gaps + "px"; g.fillText(r.t, x, base); g.wordSpacing = "0px"; }
+        else g.fillText(r.t, x, base);
+        if (L.u) { g.fillRect(x, base + L.size * 0.1, gaps ? room : tw, Math.max(1, L.size / 16)); }
       }
       y += lh;
     }
     g.restore();
   }
-  /** 2.835.0: a table - equal columns and rows, the header in the accent, banded rows, lines; each cell's words wrapped */
+  /** 2.835.0: a table - its columns, rows as high as their words need, the header in the accent, banded rows, lines; words wrapped */
   function drawTable(g, it, deck) {
-    const L = K().tableLook(it, deck), rows = it.rows || [[""]], nr = rows.length, nc = Math.max(1, rows[0].length), cw = it.w / nc, rh = it.h / nr;
-    const pad = Math.max(3, L.size * 0.35), lh = L.size * 1.2;
-    for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) {
-      const x = it.x + j * cw, y = it.y + i * rh, hd = i === 0 && L.hasHead;
-      const bg = hd ? L.head : L.band && i % 2 === (L.hasHead ? 0 : 1) ? L.band : null;
-      if (bg) { g.fillStyle = bg; g.fillRect(x, y, cw, rh); }
-      g.strokeStyle = L.line; g.lineWidth = 1; g.strokeRect(x, y, cw, rh);
-      const t = String(rows[i][j] == null ? "" : rows[i][j]); if (!t) continue;
-      g.save(); g.beginPath(); g.rect(x, y, cw, rh); g.clip();
-      g.font = `${hd ? "bold " : ""}${L.size}px "${L.font}", sans-serif`; g.fillStyle = hd ? L.headColor : L.color; g.textBaseline = "alphabetic";
-      const lines = wrap(g, t, cw - pad * 2), top = y + (rh - lines.length * lh) / 2;
-      lines.forEach((ln, k) => g.fillText(ln, x + pad, top + (k + 0.8) * lh));
-      g.restore();
+    const L = K().tableLook(it, deck), rows = it.rows || [[""]], cw = K().colsOf(it).map((c) => c * it.w), pad = Math.max(3, L.size * 0.45), lh = L.size * 1.2;
+    const font = (hd) => { g.font = `${hd ? "bold " : ""}${L.size}px "${L.font}", sans-serif`; }, cut = {};
+    const hs = K().rowHeights(it, L.size, (t, j, i) => { font(i === 0 && L.hasHead); return (cut[i + "," + j] = t ? [].concat(...t.split("\n").map((p) => wrap(g, p, Math.max(L.size, cw[j] - pad * 2)))) : []).length; });
+    let y = it.y;
+    for (let i = 0; i < rows.length; i++) {
+      let x = it.x; const rh = hs[i], hd = i === 0 && L.hasHead, bg = hd ? L.head : L.band && i % 2 === (L.hasHead ? 0 : 1) ? L.band : null;
+      for (let j = 0; j < cw.length; j++) {
+        const w = cw[j], lines = cut[i + "," + j] || [];
+        if (bg) { g.fillStyle = bg; g.fillRect(x, y, w, rh); }
+        g.strokeStyle = L.line; g.lineWidth = 1; g.strokeRect(x, y, w, rh);
+        if (lines.length) {
+          g.save(); g.beginPath(); g.rect(x, y, w, rh); g.clip(); font(hd); g.fillStyle = hd ? L.headColor : L.color; g.textBaseline = "alphabetic";
+          const top = y + (rh - lines.length * lh) / 2; lines.forEach((ln, k) => g.fillText(ln, x + pad, top + (k + 0.8) * lh));
+          g.restore();
+        }
+        x += w;
+      }
+      y += rh;
     }
   }
   function drawItem(g, it, deck, images) {
@@ -82,16 +98,14 @@
       if (!line && S.fill !== "none") { g.fillStyle = S.fill; g.fill(p); }
       const stroke = line ? (S.fill === "none" ? S.line : S.fill) : S.line, sw = line ? Math.max(1, it.lw || 4) : S.lw;
       if (stroke !== "none" && sw) { g.strokeStyle = stroke; g.lineWidth = sw; g.lineJoin = "round"; g.stroke(p); }
-      if (String(it.text || "")) drawText(g, Object.assign({}, it, { st: Object.assign({ align: "center", valign: "middle", color: "#ffffff" }, it.st || {}) }), deck, box);
+      if (String(it.text || "")) drawText(g, it, deck, box);
     } else if (it.type === "table") drawTable(g, it, deck);                 // 2.835.0
     else if (it.type === "chart") { const im = images && images["chart:" + it.id]; if (im && im.naturalWidth) g.drawImage(im, it.x, it.y, it.w, it.h); }
     else if (it.type === "image") {
       const im = images && images[it.src];
       if (im && im.naturalWidth) {
-        const iw = im.naturalWidth, ih = im.naturalHeight, k = it.fit === "contain" ? Math.min(it.w / iw, it.h / ih) : Math.max(it.w / iw, it.h / ih);
-        const dw = iw * k, dh = ih * k;
-        g.beginPath(); g.rect(it.x, it.y, it.w, it.h); g.clip();
-        g.drawImage(im, it.x + (it.w - dw) / 2, it.y + (it.h - dh) / 2, dw, dh);
+        const R = K().picRect(it, im.naturalWidth, im.naturalHeight);      // 3.520.0: cover / contain / fill + crop, one rule for all
+        g.drawImage(im, R.sx, R.sy, R.sw, R.sh, R.x, R.y, R.w, R.h);
       }
     }
     g.restore();

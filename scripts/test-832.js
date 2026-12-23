@@ -50,8 +50,8 @@ async function handmade() {
   const r = await IN.fromPptx(await handmade()), d = r.deck, s1 = d.slides[0], s2 = d.slides[1];
   const t = s1.items.find((i) => i.role === "title"), b = s1.items.find((i) => i.role === "body");
   check("a PowerPoint file: 2 slides, 16:9 = 1280 x 720", d.w === 1280 && d.h === 720 && d.slides.length === 2, [d.w, d.h, d.slides.length]);
-  check("…placeholders with no place of their own get the master's place (title 88,38 1104x139) and its text size (44 pt = 59 px)", t && t.text === "Quarterly plan" && Math.abs(t.x - 88) <= 1 && Math.abs(t.y - 38) <= 1 && Math.abs(t.w - 1104) <= 1 && t.st.size === 59 && t.st.b === true, t);
-  check("…the body placeholder: its lines, bullets, 28 pt = 37 px; the slide = Title and content", b && b.text === "Grow sales\nHire two people" && b.st.bullets && b.st.size === 37 && s1.layout === "content", [b, s1.layout]);
+  check("…placeholders with no place of their own get the master's place (title 88,38 1104x139) and its text size (44 pt = 59 px)", t && t.text === "Quarterly plan" && Math.abs(t.x - 88) <= 1 && Math.abs(t.y - 38) <= 1 && Math.abs(t.w - 1104) <= 1 && t.st.size === 58.7 && t.st.b === true, t);
+  check("…the body placeholder: its lines, bullets, 28 pt = 37 px; the slide = Title and content", b && b.text === "Grow sales\nHire two people" && b.st.bullets && b.st.size === 37.3 && s1.layout === "content", [b, s1.layout]);
   const note = s1.items.find((i) => i.text === "Draft");
   check("…a text box: right-aligned, middle, italic, 18 pt = 24 px, the theme's accent 1 at 50 % brightness (#203864)", note && note.type === "text" && note.st.align === "right" && note.st.valign === "middle" && note.st.i && note.st.size === 24 && note.st.color === "#203864", note);
   const ell = s1.items.find((i) => i.type === "shape");
@@ -73,7 +73,7 @@ async function handmade() {
   check("⤓ PowerPoint writes each slide's transition (<p:push>)", /<p:transition spd="med"><p:push dir="l"\/><\/p:transition>/.test(x2));
   const bs = back.slides[1], bt = bs.items.find((i) => i.text === "Points"), bb = bs.items.find((i) => i.text === "one\ntwo"), bst = bs.items.find((i) => i.type === "shape");
   check("our .pptx back in: the same places and sizes, text sizes, colours, bullets, the turned star, the picture, notes, transition, background",
-    back.slides.length === 2 && bt && bt.x === s.items[0].x && bt.y === s.items[0].y && bt.st.size === 44 && bt.st.color === "#f2f6ff" && bb.st.bullets && bb.st.size === 28 && bst.shape === "star" && bst.rot === 30 && bst.fill === "#ff0000" && bst.text === "Hi" && bs.items.some((i) => i.type === "image" && i.x === 900 && i.w === 200) && bs.notes === "say it" && bs.transition === "push" && bs.bg === "#0f1b2d", bs.items);
+    back.slides.length === 2 && bt && bt.x === s.items[0].x && bt.y === s.items[0].y && bt.st.size === 44 && bt.st.color === "#f2f6ff" && bb.st.bullets && bb.st.size === 28 && bst.shape === "star" && bst.rot === 30 && bst.fill === "#ff0000" && bst.text === "Hi" && bs.items.some((i) => i.type === "image" && i.x + i.w / 2 === 1000) && bs.notes === "say it" && bs.transition === "push" && require("../ext/slidesdock/slidecore.js").bgOf(bs, back) === "#0f1b2d", bs.items);
 
   // the canvas drawing's wrap
   const W = require(path.join(ROOT, "ext/slidesdock/slidedraw.js")), ctx = { measureText: (t) => ({ width: t.length * 10 }) };

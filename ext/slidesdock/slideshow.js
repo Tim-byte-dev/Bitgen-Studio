@@ -80,16 +80,19 @@
     }
     show.at = Math.max(0, at); draw(dir == null ? 1 : dir);
   }
+  /** back: from "The end" to the last slide, else the slide before (3.520.0: a right-click / ◀ at the end skipped the last one) */
+  function back() { if (!show) return; if (show.blank) return blankOff(); if (show.endShown) { show.endShown = false; return go(show.at, 0); } if (show.at > 0) go(show.at - 1, -1); }
   function key(e) {
     if (!show) return;
     const k = e.key; if (k === "F11" || k === "F12") return;
     if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
+    if (["Control", "Shift", "Alt", "Meta", "AltGraph", "CapsLock"].includes(k) || e.ctrlKey || e.metaKey || e.altKey) return;      // (Ctrl+N, Ctrl+P ... turned the page)
     if (show.blank && k !== "Escape") return blankOff();
     if (/^[0-9]$/.test(k)) { show.num = (show.num || "") + k; return; }
     if (k === "Enter" && show.num) { const n = +show.num - 1; show.num = ""; return go(Math.min(show.list.length - 1, Math.max(0, n)), 0); }
     show.num = "";
     if (["ArrowRight", "ArrowDown", " ", "Enter", "PageDown", "n", "N"].includes(k)) return go(show.at + 1, 1);
-    if (["ArrowLeft", "ArrowUp", "Backspace", "PageUp", "p", "P"].includes(k)) { if (show.endShown) { show.endShown = false; return go(show.at, 0); } return go(show.at - 1, -1); }
+    if (["ArrowLeft", "ArrowUp", "Backspace", "PageUp", "p", "P"].includes(k)) return back();
     if (k === "Home") return go(0, 0);
     if (k === "End") return go(show.list.length - 1, 0);
     if (["b", "B", ".", "w", "W", ","].includes(k)) return blankOn(/[wW,]/.test(k));
@@ -117,8 +120,8 @@
     show = Object.assign(st, { mode: "show", box, host: box.querySelector(".host"), cnt: box.querySelector(".cnt") });
     let hideT = 0;
     box.addEventListener("pointermove", () => { box.classList.add("ptr"); clearTimeout(hideT); hideT = setTimeout(() => box.classList.remove("ptr"), 1800); });
-    box.addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (a) { e.stopPropagation(); return ({ prev: () => go(show.at - 1, -1), next: () => go(show.at + 1, 1), end: stop })[a.dataset.a](); } if (show.blank) return blankOff(); go(show.at + 1, 1); });
-    box.addEventListener("contextmenu", (e) => { e.preventDefault(); go(show.at - 1, -1); });
+    box.addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (a) { e.stopPropagation(); return ({ prev: back, next: () => go(show.at + 1, 1), end: stop })[a.dataset.a](); } if (show.blank) return blankOff(); go(show.at + 1, 1); });
+    box.addEventListener("contextmenu", (e) => { e.preventDefault(); back(); });
     wireBox(box);
     show.onFs = () => { if (show && show.fs && !doc.fullscreenElement) stop(); };
     doc.addEventListener("fullscreenchange", show.onFs);
@@ -142,7 +145,7 @@
     box.addEventListener("click", (e) => {
       const a = e.target.closest("[data-a]"); if (!a) { if (e.target.closest(".pvcur")) go(show.at + 1, 1); return; }
       e.stopPropagation();
-      ({ prev: () => go(show.at - 1, -1), next: () => go(show.at + 1, 1), end: stop, aud: openAudience,
+      ({ prev: back, next: () => go(show.at + 1, 1), end: stop, aud: openAudience,
         black: () => (show.blank ? blankOff() : blankOn(false)),
         pause: () => { if (show.pausedAt) { show.paused += Date.now() - show.pausedAt; show.pausedAt = 0; a.textContent = "⏸"; } else { show.pausedAt = Date.now(); a.textContent = "▶"; } },
         reset: () => { show.t0 = Date.now(); show.paused = 0; if (show.pausedAt) show.pausedAt = Date.now(); },
@@ -179,6 +182,6 @@
     s.box.remove();
     const ed = S(); if (ed) { ed.St.sel.clear(); ed.paint(); const w = doc.getElementById("slStageWrap"); if (w) w.focus({ preventScroll: true }); }
   }
-  root.H3SlideShow = { start, presenter, stop, order, key, fitAudience, next: () => go(show ? show.at + 1 : 0, 1), prev: () => go(show ? show.at - 1 : 0, -1), go: (i) => go(i, 0),
+  root.H3SlideShow = { start, presenter, stop, order, key, fitAudience, next: () => go(show ? show.at + 1 : 0, 1), prev: back, go: (i) => go(i, 0),
     get on() { return !!show; }, get mode() { return show ? show.mode : ""; }, get at() { return show ? show.list[show.at] : -1; }, get audience() { return show ? show.aud : null; } };
 })(window);

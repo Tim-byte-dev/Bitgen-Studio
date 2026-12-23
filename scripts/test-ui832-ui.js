@@ -68,6 +68,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     // ⤒ a PowerPoint file
     const tmp = path.join(require("os").tmpdir(), "in832.pptx");
     { const K = require(path.join(__dirname, "..", "ext/slidesdock/slidecore.js")), O = require(path.join(__dirname, "..", "lib/slidePptx.js")); const d = K.newDeck("forest"); d.slides[0].items[0].text = "From PowerPoint"; const s = K.newSlide("content", d); s.items[0].text = "Imported"; s.items[1].text = "a\nb"; s.notes = "the notes came too"; d.slides.push(s); fs.writeFileSync(tmp, await O.toPptx(d)); }
+    await ev(() => fetch("/api/slides/file?name=Test832.bgk", { method: "DELETE" }));      // (3.520.0: Save asks before it replaces one left from another run)
     const sv = await ev(async () => { const r = await window.H3Slides.save(); return r && r.size; });
     check("💾 Save of a deck with a picture (over 100 KB) works", sv > 100000, sv);
     await p.setInputFiles("#slPptxFile", tmp); await p.waitForTimeout(1500);

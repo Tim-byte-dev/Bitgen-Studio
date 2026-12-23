@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.520.0", "slides-pptx", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
+  M("3.520.0", "slides-save", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
+  M("3.520.0", "slides-type", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
+  M("3.520.0", "slides-paste", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
+  M("3.520.0", "slides-drag", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
   M("3.519.0", "set-folder", "test-setfolder519 (10) + test-setfolder519-ui (7)");
   M("3.519.0", "set-folder-job", "test-setfolder519 (10) + test-setfolder519-ui (7)");
   M("3.518.0", "sheet-files", "test-sheetaudit518 (28) + test-sheetaudit518-ui (35)");

@@ -16,6 +16,10 @@
  *          head (the first row a header), band, headFill?, lineCol?, st} and chart {chart: {type column | bar | line | area |
  *          pie | doughnut, title, legend, cats, series: [{name, values}]}}; deck.theme "brand" + deck.brand {name, bg, title,
  *          text, accent, accent2, font, titleFont} (every theme has accent2 now - a chart's second colour).
+ * 3.520.0 (Tim: "please audit slides"): a deck may have any width (h stays 720 - a 16:10, A4 or upright PowerPoint file keeps
+ *          its shape); a line's leading TABs = its level; st.bullets "num" = 1. 2. 3.; ITEM lock (a template's bar / logo: shown,
+ *          not picked by a click); an image fit "fill" + crop [l, t, r, b] (parts of the picture cut off); a table's cols
+ *          [parts of its width]; a chart value may be null (a gap). paras() / picRect() / colsOf() say how all of that is drawn.
  */
 (function (root) {
   "use strict";
@@ -54,7 +58,7 @@
     if (!b || typeof b !== "object") return null;
     const o = { name: String(b.name || "Brand").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 48) || "Brand" };
     for (const k of BRAND_KEYS) { const c = typeof b[k] === "string" && /^#[0-9a-fA-F]{6}$/.test(b[k]) ? b[k].toLowerCase() : null; if (!c) return null; o[k] = c; }
-    for (const k of ["font", "titleFont"]) { const f = String(b[k] || "").replace(/[^\w \-.]/g, "").trim().slice(0, 48); o[k] = f || "Calibri"; }
+    for (const k of ["font", "titleFont"]) { const f = String(b[k] || "").replace(/[^\p{L}\p{N}_ \-.]/gu, "").trim().slice(0, 48); o[k] = f || "Calibri"; }
     return o;
   }
   /** black or white words on a colour (whichever reads better) */
@@ -90,12 +94,20 @@
     if (!rs.length) rs.push([""]);
     return rs.map((r) => r.concat(Array(n - r.length).fill("")));
   }
-  /** a chart's data made safe: <= 50 categories, <= 8 series of numbers (a missing number = 0) */
+  /** 3.520.0: a table's column widths as parts of 1 (equal when it has none of its own) */
+  function colsOf(it) { const n = Math.max(1, ((it.rows || [[""]])[0] || [""]).length), c = it.cols; if (!Array.isArray(c) || c.length !== n) return Array(n).fill(1 / n); const t = c.reduce((a, b) => a + b, 0); return c.map((x) => x / t); }
+  /** 3.520.0: a table's row heights as the page lays them out: as high as their words need (lines(cell, column) = how many), stretched together to the
+   *  box's height - more than the box when they need more (nothing is cut off) */
+  function rowHeights(it, size, lines) {
+    const need = (it.rows || [[""]]).map((r, i) => Math.max(1, ...r.map((c, j) => lines(String(c == null ? "" : c), j, i))) * size * 1.2 + size * 0.5 + 1), sum = need.reduce((a, b) => a + b, 0), k = Math.max(1, it.h / sum);
+    return need.map((h) => h * k);
+  }
+  /** a chart's data made safe: <= 50 categories, <= 8 series of numbers (a missing number = null: a gap, not a 0 - 3.520.0) */
   function cleanChart(c) {
     const o = c && typeof c === "object" ? c : {};
     const cats = (Array.isArray(o.cats) ? o.cats : []).slice(0, 50).map((x) => String(x == null ? "" : x).slice(0, 60));
     const series = (Array.isArray(o.series) ? o.series : []).slice(0, 8).filter((x) => x && typeof x === "object").map((x, i) => ({ name: String(x.name == null ? "Series " + (i + 1) : x.name).slice(0, 60),
-      values: cats.map((_, k) => { const v = Array.isArray(x.values) ? +x.values[k] : NaN; return Number.isFinite(v) ? v : 0; }) }));
+      values: cats.map((_, k) => { const q = Array.isArray(x.values) ? x.values[k] : null, v = q == null || q === "" ? NaN : +q; return Number.isFinite(v) ? v : null; }) }));
     return { type: CHART_TYPES.includes(o.type) ? o.type : "column", title: String(o.title || "").slice(0, 100), legend: o.legend !== false, cats, series };
   }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -131,10 +143,11 @@
   const col = (c) => (typeof c === "string" && COLOR.test(c) ? c.toLowerCase() : undefined);
   function cleanSt(st) {
     const s = st && typeof st === "object" ? st : {}, o = {};
-    if (typeof s.font === "string") { const f = s.font.replace(/[^\w \-.]/g, "").trim().slice(0, 48); if (f) o.font = f; }
-    if (Number.isFinite(+s.size) && +s.size >= 6 && +s.size <= 300) o.size = Math.round(+s.size);
+    if (typeof s.font === "string") { const f = s.font.replace(/[^\p{L}\p{N}_ \-.]/gu, "").trim().slice(0, 48); if (f) o.font = f; }
+    if (Number.isFinite(+s.size) && +s.size >= 6 && +s.size <= 300) o.size = Math.round(+s.size * 10) / 10;
     if (col(s.color)) o.color = col(s.color);
     for (const k of ["b", "i", "u", "bullets"]) if (s[k]) o[k] = true;
+    if (s.bullets === "num") o.bullets = "num";
     if (s.sub) o.sub = 1;
     if (["left", "center", "right", "justify"].includes(s.align)) o.align = s.align;
     if (["top", "middle", "bottom"].includes(s.valign)) o.valign = s.valign;
@@ -149,23 +162,25 @@
     if (typeof it.text === "string") o.text = it.text.slice(0, 20000);
     if (it.st) o.st = cleanSt(it.st);
     if (it.type === "shape") { o.shape = SHAPES.includes(it.shape) ? it.shape : "rect"; if (col(it.fill) || it.fill === "none") o.fill = col(it.fill) || "none"; if (col(it.line) || it.line === "none") o.line = col(it.line) || "none"; o.lw = Math.round(clamp(num(it.lw, 0), 0, 40)); }
-    if (it.type === "image") { o.src = typeof it.src === "string" && /^media:[\w-]{1,40}$/.test(it.src) ? it.src : ""; o.fit = it.fit === "contain" ? "contain" : "cover"; }
-    if (it.type === "table") { o.rows = cleanRows(it.rows); o.head = it.head !== false; o.band = it.band !== false; if (col(it.headFill)) o.headFill = col(it.headFill); if (col(it.lineCol)) o.lineCol = col(it.lineCol); }   // 2.835.0
+    if (it.lock) o.lock = true;                                              // 3.520.0
+    if (it.type === "image") { o.src = typeof it.src === "string" && /^media:[\w-]{1,40}$/.test(it.src) ? it.src : ""; o.fit = ["contain", "fill"].includes(it.fit) ? it.fit : "cover";
+      if (o.fit === "fill" && Array.isArray(it.crop) && it.crop.length === 4) { const c = it.crop.map((v) => Math.round(clamp(num(v, 0), 0, 0.98) * 1e4) / 1e4); if (c.some(Boolean) && c[0] + c[2] < 0.99 && c[1] + c[3] < 0.99) o.crop = c; } }
+    if (it.type === "table") { o.rows = cleanRows(it.rows); if (Array.isArray(it.cols) && it.cols.length === o.rows[0].length && it.cols.every((c) => +c > 0)) o.cols = colsOf({ rows: o.rows, cols: it.cols.map(Number) }).map((c) => Math.round(c * 1e4) / 1e4); o.head = it.head !== false; o.band = it.band !== false; if (col(it.headFill)) o.headFill = col(it.headFill); if (col(it.lineCol)) o.lineCol = col(it.lineCol); }   // 2.835.0
     if (it.type === "chart") o.chart = cleanChart(it.chart);
     if (it.type !== "image" && o.text == null) o.text = "";
     return o;
   }
   function clean(deck) {
     const d = deck && typeof deck === "object" ? deck : {};
-    const W = d.w === 960 ? 960 : 1280, H = 720;
+    const W = Math.round(clamp(num(d.w, 1280), 300, 2600)), H = 720;
     const brand = cleanBrand(d.brand);                                       // 2.835.0: the deck's brand theme
     const out = { v: 1, w: W, h: H, theme: THEMES[d.theme] || (d.theme === "brand" && brand) ? d.theme : "plain", slides: [], media: {} };
     if (brand) out.brand = brand;
-    const slides = Array.isArray(d.slides) ? d.slides.slice(0, 500) : [];
+    const slides = Array.isArray(d.slides) ? d.slides.slice(0, 2000) : [];
     for (const s of slides) {
       if (!s || typeof s !== "object") continue;
       const o = { id: typeof s.id === "string" && s.id ? s.id.slice(0, 40) : uid("s"), layout: LAYOUTS[s.layout] ? s.layout : "blank", notes: typeof s.notes === "string" ? s.notes.slice(0, 20000) : "",
-        transition: TRANSITIONS.includes(s.transition) ? s.transition : "none", items: (Array.isArray(s.items) ? s.items.slice(0, 400) : []).map((it) => cleanItem(it, W, H)).filter(Boolean) };
+        transition: TRANSITIONS.includes(s.transition) ? s.transition : "none", items: (Array.isArray(s.items) ? s.items.slice(0, 2000) : []).map((it) => cleanItem(it, W, H)).filter(Boolean) };
       if (col(s.bg)) o.bg = col(s.bg);
       if (s.hidden) o.hidden = true;
       out.slides.push(o);
@@ -181,10 +196,39 @@
 
   /** the look an item's text is drawn with: its own, else the theme's (a title / a subtitle / the rest) */
   function textLook(it, deck) {
-    const T = theme(deck), st = it.st || {}, title = it.role === "title";
+    const T = theme(deck), shape = it.type === "shape", title = it.role === "title";
+    // 3.520.0: words in a shape are centred, white - on no fill (or a pale one) in a colour that can be read
+    const st = shape ? Object.assign({ align: "center", valign: "middle", color: wordsOn(it, T) }, it.st || {}) : it.st || {};
     return { font: st.font || (title ? T.titleFont : T.font), size: st.size || (title ? 44 : 28), color: st.color || (title ? T.title : st.sub ? T.text : T.text),
-      b: !!st.b, i: !!st.i, u: !!st.u, align: st.align || "left", valign: st.valign || "top", bullets: !!st.bullets };
+      b: !!st.b, i: !!st.i, u: !!st.u, align: st.align || "left", valign: st.valign || "top", bullets: st.bullets === "num" ? "num" : !!st.bullets };
   }
+  const light = (hex) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ""); return m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255 : 0; };
+  function wordsOn(it, T) { const f = it.fill || T.accent; return f === "none" ? T.text : light(f) > 0.78 ? "#1b1b1b" : "#ffffff"; }
+  /** 3.520.0: a text's lines: [{t, lvl, mark}] - leading TABs = the level, the mark = "•" / "–" / "2." ("" = none) */
+  function paras(text, look) {
+    const n = [];
+    return String(text == null ? "" : text).split("\n").map((raw) => {
+      const tabs = /^\t*/.exec(raw)[0].length, lvl = Math.min(8, tabs), t = raw.slice(tabs); let mark = "";
+      if (look && look.bullets && t.trim()) { if (look.bullets === "num") { n.length = lvl + 1; n[lvl] = (n[lvl] || 0) + 1; mark = n[lvl] + "."; } else mark = lvl % 2 ? "–" : "•"; }
+      return { t, lvl, mark };
+    });
+  }
+  /** how far a mark moves the words in (em) */
+  const markW = (look) => (look && look.bullets === "num" ? 1.6 : 1.1);
+  /** 3.520.0: the part of an iw x ih picture an image item shows {sx, sy, sw, sh} and where {x, y, w, h} (slide px) */
+  function picRect(it, iw, ih) {
+    if (it.fit === "contain") { const k = Math.min(it.w / iw, it.h / ih), w = iw * k, h = ih * k; return { sx: 0, sy: 0, sw: iw, sh: ih, x: it.x + (it.w - w) / 2, y: it.y + (it.h - h) / 2, w, h }; }
+    const c = it.fit === "fill" ? it.crop || [0, 0, 0, 0] : null, box = { x: it.x, y: it.y, w: it.w, h: it.h };
+    if (c) return Object.assign({ sx: iw * c[0], sy: ih * c[1], sw: iw * (1 - c[0] - c[2]), sh: ih * (1 - c[1] - c[3]) }, box);
+    const k = Math.max(it.w / iw, it.h / ih), sw = it.w / k, sh = it.h / k; return Object.assign({ sx: (iw - sw) / 2, sy: (ih - sh) / 2, sw, sh }, box);
+  }
+  /** 3.520.0: an item that is no longer its layout's box keeps the look it had (a copied title turned into plain small text) */
+  function plainRole(it, deck) {
+    if (it.role === "title" && it.type === "text") { const L = textLook(it, deck); it.st = Object.assign({}, it.st || {}, { font: L.font, size: L.size, color: L.color }); }
+    delete it.role; return it;
+  }
+  /** 3.520.0: the pictures the slides show, for keeping (an undone or deleted picture stays in deck.media while the deck is open) */
+  function usedMedia(deck) { const o = {}; for (const s of deck.slides) for (const it of s.items) if (it.src && deck.media[it.src.slice(6)]) o[it.src.slice(6)] = deck.media[it.src.slice(6)]; return o; }
   /** a slide's background colour */
   const bgOf = (slide, deck) => (slide && slide.bg) || theme(deck).bg;
   /** a shape's fill / line (none = "none") */
@@ -213,13 +257,24 @@
   function relayout(slide, layout, deck) {
     const fresh = layoutItems(layout, deck.w, deck.h).map((it) => Object.assign(it, { x: Math.round(it.x), y: Math.round(it.y), w: Math.round(it.w), h: Math.round(it.h) }));
     const old = slide.items.filter((i) => i.role), keep = slide.items.filter((i) => !i.role);
-    for (const f of fresh) { const o = old.find((x) => x.role === f.role) || (f.role === "body" ? old.find((x) => x.role === "body2") : null); if (o) { if (o.type === "image") f.src = o.src; else f.text = o.text; old.splice(old.indexOf(o), 1); } }
-    for (const o of old) if ((o.text && o.text.trim()) || o.src) { delete o.role; keep.push(o); }   // words with no place stay as plain items
+    const was = layoutItems(slide.layout, deck.w, deck.h);
+    for (const f of fresh) {
+      const o = old.find((x) => x.role === f.role) || (f.role === "body" ? old.find((x) => x.role === "body2") : null); if (!o) continue;
+      if (o.type === "image") { f.src = o.src; f.fit = o.fit; if (o.crop) f.crop = o.crop; }
+      else {
+        f.text = o.text;
+        // 3.520.0: what you changed yourself (a colour, a font, italics ...) goes along; what came from the old layout does not
+        const b = ((was.find((x) => x.role === o.role) || {}).st) || {}, st = o.st || {};
+        for (const k of ["font", "size", "color", "i", "u", "b"]) if (st[k] !== undefined && st[k] !== b[k]) f.st[k] = st[k];
+      }
+      old.splice(old.indexOf(o), 1);
+    }
+    for (const o of old) if ((o.text && o.text.trim()) || o.src) { plainRole(o, deck); keep.push(o); }   // words with no place stay as plain items
     slide.layout = layout; slide.items = fresh.concat(keep);
     return slide;
   }
 
-  const api = { SIZES, FONTS, SHAPES, TRANSITIONS, THEMES, LAYOUTS, HINTS, CHART_TYPES, BRAND_KEYS, cleanBrand, contrast, chartColors, tableLook, newTable, newChart, cleanRows, cleanChart, uid, theme, newSlide, newDeck, layoutItems, clean, cleanItem, textLook, bgOf, shapeLook, shapePath, titleOf, moveSlide, copySlide, relayout };
+  const api = { SIZES, FONTS, SHAPES, TRANSITIONS, THEMES, LAYOUTS, HINTS, CHART_TYPES, BRAND_KEYS, cleanBrand, contrast, chartColors, tableLook, newTable, newChart, cleanRows, cleanChart, uid, theme, newSlide, newDeck, layoutItems, clean, cleanItem, textLook, paras, markW, picRect, colsOf, rowHeights, plainRole, usedMedia, bgOf, shapeLook, shapePath, titleOf, moveSlide, copySlide, relayout };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.SlideCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

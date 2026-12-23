@@ -19,7 +19,15 @@
   /* ================================ pure ================================ */
   /** tab-separated text (a spreadsheet's copy) -> rows of cells */
   function tsv(text) {
-    const rows = String(text || "").replace(/\r/g, "").replace(/\n+$/, "").split("\n").map((l) => l.split("\t").map((c) => c.trim().replace(/^"(.*)"$/, "$1")));
+    // 3.520.0: a cell in quotes may hold tabs, line breaks and "" (they split the cell)
+    const t = String(text || "").replace(/\r\n?/g, "\n").replace(/\n+$/, ""), rows = [[]]; let i = 0;
+    while (i <= t.length) {
+      let c = "";
+      if (t[i] === '"' && /^"(?:[^"]|"")*"(?=\t|\n|$)/.test(t.slice(i))) { const m = /^"((?:[^"]|"")*)"/.exec(t.slice(i)); c = m[1].replace(/""/g, '"'); i += m[0].length; }
+      else { while (i < t.length && t[i] !== "\t" && t[i] !== "\n") c += t[i++]; }
+      rows[rows.length - 1].push(c.trim());
+      if (i >= t.length) break; if (t[i] === "\n") rows.push([]); i++;
+    }
     return rows.length === 1 && rows[0].length === 1 && !rows[0][0] ? [] : rows;
   }
   /** a chart's data as a grid: row 0 = ["", series names…], then [category, values…] */
@@ -29,7 +37,7 @@
     const rows = (g || []).filter((r) => r && r.some((c) => String(c).trim() !== ""));
     if (!rows.length) return { cats: [], series: [] };
     const head = rows[0], body = rows.slice(1), n = Math.max(...rows.map((r) => r.length));
-    const numOf = (v) => { const x = parseFloat(String(v == null ? "" : v).replace(/[,$€£¥%\s]/g, "")); return Number.isFinite(x) ? x : 0; };
+    const numOf = (v) => { const t = String(v == null ? "" : v).replace(/[,$€£¥฿%\s]/g, ""), neg = /^\(.*\)$/.test(t), x = parseFloat(t.replace(/^[(]|[)]$/g, "").replace(/^\u2212/, "-")); return Number.isFinite(x) ? (neg ? -x : x) : null; };      // (1,200) = -1200; nothing / a word = a gap
     const series = []; for (let j = 1; j < n; j++) series.push({ name: String(head[j] || "Series " + j), values: body.map((r) => numOf(r[j])) });
     return { cats: body.map((r) => String(r[0] == null ? "" : r[0])), series };
   }
@@ -44,7 +52,7 @@
   /* ================================ the page ================================ */
   const doc = root.document; if (!doc) return;
   const $ = (id) => doc.getElementById(id);
-  const H = () => root.H3Slides;
+  const H = () => root.H3Slides, D0 = () => H().deck();
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const NAMES = { column: "▮ Column", bar: "▬ Bar", line: "📈 Line", area: "◭ Area", pie: "◔ Pie", doughnut: "◎ Doughnut" };
 
@@ -63,8 +71,8 @@
   function tableHtml(it, deck) {
     const L = K().tableLook(it, deck), rows = it.rows || [[""]];
     const cell = (c, i) => { const hd = i === 0 && L.hasHead, bg = hd ? L.head : L.band && i % 2 === (L.hasHead ? 0 : 1) ? L.band : "transparent";
-      return `<td style="background:${bg};color:${hd ? L.headColor : L.color};font-weight:${hd ? 700 : 400};border:1px solid ${L.line}">${esc(c)}</td>`; };
-    return `<table class="sltbl" style="font-family:'${L.font}',sans-serif;font-size:${L.size}px">${rows.map((r, i) => `<tr>${r.map((c) => cell(c, i)).join("")}</tr>`).join("")}</table>`;
+      return `<td style="background:${bg};color:${hd ? L.headColor : L.color};font-weight:${hd ? 700 : 400};border:1px solid ${L.line};white-space:pre-wrap">${esc(c)}</td>`; };
+    return `<table class="sltbl" style="font-family:'${L.font}',sans-serif;font-size:${L.size}px"><colgroup>${K().colsOf(it).map((c) => `<col style="width:${(c * 100).toFixed(3)}%">`).join("")}</colgroup>${rows.map((r, i) => `<tr>${r.map((c) => cell(c, i)).join("")}</tr>`).join("")}</table>`;
   }
   /** what renderItem puts in a table / chart item */
   function html(it, deck) {
@@ -76,6 +84,7 @@
   /* ---- inserting */
   function place(item) {
     const ed = H(), s = ed.slide(), ph = s.items.find((i) => i.type === "text" && (i.role === "body" || i.role === "body2") && !String(i.text || "").trim());
+    if (ed.St.edit) ed.endEdit();
     if (ph) { item.x = ph.x; item.y = ph.y; item.w = ph.w; item.h = ph.h; }
     ed.step(); if (ph) s.items.splice(s.items.indexOf(ph), 1);
     s.items.push(item); ed.St.sel = new Set([item.id]); ed.changed();
@@ -84,10 +93,7 @@
   function addTable() { const it = place(K().newTable(H().deck(), 4, 3)); H().msg("▦ table added - fill it in (double-click it later to edit)"); edit(it); return it; }
   async function addChart(type) { await engine(); const it = place(K().newChart(H().deck(), type)); H().msg("📊 chart added - put in your numbers (double-click it later to edit)"); edit(it); return it; }
   function chartMenu(btn) {
-    doc.querySelectorAll(".slmenu").forEach((m) => m.remove());
-    const r = btn.getBoundingClientRect(), m = doc.createElement("div"); m.className = "slmenu"; m.style.left = Math.round(r.left) + "px"; m.style.top = Math.round(r.bottom + 2) + "px";
-    m.innerHTML = K().CHART_TYPES.map((t) => `<div data-c="${t}">${NAMES[t]}</div>`).join(""); doc.body.appendChild(m);
-    setTimeout(() => doc.addEventListener("pointerdown", function off(e) { if (!m.contains(e.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }, true), 0);
+    const r = btn.getBoundingClientRect(), m = H().menu(r.left, r.bottom + 2, K().CHART_TYPES.map((t) => `<div data-c="${t}">${NAMES[t]}</div>`).join(""));
     m.addEventListener("click", (e) => { const it = e.target.closest("[data-c]"); if (!it) return; m.remove(); addChart(it.dataset.c); });
     return m;
   }
@@ -122,7 +128,21 @@
     paintGrid();
     const close = () => box.remove();
     box.querySelectorAll("[data-x]").forEach((b) => (b.onclick = close));
-    box.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") close(); });
+    const at = (r, c) => box.querySelector(`.sldg input[data-r="${r}"][data-c="${c}"]`), maxR = isT ? 30 : 51, maxC = isT ? 12 : 9;
+    box.addEventListener("keydown", (e) => {
+      e.stopPropagation(); if (e.key === "Escape") return close();
+      const i = e.target.closest(".sldg input"); if (!i) return; const r = +i.dataset.r, c = +i.dataset.c;
+      const to = e.key === "Enter" || e.key === "ArrowDown" ? at(r + 1, c) : e.key === "ArrowUp" ? at(r - 1, c) : null; if (to) { e.preventDefault(); to.focus(); to.select(); }      // 3.520.0: up / down the column
+    });
+    box.addEventListener("paste", (e) => {                 // 3.520.0: cells pasted into a cell fill the grid from there
+      const i = e.target.closest(".sldg input"), t = e.clipboardData && e.clipboardData.getData("text/plain"); if (!i || !t || !/[\t\n]/.test(t.replace(/\n+$/, ""))) return;
+      e.preventDefault(); const rows = tsv(t), r0 = +i.dataset.r, c0 = +i.dataset.c; g = readGrid(box);
+      const R = Math.min(maxR, Math.max(g.length, r0 + rows.length)), C = Math.min(maxC, Math.max(g[0].length, c0 + Math.max(...rows.map((x) => x.length))));
+      while (g.length < R) g.push([]); g = g.map((x) => { while (x.length < C) x.push(""); return x; });
+      rows.forEach((x, a) => x.forEach((v, b) => { if (r0 + a < R && c0 + b < C) g[r0 + a][c0 + b] = v; }));
+      paintGrid(); cutSay(r0 + rows.length, c0 + Math.max(...rows.map((x) => x.length))); const f = at(r0, c0); if (f) f.focus();
+    });
+    const cutSay = (r, c) => { q("#sldSay").textContent = r > maxR || c > maxC ? `✗ ${isT ? "a table holds 30 rows and 12 columns" : "a chart holds 50 categories and 8 series"} - the rest is left out` : `${g.length} × ${g[0].length} - ✔ Apply puts it in`; };
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-g]"); if (!b) return;
       g = readGrid(box); const n = g[0].length, minR = isT ? 1 : 2, minC = isT ? 1 : 2;
@@ -130,14 +150,15 @@
       if (b.dataset.g === "r-" && g.length > minR) g.pop();
       if (b.dataset.g === "c+" && n < (isT ? 12 : 9)) g = g.map((r, i) => r.concat(i === 0 && !isT ? "Series " + n : ""));
       if (b.dataset.g === "c-" && n > minC) g = g.map((r) => r.slice(0, -1));
-      paintGrid();
+      const full = (b.dataset.g === "r+" && g.length === maxR && readGrid(box).length === maxR) || (b.dataset.g === "c+" && n === maxC);
+      paintGrid(); q("#sldSay").textContent = full ? (isT ? "a table holds 30 rows and 12 columns" : "a chart holds 50 categories and 8 series") : "";
     });
     q("#sldPaste").onclick = async () => {
       let t = ""; try { t = await root.navigator.clipboard.readText(); } catch (e) { t = ""; }
       if (!t && typeof root.askText === "function") t = (await root.askText("Paste the cells", "Cells copied from a spreadsheet (tab-separated)", "")) || "";
       const rows = tsv(t); if (!rows.length) return (q("#sldSay").textContent = "nothing to paste - copy some cells first");
       const n = Math.max(...rows.map((r) => r.length)); g = rows.map((r) => r.concat(Array(n - r.length).fill(""))).slice(0, isT ? 30 : 51).map((r) => r.slice(0, isT ? 12 : 9));
-      paintGrid(); q("#sldSay").textContent = `${g.length} × ${g[0].length} pasted - ✔ Apply puts it in`;
+      paintGrid(); cutSay(rows.length, n);
     };
     if (isT) q("#sldFillReset").onclick = () => { q("#sldFill").value = T.accent; q("#sldFill").dataset.reset = "1"; };
     if (isT) q("#sldFill").oninput = () => { delete q("#sldFill").dataset.reset; };
@@ -147,7 +168,8 @@
       if (!cur) { close(); return; }
       ed.step();
       if (isT) {
-        cur.rows = K().cleanRows(g); cur.head = q("#sldHead").checked; cur.band = q("#sldBand").checked;
+        const was = (cur.rows || [[""]]).length; cur.rows = K().cleanRows(g); if (cur.cols && cur.cols.length !== cur.rows[0].length) delete cur.cols;
+        if (cur.rows.length > was) cur.h = Math.max(cur.h, Math.min(Math.round(cur.h * cur.rows.length / was), D0().h - cur.y - 10));      /* 3.520.0: more rows = a taller table (the last ones were cut off) */ cur.head = q("#sldHead").checked; cur.band = q("#sldBand").checked;
         if (q("#sldFill").dataset.reset || q("#sldFill").value.toLowerCase() === T.accent.toLowerCase()) delete cur.headFill; else cur.headFill = q("#sldFill").value.toLowerCase();
         const sz = Math.round(+q("#sldSize").value || 20); cur.st = Object.assign({}, cur.st || {}, { size: Math.max(8, Math.min(72, sz)) });
       } else {

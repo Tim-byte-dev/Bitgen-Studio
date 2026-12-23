@@ -29,7 +29,7 @@ function pdf(n) {
   const put = (folder, name, buf) => { const d = core.pDir(folder); fs.mkdirSync(d, { recursive: true }); const p = path.join(d, name); fs.writeFileSync(p, buf); made.push(p); return p; };
   { const f = put("slides", T + " deck.bgk", JSON.stringify({ app: "bitGen Studio", slides: [{ items: [] }] })), t = Date.now() / 1000 - 60; fs.utimesSync(f, t, t); }   // a minute older
   put("dtp", T + " poster.pdf", pdf(2));   // newest - first in the list
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   p.on("dialog", (d) => { errs.push("native dialog: " + d.message()); d.dismiss().catch(() => {}); });
   const ev = (f, a) => p.evaluate(f, a);

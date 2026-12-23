@@ -33,7 +33,7 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
   const rr = K.cleanRows([["a", "b"], ["c"], [null, 5]]), rb = K.cleanRows(big);
   check("cleanRows: ragged rows padded, numbers / null made words, at most 30 x 12", JSON.stringify(rr) === '[["a","b"],["c",""],["","5"]]' && rb.length === 30 && rb[0].length === 12, rr);
   const cq = K.cleanChart({ type: "weird", cats: ["a", "b"], series: [{ name: "x", values: ["5", "q", 7] }, null, {}] });
-  check("cleanChart: an unknown type = column, values numbers (a word = 0) as many as the categories, a series with no name named", cq.type === "column" && JSON.stringify(cq.series[0].values) === "[5,0]" && cq.series.length === 2 && cq.series[1].name === "Series 2", cq);
+  check("cleanChart: an unknown type = column, values numbers (a word = null, a gap) as many as the categories, a series with no name named", cq.type === "column" && JSON.stringify(cq.series[0].values) === "[5,null]" && cq.series.length === 2 && cq.series[1].name === "Series 2", cq);
   const dt = K.newDeck("plain"); dt.slides[0].items.push(t, ch, { type: "table", rows: "x" });
   const kept = K.clean(dt).slides[0].items;
   check("clean keeps table / chart items (a broken table gets one empty cell)", kept.filter((i) => i.type === "table").length === 2 && kept.some((i) => i.type === "chart" && i.chart.type === "pie") && JSON.stringify(kept.find((i) => i.type === "table" && i.rows.length === 1).rows) === '[[""]]', kept.map((i) => i.type));

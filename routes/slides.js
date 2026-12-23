@@ -2,7 +2,8 @@
 // lib/slidePptx.js.
 //   GET    /api/slides                  [{name, size, mtime}] - the project's decks
 //   GET    /api/slides/file?name=       the deck
-//   POST   /api/slides/file             {name, deck} -> {name, size}
+//   POST   /api/slides/file             {name, deck, was?, project?, ask?} -> {name, size, project} (ask: 409 {exists} when another deck has the name)
+//   GET / POST /api/slides/draft        the pictures of the deck being worked on, when they are big (3.520.0)
 //   DELETE /api/slides/file?name=
 //   POST   /api/slides/export/pptx      {name, deck} -> the .pptx (also kept in the project's slides folder)
 //   2.832.0 (lib/slidePptxIn.js):
@@ -17,13 +18,15 @@
 const express = require("express");
 const SF = require("../lib/slideFiles");
 function wrap(fn) {
-  return async (req, res) => { try { res.json(await fn(req, res)); } catch (e) { res.status(e.status || 500).json({ error: e.message || String(e) }); } };
+  return async (req, res) => { try { res.json(await fn(req, res)); } catch (e) { res.status(e.status || 500).json(Object.assign({ error: e.message || String(e) }, e.extra || {})); } };
 }
 function mount(app) {
   const J = express.json({ limit: "90mb" });
   app.get("/api/slides", wrap(() => ({ files: SF.list() })));
   app.get("/api/slides/file", wrap((req) => SF.read(req.query.name)));
-  app.post("/api/slides/file", J, wrap((req) => SF.write((req.body || {}).name, (req.body || {}).deck)));
+  app.post("/api/slides/file", J, wrap((req) => { const b = req.body || {}; return SF.write(b.name, b.deck, { was: b.was, project: b.project, ask: !!b.ask }); }));
+  app.get("/api/slides/draft", wrap((req) => SF.draftRead(req.query.project)));        // 3.520.0: the pictures of a big deck's draft
+  app.post("/api/slides/draft", J, wrap((req) => SF.draftSave(req.body)));
   app.delete("/api/slides/file", wrap((req) => SF.remove(req.query.name)));
   app.post("/api/slides/export/pptx", J, async (req, res) => {
     try {

@@ -21,14 +21,13 @@
   async function importFile(file) {
     if (!file) return null;
     if (!/\.pptx$/i.test(file.name)) { H().msg(file.name + " is not a .pptx (an older .ppt? save it as .pptx first)", true); return null; }
-    if (H().St.dirty && typeof root.appConfirm === "function" && !(await root.appConfirm(`"${H().St.name}" has changes that are not saved. Open ${file.name} instead?`, "Not saved"))) return null;
+    if (!(await H().okToLeave())) return null;
     H().msg("⤒ reading " + file.name + "…");
     try {
       const r = await fetch("/api/slides/import", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error((j && j.error) || "HTTP " + r.status);
-      H().load(j.deck, file.name.replace(/\.pptx$/i, ""));
-      H().St.dirty = true;                                // not kept as a .bgk yet
+      H().load(j.deck, file.name.replace(/\.pptx$/i, ""), { dirty: true });      // not kept as a .bgk yet
       H().msg(`⤒ ${file.name}: ${j.deck.slides.length} slide(s)` + (j.notes && j.notes.length ? " - " + j.notes.join("; ") : "") + " - 💾 Save keeps it here");
       return j;
     } catch (e) { H().msg("✗ " + e.message, true); return null; }
@@ -46,9 +45,10 @@
       const pw = deck.w * 0.75, ph = deck.h * 0.75;                  // slide px -> pt (96 dpi)
       const images = await D().loadImages(deck);
       try { if (doc.fonts && doc.fonts.ready) await doc.fonts.ready; } catch (e) { /* fine */ }
-      const slides = deck.slides.filter((s) => !s.hidden);
+      const slides = deck.slides.filter((s) => !s.hidden); let pages = 0;
+      if (!slides.length) throw new Error("every slide is hidden - nothing to put in the PDF");
       for (let n = 0; n < slides.length; n++) {
-        const s = slides[n], notesH = withNotes ? Math.round(deck.h * 0.55) : 0;
+        const s = slides[n], notesH = withNotes ? Math.round(deck.h * 0.55) : 0; let rest = [];
         const c = doc.createElement("canvas"); c.width = W; c.height = Math.round((deck.h + notesH) * k);
         const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height);
         D().draw(g, s, deck, k, images);
@@ -56,20 +56,27 @@
           g.save(); g.scale(k, k); const pad = 40, size = 20; g.fillStyle = "#222"; g.font = `${size}px 'Segoe UI', Arial, sans-serif`;
           g.fillText(`${n + 1} / ${slides.length}`, pad, deck.h + 34); g.fillStyle = "#555"; g.fillRect(pad, deck.h + 44, deck.w - pad * 2, 1);
           let y = deck.h + 44 + size * 1.6; g.fillStyle = "#111";
-          for (const p of String(s.notes || "").split("\n")) for (const l of D().wrap(g, p, deck.w - pad * 2)) { if (y > deck.h + notesH - 10) break; g.fillText(l, pad, y); y += size * 1.35; }
-          g.restore();
+          const ls = [].concat(...String(s.notes || "").split("\n").map((p) => D().wrap(g, p, deck.w - pad * 2)));
+          while (ls.length && y <= deck.h + notesH - 10) { g.fillText(ls.shift(), pad, y); y += size * 1.35; }
+          rest = ls; g.restore();                          // 3.520.0: longer notes go on on a page of their own (they were cut off)
         }
-        const jpg = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.92));
-        const im = await pdfDoc.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
-        const page = pdfDoc.addPage([pw, ph + notesH * 0.75]);
-        page.drawImage(im, { x: 0, y: 0, width: pw, height: ph + notesH * 0.75 });
+        const add = async () => {
+          const jpg = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.92)), im = await pdfDoc.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
+          pdfDoc.addPage([pw, ph + notesH * 0.75]).drawImage(im, { x: 0, y: 0, width: pw, height: ph + notesH * 0.75 }); pages++;
+        };
+        await add();
+        while (rest.length) {
+          g.fillStyle = "#ffffff"; g.fillRect(0, 0, c.width, c.height); g.save(); g.scale(k, k); g.fillStyle = "#222"; g.font = "20px 'Segoe UI', Arial, sans-serif"; g.fillText(`${n + 1} / ${slides.length} …`, 40, 44); g.fillStyle = "#111";
+          for (let y = 84; rest.length && y <= deck.h + notesH - 24; y += 27) g.fillText(rest.shift(), 40, y);
+          g.restore(); await add();
+        }
         ed.msg(`⤓ page ${n + 1} of ${slides.length}…`);
       }
       const bytes = await pdfDoc.save(), blob = new Blob([bytes], { type: "application/pdf" }), file = name + (withNotes ? " - notes" : "") + ".pdf";
       let kept = null; try { const r = await fetch("/api/slides/export/pdf?name=" + encodeURIComponent(file.replace(/\.pdf$/, "")), { method: "POST", headers: { "Content-Type": "application/pdf" }, body: blob }); kept = r.ok ? await r.json() : null; } catch (e) { kept = null; }
       download(blob, file);
-      ed.msg(`⤓ ${file} - ${slides.length} page(s)` + (kept ? ", kept in the slides folder" : ""));
-      return { name: file, pages: slides.length, size: bytes.length, kept: kept && kept.name };
+      ed.msg(`⤓ ${file} - ${pages} page(s)` + (kept ? ", kept in the slides folder" : ""));
+      return { name: file, pages, size: bytes.length, kept: kept && kept.name };
     } catch (e) { ed.msg("✗ " + e.message, true); return null; }
   }
   function pdfMenu(btn) {
@@ -77,13 +84,7 @@
     const m = menuAt(r.left, r.bottom + 2, `<div data-p="0">📄 Slides - a page each</div><div data-p="1">🗒 Slides + speaker notes</div>`);
     m.addEventListener("click", (e) => { const it = e.target.closest("[data-p]"); if (!it) return; m.remove(); pdf(it.dataset.p === "1"); });
   }
-  function menuAt(x, y, html) {
-    doc.querySelectorAll(".slmenu").forEach((m) => m.remove());
-    const m = doc.createElement("div"); m.className = "slmenu"; m.innerHTML = html; m.style.left = Math.round(x) + "px"; m.style.top = Math.round(y) + "px";
-    doc.body.appendChild(m);
-    setTimeout(() => doc.addEventListener("pointerdown", function off(e) { if (!m.contains(e.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }, true), 0);
-    return m;
-  }
+  const menuAt = (x, y, html) => H().menu(x, y, html);     // 3.520.0: one menu for all of Slides (stays in the window, Esc closes it)
 
   /* ---- 🖼 pictures from the project */
   function picMenu(btn) {

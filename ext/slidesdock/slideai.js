@@ -102,13 +102,7 @@
     if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status);
     return j;
   }
-  function menuAt(x, y, html) {
-    doc.querySelectorAll(".slmenu").forEach((m) => m.remove());
-    const m = doc.createElement("div"); m.className = "slmenu"; m.innerHTML = html; m.style.left = Math.round(x) + "px"; m.style.top = Math.round(y) + "px";
-    doc.body.appendChild(m);
-    setTimeout(() => doc.addEventListener("pointerdown", function off(e) { if (!m.contains(e.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }, true), 0);
-    return m;
-  }
+  const menuAt = (x, y, html) => H().menu(x, y, html);     // 3.520.0
 
   /* ---- 🖼 pictures, one job at a time */
   const Q = { list: [], busy: false, stop: false, done: 0, total: 0 };
@@ -142,7 +136,7 @@
   }
   async function pump() {
     Q.busy = true;
-    let errs = 0, last = "";
+    let errs = 0, last = "", put = 0;
     while (Q.list.length && !Q.stop) {
       const j = Q.list.shift(), ed = H(), d = ed.deck();
       const s = d.slides.find((x) => x.id === j.slide), it = s && s.items.find((i) => i.id === j.item);
@@ -152,12 +146,12 @@
         const url = await makePicture(j.prompt, it.w, it.h);
         const d2 = ed.deck(), s2 = d2.slides.find((x) => x.id === j.slide), it2 = s2 && s2.items.find((i) => i.id === j.item);
         if (it2 && !ed.mediaUrl(it2.src)) {
-          const id = "m" + K().uid().slice(1); ed.step(); d2.media[id] = url; it2.src = "media:" + id; it2.fit = it2.fit || "cover"; ed.changed();
+          const id = "m" + K().uid().slice(1); ed.step(); d2.media[id] = url; it2.src = "media:" + id; it2.fit = it2.fit || "cover"; ed.changed(); put++;
         }
       } catch (e) { errs++; last = e.message; if (/no image style|missing|not an image/i.test(e.message)) { Q.list.length = 0; } }
       Q.done++;
     }
-    const n = Q.done - errs;
+    const n = put;                                         // (those really put in: a box that went, or another presentation, is not one)
     H().msg(Q.stop ? `■ pictures stopped (${n} put in)` : errs ? `🖼 ${n} of ${Q.total} picture(s) put in - ✗ ${last}` : `🖼 ${n} picture(s) put in - Ctrl+Z takes one back out`, !!errs && !Q.stop);
     Q.busy = false; Q.done = 0; Q.total = 0; Q.list.length = 0; Q.stop = false;
   }
@@ -175,23 +169,23 @@
   /** {ask, text, count, pictures, mode: new | after, asWritten, name} -> {title, n, pics} (the deck in the editor) */
   async function make(o) {
     const ed = H(), a = o || {};
-    if (ed.St.edit) ed.endEdit();
+    if (ed.St.edit) ed.endEdit(); const c0 = ed.St.changes;
     ed.msg(a.asWritten ? "✨ reading the outline…" : "✨ the LLM is planning the slides…");
     const { plan } = a.asWritten ? await api("/api/slides/ai/outline", { text: a.text || a.ask }) : await api("/api/slides/ai/plan", { ask: a.ask, text: a.text, count: a.count, pictures: !!a.pictures });
     if (!plan || !plan.slides || !plan.slides.length) throw new Error("no slides in the plan");
     const cur = ed.deck(), asNew = a.mode !== "after";
     if (asNew) {
-      const size = cur.w === 960 ? "4:3" : "16:9", deck = K().newDeck(cur.theme, size);
+      const deck = K().newDeck(cur.theme, "16:9"); deck.w = cur.w; if (cur.theme === "brand" && cur.brand) { deck.theme = "brand"; deck.brand = JSON.parse(JSON.stringify(cur.brand)); }      // 3.520.0: the brand and the slide size go along
       const b = buildSlides(plan, K(), deck, { asNew: true, pictures: !!a.pictures });
       deck.slides = b.slides;
-      ed.load(deck, (a.name || plan.title || "Presentation").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "Presentation");
-      ed.St.dirty = true; if ($("slFile")) $("slFile").value = ed.St.name;
+      if (ed.St.changes !== c0 && !(await ed.okToLeave())) { ed.msg("the presentation stays - no slides put in", true); throw new Error("the open presentation was changed meanwhile and stays"); }
+      ed.load(deck, (a.name || plan.title || "Presentation").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "Presentation", { dirty: true });
       ed.msg(`✨ ${b.slides.length} slides made` + (b.jobs.length ? ` - ${b.jobs.length} picture(s) to make` : "") + " - 💾 Save keeps it");
       queuePictures(b.jobs);
       return { title: plan.title || ed.St.name, n: b.slides.length, pics: b.jobs.length };
     }
     const b = buildSlides(plan, K(), cur, { asNew: false, pictures: !!a.pictures });
-    ed.step(); const at = ed.St.cur + 1; cur.slides.splice(at, 0, ...b.slides); ed.go(at); ed.changed();
+    if (ed.St.edit) ed.endEdit(); ed.step(); const at = ed.St.cur + 1; cur.slides.splice(at, 0, ...b.slides); ed.go(at); ed.changed();
     ed.msg(`✨ ${b.slides.length} slides put in after slide ${at}` + (b.jobs.length ? ` - ${b.jobs.length} picture(s) to make` : "") + " (Ctrl+Z takes them out)");
     queuePictures(b.jobs);
     return { title: plan.title || "", n: b.slides.length, pics: b.jobs.length, at };
@@ -222,7 +216,7 @@
       const o = { ask: q("slAiAsk").value.trim(), text: q("slAiText").value.trim(), count: +q("slAiCount").value || 8, pictures: q("slAiPics").checked, asWritten: q("slAiAsIs").checked, mode: box.querySelector("[name=slAiMode]:checked").value };
       if (o.asWritten && !o.text) return (q("slAiSay").textContent = "paste the outline (or pick a file) first");
       if (!o.ask && !o.text) return (q("slAiSay").textContent = "say what the slides are about, or give a text");
-      if (o.mode === "new" && H().St.dirty && typeof root.appConfirm === "function" && !(await root.appConfirm(`"${H().St.name}" has changes that are not saved. Make a new presentation anyway?`, "Not saved"))) return;
+      if (o.mode === "new" && H().St.edit) H().endEdit(); if (o.mode === "new" && H().St.dirty && typeof root.appConfirm === "function" && !(await root.appConfirm(`"${H().St.name}" has changes that are not saved. Make a new presentation anyway?`, "Not saved"))) return;
       q("slAiGo").disabled = true; q("slAiSay").textContent = o.asWritten ? "reading the outline…" : "the LLM is planning the slides…";
       try { await make(o); close(); } catch (er) { q("slAiGo").disabled = false; q("slAiSay").textContent = "✗ " + er.message; H().msg("✗ " + er.message, true); }
     };

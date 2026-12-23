@@ -97,6 +97,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("a slide dragged in the list goes to its new place (the picture slide first)", d5.slides[0].layout === "picture" && d5.slides[1].layout === "title", d5.slides.map((s) => s.layout));
     await ev(() => window.H3Slides.undo()); await p.waitForTimeout(100);
     // save + open
+    await ev(() => fetch("/api/slides/file?name=Test831.bgk", { method: "DELETE" }));      // (3.520.0: Save asks before it replaces one left from another run)
     const sv = await ev(() => window.H3Slides.save());
     const files = await ev(async () => (await (await fetch("/api/slides")).json()).files.map((f) => f.name));
     check("💾 Save: Test831.bgk in the project's slides folder", sv && sv.name === "Test831.bgk" && files.includes("Test831.bgk"), { sv, files });

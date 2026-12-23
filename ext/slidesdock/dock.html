@@ -27,15 +27,14 @@
           #slList .th.on .pv { outline: 2px solid var(--tiger); outline-offset: 1px; }
           #slList .th.hid .pv { opacity: .45; }
           #slList .th.drop::before { content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 2px; background: var(--tiger); }
-          #slList .add { font-size: 12px; }
+          #slList .add { font-size: 12px; position: relative; }
+          #slList .add.drop::before { content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 2px; background: var(--tiger); }
           #slStageWrap { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--ink); border: 1px solid var(--line); outline: none; }
           #slStage { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 4px 22px rgba(0,0,0,.45); }
           .slslide { position: relative; overflow: hidden; }
           .slslide .it { position: absolute; box-sizing: border-box; }
           .slslide .it .tx { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; white-space: pre-wrap; word-wrap: break-word; line-height: 1.2; outline: none; padding: 4px; box-sizing: border-box; }
           .slslide .it .tx .p { min-height: 1.2em; }
-          .slslide .it .tx.bul .p:not(:empty) { padding-left: 1.1em; text-indent: -1.1em; }
-          .slslide .it .tx.bul .p:not(:empty)::before { content: "•"; display: inline-block; width: 1.1em; text-indent: 0; color: var(--sl-accent); }
           .slslide .it .hint { color: #8a9099; font-style: italic; }
           .slslide .it svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
           .slslide .it img { width: 100%; height: 100%; display: block; }
@@ -43,6 +42,7 @@
           .slslide .it.pic.empty { background: repeating-linear-gradient(45deg, rgba(128,128,128,.12) 0 12px, rgba(128,128,128,.2) 12px 24px); display: flex; align-items: center; justify-content: center; color: #8a9099; font-size: 20px; font-style: italic; }
           #slStage .it { cursor: move; }
           #slStage .it.edit { cursor: text; }
+          #slStage .it.lock { cursor: default; }
           #slStage .it.on { outline: 2px solid var(--tiger); }
           #slStage .hd { position: absolute; width: 12px; height: 12px; background: #fff; border: 2px solid var(--tiger); box-sizing: border-box; z-index: 5; }
           #slStage .guide { position: absolute; background: #ff2fd0; pointer-events: none; z-index: 6; }
@@ -78,7 +78,6 @@
           #slPresenter .pvlbl button { padding: 0 6px; font-size: 11px; }
           #slPresenter .pvnotes { flex: 1; overflow-y: auto; background: #0f1013; border: 1px solid #333; border-radius: 4px; padding: 10px 12px; line-height: 1.45; white-space: normal; user-select: text; }
           #slPick { position: fixed; z-index: 10060; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(760px, 90vw); max-height: 80vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.55); }
-          #slidesdock .it.table, .slslide .it.table { overflow: hidden; }
           .sltbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
           .sltbl td { padding: 0.25em 0.45em; vertical-align: middle; overflow: hidden; word-wrap: break-word; line-height: 1.2; }
           .slchartwait { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; opacity: .5; }
@@ -161,7 +160,7 @@
           <button class="ghost" type="button" id="slAC" title="Centre">≡</button>
           <button class="ghost" type="button" id="slAR" title="Align right">⯈</button>
           <button class="ghost" type="button" id="slVA" title="Top / middle / bottom of the box">⇕</button>
-          <button class="ghost" type="button" id="slBul" title="Bullets">•≡</button>
+          <button class="ghost" type="button" id="slBul" title="Bullets: • - once more 1. 2. 3. - once more none (Tab / Shift+Tab while typing = a line in / out)">•≡</button>
           <span class="sep"></span>
           <label title="Shape fill">Fill <input type="color" id="slFill"></label>
           <label title="Shape outline">Line <input type="color" id="slLine"></label>
