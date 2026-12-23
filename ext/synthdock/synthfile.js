@@ -43,8 +43,8 @@
       + '<div class="row"><button type="button" class="sydk" data-ok>💾 Save</button><button type="button" class="sydk" data-no>Cancel</button></div>', function (box, finish) {
       var inp = box.querySelector("input"); inp.value = (o.value || "").replace(/\.sfx$/i, ""); inp.focus(); inp.select();
       var go = function () {
-        var v = inp.value.replace(/[^\w\- .()]+/g, "").trim();
-        if (!v) { box.querySelector("#syDlgBad").textContent = "Give it a name (letters, numbers, spaces, - _ . ( ))"; return; }
+        var v = inp.value.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}_\- .(),&'+!]+/gu, "").replace(/^[.\s]+/, "").trim();   // 3.521.0: letters of every language (a Thai or Japanese name was "give it a name")
+        if (!v) { box.querySelector("#syDlgBad").textContent = "Give it a name (letters, numbers, spaces, - _ . , ( ) & ' + !)"; return; }
         finish(v + ".sfx");
       };
       box.querySelector("[data-ok]").onclick = go; box.querySelector("[data-no]").onclick = function () { finish(null); };

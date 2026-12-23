@@ -30,6 +30,8 @@ const SF = require("../lib/synthFiles");
 
 function mount(app) {
   const upload = multer({ dest: path.join(os.tmpdir(), "bitgen-synth"), limits: { fileSize: S.MAX_MB * 1024 * 1024, files: 50 } });
+  // 3.521.0: the upload's file name comes as latin1 - a Thai or Japanese name was kept as "à¸..."
+  const utf8 = sfx.utf8Name;
   const gone = (fl) => (fl || []).forEach((f) => { try { fs.unlinkSync(f.path); } catch { /* gone */ } });
   app.get("/api/synth/samples", (_req, res) => {
     try { res.json({ dir: S.dir(), samples: S.list() }); } catch (e) { res.status(500).json({ error: e.message }); }
@@ -37,6 +39,7 @@ function mount(app) {
   app.post("/api/synth/samples", upload.array("files", 50), (req, res) => {
     const added = [], errors = [];
     for (const f of req.files || []) {
+      f.originalname = utf8(f.originalname);
       try { const r = S.add(f.path, f.originalname); if (r.error) errors.push(r.error); else added.push(r); }
       catch (e) { errors.push(`${f.originalname}: ${e.message}`); }
     }
@@ -55,10 +58,10 @@ function mount(app) {
     res.json({ ok: true, ...r, samples: S.list() });
   });
   app.get("/api/synth/sources", (_req, res) => {
-    try { res.json({ groups: SRC.groups() }); } catch (e) { res.status(500).json({ error: e.message }); }
+    try { res.json({ groups: SRC.groups(), project: require("../lib/core").getProject() }); } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.get("/api/synth/source/:group/:name", (req, res) => {
-    const p = SRC.fileOf(req.params.group, req.params.name);
+    const p = SRC.fileOf(req.params.group, req.params.name, req.query.project);
     if (!p) return res.status(404).json({ error: "no such sound" });
     res.set("Cache-Control", "no-store");
     res.sendFile(p);
@@ -70,7 +73,7 @@ function mount(app) {
     try { res.json(SF.read(req.params.name)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
   app.post("/api/synth/files", express.json({ limit: "9mb" }), (req, res) => {
-    const b = req.body || {}, r = SF.write(b.name, b.data, !!b.overwrite);
+    const b = req.body || {}, r = SF.write(b.name, b.data, !!b.overwrite, b.project);
     if (r.error) return res.status(r.status || 400).json(r);
     res.json({ ok: true, ...r });
   });

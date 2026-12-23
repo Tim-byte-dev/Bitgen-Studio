@@ -22,12 +22,19 @@
  *   the next point); beatAt / timeAt / bpmAt / beatTimes / snapBeat / barBeat: the grid, snap, the click and bar.beat follow it.
  *   2.962.0 (Tim: "lets do the last cakewalk item"): step clips {kind "steps", n steps, div (steps a beat), swing, rows [{src, vol,
  *   hits [0 off | 1 on | 2 accent]}]} - the pattern repeats over the clip on the tempo map's beats (stepEvents).
+ *   3.521.0 (Tim: "please do an audit of edit-booth"): a ◆ added in the middle of a line keeps the line's shape (addKey); a clip cut
+ *   in two and left where it was plays as one (seams -> no dip); comp pieces overlap by 8 ms (a crossfade, not a hole); note / step
+ *   clips ring out past their end (tailOf); limit() (the export's limiter: exact, no delay, no make-up gain), trimTail(), room();
+ *   a sound's name may hold ".." ("song..final.mp3").
  */
 (function (root) {
   "use strict";
   var MAXL = 16, MAXC = 200, MAXK = 200, MIN = 0.02, MAXT = 3600;
   var num = function (v, d, lo, hi) { v = Number(v); if (!Number.isFinite(v)) v = d; return Math.max(lo, Math.min(hi, v)); };
-  function okSrc(s) { return typeof s === "string" && /^(kit|my|sfx|snd|out):[^\u0000-\u001f<>]{1,160}$/.test(s) && s.indexOf("..") < 0 ? s : null; }
+  /** "group:name" - a file name, never a path out of its folder (3.521.0: ".." inside a name is fine, 250 letters) */
+  function okSrc(s) { return typeof s === "string" && /^(kit|my|sfx|snd|out):[^\u0000-\u001f<>\/\\]{1,250}$/.test(s) && !/^\w+:\.+$/.test(s) ? s : null; }
+  /** room for n more clips on a layer? (200 - what is over was thrown away at the next start) */
+  function room(l, n) { return !!l && l.clips.length + (n || 1) <= MAXC; }
   // 2.958.0: each layer's effects (the mixer): EQ low / mid / high in dB, compressor amount 0-1, reverb send 0-1
   var FX0 = { lo: 0, mid: 0, hi: 0, comp: 0, rev: 0, cut: 20000 };
   function cleanFx(f) { f = f || {}; return { lo: num(f.lo, 0, -15, 15), mid: num(f.mid, 0, -15, 15), hi: num(f.hi, 0, -15, 15), comp: num(f.comp, 0, 0, 1), rev: num(f.rev, 0, 0, 1), cut: num(f.cut, 20000, 40, 20000) }; }
@@ -101,10 +108,11 @@
   /** the hits of a step clip over its length (clip-relative s), on the beats of the tempo map: the pattern repeats; odd steps
    *  late by `swing` of a step; v = row volume x (accent 1, else 0.7) - 2.992.0: a row's own `vel` (how hard) when it has one,
    *  and its `off` (played early / late, in steps) x the clip's `feel` (default 1 = as played; 0 = on the grid) */
-  function stepEvents(c, map) {
+  function stepEvents(c, map, from, to) {   // 3.521.0: from / to (clip s) = only that part (drawing); a long clip plays to its end (it was silent after 4096 steps)
     var out = [], b0 = beatAt(map, c.start), sl = 1 / (c.div || 4), fe = c.feel == null ? 1 : c.feel;
-    for (var i = 0; i < 4096; i++) {
-      var t0 = timeAt(map, b0 + i * sl) - c.start; if (t0 >= c.len - 1e-9) break;
+    var i0 = from > 0 ? Math.max(0, Math.floor((beatAt(map, c.start + from) - b0) / sl) - 1) : 0, last = to == null ? c.len : Math.min(c.len, to);
+    for (var i = i0; i < 200000; i++) {
+      var t0 = timeAt(map, b0 + i * sl) - c.start; if (t0 >= last - 1e-9) break;
       var sw = i % 2 ? (c.swing || 0) : 0, k = i % c.n;
       (c.rows || []).forEach(function (r, ri) {
         var h = r.hits[k]; if (!h) return;
@@ -226,16 +234,31 @@
   }
   function newest(l, grp) { var m = 0; l.clips.forEach(function (c) { if (c.grp === grp) m = Math.max(m, c.ti); }); return m; }
   function span(l, grp) { var a = Infinity, b = 0; l.clips.forEach(function (c) { if (c.grp === grp) { a = Math.min(a, c.start); b = Math.max(b, clipEnd(c)); } }); return a === Infinity ? null : [a, b]; }
-  /** what a layer really plays: its plain clips + each take group as the pieces of the takes the comp picks (8 ms fades) */
+  /** 3.521.0: clips that go straight on in the same sound (cut with ✂ and left there) as one - no dip at the cut */
+  function seams(list) {
+    var by = list.slice().sort(function (a, b) { return a.c.start - b.c.start; }), out = [];
+    var near = function (a, b) { return Math.abs(a - b) < 2e-4; }, g = function (c) { return c.gain == null ? 1 : c.gain; };
+    by.forEach(function (p) {
+      var c = p.c, m = null;
+      if (!c.kind && !(c.fi > 0)) out.forEach(function (q) { var d = q.c; if (!m && !d.kind && d.src === c.src && !(d.fo > 0) && near(g(d), g(c)) && near(clipEnd(d), c.start) && near(d.off + d.len, c.off)) m = q; });
+      if (m) { m.c = Object.assign({}, m.c, { len: clipEnd(c) - m.c.start, fo: c.fo || 0 }); } else out.push({ c: c, ci: p.ci });
+    });
+    return out;
+  }
+  /** what a layer really plays: its plain clips + each take group as the pieces of the takes the comp picks (3.521.0: a piece
+   *  goes on 8 ms under the next one - a crossfade; it was a fade to silence and back) */
+  var XF = 0.008;
   function playable(l) {
-    var out = [], g = groups(l);
-    l.clips.forEach(function (c, i) { if (!c.grp) out.push({ c: c, ci: i }); });
+    var out = [], g = groups(l), plain = [];
+    l.clips.forEach(function (c, i) { if (!c.grp) plain.push({ c: c, ci: i }); });
+    out = seams(plain);
     Object.keys(g).forEach(function (k) {
       var segs = (l.comps && l.comps[k]) || [], def = newest(l, k);
       g[k].forEach(function (i) {
         var c = l.clips[i];
         ranges(segs, c.ti, c.start, clipEnd(c), def).forEach(function (r) {
-          out.push({ ci: i, c: { src: c.src, name: c.name, start: r[0], off: c.off + (r[0] - c.start), len: r[1] - r[0], gain: c.gain, fi: 0.008, fo: 0.008, grp: k, ti: c.ti } });
+          var x = Math.min(XF, Math.round((clipEnd(c) - r[1]) * 1e6) / 1e6), cutA = r[0] > c.start + 1e-6, cutB = r[1] < clipEnd(c) - 1e-6;
+          out.push({ ci: i, c: { src: c.src, name: c.name, start: r[0], off: c.off + (r[0] - c.start), len: Math.round((r[1] - r[0] + (cutB ? x : 0)) * 1e6) / 1e6, gain: c.gain, fi: cutA ? XF : (c.fi || 0), fo: cutB ? x : (c.fo || 0), grp: k, ti: c.ti } });
         });
       });
     });
@@ -354,9 +377,9 @@
     return o;
   }
   function clipEnd(c) { return c.start + c.len; }
-  /** notes made safe: m 0-127, t >= 0, d >= 10 ms, v 0.05-1; in time order; 4000 at most */
+  /** notes made safe: m 0-127, t >= 0, d >= 10 ms, v 0.05-1; in time order; 12000 at most */
   function cleanNotes(a) {
-    return (Array.isArray(a) ? a : []).slice(0, 4000).filter(function (n) { return n && Number.isFinite(+n.m) && Number.isFinite(+n.t); })
+    return (Array.isArray(a) ? a : []).slice(0, 12000).filter(function (n) { return n && Number.isFinite(+n.m) && Number.isFinite(+n.t); })
       .map(function (n) { return { m: Math.round(num(n.m, 60, 0, 127)), t: num(n.t, 0, 0, MAXT), d: num(n.d, 0.25, 0.01, MAXT), v: Math.round(num(n.v, 0.8, 0.05, 1) * 100) / 100 }; })
       .sort(function (x, y) { return x.t - y.t || x.m - y.m; });
   }
@@ -403,6 +426,46 @@
     if (x <= pts[0][0]) return pts[0][1];
     for (var i = 1; i < pts.length; i++) if (x <= pts[i][0]) { var a = pts[i - 1], b = pts[i]; return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); }
     return pts[pts.length - 1][1];
+  }
+  /** 3.521.0: how long a clip may ring after its end (s): the notes' release, the patch's echo and space, the drum hits' own
+   *  length (0 for a sound clip, and for a clip with a fade out - that ends it). dur(src) = a sound's length */
+  function ring(c, dur) {
+    if (!c.kind || c.fo > 0) return 0;
+    if (c.kind === "steps") return (c.rows || []).reduce(function (a, r) { return Math.max(a, (dur && dur(r.src)) || 0); }, 0);
+    var p = c.patch || {}, n = function (v, d) { v = Number(v); return Number.isFinite(v) ? v : d; };
+    var rel = n(p.aR, 0.35) * 1.6 + 0.05, fb = Math.max(0.01, Math.min(0.9, n(p.dFb, 0.35)));
+    return rel + (n(p.rMix, 0.2) > 0.01 ? n(p.rSize, 2.2) : 0) + (n(p.dMix, 0.12) > 0.01 ? n(p.dTime, 0.33) * Math.min(24, 1 + Math.log(0.004) / Math.log(fb)) : 0);
+  }
+  /** how long the timeline rings after its end: the clips near the end + the layers' reverb (2.4 s); 12 s at most */
+  function tailOf(tl, dur) {
+    var e = end(tl), t = 0;
+    tl.layers.forEach(function (l) {
+      var rv = (l.fx && l.fx.rev > 0) || (l.auto && l.auto.rev || []).some(function (p) { return p.v > 0; }) ? 2.4 : 0;
+      l.clips.forEach(function (c) { t = Math.max(t, clipEnd(c) + ring(c, dur) + rv - e); });
+    });
+    return Math.max(0, Math.min(12, t));
+  }
+  /** 3.521.0: the export's limiter (pure): nothing over `ceil`; the level goes down 4 ms BEFORE a peak (it sees it coming) and
+   *  comes back over ~120 ms; a mix that stays under the ceiling is not touched at all, and nothing is moved in time */
+  function limit(chans, sr, ceil) {
+    ceil = ceil || 0.98; var n = chans[0] ? chans[0].length : 0, over = false, c, i;
+    for (c = 0; c < chans.length && !over; c++) for (i = 0; i < n; i++) if (chans[c][i] > ceil || chans[c][i] < -ceil) { over = true; break; }
+    if (!over) return false;
+    var W = Math.max(8, Math.round(sr * 0.004)), g = new Float32Array(n), rel = 1 - Math.exp(-1 / (sr * 0.12));
+    for (i = 0; i < n; i++) { var p = 0; for (c = 0; c < chans.length; c++) { var v = Math.abs(chans[c][i]); if (v > p) p = v; } g[i] = p > ceil ? ceil / p : 1; }
+    // the lowest gain asked for in the next W samples (a monotone queue), its release, then a mean over W: smooth, never late
+    var q = new Int32Array(n), h = 0, t = 0, low = new Float32Array(n);
+    for (i = n - 1; i >= 0; i--) { while (t > h && g[q[t - 1]] >= g[i]) t--; q[t++] = i; if (q[h] > i + W) h++; low[i] = g[q[h]]; }
+    var y = 1; for (i = 0; i < n; i++) { y = low[i] < y ? low[i] : y + (low[i] - y) * rel; low[i] = y; }
+    var sum = 0; for (i = 0; i < W; i++) sum += low[0];
+    for (i = 0; i < n; i++) { sum += low[i] - (i >= W ? low[i - W] : low[0]); var k = Math.min(1, sum / W); for (c = 0; c < chans.length; c++) { var x = chans[c][i] * k; chans[c][i] = x > ceil ? ceil : x < -ceil ? -ceil : x; } }
+    return true;
+  }
+  /** the length to keep (samples): up to the last one louder than thr, never under `min` */
+  function trimTail(chans, min, thr) {
+    var n = chans[0].length, last = min; thr = thr || 0.0003;
+    chans.forEach(function (d) { for (var i = n - 1; i > last; i--) if (Math.abs(d[i]) > thr) { last = i; break; } });
+    return Math.min(n, last);
   }
   /** the end of the timeline: its last sound (or keyframe + 1 s), never 0 */
   function end(tl) {
@@ -455,11 +518,20 @@
   }
   /** drag the right edge to `t` (no further than the sound's own end) */
   function trimEnd(c, t, srcDur) { c.len = Math.max(MIN, Math.min((srcDur || MAXT) - c.off, t - c.start)); return c; }
-  /** a keyframe at t holding the line's value there (start = end) -> its index */
+  /** a keyframe at t on the line as it is -> its index (3.521.0: put into a ramp, both halves stay as they were - the ramp was
+   *  bent: 100 -> 0 % with one added at 50 % fell to 0 there; now 100 -> 50, 50 -> 0) */
   function addKey(l, t, endT) {
-    var v = Math.round(env(l.keys, t, endT) * 100) / 100, k = { t: Math.max(0, t), a: v, b: v };
     if (l.keys.length >= MAXK) return -1;
+    var v = Math.round(env(l.keys, t, endT) * 100) / 100, k = { t: Math.max(0, t), a: v, b: v }, prev = null;
+    l.keys.forEach(function (q) { if (q.t < k.t - 1e-9 && (!prev || q.t >= prev.t)) prev = q; });
+    if (prev) { k.b = prev.b; prev.b = v; }
     l.keys.push(k); sortKeys(l.keys); return l.keys.indexOf(k);
+  }
+  /** 3.521.0: keyframe i gone -> the line before it goes on to where that one ended (an added ◆ taken out again = the line as it was) */
+  function dropKey(l, i) {
+    var k = l.keys[i], p = l.keys[i - 1]; if (!k) return false;
+    if (p && Math.abs(p.b - k.a) < 0.011) p.b = k.b;
+    l.keys.splice(i, 1); return true;
   }
   /** min / max per bucket - `per` a second of a sound's samples (the waveform) */
   function peaks(data, sr, per) {
@@ -473,7 +545,7 @@
   }
   // 2.973.0: rounded to tenths FIRST - 239.97 s was "3:60.0"
   function fmt(t) { var d = Math.round(Math.max(0, +t || 0) * 10), m = Math.floor(d / 600), s = (d - m * 600) / 10; return m + ":" + (s < 10 ? "0" : "") + s.toFixed(1); }
-  var api = { MAXL: MAXL, MIN: MIN, okSrc: okSrc, newTL: newTL, cleared: cleared, hasContent: hasContent, newLayer: layer, cleanTL: cleanTL, clipEnd: clipEnd, end: end, audible: audible, env: env, automation: automation,
+  var api = { MAXC: MAXC, room: room, seams: seams, ring: ring, tailOf: tailOf, limit: limit, trimTail: trimTail, dropKey: dropKey, MAXL: MAXL, MIN: MIN, okSrc: okSrc, newTL: newTL, cleared: cleared, hasContent: hasContent, newLayer: layer, cleanTL: cleanTL, clipEnd: clipEnd, end: end, audible: audible, env: env, automation: automation,
               ROLES: ROLES, schedule: schedule, snap: snap, AUTO: AUTO, cleanAuto: cleanAuto, newSteps: newSteps, stepEvents: stepEvents, cleanStepRows: cleanStepRows, DIVS: DIVS, MAXROWS: MAXROWS, cleanTempo: cleanTempo, bpmAt: bpmAt, beatAt: beatAt, timeAt: timeAt, beatTimes: beatTimes, snapBeat: snapBeat, barBeat: barBeat, cleanLoop: cleanLoop, compAt: compAt, comp: comp, ranges: ranges, groups: groups, newest: newest, span: span, playable: playable, passRanges: passRanges, punchCut: punchCut, cleanComps: cleanComps, addTakes: addTakes, dropTake: dropTake, flatten: flatten, moveGroup: moveGroup, MAXTK: MAXTK, autoVal: autoVal, autoNorm: autoNorm, autoAt: autoAt, autoOps: autoOps, cleanFx: cleanFx, cleanMarkers: cleanMarkers, FX0: FX0, cleanNotes: cleanNotes, quantize: quantize, splitClip: splitClip, dupClip: dupClip, fades: fades, clipEnv: clipEnv, envAt: envAt, moveClip: moveClip, trimStart: trimStart, trimEnd: trimEnd, addKey: addKey, sortKeys: sortKeys, peaks: peaks, fmt: fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.H3SynthTLCore = api;

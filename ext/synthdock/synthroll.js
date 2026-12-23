@@ -7,7 +7,9 @@
  *   below    the velocity lane: drag a note's bar up / down
  *   bar      Grid (1/4 - 1/32), ⌗ Quantize (all the notes to the grid), ▶ hear the clip, zoom, ✕ / Esc = done
  * Pure (Node: scripts/test-957.js): noteAt(notes, t, m, tolS), clampNote(n, len)
- * open(clip, {bpm, color, changed(), play(m, v)})
+ * 3.521.0: ▶ (Space) plays the clip itself - its own sound, in time - and again = stop (playClip(), playing()); Ctrl+Z / Ctrl+Y work here;
+ *   a key pressed is heard with the clip's sound; ⌗ Quantize leaves one of two notes that land on each other.
+ * open(clip, {bpm, color, changed(clip), play(m, v), playClip(), playing(), closed(), alive(clip)}), rebind(clip) (after ↶)
  */
 (function (root) {
   "use strict";
@@ -30,7 +32,15 @@
   function Y(m) { return (R.top - m) * R.rh; }
   function pitchAt(y) { return R.top - Math.floor(y / R.rh); }
   function snap(t) { return Math.max(0, Math.round(t / grid()) * grid()); }
-  function changed() { R.c.notes.sort(function (a, b) { return a.t - b.t || a.m - b.m; }); if (R.o.changed) R.o.changed(); }
+  function changed() { R.c.notes.sort(function (a, b) { return a.t - b.t || a.m - b.m; }); if (R.o.changed) R.o.changed(R.c); }
+  /** ▶ / ■ */
+  function playIt() {
+    if (!R || !R.o.playClip) return; R.o.playClip(); root.clearInterval(R.pt);
+    var paint = function () { var b = doc.getElementById("syRollPlay"), on = !!(R && R.o.playing && R.o.playing()); if (b) { b.textContent = on ? "■" : "▶"; b.classList.toggle("on", on); } if (!on && R) root.clearInterval(R.pt); };
+    R.pt = root.setInterval(paint, 120); paint();
+  }
+  /** the lowest note that may stand at the top so the keys never run out below */
+  function topMin() { var cv = doc.getElementById("syRollCv"); return Math.min(127, Math.ceil(((cv && cv.clientHeight) || 300) / R.rh) - 1); }
   function hear(m, v) { if (R.o.play) R.o.play(m, v == null ? 0.8 : v); }
   function size(cv) {
     var w = cv.clientWidth || 800, h = cv.clientHeight || 300, dpr = Math.min(2, root.devicePixelRatio || 1);
@@ -99,15 +109,18 @@
     var up = function () { if (R && R.drag) { R.drag = null; R.sel = R.c.notes.indexOf(R.c.notes[R.sel]); var s = R.c.notes[R.sel]; changed(); R.sel = R.c.notes.indexOf(s); draw(); } };
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-    cv.addEventListener("wheel", function (e) { e.preventDefault(); if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) R.sx = Math.max(0, R.sx + (e.deltaX || e.deltaY)); else R.top = Math.max(20, Math.min(127, R.top + (e.deltaY < 0 ? 2 : -2))); draw(); }, { passive: false });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) R.sx = Math.max(0, R.sx + (e.deltaX || e.deltaY)); else R.top = Math.max(topMin(), Math.min(127, R.top + (e.deltaY < 0 ? 2 : -2))); draw(); }, { passive: false });
     var vdrag = false, vset = function (e) { var p = pos(e, vc), best = -1, bd = 12; R.c.notes.forEach(function (n, i) { var dx = Math.abs(X(n.t) + 2 - p.x); if (dx < bd) { bd = dx; best = i; } }); if (best < 0) return; R.c.notes[best].v = Math.round(Math.max(0.05, Math.min(1, (vc.clientHeight - p.y) / (vc.clientHeight - 6))) * 100) / 100; R.sel = best; draw(); };
     vc.addEventListener("pointerdown", function (e) { vdrag = true; try { vc.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } vset(e); });
     vc.addEventListener("pointermove", function (e) { if (vdrag) vset(e); });
-    vc.addEventListener("pointerup", function () { if (vdrag) { vdrag = false; changed(); } });
+    ["pointerup", "pointercancel"].forEach(function (n) { vc.addEventListener(n, function () { if (vdrag) { vdrag = false; changed(); } }); });
     box.addEventListener("keydown", function (e) {
       e.stopPropagation();
-      var n = R.c.notes[R.sel], k = e.key;
-      if (k === "Escape") { close(); return; }
+      var n = R.c.notes[R.sel], k = e.key, H = root.H3Synth;
+      if (k === "Escape") { e.preventDefault(); close(); return; }
+      if ((e.ctrlKey || e.metaKey) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) { var kl = k.toLowerCase(); if (H && !R.drag && (kl === "z" || kl === "y")) { e.preventDefault(); if (kl === "z" && !e.shiftKey) H.undo(); else H.redo(); } return; }
+      if (k === " " && !/^(INPUT|SELECT|BUTTON)$/.test(e.target.tagName)) { e.preventDefault(); if (!e.repeat) playIt(); return; }
+      if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
       if (!n) return;
       if (k === "Delete" || k === "Backspace") { R.c.notes.splice(R.sel, 1); R.sel = -1; }
       else if (k === "ArrowUp" || k === "ArrowDown") { n.m = Math.max(0, Math.min(127, n.m + (k === "ArrowUp" ? 1 : -1))); hear(n.m, n.v); }
@@ -116,10 +129,10 @@
       e.preventDefault(); changed(); R.sel = R.c.notes.indexOf(n); draw();
     });
     doc.getElementById("syRollGrid").onchange = function (e) { R.grid = +e.target.value; draw(); };
-    doc.getElementById("syRollQ").onclick = function () { var q = root.H3SynthTLCore.quantize(R.c.notes, grid(), 1); R.c.notes.length = 0; q.forEach(function (n) { R.c.notes.push(n); }); R.sel = -1; changed(); draw(); };
+    doc.getElementById("syRollQ").onclick = function () { var had = {}, q = root.H3SynthTLCore.quantize(R.c.notes, grid(), 1).filter(function (n) { var k = n.m + "@" + Math.round(n.t * 1000); return had[k] ? false : (had[k] = true); }); R.c.notes.length = 0; q.forEach(function (n) { R.c.notes.push(n); }); R.sel = -1; changed(); draw(); };
     doc.getElementById("syRollZin").onclick = function () { R.zx = Math.min(400, R.zx * 1.4); draw(); };
     doc.getElementById("syRollZout").onclick = function () { R.zx = Math.max(12, R.zx / 1.4); draw(); };
-    doc.getElementById("syRollPlay").onclick = function () { if (R.o.playClip) R.o.playClip(); else R.c.notes.forEach(function (n) { root.setTimeout(function () { hear(n.m, n.v); }, n.t * 1000); }); };
+    doc.getElementById("syRollPlay").onclick = playIt;
     doc.getElementById("syRollX").onclick = close;
     wireCont();
   }
@@ -185,12 +198,13 @@
         return poll(j.job.id);
       });
     }).then(function (res) {
+      if (o.alive && !o.alive(c)) throw new Error("✍ the clip is not on the timeline any more (undone or deleted) - ✨ Write again");
       var len0 = c.len, added = res.notes.map(function (n) { return { m: n.m, t: n.t, d: n.d, v: n.v }; });
       added.forEach(function (n) { c.notes.push(n); });
       c.len = Math.max(c.len, res.to);
       CS.last = { c: c, added: added, len0: len0 };
       if (R && R.c === c) { R.sel = -1; changed(); R.sx = Math.max(0, X(res.from) + R.sx - KW - 40); draw(); }
-      else { c.notes.sort(function (a, b) { return a.t - b.t || a.m - b.m; }); if (o.changed) o.changed(); }
+      else { c.notes.sort(function (a, b) { return a.t - b.t || a.m - b.m; }); if (o.changed) o.changed(c); }
       contMsg(added.length ? "✍ " + added.length + " new notes, " + res.from.toFixed(1) + " s - " + res.to.toFixed(1) + " s" + (res.device === "cpu" ? " (on the CPU)" : "") + " - 🎲 Again for another take, ↶ to take them back"
         : "✍ the model wrote nothing there this time - 🎲 Again / ✨ Write");
       return added;
@@ -214,7 +228,7 @@
     back.id = "syRollBack"; back.className = "syrollback";
     back.innerHTML = '<div class="syroll" id="syRoll" tabindex="-1" role="dialog" aria-label="Piano roll"><div class="syrollbar"><b>🎹 ' + String(c.name).replace(/[<>&]/g, "") + '</b><span id="syRollInfo"></span>'
       + '<label>Grid <select id="syRollGrid"><option value="1">1/4</option><option value="0.5">1/8</option><option value="0.25" selected>1/16</option><option value="0.125">1/32</option></select></label>'
-      + '<button type="button" class="sydk" id="syRollQ" title="⌗ Quantize: every note onto the grid">⌗ Quantize</button><button type="button" class="sydk" id="syRollPlay" title="▶ Hear the clip">▶</button>'
+      + '<button type="button" class="sydk" id="syRollQ" title="⌗ Quantize: every note onto the grid">⌗ Quantize</button><button type="button" class="sydk" id="syRollPlay" title="▶ Hear the clip (Space) - again = stop">▶</button>'
       + '<button type="button" class="sydk" id="syRollZout" title="Zoom out">－</button><button type="button" class="sydk" id="syRollZin" title="Zoom in">＋</button>'
       + '<button type="button" class="sydk" id="syRollCont" aria-expanded="false" title="✍ Continue: the next bars of these notes in the same style - the Anticipatory Music Transformer on this computer (an add-on)">✍ Continue</button>'
       + '<span class="hint">click = a note · drag = move · edge = length · right-click / Delete = gone · ↑↓←→ · wheel = pitches, Shift+wheel = time</span>'
@@ -224,8 +238,10 @@
     host.appendChild(back); wire(); draw(); doc.getElementById("syRoll").focus({ preventScroll: true });
     if (root.ResizeObserver) { R.ro = new root.ResizeObserver(draw); R.ro.observe(doc.getElementById("syRollCv")); }
   }
-  function close() { var b = doc.getElementById("syRollBack"); if (b) b.remove(); if (R && R.ro) R.ro.disconnect(); var was = !!R; if (R && R.o.closed) R.o.closed(); R = null; return was; }
-  root.H3SynthRoll = Object.assign({ open: open, close: close, draw: draw, isOpen: function () { return !!R; },
+  function close() { var b = doc.getElementById("syRollBack"); if (b) b.remove(); if (R && R.ro) R.ro.disconnect(); var was = R; R = null; if (was) { root.clearInterval(was.pt); if (was.o.closed) was.o.closed(); } return !!was; }
+  /** 3.521.0: after ↶ / ↷ the timeline's clips are new objects - the roll goes on with this clip's (it edited the old one: lost) */
+  function rebind(c) { if (!R) return false; R.c = c; R.sel = -1; R.drag = null; CS.last = null; contPaint(); draw(); return true; }
+  root.H3SynthRoll = Object.assign({ open: open, close: close, rebind: rebind, playIt: playIt, draw: draw, isOpen: function () { return !!R; },
     cont: function () { return cont(); }, takeBack: function () { return takeBack(); }, contState: function () { return { busy: CS.busy, last: CS.last ? CS.last.added.length : 0 }; },
     info: function () { return R ? { notes: R.c.notes.length, sel: R.sel, grid: R.grid, top: R.top, zx: R.zx, sx: R.sx, kw: KW, rh: R.rh, bpm: R.o.bpm } : null; } }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

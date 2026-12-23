@@ -120,7 +120,7 @@ const tone = (hz, sec) => { const n = Math.round(48000 * sec), x = new Float32Ar
     const saved = await info();
     check("💾: a patch of my own (named in the bar - no pop-up), listed under My patches, picked", saved.user.join() === "T953 Pluck" && saved.preset === "u:T953 Pluck" && !saved.dirty
       && (await ev(() => [...document.querySelectorAll('#syPreset optgroup[label="My patches"] option')].map((o) => o.textContent).join())) === "T953 Pluck", saved.user);
-    await p.click("#syDelPreset");
+    await p.click("#syDelPreset"); await p.click("#syDlg [data-ok]"); await sleep(100);   // 3.521.0: it asks first
     check("🗑 deletes it (ours cannot be deleted)", (await info()).user.length === 0 && (await ev(() => document.getElementById("syDelPreset").disabled)));
     await p.selectOption("#syPreset", "o:Neon Lead");
     /* ---- the looper */

@@ -28,7 +28,7 @@
   /* ---------------- the sounds ---------------- */
   function urlOf(s) {
     var m = /^(my|sfx|snd|out):(.+)$/.exec(s); if (!m) return null;
-    if (m[1] === "snd" || m[1] === "out") return "/api/synth/source/" + m[1] + "/" + encodeURIComponent(m[2]);   // 2.954.0
+    if (m[1] === "snd" || m[1] === "out" || (project && m[1] === "sfx")) return "/api/synth/source/" + m[1] + "/" + encodeURIComponent(m[2]) + (project ? "?project=" + encodeURIComponent(project) : "");   // 2.954.0; 3.521.0: + the project the timeline came from
     return (m[1] === "my" ? "/api/synth/samples/file/" : "/api/sfx/file/") + encodeURIComponent(m[2]);
   }
   /** the AudioBuffer of a sound (made / fetched once) - a promise */
@@ -49,6 +49,9 @@
     bufs[s] = pr; return pr;
   }
   function forget(s) { delete bufs[s]; }
+  /** 3.521.0: whose Sound assets / SFX / songs the "snd:" "sfx:" "out:" names mean ("" = the open project's) */
+  var project = "";
+  function setProject(p, same) { p = p || ""; if (p === project) return false; project = p; if (same) return false; Object.keys(bufs).forEach(function (s) { if (/^(snd|sfx|out):/.test(s)) delete bufs[s]; }); return true; }
   function warm() { L.rows.forEach(function (r) { buffer(r.snd).catch(function () { /* said */ }); }); }
 
   /* ---------------- playing ---------------- */
@@ -77,7 +80,10 @@
     if (!S.playing || !O || !L.rows[r]) return -1;
     var t = O.ctx().currentTime, bl = bar(), st = S.barStart;
     while (st > t) st -= bl;
-    var k = Math.round((t - st) / C.stepDur(L.bpm)) % C.STEPS, p = S.nowPat >= 0 ? S.nowPat : L.pat;
+    // 3.521.0: the nearest step where it really plays (with the swing); past the last one = the first of the bar that comes next (⛓: of the next pattern)
+    var k = 0, bd = Infinity, p = S.nowPat >= 0 ? S.nowPat : L.pat;
+    for (var q = 0; q <= C.STEPS; q++) { var qd = Math.abs((q < C.STEPS ? C.stepTime(q, L.bpm, L.swing) : bl) - (t - st)); if (qd < bd) { bd = qd; k = q; } }
+    if (k === C.STEPS) { k = 0; var ord = C.order(L), oi = ord.indexOf(p); if (oi >= 0 && S.now >= C.STEPS / 2) p = ord[(oi + 1) % ord.length]; }
     L.pats[p][r][k] = vel >= 0.85 ? 2 : 1; paintPads(); changed();
     return k;
   }
@@ -120,6 +126,8 @@
   function tick() {
     if (!S.playing) return;
     var ctx = O.ctx(), ahead = ctx.currentTime + 0.14, ord = C.order(L);
+    // 3.521.0: the tempo or the swing turned while it plays: the next step stays where it was due, the ones after follow (it jumped - steps were skipped or doubled)
+    if (S.bpm !== L.bpm || S.swing !== L.swing) { if (S.bpm) S.barStart += C.stepTime(S.step, S.bpm, S.swing) - C.stepTime(S.step, L.bpm, L.swing); S.bpm = L.bpm; S.swing = L.swing; }
     if (S.ord >= ord.length) S.ord = 0;
     while (true) {
       var p = ord[S.ord], t = S.barStart + C.stepTime(S.step, L.bpm, L.swing);
@@ -152,7 +160,7 @@
     if (on === S.playing) return S.playing;
     if (on) {
       var ctx = O.ctx(); warm();
-      S.playing = true; S.step = 0; S.ord = 0; S.queue = []; S.barStart = ctx.currentTime + 0.06;
+      S.playing = true; S.step = 0; S.ord = 0; S.queue = []; S.barStart = ctx.currentTime + 0.06; S.bpm = L.bpm; S.swing = L.swing;
       var ord = C.order(L); var at = ord.indexOf(L.pat); S.ord = at >= 0 ? at : 0;
       tick(); S.timer = root.setInterval(tick, 25);
       if (!S.raf) S.raf = root.requestAnimationFrame(frame);
@@ -171,13 +179,15 @@
     var ev = C.events(L, passes || 1), need = {};
     ev.events.forEach(function (e) { need[L.rows[e.row].snd] = 1; });
     var names = Object.keys(need);
-    return Promise.all(names.map(function (s) { return buffer(s).then(function (b) { return [s, b]; }); })).then(function (pairs) {
-      var got = {}, tail = 0;
-      pairs.forEach(function (x) { got[x[0]] = x[1]; tail = Math.max(tail, x[1].duration); });
-      var secs = ev.seconds + Math.min(3, tail), ctx = new OAC(2, Math.max(1, Math.round(sr * secs)), sr), dest = ctx.createDynamicsCompressor();
-      dest.threshold.value = -2; dest.ratio.value = 12; dest.attack.value = 0.002; dest.release.value = 0.1; dest.connect(ctx.destination);
-      ev.events.forEach(function (e) { voice(ctx, dest, e.row, e.vel, e.t, got[L.rows[e.row].snd]); });
-      return ctx.startRendering().then(function (b) { return { chans: [b.getChannelData(0), b.getChannelData(1)], sampleRate: sr, seconds: secs, bars: ev.bars, hits: ev.events.length }; });
+    return Promise.all(names.map(function (s) { return buffer(s).then(function (b) { return [s, b]; }, function () { return [s, null]; }); })).then(function (pairs) {
+      var got = {}, tail = 0, gone = 0, n = 0;   // 3.521.0: a row whose sound is gone is left out (nothing could be made at all)
+      pairs.forEach(function (x) { got[x[0]] = x[1]; if (x[1]) tail = Math.max(tail, x[1].duration); else gone++; });
+      if (gone && gone === pairs.length) throw new Error("the loop's sounds are not there any more - pick others in its rows");
+      // 3.521.0: its limiter (T.limit) only touches what is too loud and moves nothing (it made the loop 6 ms late); the looper's Vol is in it, as you hear it
+      var secs = ev.seconds + Math.min(3, tail), ctx = new OAC(2, Math.max(1, Math.round(sr * secs)), sr), dest = ctx.createGain(), T = root.H3SynthTLCore;
+      dest.gain.value = lvol; dest.connect(ctx.destination);
+      ev.events.forEach(function (e) { var b = got[L.rows[e.row].snd]; if (b) { n++; voice(ctx, dest, e.row, e.vel, e.t, b); } });
+      return ctx.startRendering().then(function (b) { var ch = [b.getChannelData(0), b.getChannelData(1)]; if (T && T.limit) T.limit(ch, sr); return { chans: ch, sampleRate: sr, seconds: secs, loopSeconds: ev.seconds, missing: gone, bars: ev.bars, hits: n }; });
     });
   }
 
@@ -326,7 +336,9 @@
     lists.my = (my || []).slice(); lists.sfx = (sfx || []).slice();
     doc.querySelectorAll("#syRows .syr select").forEach(function (sel) { fillSelect(sel, L.rows[+sel.closest(".syr").dataset.r].snd); });
   }
-  function setLoop(j) { var was = S.playing; if (was) play(false); L = C.cleanLoop(j); build(); if (was) play(true); }
+  function setLoop(j, o) {
+    if (o && o.undo) { L = C.cleanLoop(j); build(); warm(); return; }   // 3.521.0: ↶ / ↷ - it plays on
+    var was = S.playing; if (was) play(false); L = C.cleanLoop(j); build(); if (was) play(true); }
   function assign(r, snd) { if (!C.okSnd(snd) || !L.rows[r]) return false; L.rows[r].snd = snd; forget(snd); buffer(snd).catch(function () { /* said */ }); paintPads(); changed(); return true; }
   function info() {
     return { recording: !!(R.rec && R.rec.on()), take: R.take ? Math.round(R.take.seconds * 100) / 100 : 0, playing: S.playing, step: S.now, pat: L.pat, playPat: S.nowPat, bpm: L.bpm, swing: L.swing, chain: L.chain, hits: S.hits,
@@ -334,5 +346,5 @@
              on: L.pats[L.pat].map(function (row) { return row.join(""); }) };
   }
   root.H3SynthLoop = { init: init, play: play, playing: function () { return S.playing; }, render: render, buffer: buffer, forget: forget, setLists: setLists,
-                       loop: function () { return L; }, setLoop: setLoop, assign: assign, audition: audition, hit: hit, recordHit: recordHit, flash: flash, changed: changed, bus: out, vol: function () { return lvol; }, setVol: function (v) { var r = setVol(v); if (K.lvol) K.lvol.draw(); return r; }, rec: rec, endRec: endRec, take: function () { return R.take; }, setTake: function (t) { R.take = t || null; paintRec(); }, info: info, paint: paintPads, sndName: sndName, HUES: HUES };
+                       loop: function () { return L; }, setLoop: setLoop, setProject: setProject, assign: assign, audition: audition, hit: hit, recordHit: recordHit, flash: flash, changed: changed, bus: out, vol: function () { return lvol; }, setVol: function (v) { var r = setVol(v); if (K.lvol) K.lvol.draw(); return r; }, rec: rec, endRec: endRec, take: function () { return R.take; }, setTake: function (t) { R.take = t || null; paintRec(); }, info: info, paint: paintPads, sndName: sndName, HUES: HUES };
 })(typeof window !== "undefined" ? window : globalThis);

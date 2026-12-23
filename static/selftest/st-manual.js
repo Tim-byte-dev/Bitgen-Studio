@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.521.0", "booth-export", "test-boothaudit521 (24) + test-boothaudit521-ui (52)");
+  M("3.521.0", "booth-bounce", "test-boothaudit521 (24) + test-boothaudit521-ui (52)");
+  M("3.521.0", "booth-live", "test-boothaudit521 (24) + test-boothaudit521-ui (52)");
+  M("3.521.0", "booth-hands", "test-boothaudit521 (24) + test-boothaudit521-ui (52)");
+  M("3.521.0", "booth-files", "test-boothaudit521 (24) + test-boothaudit521-ui (52)");
   M("3.520.0", "slides-pptx", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
   M("3.520.0", "slides-save", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");
   M("3.520.0", "slides-type", "test-slidesaudit520 (25) + test-slidesaudit520-ui (42)");

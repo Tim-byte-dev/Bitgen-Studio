@@ -37,7 +37,7 @@ check("saved on stop: the keyboard (onTake -> autoSave key: sheet + patch + take
   /onTake: function \(t, abc\) \{ autoSave\("key", t,/.test(JS) && /onTake: function \(t\) \{ autoSave\("loop", t,/.test(JS) && /var base = FL\.randomName\("_" \+ kind \+ "_"\)/.test(JS) && /base \+ "\.wav"/.test(JS) && /postFile\(base, FL\.pack\(kind/.test(JS)
   && /O\.onTake\(Z\.take, Z\.abc\)/.test(src("ext/synthdock/synthscore.js")) && /if \(O\.onTake\) O\.onTake\(t\)/.test(src("ext/synthdock/synthloop.js")));
 check("the timeline: 💾 Save writes over its file, else asks (nameDialog); Save as… always asks; a name that is there asks before writing over",
-  /var named = \(!as && G\.tlFile\) \? Promise\.resolve\(\{ name: G\.tlFile, over: true \}\)/.test(JS) && /FL\.nameDialog\(/.test(JS) && /r\.status === 409/.test(JS) && /FL\.confirm\(\{ title: "Overwrite\?"/.test(JS)
+  /var named = \(!as && G\.tlFile\) \? Promise\.resolve\(\{ name: G\.tlFile, over: true, home: G\.tlHome \}\)/.test(JS) && /FL\.nameDialog\(/.test(JS) && /r\.status === 409/.test(JS) && /FL\.confirm\(\{ title: "Overwrite\?"/.test(JS)
   && ["syTName", "syTSave", "syTSaveAs", "syTLoad", "syLLoad", "syDkLoad"].every((id) => DH.includes('id="' + id + '"')));
 check("🗂 Load: any file, anywhere - applied by its kind (key: sheet + patch + take; loop: the loop + take; tl: the whole tab + its file name)",
   /function applyFile\(f, name\)/.test(JS) && /if \(k === "key"\)/.test(JS) && /else if \(k === "loop"\)/.test(JS) && /G\.tlFile = name; LS\.set\("tlfile", name\)/.test(JS) && !/window\.prompt|root\.prompt\(/.test(JS + src("ext/synthdock/synthfile.js")));

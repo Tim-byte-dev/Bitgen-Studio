@@ -2539,6 +2539,21 @@ else: the message names what is missing and the clip is drawn struck through wit
 file on the timeline again. (Before 2.973.0 one missing file stopped ▶ altogether - the message said it "is not there any
 more".)
 
+**After the audit (3.521.0).** *What you hear.* An export (⬇ WAV, 💾 Save song, → 💥 SFX, → 🔊, ⬇ Stems, ⤓ Bounce) is in time to
+the sample with what is on the timeline, and the last reverb, echo, note or cymbal **rings out** after the last clip - ▶ does
+the same at its end. A mix that is too loud is held just under full scale; one that is not is left exactly as it is. Notes and
+drum hits ring on past the end of their clip; give the clip a **Fade out** to end them there. **What you change is heard while
+it plays**: a clip added, moved, cut or undone, a layer un-muted, the ⟳ range. *Hands.* A drag starts after 3 pixels and **Esc**
+puts it back; near the left or right edge the timeline scrolls along. **Ctrl+C / Ctrl+X / Ctrl+V** copy, cut and paste the picked
+clip (at the playhead, on the picked layer). **－ ＋** zoom around the playhead, **Ctrl + wheel** around the mouse. A ◆ added in the
+middle of a line keeps the line as it was. Several files in **＋ Sound** go one after another. A layer holds 200 clips (more is
+refused, in words). *▶ in the piano roll and the step sequencer* (or **Space**) plays that clip alone, ▶ again stops it, and
+**Ctrl+Z / Ctrl+Y** work in both. **↶** leaves the music playing and the picked layer picked. *Files.* A timeline remembers its
+**project**: 💾 Save puts it back there and its Sound assets, SFX and songs keep playing after you open another project (**Save as…**
+saves into the project that is open). 🗂 Load asks before it replaces a timeline that is not saved, and 🗑 on a sample or on a
+patch of yours asks too. Names can be in any language. *Recording.* **●** pressed again in the count-in stops it, and a take has no holes when the
+computer is busy for a moment.
+
 **Each part's height (2.974.0).** Under every part of the Edit Booth (🎛 Synth, 🎹 Keyboard, 🥁 Looper, 🎞 Timeline) there is
 a thin grip: drag it up or down to make that part shorter or taller, or click it and use ↑ ↓ (Shift = bigger steps).
 Double-click it (or Enter) for the part's own height again. A taller Synth part stretches its panels and its screen; a part
@@ -2574,7 +2589,7 @@ Double-click a note clip (or **🎹 Piano roll** in its bar) for the **piano rol
 beats across; click an empty place to draw a note (drag on to make it longer), drag a note to move it, drag its right edge
 for its length, right-click or **Delete** removes it, **↑ ↓** move the picked note a semitone, **← →** a grid step. The
 velocity lane under it: drag a note's bar up or down. **Grid** 1/4 to 1/32, **⌗ Quantize** puts every note on the grid,
-**▶** plays the clip, the wheel scrolls the pitches (Shift + wheel the time); **Esc** or **✕ Done** closes it.
+**▶** plays the clip (again = stop), the wheel scrolls the pitches (Shift + wheel the time); **Esc** or **✕ Done** closes it.
 
 **Editing clips (2.957.0).** Click a clip to pick it: its bar shows **Gain** (in dB), **Fade in** and **Fade out** knobs,
 **✂ Split** (at the playhead - **S**), **⧉ Duplicate** (a copy right after it - **Ctrl+D**) and 🗑. Each clip has a small

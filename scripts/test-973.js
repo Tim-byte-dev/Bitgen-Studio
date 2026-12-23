@@ -22,12 +22,12 @@ check("THE FIX: a sound that cannot be read no longer stops ▶ - the rest plays
 check("All / Layer: the dropdown just left of ▶ Play; Layer = the picked layer alone (forced - heard even if muted), nothing picked = all; kept (h3.synth.tl.what)",
   /<select id="syTWhat"[^>]*><option value="all">All<\/option><option value="layer">Layer<\/option><\/select>\s*<button class="ghost" id="syTPlay"/.test(D)
   && /function playOnly\(\) \{ return playWhat\(\) === "layer" && S\.picked && S\.sel >= 0 && S\.sel < TLD\.layers\.length \? S\.sel : null; \}/.test(TJ)
-  && /S\.only = S\.rec \? null : (S\.force != null \? S\.force : )?playOnly\(\);/.test(TJ)   /* 3.487.0: or a layer's own ▶ */ && /mixInto\(ctx, O\.dest\(\), from, at, bufs, S\.only, S\.only != null\)/.test(TJ) && /mixInto\(ctx, O\.dest\(\), AB\.a, at2, S\.bufs, S\.only, S\.only != null\)/.test(TJ)
+  && /S\.only = S\.rec \? null : o && o\.only !== undefined \? o\.only : playOnly\(\);/.test(TJ)   /* 3.487.0: or a layer's own ▶ */ && /mixInto\(ctx, O\.dest\(\), from, at, bufs, \{ only: S\.only, clip: S\.clipOnly \}\)/.test(TJ) && /mixInto\(ctx, O\.dest\(\), AB\.a, at2, S\.bufs, \{ only: S\.only \}\)/.test(TJ)
   && /"h3\.synth\.tl\.what"/.test(TJ) && /"Layer \(none picked = all\)"/.test(TJ));
 check("picked = a click on a layer's name or in its lane (or select()); a new / loaded timeline = nothing picked",
-  /S\.sel = i; S\.picked = true; paintWhat\(\);/.test(TJ) && /if \(h\.l != null && h\.l >= 0\) \{ S\.picked = true;/.test(TJ) && /S\.picked = false; S\.missing = \{\};/.test(TJ));
+  /S\.sel = i; S\.picked = true; paintWhat\(\);/.test(TJ) && /if \(h\.l != null && h\.l >= 0\) \{ S\.picked = true;/.test(TJ) && /S\.arm = null; S\.picked = false; S\.sel = 0;/.test(TJ));
 check("▶ / ■ never touch the keyboard or the looper (stop() tears down the timeline's own nodes only)",
-  !/LP\.play\(false\)|O\.loop\.play|allOff/.test(TJ.slice(TJ.indexOf("function play()"), TJ.indexOf("function paintPlay()"))));
+  !/LP\.play\(false\)|O\.loop\.play|allOff/.test(TJ.slice(TJ.indexOf("function play(o)"), TJ.indexOf("function paintPlay()"))));
 check("the looper's own volume: a Vol knob in its bar (rows + pads, 0-150 %, h3.synth.lvol) on its bus; the keyboard keeps its VOLUME knob",
   /<span id="sySwingK"><\/span>\s*<span id="syLVolK"><\/span>/.test(D) && /bus\.gain\.value = lvol;/.test(LJ) && /"h3\.synth\.lvol"/.test(LJ) && /aria-label", "Looper volume"/.test(LJ) && /id="syDkVol"/.test(D));
 check("Space: the timeline when the timeline has the focus, else the looper (as before)", /if \(TL && e\.target\.closest && e\.target\.closest\("#syTL"\)\) TL\.toggle\(\); else LP\.play\(\);/.test(SD));

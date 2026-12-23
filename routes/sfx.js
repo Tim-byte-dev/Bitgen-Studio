@@ -35,6 +35,7 @@ function mount(app) {
     const added = [], errors = [];
     for (const f of req.files || []) {
       try {
+        f.originalname = sfx.utf8Name(f.originalname);
         const r = sfx.add(f.path, f.originalname);
         if (r.error) errors.push(r.error); else added.push(r);
       } catch (e) { errors.push(`${f.originalname}: ${e.message}`); }

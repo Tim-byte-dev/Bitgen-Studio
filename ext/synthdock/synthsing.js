@@ -164,9 +164,10 @@
     var l = TL().tl().layers[i];
     return TL().renderDry(i).then(function (r) {
       if (G.stopped) throw stopped();
-      return upWav(r, tag + " " + l.name.replace(/[^\w\- ]+/g, "").trim().slice(0, 40) + " " + stamp() + ".wav");
+      return upWav(r, tag + " " + plain(l.name).slice(0, 40) + " " + stamp() + ".wav");
     });
   }
+  function plain(n) { return String(n || "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, "").trim(); }
   function stamp() { return new Date().toTimeString().slice(0, 8).replace(/:/g, "-"); }
   /** a render -> a WAV in My samples -> its name there */
   function upWav(r, name) {
@@ -184,8 +185,11 @@
   }
   function selLayer() { var t = TL(); if (!t) return -1; var i = t.info().sel; return t.tl().layers[i] && t.tl().layers[i].clips.length ? i : -1; }
   function room(n) { var t = TL(), max = (root.H3SynthTLCore && root.H3SynthTLCore.MAXL) || 16; if (t.tl().layers.length + n > max) throw new Error("the timeline has " + max + " layers at most - remove one first"); }
-  /** the new layer just made (addNewLayer picks it) */
-  function newest() { return TL().info().sel; }
+  /** 3.521.0: a sound on a new layer -> the layer's number NOW (it took the one picked - another one when you had clicked elsewhere meanwhile) */
+  function onNew(src, name) { return TL().addNewLayer(src, name, 0).then(function (c) { var i = c ? TL().layerOf(c) : -1; if (i < 0) throw new Error("the sound could not be put on a layer - it is in 📂 My samples: " + src.replace(/^my:/, "")); return i; }); }
+  /** where the layer is now (others may have been removed or added while it worked); not there = nothing to mute */
+  function where(l) { return TL().tl().layers.indexOf(l); }
+  function mute(l) { var i = where(l); if (i >= 0) TL().patchLayer(i, { mute: true }); }
 
   /** ✂ Separate vocals: the picked layer -> + its vocal layer + its instrumental layer; the original kept (muted) */
   function separate(i) {
@@ -206,9 +210,9 @@
       .then(function (sample) { return startJob("/api/sing/separate", { sample: sample }, SEPWHY); })
       .then(function (r) { return follow(r.job, "✂ Separating " + l.name); })
       .then(function (res) {
-        return t.addNewLayer("my:" + res.vocals, l.name.slice(0, 22) + " · vocals", 0).then(function () { out.vocals = newest(); t.patchLayer(out.vocals, { role: "vocals" }); })
-          .then(function () { return t.addNewLayer("my:" + res.instrumental, l.name.slice(0, 18) + " · instrumental", 0); })
-          .then(function () { out.instrumental = newest(); t.patchLayer(out.instrumental, { role: "instrumental" }); t.patchLayer(i, { mute: true }); t.select(out.vocals); });
+        return onNew("my:" + res.vocals, l.name.slice(0, 22) + " · vocals").then(function (ni) { out.vocals = ni; t.patchLayer(ni, { role: "vocals" }); })
+          .then(function () { return onNew("my:" + res.instrumental, l.name.slice(0, 18) + " · instrumental"); })
+          .then(function (ni) { out.instrumental = ni; t.patchLayer(ni, { role: "instrumental" }); mute(l); t.select(out.vocals); });
       })
       .then(function () { lock(false); say("✂ " + l.name + " -> its vocals and its instrumental on two new layers (the original is muted - unmute it to hear the whole song)"); G.last = { kind: "separate", from: i, vocals: out.vocals, instrumental: out.instrumental }; return out; })
       .catch(function (e) { lock(false); if (e.stopped) say("■ Stopped - nothing split"); else say("✂ " + (e.message || e), true); return null; });
@@ -239,9 +243,9 @@
       .then(function (res) {
         var f = fit(res.stems, free), base = l.name.slice(0, 16);
         return f.add.reduce(function (p, x) {
-          return p.then(function () { return t.addNewLayer("my:" + x.sample, base + " · " + x.label, 0); }).then(function () { var ni = newest(); t.patchLayer(ni, { role: x.name === "vocals" ? "vocals" : "stem:" + x.name }); made.push(ni); });   // the vocals one = ▶ sings it straight away
+          return p.then(function () { return onNew("my:" + x.sample, base + " · " + x.label); }).then(function (ni) { t.patchLayer(ni, { role: x.name === "vocals" ? "vocals" : "stem:" + x.name }); made.push(ni); });   // the vocals one = ▶ sings it straight away
         }, Promise.resolve()).then(function () {
-          t.patchLayer(i, { mute: true }); if (made.length) t.select(made[0]);
+          mute(l); if (made.length) t.select(made[0]);
           lock(false);
           say("🎼 " + l.name + " -> " + made.length + " instrument layer" + (made.length === 1 ? "" : "s") + ": " + f.add.map(function (x) { return x.label; }).join(", ")
             + (f.off.length ? " · no room for " + f.off.map(function (x) { return x.label; }).join(", ") + " (in 📂 My samples)" : "")
@@ -282,8 +286,8 @@
         return toSample(vi, "dry").then(function (sample) { body.sample = sample; return startJob("/api/sing/convert", body, why); })
           .then(function (r) { return follow(r.job, "🎤 " + e.short + " is singing " + vl.name + " in your voice"); })
           .then(function (res) {
-            return t.addNewLayer("my:" + res.name, vl.name.replace(/ · vocals$/, "").slice(0, 16) + " · " + String(res.voice).slice(0, 10) + " (" + e.short + ")", 0).then(function () {
-              var ni = newest(); t.patchLayer(ni, { role: "voice" }); t.patchLayer(vi, { mute: true }); t.select(ni);
+            return onNew("my:" + res.name, vl.name.replace(/ · vocals$/, "").slice(0, 16) + " · " + String(res.voice).slice(0, 10) + " (" + e.short + ")").then(function (ni) {
+              t.patchLayer(ni, { role: "voice" }); mute(vl); t.select(ni);
               lock(false); refresh();
               say("🎤 Done: " + t.tl().layers[ni].name + " - the vocal it came from is muted (unmute it to compare)" + (res.seconds ? " · " + mmss(res.seconds) : ""));
               G.last = { kind: "convert", from: vi, layer: ni, name: res.name, engine: e.id }; return G.last;
@@ -312,14 +316,14 @@
     var t = TL(), m = mixPair();
     if (m.why) { say(m.why, true); return Promise.resolve(null); }
     try { room(1); } catch (e) { say("⧉ " + e.message, true); return Promise.resolve(null); }
-    var L = t.tl().layers, song = L[m.ins].name.replace(/\s*·\s*instrumental$/, "").trim() || "song";
+    var L = t.tl().layers, lv = L[m.v], li = L[m.ins], song = L[m.ins].name.replace(/\s*·\s*instrumental$/, "").trim() || "song";
     var voice = ((L[m.v].name.split(" · ")[1] || "my voice").replace(/\s*\(.*$/, "").trim()) || "my voice";
     var label = song.slice(0, 16) + " · " + voice.slice(0, 10) + " (mix)", out = {};
     lock(true, "mix"); say("⧉ Mixing " + L[m.v].name + " over " + L[m.ins].name + "…");
     return t.renderMix([m.v, m.ins]).then(function (r) {
       if (G.stopped) throw stopped();
       out.render = r;
-      return upWav(r, ("mix " + song.replace(/[^\w\- ]+/g, "").slice(0, 30) + " " + voice.replace(/[^\w\- ]+/g, "").slice(0, 20) + " " + stamp()).trim() + ".wav");
+      return upWav(r, ("mix " + plain(song).slice(0, 30) + " " + plain(voice).slice(0, 20) + " " + stamp()).trim() + ".wav");
     }).then(function (name) {
       out.name = name;
       var fd = new root.FormData(), proj = song + " (" + voice + " mix)";
@@ -328,9 +332,9 @@
       return root.fetch("/api/synth/to-project", { method: "POST", body: fd }).then(function (x) { return x.json(); })
         .then(function (j) { out.sound = j && j.ok ? j.name : null; out.soundErr = j && j.error; }, function (e) { out.soundErr = e.message; });
     }).then(function () {
-      return t.addNewLayer("my:" + out.name, label, 0);
-    }).then(function () {
-      var ni = newest(); t.patchLayer(m.v, { mute: true }); t.patchLayer(m.ins, { mute: true }); t.select(ni);
+      return onNew("my:" + out.name, label);
+    }).then(function (ni) {
+      mute(lv); mute(li); t.select(ni);
       lock(false);
       say("⧉ Mixed: " + t.tl().layers[ni].name + (out.sound ? " - also " + out.sound + " in the Sound assets" : " (the Sound assets: " + (out.soundErr || "not added") + ")") + " · the two layers it came from are muted");
       G.last = { kind: "mix", layer: ni, from: [m.v, m.ins], name: out.name, sound: out.sound || null }; return G.last;

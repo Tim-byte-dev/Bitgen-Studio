@@ -23,7 +23,7 @@
   function TL() { return root.H3SynthTL; }
   function T0() { return root.H3SynthTLCore; }
   function fxKnob(label, color, get, set, lo, hi, def, txt, bip) {
-    return KN.knob({ label: label, size: 26, color: color, def: (def - lo) / (hi - lo), bipolar: bip, get: function () { return (get() - lo) / (hi - lo); },
+    return (TL().knob || KN.knob)({ label: label, size: 26, color: color, def: (def - lo) / (hi - lo), bipolar: bip, get: function () { return (get() - lo) / (hi - lo); },
                      set: function (n) { set(Math.round((lo + n * (hi - lo)) * 100) / 100); TL().changedFx(); }, text: txt });
   }
   function build() {
@@ -34,7 +34,8 @@
       var col = HUES[i % HUES.length], st = doc.createElement("div"); st.className = "systrip"; st.style.setProperty("--lc", col); st.dataset.l = i;
       st.innerHTML = '<b title="' + l.name.replace(/"/g, "&quot;") + '">' + l.name.replace(/</g, "&lt;") + '</b><div class="vm"><canvas class="symeter" width="18" height="110" data-m="' + i + '"></canvas><div class="vk"></div></div><div class="row r1"></div><div class="row r2"></div><div class="row r3"></div>';
       var dbt = function (v) { return (v > 0 ? "+" : "") + v.toFixed(1) + " dB"; };
-      var vk = KN.knob({ label: "Vol", size: 34, color: col, def: 1 / 1.5, get: function () { return l.vol / 1.5; }, set: function (n) { l.vol = Math.round(n * 150) / 100; TL().changedFx(); }, text: function () { return Math.round(l.vol * 100) + "%"; } });
+      var vk = (TL().knob || KN.knob)({   // 3.521.0: turned here = turned in the layer's head and its panel
+         label: "Vol", size: 34, color: col, def: 1 / 1.5, get: function () { return l.vol / 1.5; }, set: function (n) { l.vol = Math.round(n * 150) / 100; TL().changedFx(); }, text: function () { return Math.round(l.vol * 100) + "%"; } });
       vk.el.dataset.mix = "vol"; st.querySelector(".vk").appendChild(vk.el);
       var add = function (row, k, key) { k.el.dataset.mix = key; st.querySelector(row).appendChild(k.el); };
       add(".r1", fxKnob("Pan", col, function () { return l.pan; }, function (v) { l.pan = v; }, -1, 1, 0, function () { return Math.abs(l.pan) < 0.02 ? "C" : (l.pan < 0 ? "L" : "R") + Math.round(Math.abs(l.pan) * 100); }, true), "pan");
@@ -42,7 +43,7 @@
       add(".r2", fxKnob("Mid", col, function () { return l.fx.mid; }, function (v) { l.fx.mid = v; }, -15, 15, 0, function () { return dbt(l.fx.mid); }, true), "mid");
       add(".r2", fxKnob("High", col, function () { return l.fx.hi; }, function (v) { l.fx.hi = v; }, -15, 15, 0, function () { return dbt(l.fx.hi); }, true), "hi");
       add(".r3", fxKnob("Comp", col, function () { return l.fx.comp; }, function (v) { l.fx.comp = v; }, 0, 1, 0, function () { return Math.round(l.fx.comp * 100) + "%"; }), "comp");
-      add(".r3", KN.knob({ label: "Filter", size: 26, color: col, def: 1, get: function () { return T0().autoNorm("cut", l.fx.cut || 20000); },   // 2.959.0: lowpass, log scale
+      add(".r3", (TL().knob || KN.knob)({ label: "Filter", size: 26, color: col, def: 1, get: function () { return T0().autoNorm("cut", l.fx.cut || 20000); },   // 2.959.0: lowpass, log scale
         set: function (n) { l.fx.cut = Math.round(T0().autoVal("cut", n)); TL().changedFx(); }, text: function () { var c = l.fx.cut || 20000; return c >= 19900 ? "Open" : c >= 1000 ? (c / 1000).toFixed(1) + "k" : c + ""; } }), "cut");
       add(".r3", fxKnob("Rev", col, function () { return l.fx.rev; }, function (v) { l.fx.rev = v; }, 0, 1, 0, function () { return Math.round(l.fx.rev * 100) + "%"; }), "rev");
       var ms = doc.createElement("div"); ms.className = "row";

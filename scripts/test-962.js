@@ -33,7 +33,7 @@ const SJ = src("ext/synthdock/synthsteps.js"), TJ = src("ext/synthdock/synthtl.j
 check("the editor (synthsteps.js after the mixer): rows (a sound, a volume, the cells), Steps, per beat, Swing, ＋ Row, 🗑, ▶, ✕ / Esc; click cycles, drag paints, right-click clears",
   EJ.scripts.indexOf("synthsteps.js") === EJ.scripts.indexOf("synthmix.js") + 1 && /id="syStepN"/.test(SJ) && /id="syStepDiv"/.test(SJ) && /id="syStepSwing"/.test(SJ) && /id="syStepAdd"/.test(SJ) && /data-delrow/.test(SJ) && /\(h \+ 1\) % 3/.test(SJ) && /e\.button === 2 \? 0/.test(SJ) && /pointerover/.test(SJ));
 check("the timeline: ＋ ▦ Steps, step clips drawn as their hits, played hit by hit (row sounds loaded), double-click / ▦ Steps opens the editor, ✂ refuses",
-  DH.includes('id="syTSteps"') && /function addSteps\(li, t\)/.test(TJ) && /T\.stepEvents\(c, tmap\(\)\)\.forEach\(function \(ev\)/.test(TJ) && /s\.kind === "steps"\) \(s\.c\.rows/.test(TJ) && /openSteps\(h\.l, h\.c\)/.test(TJ) && /A step clip is not split/.test(TJ) && /\.systep\.acc/.test(DH));
+  DH.includes('id="syTSteps"') && /function addSteps\(li, t\)/.test(TJ) && /T\.stepEvents\(c, map, x0\)\.forEach\(function \(ev\)/.test(TJ) && /s\.kind === "steps"\) \(s\.c\.rows/.test(TJ) && /openSteps\(h\.l, h\.c\)/.test(TJ) && /A step clip is not split/.test(TJ) && /\.systep\.acc/.test(DH));
 check("server.js untouched", !/synth/i.test(src("misc/server.js")));
 console.log(`\nRESULT: ${P} passed, ${F} failed`);
 process.exit(F ? 1 : 0);

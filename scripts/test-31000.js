@@ -30,9 +30,9 @@ check("…a cleared timeline is a clean one (cleanTL keeps it as it is)", JSON.s
 
 const html = read("ext/synthdock/dock.html"), dk = read("ext/synthdock/synthdock.js");
 check("🆕 New and 🧹 Clear on the timeline's bar, before the song's name and 💾 Save", /id="syTNew"[^>]*>🆕 New</.test(html) && /id="syTClear"[^>]*>🧹 Clear</.test(html) && html.indexOf('id="syTNew"') < html.indexOf('id="syTName"') && html.indexOf('id="syTClear"') < html.indexOf('id="syTSave"'));
-check("New: asks first when there is something to lose; a fresh timeline (your zoom / snap kept), no file name, Save song's name blank", /function newSong\(\)/.test(dk) && /TLC\.hasContent\(TL\.tl\(\)\)/.test(dk) && /t = TLC\.newTL\(\); t\.zoom = keep\.zoom; t\.snap = keep\.snap;/.test(dk) && /G\.tlFile = ""; LS\.set\("tlfile", ""\); tlName\(\);/.test(dk) && /sySongName"\); if \(sn\) sn\.value = ""/.test(dk));
+check("New: asks first when there is something to lose; a fresh timeline (your zoom / snap kept), no file name, Save song's name blank", /function newSong\(\)/.test(dk) && /TLC\.hasContent\(TL\.tl\(\)\)/.test(dk) && /t = TLC\.newTL\(\); t\.zoom = keep\.zoom; t\.snap = keep\.snap;/.test(dk) && /G\.tlFile = ""; LS\.set\("tlfile", ""\); homeIs\("", ""\); putTL\(t\); tlName\(\);/.test(dk) && /sySongName"\); if \(sn\) sn\.value = ""/.test(dk));
 check("Clear: says when it is already empty, asks first, keeps the name", /already empty/.test(dk) && /putTL\(TLC\.cleared\(TL\.tl\(\)\)\)/.test(dk));
-check("both are one ↶ Undo step (touch) and kept (the tl in localStorage)", /function putTL\(t\) \{ TL\.setTL\(t\); touch\(\); LS\.set\("tl", JSON\.stringify\(TL\.tl\(\)\)\); \}/.test(dk));
+check("both are one ↶ Undo step (touch) and kept (the tl in localStorage)", /function putTL\(t\) \{ TL\.setTL\(t\); touch\(\); keepTL\(\); \}/.test(dk));
 check("synthtlcore exports cleared / hasContent; it loads before synthdock.js", /cleared: cleared, hasContent: hasContent/.test(read("ext/synthdock/synthtlcore.js")) && (() => { const s = JSON.parse(read("ext/synthdock/ext.json")).scripts; return s.indexOf("synthtlcore.js") < s.indexOf("synthdock.js"); })());
 console.log("\n" + pass + " passed, " + fail + " failed");
 console.log("RESULT: " + fail + " failed");

@@ -39,10 +39,10 @@ const DH = src("ext/synthdock/dock.html"), JS = src("ext/synthdock/synthdock.js"
 check("ext.json: synthroll.js after the timeline, synthundo.js before the station", EJ.scripts.indexOf("synthroll.js") > EJ.scripts.indexOf("synthtl.js") /* 2.965.0: synthsing.js between */ && EJ.scripts.indexOf("synthundo.js") < EJ.scripts.indexOf("synthdock.js"));
 check("buttons: ↶ ↷ (#syUndo / #syRedo), ＋ ♪ Notes, → 🎞 ♪ (#syScSendN); the clip bar: ✂ Split, ⧉ Duplicate, 🎹 Piano roll",
   ["syUndo", "syRedo", "syTNotes", "syScSendN"].every((id) => DH.includes('id="' + id + '"')) && /"syTSplit"/.test(TJ) && /"syTDup"/.test(TJ) && /"syTRollBtn"/.test(TJ));
-check("the timeline plays note clips with the synth (an engine per clip, the clip's patch) and every clip through its gain line", /new V\.Engine\(ctx, \{ dest: g \}\)/.test(TJ) && /T\.clipEnv\(c, Math\.max\(f\.fi, 0\.005\), Math\.max\(f\.fo, 0\.005\)\)/.test(TJ) && /T\.fades\(l\.clips\)/.test(TJ));
+check("the timeline plays note clips with the synth (an engine per clip, the clip's patch) and every clip through its gain line", /new V\.Engine\(ctx, \{ dest: g \}\)/.test(TJ) && /pts = T\.clipEnv\(c, snd && c\.off > 1e-4 \?/.test(TJ) && /T\.fades\(l\.clips\)/.test(TJ));
 check("keys: S = split, Ctrl+D = duplicate (the timeline); Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z = undo / redo (the tab); Esc closes the piano roll before the full window",
   /k === "s" && !e\.ctrlKey/.test(TJ) && /k === "d" && \(e\.ctrlKey/.test(TJ) && /k === "z" && !e\.shiftKey/.test(JS) && /k === "y" \|\| \(k === "z" && e\.shiftKey\)/.test(JS) && /if \(\$\("syRollBack"\) \|\| (?:\$\("syStepBack"\) \|\| )?\$\("syDlg"\)/.test(JS));
-check("undo covers the timeline, the loop, the knobs, the pads; every change touches it", /get: function \(\) \{ return \{ tl: TL \? TL\.tl\(\) : null, loop: LP\.loop\(\), patch: G\.p, pads:/.test(JS) && (JS.match(/touch\(\);/g) || []).length >= 4);
+check("undo covers the timeline, the loop, the knobs, the pads; every change touches it", /get: function \(\) \{ return \{ tl: TL \? JSON\.parse\(tlWords\(TL\.tl\(\)\)\) : null, loop: LP\.loop\(\), patch: G\.p, preset: G\.preset, dirty: G\.dirty, pads:/.test(JS) && (JS.match(/touch\(\);/g) || []).length >= 4);
 check("server.js untouched", !/synth/i.test(src("misc/server.js")));
 console.log(`\nRESULT: ${P} passed, ${F} failed`);
 process.exit(F ? 1 : 0);

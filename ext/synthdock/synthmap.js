@@ -87,7 +87,7 @@
   function actionOf(id) { for (var g = 0; g < ACTIONS.length; g++) for (var i = 0; i < ACTIONS[g][1].length; i++) if (ACTIONS[g][1][i][0] === id) return ACTIONS[g][1][i]; return null; }
   var BUILTIN = [{ id: "synthstation49", name: "Akai SynthStation 49", match: ["bitGen-Synth", "SynthStation"] }, { id: "any", name: "Any keyboard", match: [] }];
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
-  var SND = /^(kit|my|sfx|snd|out):[^\u0000-\u001f<>]{1,160}$/;
+  var SND = /^(kit|my|sfx|snd|out):(?!\.+$)[^\u0000-\u001f<>\/\\]{1,250}$/;   // 3.521.0: ".." inside a name is fine
   var uidN = 0;
   function uid() { uidN++; return "m" + Date.now().toString(36) + uidN.toString(36) + Math.floor(Math.random() * 1296).toString(36); }
   function cleanSrc(s) {
@@ -105,7 +105,7 @@
       var st = (Array.isArray(o.steps) ? o.steps : []).slice(0, 24).map(function (x) { return { act: actionOf(x && x.act) ? x.act : "tl.play", wait: clamp(Math.round(+(x && x.wait)) || 0, 0, 10000) }; });
       return { k: "mac", steps: st.length ? st : [{ act: "tl.play", wait: 0 }] };
     }
-    return { k: "snd", snd: SND.test(String(o.snd || "")) && String(o.snd).indexOf("..") < 0 ? String(o.snd) : "kit:clap", mode: ["one", "hold", "loop"].indexOf(o.mode) >= 0 ? o.mode : "one",
+    return { k: "snd", snd: SND.test(String(o.snd || "")) ? String(o.snd) : "kit:clap", mode: ["one", "hold", "loop"].indexOf(o.mode) >= 0 ? o.mode : "one",
              vol: Number.isFinite(+o.vol) ? clamp(+o.vol, 0, 1) : 0.85, pitch: Number.isFinite(+o.pitch) ? clamp(Math.round(+o.pitch), -24, 24) : 0, vel: o.vel !== false };
   }
   function cleanMap(m) { m = m && typeof m === "object" ? m : {}; return { id: /^[\w-]{1,40}$/.test(String(m.id || "")) ? String(m.id) : uid(), src: cleanSrc(m.src), to: cleanTo(m.to), thru: !!m.thru }; }
@@ -144,7 +144,7 @@
   var doc = root.document; if (!doc) return;
   var $ = function (id) { return doc.getElementById(id); };
   var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
-  var O = null, M = cleanAll(null), S = { learn: null, last: null, input: "", cc: {}, voices: {}, loaded: false, saveT: 0, fired: 0, spread: false };
+  var O = null, M = cleanAll(null), S = { learn: null, last: null, input: "", cc: {}, voices: {}, press: {}, loaded: false, saveT: 0, fired: 0, spread: false };
   function prof() { return pickProfile(M, S.input, M.cur); }
   function msg(t, bad) { if (O && O.msg) O.msg(t, bad); }
   function save() {
@@ -167,7 +167,9 @@
   function playSnd(m, vel) {
     var to = m.to, c = O.ctx();
     if (to.mode === "loop" && S.voices[m.id]) { stopVoice(m.id); return; }
+    var press = S.press[m.id] = (S.press[m.id] || 0) + 1;
     O.loop.buffer(to.snd).then(function (b) {
+      if (to.mode === "hold" && S.press[m.id] !== press) return;   // 3.521.0: let go before the sound was read - it played on by itself
       var s = c.createBufferSource(), g = c.createGain();
       s.buffer = b; s.playbackRate.value = Math.pow(2, to.pitch / 12); s.loop = to.mode === "loop";
       g.gain.value = to.vol * (to.vel ? Math.max(0.05, vel) : 1);
@@ -193,7 +195,7 @@
   function run(m, e, ev) {
     if (e === "press") { S.fired++; flashRow(m.id); }
     var vel = ev.t === "on" ? ev.v / 127 : 1;
-    if (m.to.k === "snd") { if (e === "press") playSnd(m, vel); else if (m.to.mode === "hold") stopVoice(m.id); return; }
+    if (m.to.k === "snd") { if (e === "press") playSnd(m, vel); else if (m.to.mode === "hold") { S.press[m.id] = (S.press[m.id] || 0) + 1; stopVoice(m.id); } return; }
     if (e !== "press") return;
     if (m.to.k === "act") act(m.to.act, vel); else macro(m.to.steps, vel);
   }
@@ -302,7 +304,7 @@
     var p = prof();
     if (f === "learn") { S.learn = S.learn === m.id ? null : m.id; render(); return; }
     if (f === "del") { stopVoice(m.id); p.maps = p.maps.filter(function (x) { return x !== m; }); save(); render(); return; }
-    if (f === "test") { O.ctx(); var fake = m.src && m.src.t === "note" ? { t: "on", v: 100 } : { t: "cc", v: 127 }; run(m, "press", fake); if (m.to.k === "snd" && m.to.mode === "hold") root.setTimeout(function () { stopVoice(m.id); }, 700); return; }
+    if (f === "test") { O.ctx(); var fake = m.src && m.src.t === "note" ? { t: "on", v: 100 } : { t: "cc", v: 127 }; run(m, "press", fake); if (m.to.k === "snd" && m.to.mode === "hold") root.setTimeout(function () { S.press[m.id] = (S.press[m.id] || 0) + 1; stopVoice(m.id); }, 700); return; }
     if (f === "sadd") { m.to.steps.push({ act: "tl.play", wait: 200 }); save(); render(); return; }
     if (f === "sdel") { m.to.steps.splice(+el.getAttribute("data-s"), 1); save(); render(); return; }
   }

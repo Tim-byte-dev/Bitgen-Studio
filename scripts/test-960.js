@@ -26,10 +26,10 @@ l.clips = [take("my:a", 0, 0, 4), take("my:b", 1, 0, 4), { src: "kit:kick", name
 l.comps = { g1: T.comp([], 1, 2, 0, 1) };
 const pl = T.playable(l);
 check("playable(): plain clips as they are + each take as the pieces the comp picks (offset into the take, 8 ms fades)",
-  J(pl.map((p) => [p.ci, p.c.src, p.c.start, p.c.off, p.c.len])) === J([[2, "kit:kick", 5, 0, 1], [0, "my:a", 1, 1, 1], [1, "my:b", 0, 0, 1], [1, "my:b", 2, 2, 2]]) && pl[1].c.fi === 0.008, pl.map((p) => p.c));
+  J(pl.map((p) => [p.ci, p.c.src, p.c.start, p.c.off, p.c.len])) === J([[2, "kit:kick", 5, 0, 1], [0, "my:a", 1, 1, 1.008], [1, "my:b", 0, 0, 1.008], [1, "my:b", 2, 2, 2]]) && pl[1].c.fi === 0.008 && pl[2].c.fo === 0.008 && pl[3].c.fo === 0 /* 3.521.0: 8 ms under the next piece = a crossfade */, pl.map((p) => p.c));
 const sch = T.schedule({ layers: [l] }, 1.5);
 check("schedule(): plays the comp (the takes that are not picked are silent), from part-way too",
-  J(sch.map((x) => [x.src, x.when, x.off, x.dur])) === J([["my:a", 0, 1.5, 0.5], ["my:b", 0.5, 2, 2], ["kit:kick", 3.5, 0, 1]]) && sch.every((x) => x.c && Number.isInteger(x.pi)), sch);
+  J(sch.map((x) => [x.src, x.when, x.off, x.dur])) === J([["my:a", 0, 1.5, 0.508], ["my:b", 0.5, 2, 2], ["kit:kick", 3.5, 0, 1]]) && sch.every((x) => x.c && Number.isInteger(x.pi)), sch);
 check("groups / newest / span", J(T.groups(l)) === J({ g1: [0, 1] }) && T.newest(l, "g1") === 1 && J(T.span(l, "g1")) === J([0, 4]) && T.span(l, "g9") === null);
 // recording
 const pr = T.passRanges(48000 * 4, 48000, 10, [9.9, 10.9, 11.9, 12.9, 13.95], 1);
@@ -50,7 +50,7 @@ const d = T.moveGroup(a, "g1", 1);
 check("moveGroup(): the takes and the comp move together (never before 0)", d === 1 && a.clips[0].start === 3 && a.comps.g1[0].t === 1 && T.moveGroup(a, "g1", -99) === -2.5);
 const fl = T.newLayer(0); fl.clips = [take("my:a", 0, 0, 4), take("my:b", 1, 0, 4)]; fl.comps = { g1: T.comp([], 1, 2, 0, 1) };
 const n = T.flatten(fl, "g1");
-check("flatten(): the comp as plain clips - exactly what played", n === 3 && fl.clips.every((c) => !c.grp) && !fl.comps.g1 && J(fl.clips.map((c) => [c.src, c.start, c.off, c.len])) === J([["my:a", 1, 1, 1], ["my:b", 0, 0, 1], ["my:b", 2, 2, 2]]));
+check("flatten(): the comp as plain clips - exactly what played", n === 3 && fl.clips.every((c) => !c.grp) && !fl.comps.g1 && J(fl.clips.map((c) => [c.src, c.start, c.off, c.len])) === J([["my:a", 1, 1, 1.008], ["my:b", 0, 0, 1.008], ["my:b", 2, 2, 2]]));
 const two = T.newLayer(0); two.clips = [take("my:a", 0, 0, 1), take("my:b", 1, 0, 1)]; two.comps = { g1: [{ t: 0, ti: 1 }] }; T.dropTake(two, 1);
 check("dropTake() leaving one take: a plain clip again", two.clips.length === 1 && !two.clips[0].grp && !two.comps.g1);
 const cl = T.cleanTL({ loop: { on: true, a: 0, b: 2 }, layers: [{ clips: [take("my:a", 0, 0, 1), take("my:b", 1, 0, 1), { src: "my:c", grp: "bad id", ti: 1 }, { kind: "notes", grp: "g1", ti: 0, notes: [] }], comps: { g1: [{ t: 0.5, ti: 0 }, { t: -1, ti: 1 }, null], g7: [{ t: 0, ti: 0 }] } }] });

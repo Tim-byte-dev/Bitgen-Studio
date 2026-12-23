@@ -157,10 +157,10 @@ const fake = (id, b) => {                              // an engine "installed":
     ["sySingEngine", "sySingVoice", "sySingRec", "sySingAdd", "sySingTrain", "sySingKey", "sySingQ", "sySingGo", "sySingSep", "sySingMsg"].every((id) => D.includes('id="' + id + '"')));
   check("▶ is a green triangle inside a circle pointing right", /<button class="sysinggo" id="sySingGo"[\s\S]*?<circle cx="12" cy="12" r="10\.5" fill="none"[\s\S]*?<path d="M9\.5 7\.2 L17\.2 12 L9\.5 16\.8 Z" fill="currentColor"\/>/.test(D) && /\.sysinggo \{[^}]*color: #2ee66b/.test(D));
   check("both buttons work on the PICKED layer (rendered dry); separate = +vocals +instrumental, the original kept (muted); a whole song is separated before ▶",
-    /function selLayer\(\) \{ var t = TL\(\); if \(!t\) return -1; var i = t\.info\(\)\.sel;/.test(J) && /TL\(\)\.renderDry\(i\)/.test(J) && /role: "vocals"/.test(J) && /role: "instrumental"/.test(J) && /t\.patchLayer\(i, \{ mute: true \}\)/.test(J) &&
+    /function selLayer\(\) \{ var t = TL\(\); if \(!t\) return -1; var i = t\.info\(\)\.sel;/.test(J) && /TL\(\)\.renderDry\(i\)/.test(J) && /role: "vocals"/.test(J) && /role: "instrumental"/.test(J) && /mute\(l\); t\.select\(out\.vocals\);/.test(J) &&
     /var whole = l\.role !== "vocals" && l\.role !== "voice";/.test(J) && /H3NeedInstall\.ensure\("sing_" \+ e\.id, why\)/.test(J));
-  check("the timeline: renderDry (alone, unmuted, 100% centre, no effects / lanes - put back after) and patchLayer; roles kept in the saved timeline",
-    /function renderDry\(i\)/.test(TJ) && /l\.fx = T\.cleanFx\(null\); l\.auto = T\.cleanAuto\(null\);/.test(TJ) && /renderDry: renderDry, (renderMix: renderMix, )?patchLayer: patchLayer,/.test(TJ) && /var ROLES = \["vocals", "instrumental", "voice"\];/.test(TC) &&
+  check("the timeline: renderDry (alone, unmuted, 100% centre, no effects / lanes) and patchLayer; roles kept in the saved timeline",
+    /function renderDry\(i\)/.test(TJ) && /return render\(48000, i, \{ dry: true, flat: true \}\);/.test(TJ) && /renderDry: renderDry, (renderMix: renderMix, )?patchLayer: patchLayer,/.test(TJ) && /var ROLES = \["vocals", "instrumental", "voice"\];/.test(TC) &&
     require("../ext/synthdock/synthtlcore.js").cleanTL({ layers: [{ name: "a", role: "vocals", clips: [] }, { name: "b", role: "evil", clips: [] }] }).layers.map((l) => l.role || "-").join() === "vocals,-");
   check("ext.json: synthsing.js after the timeline", E.scripts.indexOf("synthsing.js") === E.scripts.indexOf("synthtl.js") + 1);
   const NI = src("static/needinstall.js"), RI = src("routes/index.js");

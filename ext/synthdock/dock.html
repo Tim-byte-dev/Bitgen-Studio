@@ -175,6 +175,7 @@
           .sysingbox .clips { max-height: 150px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
           .sysingbox .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
           .sytlbar h4 { margin: 0 6px 0 0; font: 700 10px/1 system-ui, sans-serif; letter-spacing: .18em; color: #38e1ff; text-shadow: 0 0 6px #38e1ff; }
+          .sytlbar select { width: auto; flex: 0 0 auto; max-width: 200px; }   /* 3.521.0: All / Layer took a whole row */
           .sytlbar .sep { width: 1px; align-self: stretch; background: #2a2e38; margin: 0 4px; }
           #syTPlay.on, #syTSnap.on { color: #07090c; background: #5dff8a; border-color: #5dff8a; }
           /* 2.960.0: ● Rec, ⟳ Loop, Punch, the armed layer */
@@ -329,11 +330,12 @@
           #syTMixBtn.on { color: #07090c; background: #b78cff; border-color: #b78cff; }
           .symix { display: none; gap: 4px; overflow-x: auto; padding: 6px; background: #0b0d11; border: 1px solid #232832; border-radius: 8px; }
           .symix.on { display: flex; }
-          .systrip { flex: 0 0 auto; width: 92px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: linear-gradient(180deg, #181c24, #111318); border: 1px solid #262b35; border-top: 3px solid var(--lc); border-radius: 6px; padding: 4px 2px; }
-          .systrip.master { border-top-color: #f4f1e8; width: 100px; }
-          .systrip b { font-size: 10px; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #dfe6f2; }
+          .systrip { flex: 0 0 auto; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: linear-gradient(180deg, #181c24, #111318); border: 1px solid #262b35; border-top: 3px solid var(--lc); border-radius: 6px; padding: 4px 2px; }
+          .systrip.master { border-top-color: #f4f1e8; }
+          .systrip b { font-size: 10px; max-width: 98px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #dfe6f2; }
           .systrip .row { display: flex; gap: 2px; }
-          .systrip .sykn { width: 42px; }
+          .systrip .sykn { width: 46px; }
+          .systrip .r3 .sykn { width: 32px; }   /* 3.521.0: three in this row - they lay over the next strip's */
           .systrip .sykl { font-size: 8.5px; }
           .systrip canvas.symeter { width: 18px; height: 110px; background: #05070a; border: 1px solid #000; border-radius: 3px; }
           .systrip .vm { display: flex; gap: 6px; align-items: flex-end; }

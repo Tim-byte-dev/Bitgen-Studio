@@ -51,7 +51,7 @@ check("schedule(): from the playhead - what starts when, how far into each sound
 check("trim: the left edge keeps the sound in place (start + offset move together), never before the sound's start; the right edge no further than its end; 20 ms at least",
   (() => { const c = { start: 1, off: 0, len: 3 }; T.trimStart(c, 1.5); const a = c.start === 1.5 && c.off === 0.5 && c.len === 2.5; T.trimStart(c, 0); const b = c.start === 1 && c.off === 0 && c.len === 3;
            T.trimEnd(c, 10, 3.5); const d = c.len === 3.5; T.trimEnd(c, 0, 3.5); return a && b && d && c.len === T.MIN; })());
-check("addKey(): a keyframe holding the line's value there (start = end), kept in time order", (() => { const l = T.newLayer(0); l.keys.push({ t: 2, a: 0, b: 1 }, { t: 4, a: 1, b: 1 }); const i = T.addKey(l, 3, 10); return i === 1 && l.keys[1].a === 0.5 && l.keys[1].b === 0.5 && l.keys.map((x) => x.t).join() === "2,3,4"; })());
+check("addKey(): a keyframe on the line where it is, in time order; the line keeps its shape (3.521.0: the rest of the ramp is the new one's)", (() => { const l = T.newLayer(0); l.keys.push({ t: 2, a: 0, b: 1 }, { t: 4, a: 1, b: 1 }); const i = T.addKey(l, 3, 10); return i === 1 && l.keys[0].b === 0.5 && l.keys[1].a === 0.5 && l.keys[1].b === 1 && l.keys.map((x) => x.t).join() === "2,3,4"; })());
 check("cleanTL(): a save made safe - 16 layers at most, a sound must be kit: / my: / sfx: / snd: / out:, volumes 0-150% (keyframes 0-100%), keyframes sorted",
   (() => { const j = T.cleanTL({ zoom: 9999, layers: Array.from({ length: 20 }, () => ({ vol: 9, clips: [{ src: "my:a.wav", start: -4, len: 0 }, { src: "file:///etc/passwd" }, { src: "out:../x.wav" }], keys: [{ t: 5, a: 3, b: -1 }, { t: 1 }] })) });
            return j.layers.length === 16 && j.zoom === 400 && j.layers[0].vol === 1.5 && j.layers[0].clips.length === 1 && j.layers[0].clips[0].start === 0 && j.layers[0].clips[0].len === T.MIN
@@ -64,7 +64,7 @@ const SRCL = require("../lib/synthSources.js");
 check("lib/synthSources.js: My samples, the project's SFX, the Sound assets (stems too), songs + the gallery; sound files only, nothing outside the folders",
   SRCL.GROUPS.map((g) => g[0]).join() === "my,sfx,snd,out" && SRCL.fileOf("snd", "../../package.json") === null && SRCL.fileOf("nope", "a.wav") === null && SRCL.fileOf("my", "x.exe") === null && Array.isArray(SRCL.groups()));
 const RS = src("routes/synth.js");
-check("routes/synth.js: GET /api/synth/sources and /api/synth/source/:group/:name", /app\.get\("\/api\/synth\/sources"/.test(RS) && /app\.get\("\/api\/synth\/source\/:group\/:name"/.test(RS) && /SRC\.fileOf\(req\.params\.group, req\.params\.name\)/.test(RS));
+check("routes/synth.js: GET /api/synth/sources and /api/synth/source/:group/:name", /app\.get\("\/api\/synth\/sources"/.test(RS) && /app\.get\("\/api\/synth\/source\/:group\/:name"/.test(RS) && /SRC\.fileOf\(req\.params\.group, req\.params\.name, req\.query\.project\)/ /* 3.521.0: + the timeline's project */.test(RS));
 
 /* ---- the wiring */
 const DH = src("ext/synthdock/dock.html"), JS = src("ext/synthdock/synthdock.js"), TJ = src("ext/synthdock/synthtl.js"), LJ = src("ext/synthdock/synthloop.js");
@@ -78,10 +78,10 @@ check("the timeline (dock.html): its bar (▶ ⏮ the time, ＋ Sound, ⌗ Snap,
   && /\.sytlkey \{[^}]*(?:position: absolute;|height: 62px)/.test(DH) && !/id="tl[A-Z]/.test(DH));
 check("synthdock.js: notes go to the score (● Rec / 🎓 Learn); MIDI channel 10 = the pads (36-51); the guide keys drawn green; every source to the pads + the timeline; all three kept (h3.synth.pads / sheet / tl)",
   /if \(SC\) SC\.noteOn\(m, vel\);/.test(JS) /* 2.957.0: + the velocity */ && /if \(!G\.down\[m\] && SC\) SC\.noteOff\(m\);/.test(JS) && /\(d\[0\] & 0x0f\) === 9/.test(JS) && /PD\.hit\(a - 36, b \/ 127\)/.test(JS)
-  && /G\.guide\[k\.m\]/.test(JS) && /"\/api\/synth\/sources"/.test(JS) && /LS\.set\("pads"/.test(JS) && /LS\.set\("sheet", a\)/.test(JS) && /LS\.set\("tl", JSON\.stringify\(t\)\)/.test(JS)
-  && /if \(SC\) SC\.stop\(\); if \(TL\) TL\.stop\(\);/.test(JS));
+  && /G\.guide\[k\.m\]/.test(JS) && /"\/api\/synth\/sources"/.test(JS) && /LS\.set\("pads"/.test(JS) && /LS\.set\("sheet", a\)/.test(JS) && /LS\.set\("tl", JSON\.stringify\(TL\.tl\(\)\)\)/.test(JS)
+  && /if \(SC\) SC\.stop\(\); countStop\(\); if \(TL\) \{ if \(TL\.recording\(\)\) TL\.endRec\(\); else TL\.stop\(\);/.test(JS));
 check("synthtl.js: a layer's Vol (0-150%) and Pan knobs; per layer volume -> pan -> the keyframe line (set / ramp) -> out; 5 ms fades per clip; the nearest handle wins; offline mixdown",
-  /l\.vol = Math\.round\(n \* 150\) \/ 100/.test(TJ) && /T\.automation\(l\.keys, from, endT\)/.test(TJ) && /linearRampToValueAtTime\(op\.v, when\)/.test(TJ) && /Math\.max\(f\.fi, 0\.005\)/.test(TJ) /* 2.957.0: the clip's gain line, 5 ms at least */
+  /l\.vol = Math\.round\(n \* 150\) \/ 100/.test(TJ) && /T\.automation\(l\.keys, from, endT\)/.test(TJ) && /linearRampToValueAtTime\(op\.v, when\)/.test(TJ) && /Math\.max\(f\.fo, 0\.005\)/.test(TJ) /* 2.957.0: the clip's gain line, 5 ms at least */
   && /var best = null, bd = 8;/.test(TJ) && /new OAC\(2,/.test(TJ) && /addEventListener\("dblclick"/.test(TJ));
 check("synthloop.js: a pad hit plays its row; ⏺ Loop writes it on the nearest step of the pattern playing; a row's sound may be snd: / out: (the sources route)",
   /function hit\(r, vel\)/.test(LJ) && /function recordHit\(r, vel\)/.test(LJ) && /L\.pats\[p\]\[r\]\[k\] = vel >= 0\.85 \? 2 : 1/.test(LJ) && /"\/api\/synth\/source\/" \+ m\[1\]/.test(LJ));

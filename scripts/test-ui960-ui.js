@@ -46,17 +46,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check("Shift+drag the ruler = the range (still looping)", lp.on && Math.abs(lp.a - 0.5) < 0.07 && Math.abs(lp.b - 1.5) < 0.07, lp);
     await ev(() => window.H3SynthTL.setLoop({ a: 0, b: 1.2, on: true }));
     /* ---- loop recording: a burst at a different time in each pass -> a take a pass */
-    await p.click("#syTRec");
-    const passes = await ev(() => new Promise((res) => {
+    await p.locator("#syTRec").scrollIntoViewIfNeeded();
+    const loopRec = await ev(() => new Promise((res) => {
+      document.getElementById("syTRec").click();   // 3.521.0: in here, so pass 1's burst is never set too late on a slow machine
       const ctx = window.H3Synth.ctx(), E = window.H3Synth.engine(), done = new Set();
       const iv = setInterval(() => {
         const R = window.H3SynthTL.recording(); if (!R) return;
         R.passes.forEach((pt, k) => { if (done.has(k) || k > 2) return; done.add(k); const o = ctx.createOscillator(); o.frequency.value = 330; o.connect(E.out); o.start(pt + 0.3 * (k + 1)); o.stop(pt + 0.3 * (k + 1) + 0.08); });
-        if (R.passes.length >= 4 && ctx.currentTime > R.passes[3] + 0.06) { clearInterval(iv); res(R.passes.length); }
+        if (R.passes.length >= 4 && ctx.currentTime > R.passes[3] + 0.06) { clearInterval(iv); const b = document.getElementById("syTRec"), n = R.passes.length, was = { btn: b.classList.contains("on"), txt: b.textContent }; b.click(); res({ n, was }); }   // 3.521.0: ■ pressed there and then (a slow machine's click came 0.3 s into pass 4 = a 4th take)
       }, 10);
     }));
-    const recOn = await ev(() => ({ btn: document.getElementById("syTRec").classList.contains("on"), txt: document.getElementById("syTRec").textContent }));
-    await p.click("#syTRec");
+    const passes = loopRec.n, recOn = loopRec.was;
     await p.waitForFunction(() => !window.H3SynthTL.recording() && window.H3SynthTL.tl().layers[0].clips.length >= 3, null, { timeout: 20000 });
     let L0 = (await tl()).layers[0]; L0.clips.forEach((c) => made.add(c.src.replace(/^my:/, "")));
     check("● Rec with ⟳ Loop: pressed while recording; ■ -> a take per pass (3), one group, take 1..3", recOn.btn && /Stop/.test(recOn.txt) && passes >= 4 && L0.clips.length === 3 && L0.clips.every((c) => c.grp === "g1") && L0.clips.map((c) => c.ti).join() === "0,1,2", { recOn, passes, clips: L0.clips });

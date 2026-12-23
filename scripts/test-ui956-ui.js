@@ -97,7 +97,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await p.click("#syScSend");
     await p.waitForFunction((s) => window.H3SynthTL.tl().layers.some((l) => l.clips.some((c) => c.src === s)), key.src, { timeout: 8000 });
     check("…→ 🎞 puts the loaded take on the timeline (no new copy of the sound)", (await ev(() => window.H3SynthTL.tl().layers.filter((l) => l.name === "Keys take").length)) === 1);
-    await p.click("#syTLoad"); await p.waitForSelector("#syDlg .item"); await p.click(`#syDlg .item[data-n="${nm}.sfx"]`); await sleep(500);
+    await p.click("#syTLoad"); await p.waitForSelector("#syDlg .item"); await p.click(`#syDlg .item[data-n="${nm}.sfx"]`); await p.waitForSelector("#syDlg [data-ok]"); await p.click("#syDlg [data-ok]"); await sleep(500);   // 3.521.0: the timeline here is not saved: it asks
     const back = await ev(() => ({ file: window.H3Synth.tlFile(), clips: window.H3SynthTL.tl().layers.map((l) => l.clips.length), bar: document.getElementById("syTName").textContent }));
     check("🗂 a timeline file: the timeline (and the whole tab) back; 💾 Save now writes over it", back.file === nm + ".sfx" && back.clips[0] === 1 && back.clips[1] === 1 && back.bar === nm, back);
     check("no page errors", errs.length === 0, errs);

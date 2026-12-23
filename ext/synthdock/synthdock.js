@@ -28,7 +28,7 @@
   var $ = function (id) { return doc.getElementById(id); };
   var LS = {
     get: function (k, d) { try { var v = root.localStorage.getItem("h3.synth." + k); return v == null ? d : v; } catch (e) { return d; } },
-    set: function (k, v) { try { root.localStorage.setItem("h3.synth." + k, String(v)); } catch (e) { /* private mode */ } },
+    set: function (k, v) { try { root.localStorage.setItem("h3.synth." + k, String(v)); return true; } catch (e) { return false; /* private mode, or full */ } },
   };
   try { if (root.localStorage.getItem("h3.g.synthdock") == null) root.localStorage.setItem("h3.g.synthdock", "1"); } catch (e) { /* fine */ }
   function jget(k, d) { try { var j = JSON.parse(LS.get(k, "null")); return j == null ? d : j; } catch (e) { return d; } }
@@ -46,7 +46,7 @@
       if (!AC) throw new Error("this browser has no Web Audio");
       G.ctx = new AC({ latencyHint: "interactive" });
       G.E = new V.Engine(G.ctx);
-      G.E.setAll(G.p); warm();
+      G.E.setAll(G.p); warm(); if (root.H3SynthRec && root.H3SynthRec.prepare) root.H3SynthRec.prepare(G.ctx);
       G.ctx.onstatechange = asleep;
     }
     if (G.ctx.state === "suspended") { try { G.ctx.resume().then(asleep, asleep); } catch (e) { /* fine */ } }
@@ -56,13 +56,33 @@
   function engine() { ctx(); return G.E; }
   function asleep() { var d = $("synthdock"); if (d) d.classList.toggle("sy-asleep", !!G.ctx && G.ctx.state !== "running"); }
 
+  /* ---------------- 3.521.0: what is kept in this browser ---------------- */
+  /** the timeline as it counts for ↶ and "not saved": without the zoom and ⌗ snap (each zoom click was an undo step) */
+  function tlWords(t) { return t ? JSON.stringify(Object.assign({}, t, { zoom: 0, snap: true })) : ""; }
+  function hashOf(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + "." + s.length; }
+  function markSaved() { LS.set("tlsaved", hashOf(tlWords(TL.tl()))); }
+  function unsaved() { return !!TL && !!TLC && TLC.hasContent(TL.tl()) && LS.get("tlsaved", "") !== hashOf(tlWords(TL.tl())); }
+  function keepTL() {
+    root.clearTimeout(G.tlT); G.tlT = 0; if (!TL) return;
+    if (LS.set("tl", JSON.stringify(TL.tl())) || G.full) return;
+    G.full = true; msg("⚠ This timeline is too big for the browser to keep by itself - 💾 Save it, or what you do now is gone at the next start", true);
+  }
+  function keepLoop() { root.clearTimeout(G.lt); G.lt = 0; LS.set("loop", JSON.stringify(LP.loop())); }
+  function keepPatch() { root.clearTimeout(saveT); saveT = 0; LS.set("patch", JSON.stringify(G.p)); LS.set("preset", G.preset); LS.set("dirty", G.dirty ? "1" : "0"); }
+  /** the window closes / reloads: the last moments too (what was done in the last 0.3 s was lost) */
+  function flush() { if (!G.p) return; if (G.tlT) keepTL(); if (G.lt) keepLoop(); if (saveT) keepPatch(); }
+  /** the timeline's project: where 💾 Save puts it, and whose Sound assets / SFX / songs it plays */
+  function homeIs(file, sounds) {
+    var was = G.sndHome || G.project || "", now = sounds || G.project || ""; G.tlHome = file || ""; G.sndHome = sounds || ""; LS.set("tlhome", G.tlHome); LS.set("sndhome", G.sndHome);
+    if (LP.setProject(G.sndHome, was === now) && TL) TL.forgetSounds();
+  }
+
   /* ---------------- the patch ---------------- */
   var saveT = 0;
   function touch() { if (G.U) G.U.touch(); }   // 2.957.0: a change -> an undo step once it goes quiet
   function keep() {
     touch();
-    root.clearTimeout(saveT);
-    saveT = root.setTimeout(function () { LS.set("patch", JSON.stringify(G.p)); LS.set("preset", G.preset); LS.set("dirty", G.dirty ? "1" : "0"); }, 250);
+    root.clearTimeout(saveT); saveT = root.setTimeout(keepPatch, 250);
   }
   function setParam(id, v, quiet) {
     if (!C.BY[id]) return;
@@ -146,6 +166,11 @@
     var go = function () {
       var name = inp.value.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 40);
       if (!name) { msg("Give the patch a name", true); return; }
+      var there = G.user.some(function (x) { return x.name === name; });
+      if (there && !(cur && cur[1] === name) && root.H3SynthFile) { box.remove(); root.H3SynthFile.confirm({ title: "Replace the patch?", text: name + " is already in My patches. Put this one in its place?", yes: "Replace" }).then(function (y) { if (y) put(name); }); return; }   // 3.521.0
+      put(name);
+    };
+    var put = function (name) {
       G.user = G.user.filter(function (x) { return x.name !== name; }); G.user.push({ name: name, p: G.p });
       G.user.sort(function (a, b) { return a.name.localeCompare(b.name); });
       LS.set("user", JSON.stringify(G.user)); G.preset = "u:" + name; G.dirty = false; keep(); box.remove(); presetList();
@@ -156,6 +181,10 @@
   }
   function delPreset() {
     var m = /^u:(.*)$/.exec(G.preset); if (!m) return;
+    var sure = root.H3SynthFile ? root.H3SynthFile.confirm({ title: "🗑 Delete the patch?", text: m[1] + " goes from My patches - this cannot be undone (the knobs stay as they are).", yes: "🗑 Delete" }) : Promise.resolve(true);   // 3.521.0: it asks
+    return sure.then(function (y) { if (y) delNow(m); return y; });
+  }
+  function delNow(m) {
     G.user = G.user.filter(function (x) { return x.name !== m[1]; }); LS.set("user", JSON.stringify(G.user));
     msg("🗑 " + m[1] + " deleted (the knobs stay as they are)"); G.preset = "o:Init"; G.dirty = true; keep(); presetList();
   }
@@ -466,7 +495,7 @@
       G.my = (r[0].samples || []).map(function (x) { return x.name; }); G.sfx = (r[1].files || []).map(function (x) { return x.name; });
       LP.setLists(G.my, G.sfx); libList();
       return getJ("/api/synth/sources").catch(function () { return { groups: [] }; }).then(function (j) {   // 2.954.0: every source - the pads, the timeline
-        G.sources = j.groups || []; if (PD) PD.setLists(G.sources); if (TL) TL.setSources(G.sources);
+        G.sources = j.groups || []; if (j.project) G.project = j.project; if (PD) PD.setLists(G.sources); if (TL) TL.setSources(G.sources);
         return { my: G.my, sfx: G.sfx, sources: G.sources };
       });
     });
@@ -482,6 +511,11 @@
       bs[0].onclick = function () { var c = ctx(); LP.buffer("my:" + n).then(function (b) { var s = c.createBufferSource(); s.buffer = b; s.connect(G.E.mix); s.start(); }).catch(function () { /* said */ }); };
       row.querySelector("select").onchange = function (e) { var r = +e.target.value; if (e.target.value !== "") { ctx(); LP.assign(r, "my:" + n); msg(n + " is in row " + (r + 1)); libList(); } };
       bs[1].onclick = function () {
+        var used = TL ? TL.tl().layers.reduce(function (a, l) { return a + l.clips.filter(function (c) { return c.src === "my:" + n; }).length; }, 0) : 0, inLoop = LP.loop().rows.filter(function (r) { return r.snd === "my:" + n; }).length;
+        var ask = FL ? FL.confirm({ title: "🗑 Delete the sample?", text: n + " is deleted from this computer." + (used || inLoop ? " It is used here: " + [used ? used + " clip" + (used === 1 ? "" : "s") + " on the timeline" : "", inLoop ? inLoop + " looper row" + (inLoop === 1 ? "" : "s") : ""].filter(Boolean).join(", ") + "." : "") + " Saved songs that use it lose it too.", yes: "🗑 Delete" }) : Promise.resolve(true);   // 3.521.0: it asks
+        ask.then(function (y) { if (y) gone(); });
+      };
+      var gone = function () {
         root.fetch("/api/synth/samples/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n }) })
           .then(function (r) { return r.json(); }).then(function (j) { if (j.error) throw new Error(j.error); LP.forget("my:" + n); msg("🗑 " + n + " deleted"); return refresh(); })
           .catch(function (e) { msg(e.message, true); });
@@ -526,7 +560,7 @@
       if (!to) {
         var a = doc.createElement("a"), u = root.URL.createObjectURL(blob); a.href = u; a.download = name + ".wav"; doc.body.appendChild(a); a.click(); a.remove();
         root.setTimeout(function () { root.URL.revokeObjectURL(u); }, 4000);
-        msg("⬇ " + name + ".wav (" + r.seconds.toFixed(1) + " s)"); return { name: name + ".wav", seconds: r.seconds, bytes: blob.size };
+        msg("⬇ " + name + ".wav (" + r.seconds.toFixed(1) + " s)" + (r.missing ? " · ⚠ " + r.missing + " row" + (r.missing === 1 ? "'s sound is" : "s' sounds are") + " missing in it" : ""), !!r.missing); return { name: name + ".wav", seconds: r.seconds, bytes: blob.size };
       }
       return toProject(blob, "loop.wav", to, name);
     }).catch(function (e) { msg(e.message, true); return null; }).then(function (x) { G.busy = false; return x; });
@@ -585,8 +619,8 @@
   // name.sfx. add a save button to timeline, if save does not have a filename ask for filename(dialog) , if it does have a
   // filename overwrite the file loaded. add a save as button."
   var FL = root.H3SynthFile, TLC = root.H3SynthTLCore;   // 3.10.0: + TLC (🆕 New / 🧹 Clear)
-  function postFile(name, data, overwrite) {
-    return root.fetch("/api/synth/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name, data: data, overwrite: !!overwrite }) })
+  function postFile(name, data, overwrite, project) {
+    return root.fetch("/api/synth/files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name, data: data, overwrite: !!overwrite, project: project || undefined }) })
       .then(function (r) { return r.json().then(function (j) { j.status = r.status; return j; }); });
   }
   /** a take, on stop: its sound -> 📂 My samples (<_kind_name>.wav), the file -> the project (<_kind_name>.sfx) */
@@ -605,20 +639,23 @@
     }).catch(function (e) { msg(e.message || String(e), true); return null; });
     return take.saving;
   }
-  function tlName() { var n = $("syTName"); if (n) { n.textContent = G.tlFile ? G.tlFile.replace(/\.sfx$/i, "") : "unsaved"; n.classList.toggle("saved", !!G.tlFile); n.title = G.tlFile ? G.tlFile + " - 💾 Save writes over it" : "Not saved yet - 💾 Save asks for a name"; } }
+  function tlName() { var n = $("syTName"); if (n) { n.textContent = G.tlFile ? G.tlFile.replace(/\.sfx$/i, "") : "unsaved"; n.classList.toggle("saved", !!G.tlFile); n.title = G.tlFile ? G.tlFile + (G.tlHome ? " (project " + G.tlHome + ")" : "") + " - 💾 Save writes over it" : "Not saved yet - 💾 Save asks for a name"; } }
   /** 💾 Save (overwrite the file loaded / saved, else ask) or Save as… (always ask) */
   function saveTL(as) {
     if (!FL || !TL) return Promise.resolve(null);
-    var data = FL.pack("tl", { tl: TL.tl(), loop: LP.loop(), patch: G.p, preset: G.preset, pads: PD ? PD.pads() : undefined, sheet: SC ? SC.abc() : undefined, bpm: LP.loop().bpm });
-    var named = (!as && G.tlFile) ? Promise.resolve({ name: G.tlFile, over: true })
+    var data = FL.pack("tl", { tl: TL.tl(), loop: LP.loop(), patch: G.p, preset: G.preset, pads: PD ? PD.pads() : undefined, sheet: SC ? SC.abc() : undefined, bpm: LP.loop().bpm, from: G.sndHome || G.project || undefined });
+    var words = hashOf(tlWords(TL.tl()));
+    var named = (!as && G.tlFile) ? Promise.resolve({ name: G.tlFile, over: true, home: G.tlHome })   // 3.521.0: into the project it came from (after a change of project it was written over a song of the same name there)
+
       : FL.nameDialog({ title: as ? "Save the timeline as…" : "Save the timeline", value: G.tlFile || "my song", note: "Saved in this project as <name>.sfx - the timeline and the whole Synth tab with it." }).then(function (n) { return n && { name: n, over: false }; });
     return named.then(function (w) {
       if (!w) return null;
       var go = function (over) {
-        return postFile(w.name, data, over).then(function (r) {
+        return postFile(w.name, data, over, w.home).then(function (r) {
           if (r.status === 409) return FL.confirm({ title: "Overwrite?", text: r.name + " is already in this project. Write over it?", yes: "Overwrite" }).then(function (y) { return y ? go(true) : null; });
           if (!r.ok) throw new Error(r.error || "not saved");
-          G.tlFile = r.name; LS.set("tlfile", r.name); tlName(); msg("💾 " + r.name + (r.overwrote ? " saved (written over)" : " saved"));
+          G.tlFile = r.name; LS.set("tlfile", r.name); homeIs(r.project, G.sndHome || G.project || r.project); LS.set("tlsaved", words); tlName();
+          msg("💾 " + r.name + (r.overwrote ? " saved (written over)" : " saved") + (r.elsewhere ? " in the project " + r.project + " it came from" : ""));
           return r;
         });
       };
@@ -629,7 +666,7 @@
      edit booth timeline"): 🆕 New = an empty timeline with no name (💾 Save asks for one, 💾 Save song starts blank); 🧹 Clear =
      the clips, keyframes, lane points and markers gone, the layers and the name kept. Both ask first when there is something
      to lose, and both are one ↶ Undo step. The keyboard, the looper and the synth are not touched. */
-  function putTL(t) { TL.setTL(t); touch(); LS.set("tl", JSON.stringify(TL.tl())); }
+  function putTL(t) { TL.setTL(t); touch(); keepTL(); }
   function newSong() {
     if (!TL || !TLC) return Promise.resolve(false);
     var has = TLC.hasContent(TL.tl());
@@ -637,8 +674,7 @@
     return ask.then(function (y) {
       if (!y) return false;
       var keep = TL.tl(), t = TLC.newTL(); t.zoom = keep.zoom; t.snap = keep.snap;
-      putTL(t);
-      G.tlFile = ""; LS.set("tlfile", ""); tlName();
+      G.tlFile = ""; LS.set("tlfile", ""); homeIs("", ""); putTL(t); tlName();
       var sn = $("sySongName"); if (sn) sn.value = "";
       msg("🆕 A new song - an empty timeline" + (has ? " (↶ Undo brings the old one back)" : "") + "; 💾 Save names it");
       return true;
@@ -658,20 +694,31 @@
   function load(kind) {
     if (!FL) return Promise.resolve(null);
     return getJ("/api/synth/files").then(function (j) { return FL.loadDialog(j.files || [], { kind: kind }); })
-      .then(function (name) { if (!name) return null; return getJ("/api/synth/files/" + encodeURIComponent(name)).then(function (f) { applyFile(f, name); return f; }); })
+      .then(function (name) {
+        if (!name) return null;
+        return getJ("/api/synth/files/" + encodeURIComponent(name)).then(function (f) {
+          // 3.521.0: another timeline over one that is not saved: asks first
+          var ask = FL.check(f) === "tl" && f.tl && unsaved() ? FL.confirm({ title: "🗂 Open " + name.replace(/\.sfx$/i, "") + "?", text: "The timeline here has changes that are not saved" + (G.tlFile ? " in " + G.tlFile.replace(/\.sfx$/i, "") : "") + ". Open the other one anyway? (↶ Undo brings this one back until the app is closed.)", yes: "Open it" }) : Promise.resolve(true);
+          return ask.then(function (y) { if (!y) return null; applyFile(f, name); return f; });
+        });
+      })
       .catch(function (e) { msg(e.message || String(e), true); return null; });
   }
   function applyFile(f, name) {
     var k = FL.check(f); if (!k) { msg(name + " is not a synth file", true); return; }
     var take = f.take && C.okSnd(f.take) ? { src: f.take, seconds: f.seconds || 0, file: name, notes: Array.isArray(f.notes) ? f.notes : null } : null;
-    if (f.patch) applyPatch(f.patch, f.preset && allPresets().indexOf(f.preset) >= 0 ? f.preset : G.preset);
+    if (G.U) G.U.commit();
+    if (f.patch) {   // 3.521.0: a patch whose name is not here (or is not that sound here) is shown as changed ("*")
+      var known = f.preset && allPresets().indexOf(f.preset) >= 0, same = known && JSON.stringify(presetOf(f.preset)) === JSON.stringify(C.cleanPatch(f.patch));
+      applyPatch(f.patch, known ? f.preset : G.preset); if (!same) { G.dirty = true; presetList(); keep(); }
+    }
     if (k === "key") { if (SC) { if (f.abc) SC.open(f.abc, name); SC.setTake(take); } msg("🗂 " + name + " - its sheet music and patch" + (take ? "; → 🎞 puts its take on the timeline" : "")); }
     else if (k === "loop") { if (f.loop) LP.setLoop(f.loop); LP.setTake(take); msg("🗂 " + name + " - its loop" + (take ? "; → 🎞 Timeline puts its take on the timeline" : "")); }
     else {
-      if (f.tl && TL) TL.setTL(f.tl); if (f.loop) LP.setLoop(f.loop); if (f.pads && PD) PD.setPads(f.pads); if (f.sheet && SC) SC.open(f.sheet, name);
-      G.tlFile = name; LS.set("tlfile", name); tlName(); msg("🗂 " + name + " - the timeline and the whole tab");
+      homeIs(f.project, f.from || f.project); if (f.tl && TL) TL.setTL(f.tl); if (f.loop) LP.setLoop(f.loop); if (f.pads && PD) PD.setPads(f.pads); if (f.sheet && SC) SC.open(f.sheet, name);
+      G.tlFile = name; LS.set("tlfile", name); tlName(); markSaved(); keepTL(); msg("🗂 " + name + " - the timeline and the whole tab");
     }
-    LS.set("loop", JSON.stringify(LP.loop()));
+    keepLoop(); if (G.U) G.U.commit();
   }
 
   /* ---------------- 2.955.0: the tab's parts as dockers that fold ---------------- */
@@ -741,19 +788,24 @@
     var bars = +(($("syCount") || {}).value || 0), CK = root.H3SynthClick;
     if (!bars || !CK) { go(); return 0; }
     var c = ctx(), b = 60 / LP.loop().bpm, secs = bars * 4 * b;
-    CK.play(c, engine().mix, CK.times(LP.loop().bpm, 0, secs - 1e-6, 4), c.currentTime + 0.05);
+    countStop(); var off = CK.play(c, engine().mix, CK.times(LP.loop().bpm, 0, secs - 1e-6, 4), c.currentTime + 0.05);
     msg("🕒 Count-in: " + bars + " bar" + (bars === 1 ? "" : "s") + "…"); G.counting = true;
-    root.setTimeout(function () { G.counting = false; go(); }, Math.round((secs + 0.05) * 1000));
+    var t = root.setTimeout(function () { G.counting = false; G.countOff = null; go(); }, Math.round((secs + 0.05) * 1000));
+    G.countOff = function () { root.clearTimeout(t); off(); G.counting = false; G.countOff = null; };
     return secs;
   }
+  /** 3.521.0: ● pressed again in the count-in = no recording, and it stops clicking */
+  function countStop() { if (!G.countOff) return false; G.countOff(); return true; }
   /** 🕒 on: clicks while a recording runs (they are never in the take) */
   function recClick() {
     if (!G.click || !root.H3SynthClick || G.recClick) return;
     G.recClick = root.H3SynthClick.run(ctx(), engine().mix, function () { return LP.loop().bpm; }, 0);
     var t = root.setInterval(function () { var on = (SC && SC.info().mode === "rec") || LP.info().recording; if (!on) { root.clearInterval(t); if (G.recClick) { G.recClick(); G.recClick = null; } } }, 100);
   }
-  function undo() { if (!G.U) return false; var ok = G.U.undo(); msg(ok ? "↶ undone" : "Nothing to undo", !ok); return ok; }
-  function redo() { if (!G.U) return false; var ok = G.U.redo(); msg(ok ? "↷ redone" : "Nothing to redo", !ok); return ok; }
+  /** 3.521.0: not in the middle of a recording or before its take is on its layer (the take was lost) */
+  function held() { if (TL && TL.busy()) { msg("● Recording - ■ stop it first (the take is still being put on its layer)", true); return true; } return !!(TL && TL.dragging()); }
+  function undo() { if (!G.U || held()) return false; var ok = G.U.undo(); msg(ok ? "↶ undone" : "Nothing to undo", !ok); return ok; }
+  function redo() { if (!G.U || held()) return false; var ok = G.U.redo(); msg(ok ? "↷ redone" : "Nothing to redo", !ok); return ok; }
 
   /* ---------------- ⛶ = the whole window ---------------- */
   function setFull(on) {
@@ -765,16 +817,18 @@
   function exitFull() { if (typeof root.toggleMax === "function" && $("synthdock").classList.contains("maxed")) root.toggleMax("synthdock", false); setFull(false); }
 
   /* ---------------- start ---------------- */
-  function hideStop() { if (!shown()) { if (LP.playing()) LP.play(false); allOff(); if (G.rec) G.rec.r.stop(); if (SC) SC.stop(); if (TL) TL.stop(); } }
+  function hideStop() { if (!shown()) { if (LP.playing()) LP.play(false); allOff(); if (G.rec) G.rec.r.stop(); if (SC) SC.stop(); countStop(); if (TL) { if (TL.recording()) TL.endRec(); else TL.stop(); } } }   // 3.521.0: a recording on the timeline ends with its take (it went on behind the closed tab)
   function boot() {
     var d = $("synthdock"); if (!d) return;
     try { if (root.localStorage.getItem("h3.g.synthdock") === "1") d.classList.add("dockgone"); } catch (e) { /* fine */ }
     G.p = C.cleanPatch(jget("patch", null) || presetOf(G.preset) || C.defaults());
     rack(); presetList(); voiceButtons(); setOct(G.oct); sections();
-    LP.init({ ctx: ctx, dest: function () { return engine().mix; }, msg: msg, send: sendTake, onTake: function (t) { autoSave("loop", t, { loop: JSON.parse(JSON.stringify(LP.loop())) }); }, changed: function () { touch(); root.clearTimeout(G.lt); G.lt = root.setTimeout(function () { LS.set("loop", JSON.stringify(LP.loop())); }, 300); },
+    LP.init({ ctx: ctx, dest: function () { return engine().mix; }, msg: msg, send: sendTake, onTake: function (t) { autoSave("loop", t, { loop: JSON.parse(JSON.stringify(LP.loop())) }); }, changed: function () { touch(); root.clearTimeout(G.lt); G.lt = root.setTimeout(keepLoop, 300); if (TL && TL.looper && G.bpmWas !== LP.loop().bpm) { G.bpmWas = LP.loop().bpm; TL.looper(); } },   // 3.521.0: the timeline's grid and its ▦ clips follow the BPM at once
               upload: upload, pick: function (r) { G.pickRow = r; $("syFile").click(); } });
     var saved = jget("loop", null); if (saved) LP.setLoop(saved);
     wirePiano();
+    G.bpmWas = LP.loop().bpm; G.tlHome = LS.get("tlhome", ""); G.sndHome = LS.get("sndhome", ""); LP.setProject(G.sndHome);   // 3.521.0
+    root.addEventListener("pagehide", flush); root.addEventListener("beforeunload", flush); root.addEventListener("blur", allKeysOff);
     // 2.954.0: the deck - the drum pads, the score screen, the patch buttons, the volume knob, the timeline
     // 2.955.0: the pads play through the looper's bus - its ⏺ Rec hears them
     // 3.268.0: 🎛 the key map (synthmap.js) - plays through the looper's bus like the pads (⏺ Rec hears it)
@@ -784,11 +838,11 @@
                       sendNotes: function (notes) { return TL ? TL.addNotes(notes, "Keys notes", JSON.parse(JSON.stringify(G.p)), null).then(function (c) { msg("→ 🎞 ♪ " + c.notes.length + " notes on a new timeline layer - double-click the clip for the piano roll"); return c; }) : null; }, base: base, setOct: setOct, bpm: function () { return LP.loop().bpm; }, msg: msg, saved: LS.get("sheet", ""), save: function (a) { LS.set("sheet", a); },
                       guide: function (ms) { G.guide = {}; (ms || []).forEach(function (m) { G.guide[m] = true; }); piano(); } });
     if (TL) TL.init({ ctx: ctx, dest: function () { return engine().mix; }, msg: msg, loop: LP, bpm: function () { return LP.loop().bpm; }, saved: jget("tl", null),
-                      save: function (t) { touch(); root.clearTimeout(G.tlT); G.tlT = root.setTimeout(function () { LS.set("tl", JSON.stringify(t)); }, 300); },
+                      save: function () { touch(); root.clearTimeout(G.tlT); G.tlT = root.setTimeout(keepTL, 300); if (!G.sndHome && G.project && TLC.hasContent(TL.tl())) homeIs(G.tlHome, G.project); },
                       clickOn: function () { return G.click; }, fileName: function () { return G.tlFile; },
                       renderLoop: function () { return LP.render(+(($("syPasses") || {}).value || 2)); }, patch: function () { return JSON.parse(JSON.stringify(G.p)); },
                       preview: function (m, v, patch) { try { var E = engine(); E.noteOn(m, v || 0.8); root.setTimeout(function () { E.noteOff(m); }, 220); } catch (e) { /* asleep */ } }, toProject: toProject, blobOf: blobOf, upload: upload, refresh: refresh,
-                      keysOut: function () { return engine().out; }, loopOut: function () { return LP.bus(); }, countIn: countIn });   // 2.960.0: what the timeline's ● Rec records
+                      keysOut: function () { return engine().out; }, loopOut: function () { return LP.bus(); }, countIn: countIn, countStop: countStop });   // 2.960.0: what the timeline's ● Rec records
     var dv = $("syDkVol");
     if (dv) { G.dkVol = KN.knob({ label: "VOLUME", size: 44, color: "#f4f1e8", def: C.toNorm("vol", C.BY.vol.def), get: function () { return C.toNorm("vol", G.p.vol); }, set: function (n) { setParam("vol", C.fromNorm("vol", n)); }, text: function () { return C.show("vol", G.p.vol); } }); dv.appendChild(G.dkVol.el); }
     W.bend = wheel("syBend", true, function (v) { engine().bend(v); });
@@ -824,7 +878,7 @@
     // Esc while it fills the window: back to the docker (capture: before the page's own) - not while naming a patch
     root.addEventListener("keydown", function (e) {
       if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey || !doc.body.classList.contains("sy-full") || typing(e.target)) return;
-      if ($("syRollBack") || $("syStepBack") || $("syDlg") || $("syTAsk")) return;   // 2.957.0: Esc closes the piano roll / a box first
+      if ($("syRollBack") || $("syStepBack") || $("syDlg") || $("syTAsk") || (TL && TL.dragging())) return;   // 2.957.0: Esc closes the piano roll / a box first
       e.preventDefault(); e.stopImmediatePropagation(); exitFull();
     }, true);
     doc.addEventListener("fullscreenchange", function () { if (!doc.fullscreenElement && doc.body.classList.contains("sy-full")) exitFull(); });
@@ -836,15 +890,21 @@
     G.click = LS.get("click", "0") === "1"; paintClick();
     on("syClick", function () { G.click = !G.click; LS.set("click", G.click ? "1" : "0"); paintClick(); msg(G.click ? "🕒 Click on - while the timeline plays and while you record" : "🕒 Click off"); });
     var cs = $("syCount"); if (cs) { cs.value = LS.get("count", "0"); cs.onchange = function () { LS.set("count", cs.value); }; }
-    on("syScRec", function () { if (G.counting) return; if (SC.info().mode === "rec") { SC.rec(); return; } countIn(function () { SC.rec(); recClick(); }); });
-    on("syLRec", function () { if (G.counting) return; if (LP.info().recording) { LP.rec(); return; } countIn(function () { LP.rec(); recClick(); }); });
+    on("syScRec", function () { if (G.counting) { countStop(); msg("🕒 Count-in stopped"); return; } if (SC.info().mode === "rec") { SC.rec(); return; } countIn(function () { SC.rec(); recClick(); }); });
+    on("syLRec", function () { if (G.counting) { countStop(); msg("🕒 Count-in stopped"); return; } if (LP.info().recording) { LP.rec(); return; } countIn(function () { LP.rec(); recClick(); }); });
     // 2.957.0: ↶ / ↷ for the whole tab (the timeline, the loop, the knobs, the pads)
     if (root.H3SynthUndo) {
       G.U = root.H3SynthUndo.create({
-        get: function () { return { tl: TL ? TL.tl() : null, loop: LP.loop(), patch: G.p, pads: PD ? PD.pads() : null }; },
+        // 3.521.0: + the song's file and the patch's name (after 🗂 Load and ↶, 💾 Save wrote the song before over the one loaded); only what
+        // differs is put back - what plays goes on, the picked layer, the lanes in view and the scroll stay; zoom and ⌗ are not steps
+        get: function () { return { tl: TL ? JSON.parse(tlWords(TL.tl())) : null, loop: LP.loop(), patch: G.p, preset: G.preset, dirty: G.dirty, pads: PD ? PD.pads() : null, file: G.tlFile, home: G.tlHome, sounds: G.sndHome }; },
         set: function (st) {
-          if (TL && st.tl) TL.setTL(st.tl); if (st.loop) LP.setLoop(st.loop); if (st.patch) applyPatch(st.patch, G.preset); if (PD && st.pads) PD.setPads(st.pads);
-          LS.set("loop", JSON.stringify(LP.loop())); if (TL) LS.set("tl", JSON.stringify(TL.tl()));
+          var differs = function (a, b) { return JSON.stringify(a) !== JSON.stringify(b); };
+          if (st.file !== undefined && (st.file !== G.tlFile || st.home !== G.tlHome || st.sounds !== G.sndHome)) { G.tlFile = st.file; LS.set("tlfile", st.file); homeIs(st.home, st.sounds); tlName(); }
+          if (TL && st.tl && JSON.stringify(st.tl) !== tlWords(TL.tl())) { var now = TL.tl(); TL.setTL(Object.assign({}, st.tl, { zoom: now.zoom, snap: now.snap }), { undo: true }); keepTL(); }
+          if (st.loop && differs(st.loop, LP.loop())) { LP.setLoop(st.loop, { undo: true }); keepLoop(); if (TL) { G.bpmWas = LP.loop().bpm; TL.looper(); } }
+          if (st.patch && (differs(st.patch, G.p) || st.preset !== G.preset || st.dirty !== G.dirty)) { applyPatch(st.patch, st.preset || G.preset); G.dirty = !!st.dirty; presetList(); keep(); }
+          if (PD && st.pads && differs(st.pads, PD.pads())) PD.setPads(st.pads);
         },
         changed: function (u, r) { var a = $("syUndo"), b = $("syRedo"); if (a) a.disabled = !u; if (b) b.disabled = !r; },
       });
@@ -863,7 +923,7 @@
 
   root.H3Synth = {
     noteOn: noteOn, noteOff: noteOff, allOff: allOff, set: function (id, v) { setParam(id, v); return G.p[id]; }, preset: function (name) { return pickPreset(/^[ou]:/.test(name) ? name : "o:" + name); },
-    engine: engine, ctx: ctx, refresh: refresh, voice: voiceBank, height: setSecH, heights: function () { return jget("secH", {}) || {}; }, exitFull: exitFull, sendTake: sendTake, fold: setFold, countIn: countIn, clickOn: function () { return G.click; }, undo: undo, redo: redo, history: function () { return G.U ? G.U.size() : null; }, commit: function () { return G.U ? G.U.commit() : false; }, saveTL: saveTL, load: load, applyFile: applyFile, tlFile: function () { return G.tlFile; }, sample: sample, exportLoop: exportLoop, upload: upload, midi: midiMsg, octave: setOct, rec: rec,
+    engine: engine, ctx: ctx, refresh: refresh, voice: voiceBank, height: setSecH, heights: function () { return jget("secH", {}) || {}; }, exitFull: exitFull, sendTake: sendTake, fold: setFold, countIn: countIn, clickOn: function () { return G.click; }, undo: undo, redo: redo, history: function () { return G.U ? G.U.size() : null; }, commit: function () { return G.U ? G.U.commit() : false; }, saveTL: saveTL, load: load, unsaved: unsaved, home: function () { return { file: G.tlHome, sounds: G.sndHome, open: G.project || "" }; }, flush: flush, countStop: countStop, applyFile: applyFile, tlFile: function () { return G.tlFile; }, sample: sample, exportLoop: exportLoop, upload: upload, midi: midiMsg, octave: setOct, rec: rec,
     info: function () {
       return { shown: shown(), preset: G.preset, dirty: G.dirty, oct: G.oct, down: Object.keys(G.down).map(Number), last: G.last, p: G.p, state: G.ctx ? G.ctx.state : "none",
                voices: G.E ? G.E.sounding() : 0, knobs: Object.keys(G.knobs).length, my: G.my.slice(), sfx: G.sfx.slice(), recording: !!G.rec, midi: !!G.midi, user: G.user.map(function (x) { return x.name; }),

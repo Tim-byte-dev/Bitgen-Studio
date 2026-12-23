@@ -29,7 +29,7 @@
   var R0 = 22, TS = 22, RULER = 22, LH = 64, HUES = ["#38e1ff", "#ff4fd8", "#ffae3a", "#5dff8a", "#b78cff", "#ffd23a", "#4f9dff", "#ff5a5a"];
   var O = null, TLD = T.newTL(), sources = [], peaks = {}, dur = {};
   var S = { tpt: null, view: {}, apt: null, sel: 0, clip: null, key: null, ph: 0, playing: false, nodes: null, raf: 0, drag: null, scroll: 0, at: 0, from: 0,
-            picked: false, only: null, missing: {} };   // 2.973.0: picked = a layer the user clicked; only = what ▶ plays; missing = sounds not found
+            picked: false, only: null, missing: {}, tok: 0, kn: [], tails: [], lat: 0.006 };   // 2.973.0: picked = a layer the user clicked; only = what ▶ plays; missing = sounds not found
   /* 2.973.0 (Tim: "the play button doesn't work for edit booth timeline, but add a dropdown to the left of the play button All and
      layer so either play all or only the selected layer, if no layer is selected play all. if keyboard and looper are playing let
      them play"). WHY ▶ did nothing: one clip whose sound file is gone (a deleted sample / take) made the whole start fail
@@ -45,7 +45,15 @@
   }
   function hue(i) { return HUES[i % HUES.length]; }
   function msg(t, bad) { if (O && O.msg) O.msg(t, bad); }
-  function changed() { if (O && O.save) O.save(TLD); }
+  function changed() { if (O && O.save) O.save(TLD); live(); }
+  /** 3.521.0: every knob on the screen for the same thing shows the same (the head's, the panel's, the mixer's) */
+  function knob(o) { var k = KN.knob(o); S.kn.push(k); return k; }
+  function sync() {
+    S.kn = S.kn.filter(function (k) { return doc.contains(k.el); }); S.kn.forEach(function (k) { k.draw(); });
+    doc.querySelectorAll("#syTHeads .sytlhead").forEach(function (h) { var l = L(+h.dataset.l); if (!l) return; h.querySelector(".m").classList.toggle("on", l.mute); h.querySelector(".s").classList.toggle("on", l.solo); });
+  }
+  /** room for one more clip here? (200 a layer: a clip over that was gone at the next start) */
+  function roomOn(l, n) { if (T.room(l, n)) return true; msg(T.MAXC + " clips a layer at most - put it on another layer", true); return false; }
   function bpm() { return O && O.bpm ? O.bpm() : 120; }
   /* 2.961.0: the tempo track - the map the grid / snap / click / bars follow (the looper's BPM when it is off) */
   function tmap() { return TLD.tempoOn && TLD.tempo && TLD.tempo.length ? TLD.tempo : [{ t: 0, bpm: bpm(), ramp: false }]; }
@@ -57,31 +65,38 @@
   function load(src) {
     return O.loop.buffer(src).then(function (b) {
       if (!peaks[src]) { var d = b.getChannelData(0); peaks[src] = T.peaks(d, b.sampleRate, 100); dur[src] = b.duration; }
-      return b;
+      delete S.missing[src]; return b;
     });
   }
-  function warm() { TLD.layers.forEach(function (l) { l.clips.forEach(function (c) { if (!c.kind && !peaks[c.src]) load(c.src).then(draw).catch(function () { /* said */ }); }); }); }
+  function warm() { TLD.layers.forEach(function (l) { l.clips.forEach(function (c) { if (!c.kind && !peaks[c.src]) { var sr = c.src; load(sr).then(draw).catch(function () { S.missing[sr] = true; draw(); }); } }); }); }
   /** a sound onto layer li at t (seconds) -> the clip (its length once the sound is read) */
   function addClip(src, li, t, name) {
     if (!T.okSrc(src)) return Promise.resolve(null);
     li = Math.max(0, Math.min(TLD.layers.length - 1, li == null ? S.sel : li));
+    var home = L(li); if (!roomOn(home)) return Promise.resolve(null);
     return load(src).then(function (b) {
+      li = Math.max(0, TLD.layers.indexOf(home)); if (!roomOn(L(li))) return null;   // 3.521.0: the layer may have moved while the sound was read
       var c = { src: src, name: name || src.replace(/^\w+:/, "").replace(/\.[a-z0-9]+$/i, ""), start: snapT(t == null ? S.ph : t, TLD.snap), off: 0, len: b.duration, gain: 1, fi: 0, fo: 0 };
-      L(li).clips.push(c); S.sel = li; S.clip = { l: li, c: L(li).clips.length - 1 }; S.key = null;
-      changed(); heads(); draw(); msg("＋ " + c.name + " on " + L(li).name + " at " + T.fmt(c.start));
+      L(li).clips.push(c); S.sel = li; S.clip = { l: li, c: L(li).clips.length - 1 }; S.key = null; S.tpt = null;
+      changed(); heads(); keyEd(); draw(); msg("＋ " + c.name + " on " + L(li).name + " at " + T.fmt(c.start));
       return c;
     }).catch(function (e) { msg(e.message || String(e), true); return null; });
   }
   /** 🔁 the loop as it is now -> a sample in My samples -> a clip */
   function addLoop(li, t) {
+    var bars = 0;
     msg("Making the loop into a sample…");
     return O.renderLoop().then(function (r) {
+      bars = r.loopSeconds || 0;
       if (!r.hits) throw new Error("the loop is empty - put some steps on first");
       var lp = O.loop.loop(), name = "loop " + (lp.chain ? "chain" : C.PAT_NAMES.charAt(lp.pat)) + " " + lp.bpm + "bpm.wav";
       return O.upload([new root.File([C.wav(r.chans, r.sampleRate)], name, { type: "audio/wav" })], null);
     }).then(function (j) {
       var got = j && j.added && j.added[0]; if (!got) throw new Error("the loop could not be saved");
       return addClip("my:" + got.name, li, t);
+    }).then(function (c) {   // 3.521.0: as long as its bars, so ⧉ Duplicate goes on in time (the sample still holds the last hits' ring: drag the edge out)
+      if (c && bars > 0.1 && c.len > bars) { c.len = Math.round(bars * 1e6) / 1e6; changed(); keyEd(); draw(); }
+      return c;
     }).catch(function (e) { msg(e.message || String(e), true); return null; });
   }
 
@@ -104,11 +119,13 @@
       bs[0].classList.toggle("on", l.mute); bs[1].classList.toggle("on", l.solo);
       bs[0].onclick = function () { l.mute = !l.mute; liveMix(); changed(); heads(); draw(); };
       bs[1].onclick = function () { l.solo = !l.solo; liveMix(); changed(); heads(); draw(); };
-      bs[2].onclick = function () { var k = T.addKey(l, S.ph, T.end(TLD)); if (k >= 0) { S.sel = i; S.key = { l: i, k: k }; S.clip = null; keyEd(); changed(); heads(); draw(); } };
+      bs[2].onclick = function () { var k = T.addKey(l, S.ph, T.end(TLD)); if (k >= 0) { S.sel = i; S.tpt = null; S.apt = null; S.view[i] = "vol"; S.key = { l: i, k: k }; S.clip = null; keyEd(); changed(); heads(); draw(); } };
       bs[3].onclick = function () {
         if (TLD.layers.length <= 1) { msg("A timeline keeps at least one layer", true); return; }
         if (S.rec) { msg("Stop the recording first", true); return; }
-        TLD.layers.splice(i, 1); S.sel = Math.min(S.sel, TLD.layers.length - 1); if (S.arm === i) S.arm = null; else if (S.arm > i) S.arm--; S.clip = null; S.key = null; keyEd(); changed(); heads(); draw();
+        if (S.playing && S.only === i) stop(); else if (S.only > i) S.only--;
+        TLD.layers.splice(i, 1); if (S.sel > i) S.sel--; S.sel = Math.min(S.sel, TLD.layers.length - 1); if (S.arm === i) S.arm = null; else if (S.arm > i) S.arm--;
+        var vw = {}; Object.keys(S.view).forEach(function (k) { if (+k !== i) vw[+k > i ? k - 1 : k] = S.view[k]; }); S.view = vw; S.apt = null;   /* 3.521.0: each layer keeps its own lane view */ S.clip = null; S.key = null; keyEd(); changed(); heads(); draw();
       };
       // 2.959.0: which lane the layer shows: ◆ volume keyframes or an automation lane (pan / filter / reverb); ⤓ bounce
       var lane = doc.createElement("select"); lane.className = "sytlview"; lane.title = "What the line over this layer edits: ◆ volume keyframes, or the automation of Pan, Filter or Rev - double-click the layer to add a point";
@@ -124,8 +141,8 @@
       ar.onclick = function () { if (S.rec) { msg("Stop the recording first", true); return; } S.arm = S.arm === i ? null : i; heads(); };
       h.querySelector(".sytlh1").insertBefore(ar, h.querySelector(".m"));
       var k2 = h.querySelector(".sytlh2");
-      var kv = KN.knob({ label: "Vol", size: 30, color: hue(i), def: 1 / 1.5, get: function () { return l.vol / 1.5; }, set: function (n) { l.vol = Math.round(n * 150) / 100; liveMix(); changed(); }, text: function () { return Math.round(l.vol * 100) + "%"; } });
-      var kp = KN.knob({ label: "Pan", size: 30, color: hue(i), def: 0.5, bipolar: true, get: function () { return (l.pan + 1) / 2; }, set: function (n) { l.pan = Math.round((n * 2 - 1) * 100) / 100; liveMix(); changed(); }, text: function () { return Math.abs(l.pan) < 0.02 ? "C" : (l.pan < 0 ? "L" : "R") + Math.round(Math.abs(l.pan) * 100); } });
+      var kv = knob({ label: "Vol", size: 30, color: hue(i), def: 1 / 1.5, get: function () { return l.vol / 1.5; }, set: function (n) { l.vol = Math.round(n * 150) / 100; liveMix(); changed(); sync(); }, text: function () { return Math.round(l.vol * 100) + "%"; } });
+      var kp = knob({ label: "Pan", size: 30, color: hue(i), def: 0.5, bipolar: true, get: function () { return (l.pan + 1) / 2; }, set: function (n) { l.pan = Math.round((n * 2 - 1) * 100) / 100; liveMix(); changed(); sync(); }, text: function () { return Math.abs(l.pan) < 0.02 ? "C" : (l.pan < 0 ? "L" : "R") + Math.round(Math.abs(l.pan) * 100); } });
       kv.el.setAttribute("aria-label", l.name + " volume"); kp.el.setAttribute("aria-label", l.name + " pan"); kv.el.dataset.vol = i;
       k2.appendChild(kv.el); k2.appendChild(kp.el); k2.appendChild(lane);
       h.addEventListener("pointerdown", function (e) { if (e.target.closest("button, select, .sykn")) return; var was = S.sel; S.sel = i; S.picked = true; paintWhat(); S.clip = null; S.key = null; S.tpt = null; S.apt = null; keyEd();
@@ -134,7 +151,7 @@
       box.appendChild(h);
     });
     var add = doc.createElement("button"); add.type = "button"; add.className = "ghost sytladd"; add.textContent = "＋ Layer"; add.title = "Add a layer";
-    add.onclick = function () { if (TLD.layers.length >= T.MAXL) { msg("16 layers at most", true); return; } TLD.layers.push(T.newLayer(TLD.layers.length)); S.sel = TLD.layers.length - 1; changed(); heads(); draw(); };
+    add.onclick = function () { if (TLD.layers.length >= T.MAXL) { msg("16 layers at most", true); return; } TLD.layers.push(T.newLayer(TLD.layers.length)); S.sel = TLD.layers.length - 1; S.clip = null; S.key = null; S.tpt = null; S.apt = null; changed(); heads(); keyEd(); draw(); };
     box.appendChild(add);
     if (root.H3SynthMix && root.H3SynthMix.isOpen()) root.H3SynthMix.build();   // 2.958.0: the mixer follows the layers
   }
@@ -199,7 +216,7 @@
         if (c.kind === "steps" && c.rows.length) {   // 2.962.0: its hits as little cells, a row each
           x.save(); rr(x, X0, Y, W, H, 5); x.clip();
           var srh = (H - 16) / c.rows.length, cw2 = Math.max(2, (60 / T.bpmAt(tmap(), c.start)) / c.div * TLD.zoom - 1.5);
-          T.stepEvents(c, tmap()).forEach(function (ev) { var ex = X0 + ev.t * TLD.zoom; if (ex > w || ex + cw2 < 0) return; x.fillStyle = col; x.globalAlpha = (dim ? 0.4 : 0.95) * (ev.v >= 0.79 ? 1 : 0.6); x.fillRect(ex, Y + 14 + ev.row * srh, cw2, Math.max(2, srh - 1)); });
+          T.stepEvents(c, tmap(), -X0 / TLD.zoom, (w - X0) / TLD.zoom).forEach(function (ev) { var ex = X0 + ev.t * TLD.zoom; if (ex > w || ex + cw2 < 0) return; x.fillStyle = col; x.globalAlpha = (dim ? 0.4 : 0.95) * (ev.v >= 0.79 ? 1 : 0.6); x.fillRect(ex, Y + 14 + ev.row * srh, cw2, Math.max(2, srh - 1)); });
           x.restore();
         }
         if (p) {
@@ -307,8 +324,9 @@
     for (var c = l.clips.length - 1; c >= 0; c--) {
       var cl = l.clips[c], X0 = px(cl.start), X1 = px(T.clipEnd(cl)); if (cl.grp) continue;
       if (mx >= X0 - 2 && mx <= X1 + 2) {
-        if (mx - X0 <= 6 && !cl.kind) return { kind: "trimA", l: i, c: c };
-        if (X1 - mx <= 6) return { kind: "trimB", l: i, c: c };
+        var ez = Math.min(6, (X1 - X0) / 4);   // 3.521.0: a narrow clip keeps a middle to move it by
+        if (mx - X0 <= ez && !cl.kind) return { kind: "trimA", l: i, c: c };
+        if (X1 - mx <= ez) return { kind: "trimB", l: i, c: c };
         return { kind: "clip", l: i, c: c };
       }
     }
@@ -328,7 +346,7 @@
       if (h.kind === "tstrip") { S.tpt = null; keyEd(); seek(tAt(p.x)); S.drag = { kind: "ruler" }; return; }
       if (h.kind === "ruler") {
         var mk = markerAt(p.x);
-        if (e.shiftKey) { var t0 = snapT(tAt(p.x), TLD.snap); S.drag = { kind: "range", a: t0 }; TLD.loop = TLD.loop || T.cleanLoop(null); TLD.loop.a = t0; TLD.loop.b = t0; draw(); return; }   // 2.960.0
+        if (e.shiftKey) { var t0 = snapT(tAt(p.x), TLD.snap); TLD.loop = TLD.loop || T.cleanLoop(null); S.drag = { kind: "range", a: t0, loop0: Object.assign({}, TLD.loop) }; TLD.loop.a = t0; TLD.loop.b = t0; draw(); return; }   // 2.960.0
         if (mk >= 0) { seek(TLD.markers[mk].t); return; }   // 2.958.0: a marker = go there
         seek(tAt(p.x)); S.drag = { kind: "ruler" }; return;
       }
@@ -340,15 +358,47 @@
       if (h.kind === "keyA" || h.kind === "keyB") { S.key = { l: h.l, k: h.k }; S.clip = null; S.drag = { kind: h.kind, l: h.l, k: h.k }; keyEd(); }
       else if (h.kind === "clip" || h.kind === "trimA" || h.kind === "trimB" || h.kind === "fadeIn" || h.kind === "fadeOut") {
         var c = L(h.l).clips[h.c]; S.clip = { l: h.l, c: h.c }; S.key = null; keyEd();
-        S.drag = { kind: h.kind, l: h.l, c: h.c, dx: tAt(p.x) - c.start };
+        S.drag = { kind: h.kind, l: h.l, c: h.c, l0: h.l, c0: h.c, dx: tAt(p.x) - c.start };
       } else { S.clip = null; S.key = null; keyEd(); seek(snapT(tAt(p.x), TLD.snap)); }
       heads(); draw();
     });
+    // 3.521.0: a click that shakes a pixel does not move anything (3 px first); near the edge the timeline scrolls along; Esc = as it was
+    var FREE = { ruler: 1, range: 1, comp: 1 }, edgeT = 0;
+    cv.addEventListener("pointerdown", function (e) { if (S.drag && e.button === 0) { S.drag.p0 = pos(e); S.drag.scr = S.scroll; } });
     cv.addEventListener("pointermove", function (e) {
+      var d = S.drag;
+      if (d) {
+        var q = pos(e); d.last = e;
+        if (!d.moved) { if (!FREE[d.kind] && d.p0 && Math.hypot(q.x - d.p0.x, q.y - d.p0.y) < 3) return; d.moved = true; if (d.kind !== "ruler") d.was = JSON.stringify({ layers: TLD.layers, tempo: TLD.tempo, loop: d.loop0 || TLD.loop }); }
+        edge();
+      }
+      move(e);
+    });
+    /** the pointer near the left / right edge in a drag: scroll along, a little every 30 ms */
+    function edge() {
+      if (edgeT) return;
+      edgeT = root.setInterval(function () {
+        var d = S.drag, w = sc.clientWidth; if (!d || !d.last || d.kind === "tpt" && d.axis !== "x") { root.clearInterval(edgeT); edgeT = 0; return; }
+        var x = pos(d.last).x, v = x > w - 28 ? Math.min(40, 6 + x - w + 28) : x < 28 && S.scroll > 0 ? -Math.min(40, 6 + 28 - x) : 0; if (!v) return;
+        var was = sc.scrollLeft; sc.scrollLeft = Math.max(0, was + v); if (sc.scrollLeft === was) return;
+        S.scroll = sc.scrollLeft; move(d.last);
+      }, 30);
+    }
+    function undrag() {
+      var d = S.drag; if (!d) return false; S.drag = null;
+      if (d.was) { var o = JSON.parse(d.was); TLD.layers = o.layers; TLD.tempo = o.tempo; TLD.loop = o.loop; if (d.l0 != null && S.clip) S.clip = { l: d.l0, c: d.c0 }; S.sel = Math.min(S.sel, TLD.layers.length - 1); }
+      if (d.kind === "ruler" && d.go) play({ only: d.go.only });
+      paintRecBar(); keyEd(); heads(); draw(); msg("Esc - put back as it was"); return true;
+    }
+    S.undrag = undrag;
+    function move(e) {
       var p = pos(e), d = S.drag;
       if (!d) { var h = hit(p.x, p.y); cv.style.cursor = !h ? "default" : h.kind === "trimA" || h.kind === "trimB" || h.kind === "fadeIn" || h.kind === "fadeOut" ? "ew-resize" : h.kind === "clip" ? "grab" : h.kind === "keyA" ? "move" : h.kind === "keyB" ? "ns-resize" : "default"; return; }
       var t = tAt(p.x);
-      if (d.kind === "ruler") { seek(t); return; }
+      if (d.kind === "ruler") {   // 3.521.0: dragged along the ruler while it plays: quiet until it is let go, then on from there
+        if (S.rec) return; if (S.playing) { d.go = { only: S.only }; stop(); }
+        S.ph = t; draw(); return;
+      }
       if (d.kind === "range") { var rb = snapT(t, TLD.snap && !e.shiftKey); TLD.loop.a = Math.min(d.a, rb); TLD.loop.b = Math.max(d.a, rb); paintRecBar(); draw(); return; }
       if (d.kind === "tpt") {   // 2.961.0: up / down = its BPM, left / right = when (to the beat; not the first)
         var tq = TLD.tempo[d.p], dx = p.x - d.x0, dy = d.y0 - p.y;
@@ -380,19 +430,22 @@
       if (d.kind === "clip") {
         T.moveClip(c, snapT(t - d.dx, TLD.snap && !e.shiftKey));
         var li = Math.max(0, Math.min(TLD.layers.length - 1, Math.floor((p.y - RULER) / LH)));
+        if (li !== d.l && !T.room(L(li))) li = d.l;   // 3.521.0: a full layer takes no more
         if (li !== d.l) { L(d.l).clips.splice(d.c, 1); L(li).clips.push(c); d.l = li; d.c = L(li).clips.length - 1; S.clip = { l: li, c: d.c }; S.sel = li; heads(); }
       } else if (d.kind === "fadeIn") c.fi = Math.max(0, Math.min(c.len - (c.fo || 0), t - c.start));
       else if (d.kind === "fadeOut") c.fo = Math.max(0, Math.min(c.len - (c.fi || 0), T.clipEnd(c) - t));
       else if (d.kind === "trimA") T.trimStart(c, snapT(t, TLD.snap && !e.shiftKey));
-      else T.trimEnd(c, snapT(t, TLD.snap && !e.shiftKey), c.kind ? 3600 : dur[c.src]);
+      else T.trimEnd(c, snapT(t, TLD.snap && !e.shiftKey), c.kind ? 3600 : dur[c.src] || c.off + c.len);
       if (d.kind !== "clip") keyEd();
       draw();
-    });
+    }
     var up = function () {
       var d = S.drag; S.drag = null;
+      if (d && d.kind === "ruler") { if (d.go) play({ only: d.go.only }); return; }
+      if (d && !d.moved && !FREE[d.kind]) return;   // only a click
       if (d && d.kind === "comp") { compApply(d); return; }   // 2.960.0
       if (d && d.kind === "range") { TLD.loop = T.cleanLoop(TLD.loop); paintRecBar(); if (loopLen() >= 0.02) msg("Range " + T.fmt(TLD.loop.a) + " - " + T.fmt(TLD.loop.b) + " - ⟳ Loop plays it round, Punch records only inside it"); changed(); draw(); return; }
-      if (d && d.kind !== "ruler") changed();
+      if (d) { if (d.kind === "clip") keyEd(); changed(); }
     };
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     cv.addEventListener("contextmenu", function (e) {   // 2.958.0: right-click a marker = gone
@@ -431,7 +484,9 @@
       msg("◆ a keyframe on " + l.name + " - drag the ◆ for when and its start volume, the ● for its end volume");
     });
     cv.addEventListener("keydown", function (e) {
-      var k = e.key.toLowerCase();
+      var k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+      if (S.drag) { if (k === "escape") { e.preventDefault(); e.stopPropagation(); undrag(); } else if (mod || k === "delete" || k === "backspace" || k === " ") { e.preventDefault(); e.stopPropagation(); } return; }   // 3.521.0: nothing else in the middle of a drag
+      if (mod && !e.altKey && !e.shiftKey && (k === "c" || k === "x" || k === "v")) { e.preventDefault(); e.stopPropagation(); if (k === "v") pasteClip(); else copyClip(k === "x"); return; }
       if (k === "delete" || k === "backspace") { e.preventDefault(); e.stopPropagation(); del(); return; }
       if (k === "s" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); split(); return; }          // 2.957.0
       if (k === "d" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); dup(); return; }
@@ -448,12 +503,23 @@
       if (!got.srcs.length && !got.files.length) { msg("Only sounds go on the timeline (audio from the gallery, the assets, the references, ＋ Sound or a file)", true); return; }
       var name = got.srcs.length ? got.srcs[0].replace(/^\w+:/, "") + (got.srcs.length > 1 ? " + " + (got.srcs.length - 1) : "") : got.files[0].name + (got.files.length > 1 ? " + " + (got.files.length - 1) : "");
       ask(e.clientX, e.clientY, li, name, function (where) {
-        var place = function (srcs) { srcs.forEach(function (s2, n) { if (s2 === "loop") { if (where === "new") newLayer("The loop").then(function (ni) { addLoop(ni, t); }); else addLoop(li, t); return; }
-          if (where === "new") newLayer(s2.replace(/^\w+:/, "").replace(/\.[a-z0-9]+$/i, "")).then(function (ni) { addClip(s2, ni, t); }); else addClip(s2, Math.min(TLD.layers.length - 1, li + n), t); }); };
+        // 3.521.0: one after the other - each on the next layer; no layer left = after the last one on it (they lay on top of each other)
+        var place = function (srcs) {
+          var at = t;
+          return srcs.reduce(function (pr, s2, n) {
+            return pr.then(function () {
+              if (s2 === "loop") return where === "new" ? newLayer("The loop").then(function (ni) { return addLoop(ni, t); }) : addLoop(li, t);
+              if (where === "new") return newLayer(s2.replace(/^\w+:/, "").replace(/\.[a-z0-9]+$/i, "")).then(function (ni) { return addClip(s2, ni, t); });
+              var to = Math.min(TLD.layers.length - 1, li + n), piled = li + n > to || (n > 0 && to === li);
+              return addClip(s2, to, piled ? at : t).then(function (c) { if (c && to === TLD.layers.length - 1) at = T.clipEnd(c); return c; });
+            });
+          }, Promise.resolve()).catch(function () { /* 16 layers: said */ });
+        };
         if (got.files.length) O.upload(got.files, null).then(function (j) { place(((j && j.added) || []).map(function (x) { return "my:" + x.name; })); });
         place(got.srcs);
       });
     });
+    cv.addEventListener("wheel", function (e) { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); e.stopPropagation(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, pos(e).x); }, { passive: false });   // 3.521.0: Ctrl + wheel = zoom there
     if (root.ResizeObserver) new root.ResizeObserver(function () { draw(); }).observe(sc);
   }
   /** what a drop brings: {srcs: ["out:a.wav", ...], files: [File]} */
@@ -486,7 +552,7 @@
   function newLayer(name) {
     if (TLD.layers.length >= T.MAXL) { msg("16 layers at most", true); return Promise.reject(new Error("16 layers at most")); }
     var l = T.newLayer(TLD.layers.length); if (name) l.name = String(name).replace(/[<>]/g, "").slice(0, 32);
-    TLD.layers.push(l); S.sel = TLD.layers.length - 1; changed(); heads(); draw();
+    TLD.layers.push(l); S.sel = TLD.layers.length - 1; S.clip = null; S.key = null; S.tpt = null; changed(); heads(); keyEd(); draw();
     return Promise.resolve(TLD.layers.length - 1);
   }
   /** → 🎞: a sound on a new layer of its own at the playhead */
@@ -499,6 +565,7 @@
     var targets = S.clip ? [S.clip] : L(S.sel).clips.map(function (c, i) { return { l: S.sel, c: i }; }).filter(function (q) { var c = L(q.l).clips[q.c]; return S.ph > c.start && S.ph < T.clipEnd(c); });
     var n = 0;
     targets = targets.filter(function (q) { var cq = L(q.l).clips[q.c]; return !cq.grp && cq.kind !== "steps"; });
+    if (targets.length && !roomOn(L(targets[0].l), targets.length)) return false;
     targets.sort(function (a, b) { return b.c - a.c; }).forEach(function (q) { var l = L(q.l), parts = T.splitClip(l.clips[q.c], S.ph); if (parts) { l.clips.splice(q.c, 1, parts[0], parts[1]); n++; S.clip = { l: q.l, c: q.c + 1 }; } });
     if (!n) { msg("✂ Put the playhead inside a clip (click the ruler), pick the clip, then ✂ Split (S)", true); return false; }
     keyEd(); changed(); draw(); msg("✂ split at " + T.fmt(S.ph)); return true;
@@ -506,20 +573,35 @@
   function dup() {
     if (!S.clip) { msg("Pick a clip first", true); return false; }
     if (L(S.clip.l).clips[S.clip.c].grp) { msg("▤ Flatten the comp first to copy it", true); return false; }
-    var l = L(S.clip.l), d = T.dupClip(l.clips[S.clip.c]); l.clips.push(d); S.clip = { l: S.clip.l, c: l.clips.length - 1 };
+    var l = L(S.clip.l); if (!roomOn(l)) return false;
+    var d = T.dupClip(l.clips[S.clip.c]); l.clips.push(d); S.clip = { l: S.clip.l, c: l.clips.length - 1 };
     keyEd(); changed(); draw(); msg("⧉ a copy at " + T.fmt(d.start)); return true;
+  }
+  /** 3.521.0: Ctrl+C / Ctrl+X / Ctrl+V on the timeline: the picked clip; pasted at the playhead on the picked layer */
+  function copyClip(cut) {
+    var c = S.clip && L(S.clip.l).clips[S.clip.c]; if (!c) { msg("Pick a clip first", true); return false; }
+    if (c.grp) { msg("▤ Flatten the comp first to copy it", true); return false; }
+    S.held = JSON.stringify(c); if (cut) del(); msg((cut ? "✂ cut: " : "⧉ copied: ") + c.name + " - Ctrl+V puts it at the playhead on the picked layer"); return true;
+  }
+  function pasteClip() {
+    if (!S.held) { msg("Nothing copied yet - pick a clip, Ctrl+C", true); return false; }
+    var l = L(S.sel); if (!l || !roomOn(l)) return false;
+    var c = JSON.parse(S.held); c.start = snapT(S.ph, TLD.snap); l.clips.push(c); S.clip = { l: S.sel, c: l.clips.length - 1 }; S.key = null; S.tpt = null;
+    keyEd(); changed(); draw(); msg("⧉ " + c.name + " on " + l.name + " at " + T.fmt(c.start)); return true;
   }
   /** 2.957.0: a note clip -> layer li (null = a new layer named `name`) at t; notes [{m, t, d, v}] from the clip's start */
   function addNotes(notes, name, patch, li, t, len) {
     var ns = T.cleanNotes(notes), end = ns.reduce(function (a, n) { return Math.max(a, n.t + n.d); }, 0);
     var c = { kind: "notes", name: name || "Notes", start: snapT(t == null ? S.ph : t, TLD.snap), off: 0, len: Math.max(len || 0, end, 60 / bpm() * 4), notes: ns, patch: patch || (O.patch ? O.patch() : null), gain: 1, fi: 0, fo: 0 };
+    if (Array.isArray(notes) && notes.length > ns.length) msg("♪ " + ns.length + " of " + notes.length + " notes fit in one clip", true);
+    if (li != null && !roomOn(L(Math.max(0, Math.min(TLD.layers.length - 1, li))))) return Promise.resolve(null);
     var put = function (i) { L(i).clips.push(c); S.sel = i; S.clip = { l: i, c: L(i).clips.length - 1 }; S.key = null; keyEd(); changed(); heads(); draw(); return c; };
     if (li == null) return newLayer(name).then(put); return Promise.resolve(put(Math.max(0, Math.min(TLD.layers.length - 1, li))));
   }
   /** ＋ ▦ Steps (2.962.0): a step clip of one bar at the playhead on the picked layer -> the step sequencer */
   function addSteps(li, t) {
     li = li == null ? S.sel : li; var l = L(li); if (!l) return null;
-    if (l.clips.length >= 200) { msg("200 clips a layer at most", true); return null; }
+    if (!roomOn(l)) return null;
     var st = snapT(t == null ? S.ph : t, TLD.snap), tm = tmap(), len = T.timeAt(tm, T.beatAt(tm, st) + 4) - st, c = T.newSteps(st, Math.round(len * 1e6) / 1e6);
     l.clips.push(c); S.sel = li; S.clip = { l: li, c: l.clips.length - 1 }; keyEd(); changed(); heads(); draw(); openSteps(li, l.clips.length - 1);
     msg("▦ A step clip - click the cells; drag its right edge to repeat the pattern longer"); return c;
@@ -531,8 +613,9 @@
   }
   function openSteps(li, ci) {
     var c = L(li) && L(li).clips[ci]; if (!c || c.kind !== "steps" || !root.H3SynthSteps) return false;
+    S.ed = { kind: "steps", l: li, c: ci };
     return root.H3SynthSteps.open(c, { color: hue(li), sounds: stepSounds(), changed: function () { changed(); draw(); },
-      play: function () { if (S.playing) stop(); S.ph = c.start; play(); },
+      play: function () { return playClip(li, ci); }, playing: function () { return S.playing && !!S.clipOnly; }, closed: function () { S.ed = null; if (S.clipOnly) stop(); },   // 3.521.0: this clip alone; again = stop
       // 2.992.0 🥁 Drumify: the clock, the tempo, what it can read (note clips, sound clips) and how to load a sound
       ctx: function () { return O.ctx(); }, dest: function () { return O.dest(); }, tmap: function () { return tmap(); }, load: load,
       noteClips: function () { return grooveClips("notes"); }, audioClips: function () { return grooveClips("audio"); } });
@@ -552,9 +635,28 @@
   function openRoll(li, ci) {
     var l = L(li), c = l && l.clips[ci]; if (!c || c.kind !== "notes" || !root.H3SynthRoll) return false;
     S.sel = li; S.clip = { l: li, c: ci }; keyEd(); heads(); draw();
-    root.H3SynthRoll.open(c, { bpm: T.bpmAt(tmap(), c.start), color: hue(li), changed: function () { c.len = Math.max(c.len, c.notes.reduce(function (a, n) { return Math.max(a, n.t + n.d); }, 0)); changed(); draw(); keyEd(); },
-      play: function (m, v) { if (O.preview) O.preview(m, v, c.patch); } });
+    S.ed = { kind: "notes", l: li, c: ci };
+    root.H3SynthRoll.open(c, { bpm: T.bpmAt(tmap(), c.start), color: hue(li), playClip: function () { return playClip(li, ci); }, playing: function () { return S.playing && !!S.clipOnly; }, closed: function () { S.ed = null; if (S.clipOnly) stop(); },
+      alive: function (c) { return TLD.layers.some(function (l) { return l.clips.indexOf(c) >= 0; }); },
+      changed: function (c) { c.len = Math.max(c.len, c.notes.reduce(function (a, n) { return Math.max(a, n.t + n.d); }, 0)); changed(); draw(); keyEd(); },
+      play: function (m, v) { hear(m, v, c.patch); } });
     return true;
+  }
+  /** 3.521.0: one note with the clip's OWN sound (it was the keyboard's) */
+  function hear(m, v, patch) {
+    var V = root.H3SynthVoice, p = patch || (O.patch ? O.patch() : null), key = JSON.stringify(p), ctx = O.ctx(); if (!V) return;
+    if (!S.pe || S.pe.key !== key) {
+      var was = S.pe; if (was) root.setTimeout(function () { try { was.g.disconnect(); [was.E.lfo, was.E.cLfo, was.E.bendSrc].forEach(function (n) { if (n) n.stop(); }); } catch (e) { /* gone */ } }, 1500);
+      var g = ctx.createGain(); g.connect(O.dest()); S.pe = { key: key, g: g, E: new V.Engine(ctx, { dest: g }) }; S.pe.E.setAll(p || C.defaults());
+    }
+    var E = S.pe.E, t = ctx.currentTime + 0.01; E.noteOn(m, v || 0.8, t); E.noteOff(m, t + 0.25);
+  }
+  /** 3.521.0: ▶ in the piano roll / the step sequencer: that clip alone, from its start; again = stop */
+  function playClip(li, ci) {
+    if (S.rec) { msg("Stop the recording first", true); return false; }
+    if (S.playing) { var mine = !!S.clipOnly; stop(); if (mine) return false; }
+    var c = L(li) && L(li).clips[ci]; if (!c) return false;
+    S.back = S.ph; S.ph = c.start; play({ only: li, clip: { l: li, c: ci } }); return true;
   }
   function view(i) { return S.view[i] || "vol"; }
   /* ---------------- 2.960.0: takes + comping, the loop / punch range, ● Rec ---------------- */
@@ -666,24 +768,29 @@
     var li = armed(); if (li == null) { S.arm = S.sel; li = S.sel; heads(); }
     var ctx = O.ctx(), kind = (($("syTIn") || {}).value) || "keys", lp = TLD.loop || {};
     if (S.playing) stop();
+    if (S.asking) return Promise.resolve(false); S.asking = true;   // 3.521.0: a second click while the microphone is being asked for
     return recInput(kind, ctx).then(function (inp) {
+      S.asking = false;
       var r = root.H3SynthRec.create(ctx, inp.node, { clock: true }); r.start();
-      S.rec = { r: r, inp: inp, layer: li, loop: !!lp.on, punch: !!lp.punch, a: lp.a, b: lp.b, passes: [], from: null, at: null, kind: kind, t: Date.now() };
+      var me = S.rec = { r: r, inp: inp, layer: li, home: L(li), loop: !!lp.on, punch: !!lp.punch, a: lp.a, b: lp.b, passes: [], from: null, at: null, kind: kind, t: Date.now() };
       if (lp.on) S.ph = lp.a;
       paintRecBar(); heads();
       msg("● Recording " + ({ keys: "the keyboard", loop: "the looper + pads", both: "the keyboard + looper", mic: "the microphone" }[kind] || kind) + " onto " + L(li).name + (lp.on ? " - every pass of the loop is a take" : lp.punch ? " (punch " + T.fmt(lp.a) + " - " + T.fmt(lp.b) + ")" : "") + " - ■ to stop");
-      var go = function () { if (S.rec) play(); };
+      var go = function () { if (S.rec === me) play(); };   // 3.521.0: a count-in only starts its own recording
       if (O.countIn) O.countIn(go); else go();
       return true;
-    }).catch(function (e) { S.rec = null; paintRecBar(); msg("● " + (e.message || String(e)), true); return false; });
+    }).catch(function (e) { S.asking = false; S.rec = null; paintRecBar(); msg("● " + (e.message || String(e)), true); return false; });
   }
   /** ■ while recording: the recording -> takes (WAVs in My samples) on the armed layer */
   function endRec() {
     var R = S.rec; if (!R) return Promise.resolve(null);
-    S.rec = null; if (S.playing) stop(); paintRecBar();
-    var got = R.r.stop(); R.inp.done();
+    S.rec = null; if (O.countStop) O.countStop(); if (S.playing) stop(); paintRecBar();
+    S.saving = true;
+    return (R.r.stopLater ? R.r.stopLater() : Promise.resolve(R.r.stop())).then(function (got) { S.saving = false; R.inp.done(); return takesOf(R, got); });
+  }
+  function takesOf(R, got) {
     if (!got || R.at == null) { msg("● Nothing recorded", true); return Promise.resolve(null); }
-    var ctx = O.ctx(), lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0), sr = got.sampleRate, n = got.chans[0].length, takes = [];
+    var ctx = O.ctx(), lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0) + 2 * S.lat /* 3.521.0: the layers' compressor and the booth's limiter hold the sound back 6 ms each */, sr = got.sampleRate, n = got.chans[0].length, takes = [];
     S.lastRec = { t0: got.t0, at: R.at, from: R.from, passes: R.passes.slice(), lat: lat, n: n, sr: sr, moved: got.moved || 0 };
     var cut = function (i0, i1) { return got.chans.map(function (ch) { return ch.slice(i0, i1); }); };
     if (R.loop) {
@@ -695,12 +802,15 @@
     }
     takes = takes.filter(function (t) { return t.chans[0].length >= 0.05 * sr; });
     if (!takes.length) { msg("● Nothing recorded" + (R.punch ? " inside the punch range" : ""), true); return Promise.resolve(null); }
-    var l = L(R.layer), stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, "-"), base = "take " + l.name.replace(/[^\w\- ]+/g, "") + " " + stamp;
+    var l = R.home, stamp = new Date().toTimeString().slice(0, 8).replace(/:/g, "-"), base = "take " + plain(l.name) + " " + stamp;
     var files = takes.map(function (t, k) { return new root.File([C.wav(t.chans, sr)], base + (takes.length > 1 ? " " + (k + 1) : "") + ".wav", { type: "audio/wav" }); });
-    msg("● Saving " + takes.length + " take" + (takes.length > 1 ? "s" : "") + "…");
+    msg("● Saving " + takes.length + " take" + (takes.length > 1 ? "s" : "") + "…"); S.saving = true;
     return O.upload(files, null).then(function (j) {
+      S.saving = false;
       var add = (j && j.added) || []; if (add.length !== takes.length) throw new Error("the takes could not be saved");
       var list = takes.map(function (t, k) { var src = "my:" + add[k].name; dur[src] = t.chans[0].length / sr; peaks[src] = T.peaks(t.chans[0], sr, 100); return { src: src, name: add[k].name.replace(/\.wav$/i, ""), start: Math.round(t.start * 10000) / 10000, len: t.chans[0].length / sr }; });
+      if (TLD.layers.indexOf(l) < 0) { if (O.refresh) O.refresh(); throw new Error("● The layer is not there any more - the take is in 📂 My samples: " + list.map(function (t) { return t.name; }).join(", ")); }
+      R.layer = TLD.layers.indexOf(l);
       var res = T.addTakes(l, list);
       if (res.full) msg("Some takes did not fit (32 a group, 200 clips a layer)", true);
       if (res.added.length) S.clip = { l: R.layer, c: res.added[res.added.length - 1] };
@@ -708,40 +818,34 @@
       keyEd(); changed(); heads(); draw();
       msg("● " + res.added.length + " take" + (res.added.length === 1 ? "" : "s") + " on " + l.name + (res.grp ? " - the newest plays; drag across another take to comp it in" : ""));
       return res;
-    }).catch(function (e) { msg(e.message || String(e), true); return null; });
+    }).catch(function (e) { S.saving = false; msg(e.message || String(e), true); return null; });
   }
+  /** a name for a file, letters of every language (3.521.0: a Japanese or Thai layer name was dropped) */
+  function plain(n) { return String(n || "").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}\- ]+/gu, "").trim() || "layer"; }
   function autoText(k, v) { var x = T.autoVal(k, v); return k === "pan" ? (Math.abs(x) < 0.02 ? "Pan C" : "Pan " + (x < 0 ? "L" : "R") + Math.round(Math.abs(x) * 100)) : k === "cut" ? "Filter " + (x >= 1000 ? (x / 1000).toFixed(1) + " kHz" : Math.round(x) + " Hz") : "Rev " + Math.round(x * 100) + "%"; }
   /** ⤓ (2.959.0): layer i rendered alone (its effects, lanes, keyframes) -> a sample -> a new layer from 0; layer i muted */
   function bounce(i) {
     var l = L(i); if (!l || !l.clips.length) { msg("Nothing on that layer to bounce", true); return Promise.resolve(null); }
     if (TLD.layers.length >= T.MAXL) { msg("16 layers at most", true); return Promise.resolve(null); }
     msg("⤓ Bouncing " + l.name + "…");
-    var name = "bounce " + l.name.replace(/[^\w\- ]+/g, "") + " " + new Date().toTimeString().slice(0, 8).replace(/:/g, "-") + ".wav";
-    return render(48000, i).then(function (r) { return O.upload([new root.File([C.wav(r.chans, r.sampleRate)], name, { type: "audio/wav" })], null); })
+    var gone = 0, name = "bounce " + plain(l.name) + " " + new Date().toTimeString().slice(0, 8).replace(/:/g, "-") + ".wav";
+    return render(48000, i, { flat: true }).then(function (r) { gone = r.missing; return O.upload([new root.File([C.wav(r.chans, r.sampleRate)], name, { type: "audio/wav" })], null); })
       .then(function (j) { var got = j && j.added && j.added[0]; if (!got) throw new Error("the bounce could not be saved"); return addNewLayer("my:" + got.name, l.name + " (bounced)", 0); })
-      .then(function (c) { if (c) { l.mute = true; liveMix(); changed(); heads(); draw(); msg("⤓ " + l.name + " bounced to a new layer (the original is muted - unmute it to go back)"); } return c; })
+      .then(function (c) { if (c) { if (l.solo) { l.solo = false; L(TLD.layers.length - 1).solo = true; } l.mute = true; liveMix(); changed(); heads(); draw(); msg("⤓ " + l.name + " bounced to a new layer (the original is muted - unmute it to go back)" + lost(gone), !!gone); } return c; })
       .catch(function (e) { msg(e.message || String(e), true); return null; });
   }
   /** 2.965.0 (🎤 row): layer i rendered DRY - alone, unmuted, at 100% centre with no effects or lanes (its clips, fades and
    *  keyframes kept) - for ✂ separating and 🎤 singing; everything put back as it was */
   function renderDry(i) {
     var l = L(i); if (!l || !l.clips.length) return Promise.reject(new Error("Nothing on that layer - pick a layer with a song or a vocal on it"));
-    var keep = TLD.layers.map(function (q) { return { mute: q.mute, solo: q.solo }; }), mine = { vol: l.vol, pan: l.pan, fx: l.fx, auto: l.auto };
-    TLD.layers.forEach(function (q) { q.solo = false; }); l.mute = false; l.vol = 1; l.pan = 0; l.fx = T.cleanFx(null); l.auto = T.cleanAuto(null);
-    var back = function () { TLD.layers.forEach(function (q, k) { if (keep[k]) { q.mute = keep[k].mute; q.solo = keep[k].solo; } }); l.vol = mine.vol; l.pan = mine.pan; l.fx = mine.fx; l.auto = mine.auto; };
-    var p; try { p = render(48000, i); } catch (e) { back(); return Promise.reject(e); }
-    return p.then(function (r) { back(); return r; }, function (e) { back(); throw e; });
+    return render(48000, i, { dry: true, flat: true });   // 3.521.0: the timeline itself is not touched meanwhile (it was: what played or was saved then was wrong)
   }
   /** 2.967.0 (🎤 ⧉ Mix): the layers in `list` rendered together AS THEY SIT in the mix (their Vol, Pan, effects and lanes),
    *  each heard even when muted or another layer is solo; mute / solo put back after */
   function renderMix(list) {
     list = [].concat(list).filter(function (i) { return L(i) && L(i).clips.length; });
     if (!list.length) return Promise.reject(new Error("Nothing to mix on those layers"));
-    var keep = TLD.layers.map(function (q) { return { mute: q.mute, solo: q.solo }; });
-    TLD.layers.forEach(function (q, k) { q.solo = false; if (list.indexOf(k) >= 0) q.mute = false; });
-    var back = function () { TLD.layers.forEach(function (q, k) { if (keep[k]) { q.mute = keep[k].mute; q.solo = keep[k].solo; } }); };
-    var p; try { p = render(48000, list); } catch (e) { back(); return Promise.reject(e); }
-    return p.then(function (r) { back(); return r; }, function (e) { back(); throw e; });
+    return render(48000, list, { flat: true });
   }
   /** 2.965.0: a layer's name / mute / role from outside (the 🎤 row) */
   function patchLayer(i, o) {
@@ -786,7 +890,7 @@
   function del() {
     if (S.tpt != null) return delTempo(S.tpt);
     if (S.apt) { var la = L(S.apt.l); if (la && la.auto && la.auto[S.apt.k]) la.auto[S.apt.k].splice(S.apt.p, 1); S.apt = null; changed(); heads(); draw(); msg("point removed"); return true; }
-    if (S.key) { var l = L(S.key.l); l.keys.splice(S.key.k, 1); S.key = null; keyEd(); changed(); draw(); msg("◆ keyframe removed"); return true; }
+    if (S.key) { var l = L(S.key.l); T.dropKey(l, S.key.k); S.key = null; keyEd(); changed(); draw(); msg("◆ keyframe removed"); return true; }
     if (S.clip) { var lc = L(S.clip.l), cc = lc.clips[S.clip.c], tk = cc && cc.grp; T.dropTake(lc, S.clip.c); S.clip = null; keyEd(); changed(); draw(); msg(tk ? "Take " + (cc.ti + 1) + " removed" : "Clip removed"); return true; }
     return false;
   }
@@ -805,7 +909,7 @@
     }
     var col = hue(S.clip.l), b = doc.createElement("b"); b.style.color = col; b.textContent = (c.kind === "notes" ? "♪ " : c.kind === "steps" ? "▦ " : "") + c.name + " · " + T.fmt(c.start) + " - " + T.fmt(T.clipEnd(c)); box.appendChild(b);
     var kn = function (label, key, max, def, txt) {
-      var k = KN.knob({ label: label, size: 30, color: col, def: def / max, get: function () { return (c[key] == null ? def : c[key]) / max; }, set: function (n) { c[key] = Math.round(n * max * 1000) / 1000; if (key === "fi") c.fi = Math.min(c.fi, c.len - (c.fo || 0)); if (key === "fo") c.fo = Math.min(c.fo, c.len - (c.fi || 0)); changed(); draw(); }, text: txt });
+      var k = knob({ label: label, size: 30, color: col, def: def / max, get: function () { return (c[key] == null ? def : c[key]) / max; }, set: function (n) { c[key] = Math.round(n * max * 1000) / 1000; if (key === "fi") c.fi = Math.min(c.fi, c.len - (c.fo || 0)); if (key === "fo") c.fo = Math.min(c.fo, c.len - (c.fi || 0)); changed(); draw(); }, text: txt });
       k.el.dataset.clip = key; box.appendChild(k.el);
     };
     kn("Gain", "gain", 2, 1, function () { var g = c.gain == null ? 1 : c.gain; return g <= 0 ? "-∞ dB" : (20 * Math.log10(g) >= 0 ? "+" : "") + (20 * Math.log10(g)).toFixed(1) + " dB"; });
@@ -826,9 +930,9 @@
     inp.onchange = function () { l.name = inp.value.replace(/[<>]/g, "").trim().slice(0, 32) || "Layer " + (li + 1); inp.value = l.name; changed(); heads(); draw(); };
     box.appendChild(inp);
     var kn = function (label, key, k) { k.el.dataset.lay = key; k.el.setAttribute("aria-label", l.name + " " + label); box.appendChild(k.el); };
-    kn("volume", "vol", KN.knob({ label: "Vol", size: 30, color: col, def: 1 / 1.5, get: function () { return l.vol / 1.5; }, set: function (n) { l.vol = Math.round(n * 150) / 100; liveMix(); changed(); heads(); }, text: function () { return Math.round(l.vol * 100) + "%"; } }));
-    kn("pan", "pan", KN.knob({ label: "Pan", size: 30, color: col, def: 0.5, bipolar: true, get: function () { return (l.pan + 1) / 2; }, set: function (n) { l.pan = Math.round((n * 2 - 1) * 100) / 100; liveMix(); changed(); heads(); }, text: function () { return Math.abs(l.pan) < 0.02 ? "C" : (l.pan < 0 ? "L" : "R") + Math.round(Math.abs(l.pan) * 100); } }));
-    kn("filter", "cut", KN.knob({ label: "Filter", size: 30, color: col, def: 1, get: function () { return T.autoNorm("cut", (l.fx || T.FX0).cut || 20000); }, set: function (n) { l.fx.cut = Math.round(T.autoVal("cut", n)); liveMix(); changed(); }, text: function () { var c = l.fx.cut || 20000; return c >= 19900 ? "Open" : c >= 1000 ? (c / 1000).toFixed(1) + "k" : c + ""; } }));
+    kn("volume", "vol", knob({ label: "Vol", size: 30, color: col, def: 1 / 1.5, get: function () { return l.vol / 1.5; }, set: function (n) { l.vol = Math.round(n * 150) / 100; liveMix(); changed(); sync(); }, text: function () { return Math.round(l.vol * 100) + "%"; } }));
+    kn("pan", "pan", knob({ label: "Pan", size: 30, color: col, def: 0.5, bipolar: true, get: function () { return (l.pan + 1) / 2; }, set: function (n) { l.pan = Math.round((n * 2 - 1) * 100) / 100; liveMix(); changed(); sync(); }, text: function () { return Math.abs(l.pan) < 0.02 ? "C" : (l.pan < 0 ? "L" : "R") + Math.round(Math.abs(l.pan) * 100); } }));
+    kn("filter", "cut", knob({ label: "Filter", size: 30, color: col, def: 1, get: function () { return T.autoNorm("cut", (l.fx || T.FX0).cut || 20000); }, set: function (n) { l.fx.cut = Math.round(T.autoVal("cut", n)); liveMix(); changed(); sync(); }, text: function () { var c = l.fx.cut || 20000; return c >= 19900 ? "Open" : c >= 1000 ? (c / 1000).toFixed(1) + "k" : c + ""; } }));
   }
   function tempoEd(box) {   // 2.961.0
     var q = TLD.tempo[S.tpt]; if (!q) { box.classList.remove("on"); return; }
@@ -877,23 +981,64 @@
     });
     box.addEventListener("dragstart", function (e) { var s = e.target.closest && e.target.closest("span[data-src]"); if (s && e.dataTransfer) e.dataTransfer.setData("text/x-h3snd", s.dataset.src); });
     var f = $("syTFile");
-    if (f) f.onchange = function () { O.upload(f.files, null).then(function (j) { f.value = ""; ((j && j.added) || []).forEach(function (a) { addClip("my:" + a.name, S.sel, S.ph); }); }); };
+    if (f) f.onchange = function () { O.upload(f.files, null).then(function (j) { f.value = ""; 
+      var t = S.ph, li = S.sel;   // 3.521.0: several files one after another (they were all put on the same spot)
+      ((j && j.added) || []).reduce(function (pr, a) { return pr.then(function () { return addClip("my:" + a.name, li, t).then(function (c) { if (c) t = T.clipEnd(c); }); }); }, Promise.resolve()); }); };
   }
 
   /* ---------------- playing, the mix ---------------- */
-  function seek(t) { if (S.rec) { msg("● Recording - ■ stop it first", true); return; } S.ph = Math.max(0, t); if (S.playing) { stop(); play(); } else draw(); }
+  function seek(t) { if (S.rec) { msg("● Recording - ■ stop it first", true); return; } var on = S.playing, o = { only: S.only }; if (on) stop(); S.ph = Math.max(0, t); if (on) play(o); else draw(); }
+  function nodeOf(l, i) { var ns = S.nodes || []; for (var k = 0; k < ns.length; k++) if (ns[k].l === l) return ns[k]; return ns[i] && TLD.layers.indexOf(ns[i].l) < 0 ? ns[i] : null; }
   function liveMix() {
     if (!S.nodes) return;
     var t = O.ctx().currentTime;
-    S.nodes.forEach(function (n, i) { var l = L(i); if (!n || !l) return; n.vol.gain.setTargetAtTime(T.audible(TLD, i) ? l.vol : 0, t, 0.02); if (n.pan.pan && !(l.auto && l.auto.pan && l.auto.pan.length)) n.pan.pan.setTargetAtTime(l.pan, t, 0.02); setFx(n, l, t); });
+    TLD.layers.forEach(function (l, i) {
+      var n = nodeOf(l, i); if (!n) return;
+      n.vol.gain.setTargetAtTime((S.only == null ? T.audible(TLD, i) : S.only === i) ? l.vol : 0, t, 0.02);   // 3.521.0: a layer's own ▶ stays heard (any knob silenced a muted one)
+      if (n.pan.pan && !(l.auto && l.auto.pan && l.auto.pan.length)) n.pan.pan.setTargetAtTime(l.pan, t, 0.02); setFx(n, l, t);
+    });
     if (S.master) S.master.gain.setTargetAtTime(TLD.master == null ? 1 : TLD.master, t, 0.02);
+    live();
   }
+  /* 3.521.0: what you change is heard while it plays - a clip added, moved, cut, undone, a layer un-muted that was silent at ▶, the
+     ⟳ range: 0.14 s after the last change the mix is made again from where it is, and takes over without a gap */
+  function sig() { return JSON.stringify([TLD.layers.map(function (l) { return [l.clips, l.keys, l.auto, l.comps]; }), TLD.loop && [TLD.loop.on, TLD.loop.a, TLD.loop.b], TLD.tempoOn && TLD.tempo, bpm(), !!(O.clickOn && O.clickOn())]); }
+  function live() {
+    if (!S.playing || S.rec) return;
+    root.clearTimeout(S.rt); S.rt = root.setTimeout(function () {
+      if (!S.playing || S.rec || !S.nodes) return;
+      if (S.drag) return live();
+      var quiet = S.only == null && TLD.layers.some(function (l, i) { var n = nodeOf(l, i); return l.clips.length && T.audible(TLD, i) && !(n && n.on); });
+      if (quiet || sig() !== S.sig) remix();
+    }, 140);
+  }
+  function remix() {
+    var ctx = O.ctx(), me = S.tok;
+    return buffersFor(0, S.only).then(function (bufs) {
+      if (!S.playing || S.tok !== me || !pump()) return;
+      var lp = TLD.loop || {}, on = !S.clipOnly && !!lp.on && lp.b - lp.a >= 0.02, at = ctx.currentTime + 0.05, from = S.from + (at - S.at);
+      if (S.loopAB && from >= S.loopAB.b) from = S.loopAB.a + (from - S.loopAB.b);
+      if (on && from >= lp.b) from = lp.a;
+      fadeGains(S.gains, at);
+      if (S.next) { fadeGains(S.next.m.gains, at); later({ srcs: S.next.m.srcs, nodes: S.next.m.nodes, master: S.next.m.master, engines: S.next.m.engines, click: S.next.click }, 0.1); S.next = null; }
+      if (S.click) { S.click(); S.click = null; }
+      later({ srcs: S.srcs, nodes: S.nodes, master: S.master, engines: S.engines }, 2.6);
+      S.loopAB = on ? { a: lp.a, b: lp.b } : null; begin(ctx, from, at, bufs);
+    });
+  }
+  /** a pass's clips let go at t, wherever their fades are (3.521.0: a clip in its fade out jumped back up there) */
+  function fadeGains(gs, t) {
+    (gs || []).forEach(function (g) { try { if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(t); else g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.0012); } catch (e) { /* gone */ } });
+  }
+  /** a mix that has played: its tail rings for `s` more, then it is taken down (■ takes it down at once) */
+  function later(o, s) { o.t = root.setTimeout(function () { S.tails = S.tails.filter(function (x) { return x !== o; }); teardown(o); }, Math.max(20, s * 1000)); S.tails.push(o); }
   /** the timeline into a context: per layer volume (knob) -> pan -> its keyframe line -> dest; each clip with 5 ms fades */
   /** 2.958.0: the reverb the layers send to (made, not recorded) */
   function space(ctx) {
-    var sr = ctx.sampleRate, n = Math.round(sr * 2.4), b = ctx.createBuffer(2, n, sr), r = root.H3SynthKit ? root.H3SynthKit.rng(4242) : Math.random;
+    var sr = ctx.sampleRate; S.ir = S.ir || {}; if (S.ir[sr]) return S.ir[sr];   // 3.521.0: made once (every ▶ and every pass of ⟳ made it again)
+    var n = Math.round(sr * 2.4), b = ctx.createBuffer(2, n, sr), r = root.H3SynthKit ? root.H3SynthKit.rng(4242) : Math.random;
     for (var c = 0; c < 2; c++) { var d = b.getChannelData(c); for (var i = 0; i < n; i++) d[i] = (r() * 2 - 1) * Math.pow(1 - i / n, 3); }
-    return b;
+    S.ir[sr] = b; return b;
   }
   /** a layer's effects onto its nodes (the mixer's knobs - live while it plays) */
   function setFx(n, l, t) {
@@ -918,19 +1063,23 @@
       });
     });
   }
-  function mixInto(ctx, dest, from, at, bufs, only, force) {
-    var endT = T.end(TLD), nodes = [], srcs = [];
+  /** o (3.521.0): only (a layer or a list, heard even if muted or not soloed), dry (as recorded: 100 %, centre, no effects, no lanes),
+   *  flat (no master level: it goes back INTO the timeline), clip {l, c} (that clip alone), tl (a copy of the timeline) */
+  function mixInto(ctx, dest, from, at, bufs, o) {
+    o = o || {}; var TL0 = o.tl || TLD, only = o.only == null ? null : [].concat(o.only), map = o.map || tmap(), bare = T.newLayer(0);
+    var endT = T.end(TL0), nodes = [], srcs = [];
     // 2.958.0: master (its own level + a meter) and one reverb for every layer's send
-    var master = ctx.createGain(); master.gain.value = TLD.master == null ? 1 : TLD.master; master.connect(dest);
+    var master = ctx.createGain(); master.gain.value = o.flat || TL0.master == null ? 1 : TL0.master; master.connect(dest);
     var mMeter = ctx.createAnalyser(); mMeter.fftSize = 1024; master.connect(mMeter);
     var verb = ctx.createConvolver(); verb.buffer = space(ctx); verb.connect(master);
-    TLD.layers.forEach(function (l, i) {
+    TL0.layers.forEach(function (l0, i) {
+      var l = o.dry ? Object.assign({}, l0, { vol: 1, pan: 0, fx: bare.fx, auto: bare.auto }) : l0;
       var vol = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(), ev = ctx.createGain();
       var lo = ctx.createBiquadFilter(), mid = ctx.createBiquadFilter(), hi = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor(), make = ctx.createGain(), send = ctx.createGain(), meter = ctx.createAnalyser();
       lo.type = "lowshelf"; lo.frequency.value = 200; mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.8; hi.type = "highshelf"; hi.frequency.value = 4500;
       var flt = ctx.createBiquadFilter(); flt.type = "lowpass"; flt.Q.value = 0.7;   // 2.959.0: the layer's filter (Filter knob / lane)
       comp.knee.value = 6; comp.attack.value = 0.005; comp.release.value = 0.15; meter.fftSize = 1024;
-      var on = only == null ? T.audible(TLD, i) : ([].concat(only).indexOf(i) >= 0 && (!l.mute || force));   // 2.967.0: only = a layer or a list; 2.973.0: force = heard even if muted
+      var on = only == null ? T.audible(TL0, i) : only.indexOf(i) >= 0;
       vol.gain.value = on ? l.vol : 0; if (pan.pan) pan.pan.value = l.pan;
       // vol -> EQ low / mid / high -> compressor (+ make-up) -> pan -> the keyframe line -> master (+ the reverb send)
       vol.connect(lo); lo.connect(mid); mid.connect(hi); hi.connect(flt); flt.connect(comp); comp.connect(make); make.connect(pan); pan.connect(ev);
@@ -939,25 +1088,27 @@
         var when = at + Math.max(0, op.t - from);
         if (op.op === "set") ev.gain.setValueAtTime(op.v, when); else ev.gain.linearRampToValueAtTime(op.v, when);
       });
-      var nd = { flt: flt, vol: vol, pan: pan, ev: ev, lo: lo, mid: mid, hi: hi, comp: comp, make: make, send: send, meter: meter, on: on };
+      var nd = { flt: flt, vol: vol, pan: pan, ev: ev, lo: lo, mid: mid, hi: hi, comp: comp, make: make, send: send, meter: meter, on: on, l: l0 };
       setFx(nd, l); autoInto(nd, l, from, at); nodes.push(nd);
     });
     var gains = [];
-    var fl = TLD.layers.map(function (l) { return T.fades(T.playable(l).map(function (p) { return p.c; })); }), engines = [];   // 2.960.0: takes as their comp
-    T.schedule(TLD, from, force ? only : null).forEach(function (s) {
-      if (s.dur <= 0 || !nodes[s.layer].on) return;
-      var c = s.c || L(s.layer).clips[s.clip], f = fl[s.layer][s.pi == null ? s.clip : s.pi], g = ctx.createGain(), t0 = at + s.when;
-      // 2.957.0: the clip's gain line - its gain, fade in / out (longer where it overlaps a neighbour: a crossfade), 5 ms at
-      // least at each end (no click); started part-way = from where the line is
-      var pts = T.clipEnv(c, Math.max(f.fi, 0.005), Math.max(f.fo, 0.005)), x0 = s.skip;
-      g.gain.setValueAtTime(T.envAt(pts, x0), t0);
+    var fl = TL0.layers.map(function (l) { return T.fades(T.playable(l).map(function (p) { return p.c; })); }), engines = [];   // 2.960.0: takes as their comp
+    T.schedule(TL0, from, only).forEach(function (s) {
+      if (s.dur <= 0 || !nodes[s.layer].on || (o.clip && (s.layer !== o.clip.l || s.clip !== o.clip.c))) return;
+      var c = s.c || TL0.layers[s.layer].clips[s.clip], f = fl[s.layer][s.pi == null ? s.clip : s.pi], g = ctx.createGain(), t0 = at + s.when;
+      // 2.957.0: the clip's gain line - its gain, fade in / out (longer where it overlaps a neighbour: a crossfade); started part-way
+      // = from where the line is. 3.521.0: a sound cut into gets 4 ms at the cut (no click), one that starts at its own beginning none
+      // (5 ms took the edge off every kick); notes and drum hits ring out after the clip's end unless it has a fade out
+      var snd = !c.kind, pts = T.clipEnv(c, snd && c.off > 1e-4 ? Math.max(f.fi, 0.004) : f.fi, snd ? Math.max(f.fo, 0.005) : f.fo), x0 = s.skip, open = !snd && !(f.fo > 0);
+      if (snd && x0 > 0) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(T.envAt(pts, x0 + 0.004), t0 + 0.004); x0 += 0.004; t0 += 0.004; } else g.gain.setValueAtTime(T.envAt(pts, x0), t0);
       pts.forEach(function (pt) { if (pt[0] > x0) g.gain.linearRampToValueAtTime(pt[1], t0 + (pt[0] - x0)); });
+      x0 = s.skip; t0 = at + s.when;
       g.connect(nodes[s.layer].vol); gains.push(g);
       if (c.kind === "steps") {   // 2.962.0: each hit of the pattern, its own level (row volume x accent)
-        T.stepEvents(c, tmap()).forEach(function (ev) {
+        T.stepEvents(c, map, x0).forEach(function (ev) {
           if (ev.t < x0 - 1e-6) return; var bb = bufs[ev.src]; if (!bb) return;
           var hg = ctx.createGain(), sr2 = ctx.createBufferSource(); hg.gain.value = ev.v; sr2.buffer = bb; sr2.connect(hg); hg.connect(g);
-          sr2.start(t0 + (ev.t - x0), 0, Math.min(bb.duration, c.len - ev.t + 0.002)); srcs.push(sr2);
+          sr2.start(t0 + (ev.t - x0), 0, open ? bb.duration : Math.min(bb.duration, c.len - ev.t + 0.002)); srcs.push(sr2);
         });
         return;
       }
@@ -965,11 +1116,16 @@
         // 2.957.0: a note clip is played by the synth - its own engine with the clip's patch
         var V = root.H3SynthVoice; if (!V) return;
         var E = new V.Engine(ctx, { dest: g }); E.setAll(c.patch || (O.patch ? O.patch() : null) || C.defaults()); engines.push({ E: E, g: g });
+        // 3.521.0: the synth's own limiter holds its sound back 6 ms (S.lat): its notes start that much earlier = in time with the sounds
+        var tn = Math.max(ctx.currentTime, t0 - S.lat), evs = [];
         c.notes.forEach(function (n) {
           var ne = Math.min(n.t + n.d, c.len); if (ne <= x0 || n.t >= c.len) return;
-          var on = t0 + Math.max(0, n.t - x0), off = t0 + (ne - x0);
-          E.noteOn(n.m, n.v, on); E.noteOff(n.m, Math.max(on + 0.01, off));
+          var on = tn + Math.max(0, n.t - x0), off = Math.max(on + 0.01, tn + (ne - x0));
+          if (E.p.mode === "mono") { evs.push({ t: on, k: 1, n: n }, { t: off, k: 0, n: n }); return; }
+          E.noteOn(n.m, n.v, on); E.noteOff(n.m, off);
         });
+        // one voice: played in time order, so a note over the one before slides / takes over as it does on the keys (both sounded)
+        evs.sort(function (a, b) { return a.t - b.t || a.k - b.k; }).forEach(function (q) { if (q.k) E.noteOn(q.n.m, q.n.v, q.t); else E.noteOff(q.n.m, q.t); });
         return;
       }
       var b = bufs[s.src]; if (!b) return;
@@ -979,60 +1135,99 @@
     });
     return { nodes: nodes, srcs: srcs, engines: engines, end: endT, master: master, mMeter: mMeter, gains: gains };
   }
-  function buffersFor(from, force) {
-    var need = {}; T.schedule(TLD, from || 0, force == null ? null : force).forEach(function (s) { if (s.kind === "steps") (s.c.rows || []).forEach(function (r) { need[r.src] = 1; }); else if (s.kind !== "notes") need[s.src] = 1; });
+  function buffersFor(from, force, tl) {
+    var need = {}; T.schedule(tl || TLD, from || 0, force == null ? null : force).forEach(function (s) { if (s.kind === "steps") (s.c.rows || []).forEach(function (r) { need[r.src] = 1; }); else if (s.kind !== "notes") need[s.src] = 1; });
     var names = Object.keys(need);
     // 2.973.0: a sound that cannot be read no longer stops everything - the rest plays, the missing ones are said and marked
     return Promise.all(names.map(function (n) { return load(n).then(function (b) { delete S.missing[n]; return [n, b]; }, function () { S.missing[n] = true; return [n, null]; }); })).then(function (pairs) {
       var o = {}, gone = []; pairs.forEach(function (p) { if (p[1]) o[p[0]] = p[1]; else gone.push(p[0].replace(/^\w+:/, "")); });
       if (gone.length) msg("⚠ " + gone.length + " sound" + (gone.length === 1 ? " is" : "s are") + " not there any more - skipped (drawn struck through): " + gone.slice(0, 3).join(", ") + (gone.length > 3 ? "…" : "") + " - delete the clip or drop the file again", true);
-      draw(); return o;
+      draw(); Object.defineProperty(o, "_gone", { value: gone.length }); return o;
     });
   }
+  function lost(n) { return n ? " · ⚠ " + n + " sound" + (n === 1 ? " is" : "s are") + " missing in it" : ""; }
   /** 2.960.0: the beats' clicks from `from` to `until`, starting at `at` -> a canceller */
   function clickFor(ctx, from, until, at) {
     if (!(O.clickOn && O.clickOn() && root.H3SynthClick)) return null;
-    return root.H3SynthClick.play(ctx, O.dest(), T.beatTimes(tmap(), from, until, 4).map(function (c) { return { t: c.t - from, accent: c.accent }; }), at);
+    return root.H3SynthClick.play(ctx, O.dest(), T.beatTimes(tmap(), from, until, 4).map(function (c) { return { t: c.t - from, accent: c.accent }; }), at + S.lat);   // 3.521.0: with the layers (they come 6 ms after `at`)
   }
-  function play() {
+  /** o (3.521.0): {only: a layer (null = as M / S say)}, {clip: {l, c}} = that clip alone, to its end */
+  function play(o) {
     if (S.playing) return stop();
-    var ctx = O.ctx(), lp = TLD.loop || {}, looping = !!lp.on && lp.b - lp.a >= 0.02;
-    var from = S.rec ? S.ph : (S.ph >= T.end(TLD) && !looping ? 0 : S.ph);
+    var ctx = O.ctx(), lp = TLD.loop || {}, clip = o && o.clip, looping = !clip && !!lp.on && lp.b - lp.a >= 0.02;
+    var from = S.rec || clip ? S.ph : (S.ph >= T.end(TLD) - 1e-6 && !looping ? 0 : S.ph);
     if (looping && (from >= lp.b || (S.rec && S.rec.loop))) from = lp.a;
-    S.playing = true; S.loopAB = looping ? { a: lp.a, b: lp.b } : null; S.only = S.rec ? null : S.force != null ? S.force : playOnly(); S.force = null; paintPlay();   // 3.487.0: a layer's own ▶
-    return buffersFor(looping ? Math.min(from, lp.a) : from, S.only).then(function (bufs) {
-      if (!S.playing) return;
-      var at = ctx.currentTime + 0.08, m = mixInto(ctx, O.dest(), from, at, bufs, S.only, S.only != null);
-      S.nodes = m.nodes; S.srcs = m.srcs; S.engines = m.engines; S.gains = m.gains; S.at = at; S.from = from; S.master = m.master; S.mMeter = m.mMeter; S.bufs = bufs;
+    hush();
+    S.playing = true; S.clipOnly = clip || null; S.loopAB = looping ? { a: lp.a, b: lp.b } : null;
+    S.only = S.rec ? null : o && o.only !== undefined ? o.only : playOnly(); paintPlay();   // 3.487.0: a layer's own ▶
+    var me = ++S.tok;   // 3.521.0: stopped and started again before its sounds were read = only the last ▶ plays (two mixes at once)
+    return Promise.all([buffersFor(looping ? Math.min(from, lp.a) : from, S.only), latency()]).then(function (r) {
+      if (!S.playing || S.tok !== me) return;
+      var at = ctx.currentTime + 0.08; begin(ctx, from, at, r[0]);
       if (S.rec && S.rec.at == null) { S.rec.at = at; S.rec.from = from; }
       if (S.rec && S.rec.loop) S.rec.passes.push(at + (S.loopAB.a - from));
-      S.click = clickFor(ctx, from, looping ? S.loopAB.b : m.end, at);
       var tick = function () {
-        if (!S.playing) return;
-        var AB = S.loopAB;
-        if (S.next && ctx.currentTime >= S.next.at) swapPass();
-        S.ph = S.from + Math.max(0, ctx.currentTime - S.at);
-        if (AB && !S.next && S.ph >= AB.b - 0.35) nextPass(ctx, AB);   // 2.960.0: the next pass scheduled ahead - no gap
-        if (!AB && !S.rec && S.ph >= m.end) { S.ph = m.end; stop(); return; }
-        if (S.rec && Date.now() - S.rec.t > 600000) { endRec(); msg("● 10 minutes - the recording stopped there", true); return; }
-        var sc = $("syTScroll"); if (sc) { var X = S.ph * TLD.zoom; if (X > sc.scrollLeft + sc.clientWidth - 40 || X < sc.scrollLeft) sc.scrollLeft = Math.max(0, X - 40); }
+        if (S.tok !== me || !pump()) return;
+        var sc = $("syTScroll"); if (sc && !S.drag) { var X = S.ph * TLD.zoom; if (X > sc.scrollLeft + sc.clientWidth - 40 || X < sc.scrollLeft) sc.scrollLeft = Math.max(0, X - 40); }
         draw(); S.raf = root.requestAnimationFrame(tick);
       };
       tick();
-    }).catch(function (e) { S.playing = false; paintPlay(); msg(e.message || String(e), true); });
+    }).catch(function (e) { if (S.tok !== me) return; stop(); msg(e.message || String(e), true); });
   }
+  /** the mix from `from`, heard from `at` on, is the one playing */
+  function begin(ctx, from, at, bufs) {
+    var m = mixInto(ctx, O.dest(), from, at, bufs, { only: S.only, clip: S.clipOnly }), c = S.clipOnly && L(S.clipOnly.l) && L(S.clipOnly.l).clips[S.clipOnly.c];
+    S.nodes = m.nodes; S.srcs = m.srcs; S.engines = m.engines; S.gains = m.gains; S.at = at; S.from = from; S.master = m.master; S.mMeter = m.mMeter; S.bufs = bufs; S.sig = sig();
+    S.end = c ? T.clipEnd(c) : m.end;
+    var until = S.loopAB ? S.loopAB.b : S.rec ? from + 16 : S.end;
+    S.click = S.clipOnly ? null : clickFor(ctx, from, until, at); S.clickTo = until;
+    clock(ctx);
+  }
+  /** 3.521.0: the loop's turn and the end come from the sound's own clock (a silent source that stops then), not from drawing: with
+   *  the window behind another one nothing is drawn - the loop ran past its end and the timeline never stopped */
+  function clock(ctx) {
+    unclock(); var me = S.tok, at = S.at, ts = S.loopAB ? [at + S.loopAB.b - S.from - 0.32, at + S.loopAB.b - S.from] : [at + S.end - S.from];
+    ts.forEach(function (t) {
+      var n = ctx.createConstantSource ? ctx.createConstantSource() : ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; n.connect(g); g.connect(ctx.destination);
+      n.onended = function () { try { g.disconnect(); } catch (e) { /* gone */ } if (S.tok === me && S.at === at) pump(); };
+      n.start(); n.stop(Math.max(t, ctx.currentTime) + 0.004); S.clk.push(n);
+    });
+  }
+  function unclock() { (S.clk || []).forEach(function (n) { n.onended = null; try { n.stop(); n.disconnect(); } catch (e) { /* done */ } }); S.clk = []; }
+  /** where it is now: the next pass made / taken over, the end; false = it stopped */
+  function pump() {
+    if (!S.playing || !S.nodes) return false;
+    var ctx = O.ctx(), AB = S.loopAB;
+    if (S.next && ctx.currentTime >= S.next.at) swapPass();
+    S.ph = S.from + Math.max(0, ctx.currentTime - S.at);
+    if (AB && !S.next && S.ph >= AB.b - 0.35) nextPass(ctx, AB);   // 2.960.0: the next pass scheduled ahead - no gap
+    if (!AB && !S.rec && S.ph >= S.end) { finish(); return false; }
+    if (S.rec && Date.now() - S.rec.t > 600000) { endRec(); msg("● 10 minutes - the recording stopped there", true); return false; }
+    if (S.rec && !AB && S.ph > S.clickTo - 4) {   // 3.521.0: 🕒 goes on as long as the recording does (it stopped at the last clip's end)
+      var c0 = S.click, c1 = clickFor(ctx, S.clickTo, S.clickTo + 16, S.at + (S.clickTo - S.from)); S.clickTo += 16; S.click = c0 || c1 ? function () { if (c0) c0(); if (c1) c1(); } : null;
+    }
+    return true;
+  }
+  /** the end: the last notes, the echoes and the reverb ring out (they were cut off) */
+  function finish() {
+    var c = S.clipOnly, o = { srcs: S.srcs, nodes: S.nodes, master: S.master, engines: S.engines }, len = function (s2) { return dur[s2] || 0; };
+    var tail = c && L(c.l) && L(c.l).clips[c.c] ? T.ring(L(c.l).clips[c.c], len) + 2.4 : T.tailOf(TLD, len);
+    S.ph = c && S.back != null ? S.back : S.end; S.playing = false; S.tok++; root.cancelAnimationFrame(S.raf);
+    if (S.click) S.click(); wipe(); later(o, tail + 0.2); paintPlay(); draw();
+  }
+  function wipe() { unclock(); S.click = null; S.master = null; S.mMeter = null; S.gains = null; S.loopAB = null; S.srcs = null; S.nodes = null; S.engines = null; S.next = null; S.clipOnly = null; S.back = null; }
   /** the loop's next pass, mixed to start the moment this one ends (at2); this pass's clips fade out there */
   function nextPass(ctx, AB) {
-    var at2 = S.at + (AB.b - S.from), m2 = mixInto(ctx, O.dest(), AB.a, at2, S.bufs, S.only, S.only != null);
-    (S.gains || []).forEach(function (g) { try { g.gain.cancelScheduledValues(at2 - 0.004); g.gain.setTargetAtTime(0, at2 - 0.004, 0.0012); } catch (e) { /* gone */ } });
+    var at2 = S.at + (AB.b - S.from), m2 = mixInto(ctx, O.dest(), AB.a, at2, S.bufs, { only: S.only });
+    fadeGains(S.gains, at2 - 0.004);
     S.next = { at: at2, m: m2, click: clickFor(ctx, AB.a, AB.b, at2) };
     if (S.rec && S.rec.loop) S.rec.passes.push(at2);
   }
   function swapPass() {
     var old = { srcs: S.srcs, nodes: S.nodes, master: S.master, engines: S.engines, click: S.click }, n = S.next;
     S.nodes = n.m.nodes; S.srcs = n.m.srcs; S.engines = n.m.engines; S.gains = n.m.gains; S.master = n.m.master; S.mMeter = n.m.mMeter; S.click = n.click;
-    S.at = n.at; S.from = S.loopAB.a; S.next = null;
-    root.setTimeout(function () { teardown(old); }, 2600);   // the reverb's tail rings out first
+    S.at = n.at; S.from = S.loopAB.a; S.next = null; clock(O.ctx());
+    later(old, 2.6);   // the reverb's tail rings out first
   }
   function teardown(o) {
     (o.srcs || []).forEach(function (s) { try { s.stop(); } catch (e) { /* done */ } });
@@ -1041,12 +1236,20 @@
     if (o.master) { try { o.master.disconnect(); } catch (e) { /* gone */ } }
     (o.engines || []).forEach(function (x) { try { x.g.disconnect(); [x.E.lfo, x.E.cLfo, x.E.bendSrc].forEach(function (n) { if (n) n.stop(); }); } catch (e) { /* gone */ } });
   }
+  /** everything still ringing: gone (with a 12 ms fade - no click) */
+  function quiet(o) {
+    if (o.t) root.clearTimeout(o.t); var ctx = O.ctx();
+    if (o.click) { o.click(); o.click = null; }
+    if (o.master) { try { o.master.gain.cancelScheduledValues(0); o.master.gain.setTargetAtTime(0, ctx.currentTime, 0.003); } catch (e) { /* gone */ } }
+    root.setTimeout(function () { teardown(o); }, 40);
+  }
+  function hush() { S.tails.splice(0).forEach(quiet); }
   function stop() {
-    var was = S.playing; S.playing = false; root.cancelAnimationFrame(S.raf);
-    if (S.next) { teardown({ srcs: S.next.m.srcs, nodes: S.next.m.nodes, master: S.next.m.master, engines: S.next.m.engines, click: S.next.click }); S.next = null; }
-    teardown({ srcs: S.srcs, nodes: S.nodes, master: S.master, engines: S.engines, click: S.click });
-    S.click = null; S.master = null; S.mMeter = null; S.gains = null; S.loopAB = null;
-    S.srcs = null; S.nodes = null; S.engines = null; paintPlay(); draw();
+    var was = S.playing; S.playing = false; S.tok++; root.cancelAnimationFrame(S.raf); root.clearTimeout(S.rt); hush();
+    if (S.next) quiet({ srcs: S.next.m.srcs, nodes: S.next.m.nodes, master: S.next.m.master, engines: S.next.m.engines, click: S.next.click });
+    if (S.nodes) quiet({ srcs: S.srcs, nodes: S.nodes, master: S.master, engines: S.engines, click: S.click });
+    if (S.clipOnly && S.back != null) S.ph = S.back;
+    wipe(); paintPlay(); draw();
     return was;
   }
   /** ▶ / ■ - ■ while recording ends the recording (the takes) */
@@ -1064,31 +1267,46 @@
     if (S.rec) { msg("Stop the recording first", true); return; }
     if (S.playing && S.only === i) { stop(); return; }
     if (S.playing) stop();
-    S.force = i; play();
+    play({ only: i });
   }
-  /** the whole timeline -> {chans, sampleRate, seconds} */
-  function render(sr, only) {
+  /** how long a compressor holds the sound back here (Chromium: 6 ms) - measured once */
+  function latency() {
+    if (S.latP) return S.latP;
+    var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!OAC) return Promise.resolve(S.lat);
+    var c = new OAC(1, 4800, 48000), b = c.createBuffer(1, 1, 48000), s2 = c.createBufferSource(), d = c.createDynamicsCompressor();
+    b.getChannelData(0)[0] = 0.5; s2.buffer = b; d.threshold.value = 0; d.knee.value = 0; d.ratio.value = 1; s2.connect(d); d.connect(c.destination); s2.start(0.01);
+    return S.latP = c.startRendering().then(function (r) { var x = r.getChannelData(0), k = 0; for (var i = 0; i < x.length; i++) if (Math.abs(x[i]) > Math.abs(x[k])) k = i; if (Math.abs(x[k]) > 0.01) S.lat = Math.max(0, Math.min(0.05, k / 48000 - 0.01)); return S.lat; }).catch(function () { return S.lat; });
+  }
+  /** the whole timeline (or `only`: a layer / a list, heard even when muted) -> {chans, sampleRate, seconds, missing}. 3.521.0: in time
+   *  to the sample (it came out 12 ms late, a note clip 18 ms - a bounced layer was behind the rest), the tails ring out, and the
+   *  limiter only touches what is too loud (a loud mix was clipped). o: dry / flat (mixInto) */
+  function render(sr, only, o) {
     var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!OAC) return Promise.reject(new Error("this browser cannot render sound"));
-    sr = sr || 48000;
-    if (!T.schedule(TLD, 0).length) return Promise.reject(new Error("the timeline is empty (or every layer is muted) - add a sound first"));
-    return buffersFor(0).then(function (bufs) {
-      var secs = T.end(TLD) + 0.05, ctx = new OAC(2, Math.round(sr * secs), sr), lim = ctx.createDynamicsCompressor();
-      lim.threshold.value = -1; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; lim.connect(ctx.destination);
-      mixInto(ctx, lim, 0, 0, bufs, only);
-      return ctx.startRendering().then(function (b) { return { chans: [b.getChannelData(0), b.getChannelData(1)], sampleRate: sr, seconds: secs }; });
+    sr = sr || 48000; o = o || {};
+    var tl = JSON.parse(JSON.stringify(TLD)), map = JSON.parse(JSON.stringify(tmap())), LEAD = 0.15;   // a copy: what is changed meanwhile is not half in it
+    if (!T.schedule(tl, 0, only).length) return Promise.reject(new Error("the timeline is empty (or every layer is muted) - add a sound first"));
+    return Promise.all([buffersFor(0, only, tl), latency()]).then(function (r) {
+      var bufs = r[0], end = T.end(tl), tail = Math.max(0.05, T.tailOf(tl, function (s2) { return bufs[s2] ? bufs[s2].duration : 0; })), i0 = Math.round((LEAD + S.lat) * sr);
+      var ctx = new OAC(2, i0 + Math.ceil((end + tail) * sr), sr);
+      mixInto(ctx, ctx.destination, 0, LEAD, bufs, { only: only, tl: tl, map: map, dry: o.dry, flat: o.flat });
+      return ctx.startRendering().then(function (b) {
+        var ch = [b.getChannelData(0).subarray(i0), b.getChannelData(1).subarray(i0)], n = T.trimTail(ch, Math.round((end + 0.05) * sr));
+        ch = ch.map(function (d) { return d.slice(0, n); }); T.limit(ch, sr);
+        return { chans: ch, sampleRate: sr, seconds: n / sr, missing: bufs._gone };
+      });
     });
   }
   /** 2.958.0: ⬇ Stems - every layer with sounds on it (not muted) rendered alone, with its effects -> the Sound assets */
   function stems() {
     var list = TLD.layers.map(function (l, i) { return i; }).filter(function (i) { return !L(i).mute && L(i).clips.length; });
     if (!list.length) { msg("No layer has sounds on it (or they are all muted)", true); return Promise.resolve([]); }
-    var base = (O.fileName && O.fileName() ? O.fileName().replace(/\.sfx$/i, "") : "timeline"), out = [];
+    var base = (O.fileName && O.fileName() ? O.fileName().replace(/\.sfx$/i, "") : "timeline"), out = [], gone = 0;
     return list.reduce(function (pr, i) {
       return pr.then(function () {
         msg("⬇ Stems: " + L(i).name + " (" + (out.length + 1) + " / " + list.length + ")…");
-        return render(48000, i).then(function (r) { return O.toProject(O.blobOf(r), "stem.wav", "sound", base + " - " + L(i).name); }).then(function (j) { out.push(j && j.name); });
+        return render(48000, i).then(function (r) { gone += r.missing; return O.toProject(O.blobOf(r), "stem.wav", "sound", base + " - " + L(i).name); }).then(function (j) { out.push(j && j.name); });
       });
-    }, Promise.resolve()).then(function () { msg("⬇ " + out.length + " stem" + (out.length === 1 ? "" : "s") + " in the Sound assets: " + out.join(", ")); return out; })
+    }, Promise.resolve()).then(function () { msg("⬇ " + out.length + " stem" + (out.length === 1 ? "" : "s") + " in the Sound assets: " + out.join(", ") + lost(gone), !!gone); return out; })
       .catch(function (e) { msg(e.message || String(e), true); return out; });
   }
   /** 2.958.0: markers - ＋ at the playhead (M), click on the ruler = go there, double-click = rename, right-click = gone */
@@ -1106,9 +1324,9 @@
       if (!to) {
         var a = doc.createElement("a"), u = root.URL.createObjectURL(blob); a.href = u; a.download = name + ".wav"; doc.body.appendChild(a); a.click(); a.remove();
         root.setTimeout(function () { root.URL.revokeObjectURL(u); }, 4000);
-        msg("⬇ " + name + ".wav (" + r.seconds.toFixed(1) + " s)"); return { name: name + ".wav", seconds: r.seconds };
+        msg("⬇ " + name + ".wav (" + r.seconds.toFixed(1) + " s)" + lost(r.missing), !!r.missing); return { name: name + ".wav", seconds: r.seconds };
       }
-      return O.toProject(blob, "timeline.wav", to, name);
+      return O.toProject(blob, "timeline.wav", to, name).then(function (j) { if (r.missing) msg(j.note + lost(r.missing), true); return j; });
     }).catch(function (e) { msg(e.message || String(e), true); return null; });
   }
   /** 3.1.0 💾 Save song (Tim: "add a button to edit booth timeline to save as mp3 or wav. compile all the layers into a song"):
@@ -1116,8 +1334,9 @@
    *  Sound assets + the gallery; a copy downloaded too when ticked */
   function saveSong(name, format, dl) {
     var fmt = format === "wav" ? "wav" : "mp3", nm = String(name || "").trim() || (O.fileName && O.fileName() ? O.fileName().replace(/\.sfx$/i, "") : "song");
-    msg("💾 Mixing every layer into " + nm + "…");
+    var gone = 0; msg("💾 Mixing every layer into " + nm + "…");
     return render(48000).then(function (r) {
+      gone = r.missing;
       msg("💾 Saving " + nm + " as " + fmt.toUpperCase() + " (" + r.seconds.toFixed(1) + " s)…");
       var fd = new root.FormData(); fd.append("name", nm); fd.append("format", fmt); fd.append("file", O.blobOf(r), "mix.wav");
       return root.fetch("/api/synth/song", { method: "POST", body: fd }).then(function (x) { return x.json(); });
@@ -1126,7 +1345,7 @@
       if (dl && j.url) { var a = doc.createElement("a"); a.href = j.url; a.download = j.name; doc.body.appendChild(a); a.click(); a.remove(); }
       if (O.refresh) try { O.refresh(); } catch (e) { /* fine */ }
       if (typeof root.refreshGallery === "function") try { root.refreshGallery(); } catch (e) { /* fine */ }
-      msg("💾 " + j.note + (dl && j.url ? " - and in your Downloads" : "")); return j;
+      msg("💾 " + j.note + (dl && j.url ? " - and in your Downloads" : "") + lost(gone), !!gone); return j;
     }).catch(function (e) { msg(e.message || String(e), true); return null; });
   }
   function wire() {
@@ -1134,13 +1353,13 @@
     on("syTPlay", function () { O.ctx(); toggle(); });
     var wh = $("syTWhat");   // 2.973.0: ▶ plays All or the picked Layer (kept in this browser)
     if (wh) { try { wh.value = root.localStorage.getItem("h3.synth.tl.what") === "layer" ? "layer" : "all"; } catch (e) { /* fine */ }
-      wh.onchange = function () { try { root.localStorage.setItem("h3.synth.tl.what", wh.value); } catch (e) { /* fine */ } if (S.playing) { stop(); play(); } paintWhat(); }; paintWhat(); }
+      wh.onchange = function () { try { root.localStorage.setItem("h3.synth.tl.what", wh.value); } catch (e) { /* fine */ } if (S.playing && !S.rec) { stop(); play(); } paintWhat(); }; paintWhat(); }
     on("syTRec", function () { O.ctx(); startRec(); });   // 2.960.0
     on("syTLoop", function () { toggleLoop("on"); });
     on("syTTempo", function () { toggleTempo(); });   // 2.961.0
     on("syTSteps", function () { addSteps(); });   // 2.962.0
     on("syTPunch", function () { toggleLoop("punch"); });
-    on("syTStart", function () { if (S.rec) { msg("● Recording - ■ stop it first", true); return; } var p = S.playing; stop(); S.ph = 0; var sc = $("syTScroll"); if (sc) sc.scrollLeft = 0; draw(); if (p) play(); });
+    on("syTStart", function () { if (S.rec) { msg("● Recording - ■ stop it first", true); return; } var p = S.playing, was = S.only; stop(); S.ph = 0; var sc = $("syTScroll"); if (sc) sc.scrollLeft = 0; draw(); if (p) play({ only: was }); });
     on("syTAddBtn", function () { var b = $("syTPick"); b.classList.toggle("on"); if (b.classList.contains("on") && O.refresh) O.refresh(); });
     on("syTOpen", function () { $("syTOpenFile").click(); });
     var of = $("syTOpenFile");
@@ -1149,24 +1368,47 @@
     };
     on("syTMark", function () { addMarker(); });
     on("syTStems", function () { stems(); });
-    on("sySong", function () { var bx = $("sySongBox"), open = bx.style.display === "none"; bx.style.display = open ? "" : "none"; if (open) { var n = $("sySongName"); if (!n.value) n.value = O.fileName && O.fileName() ? O.fileName().replace(/\.sfx$/i, "") : ""; try { $("sySongFmt").value = root.localStorage.getItem("h3.synth.song.fmt") === "wav" ? "wav" : "mp3"; } catch (e) { /* fine */ } n.focus(); } });
+    on("sySong", function () { var bx = $("sySongBox"), open = bx.style.display === "none"; bx.style.display = open ? "" : "none"; if (open) { var n = $("sySongName"), own = O.fileName && O.fileName() ? O.fileName().replace(/\.sfx$/i, "") : ""; if (!n.value || n.value === S.songAuto) n.value = own; S.songAuto = own; try { $("sySongFmt").value = root.localStorage.getItem("h3.synth.song.fmt") === "wav" ? "wav" : "mp3"; } catch (e) { /* fine */ } n.focus(); } });
     on("sySongX", function () { $("sySongBox").style.display = "none"; });
     on("sySongGo", function () { var f = $("sySongFmt").value; try { root.localStorage.setItem("h3.synth.song.fmt", f); } catch (e) { /* fine */ } var b = $("sySongGo"); b.disabled = true; saveSong($("sySongName").value, f, $("sySongDl").checked).then(function (j) { b.disabled = false; if (j) $("sySongBox").style.display = "none"; }); });
     var sn = $("sySongName"); if (sn) sn.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); $("sySongGo").click(); } else if (e.key === "Escape") $("sySongBox").style.display = "none"; };
     on("syTMixBtn", function () { if (root.H3SynthMix) root.H3SynthMix.toggle(); });
-    on("syTNotes", function () { addNotes([], "Notes", null, S.sel, S.ph).then(function (c) { var l = L(S.sel); openRoll(S.sel, l.clips.indexOf(c)); }); });
+    on("syTNotes", function () { addNotes([], "Notes", null, S.sel, S.ph).then(function (c) { if (!c) return; var l = L(S.sel); openRoll(S.sel, l.clips.indexOf(c)); }); });
     on("syTSnap", function () { TLD.snap = !TLD.snap; paintSnap(); changed(); });
     on("syTZoomIn", function () { zoom(1.5); }); on("syTZoomOut", function () { zoom(1 / 1.5); });
     on("syTWav", function () { exportTL(null); }); on("syTToSfx", function () { exportTL("sfx"); }); on("syTToSound", function () { exportTL("sound"); });
   }
   function paintSnap() { var b = $("syTSnap"); if (b) { b.classList.toggle("on", TLD.snap); b.setAttribute("aria-pressed", TLD.snap ? "true" : "false"); } }
-  function zoom(f) { TLD.zoom = Math.max(4, Math.min(400, TLD.zoom * f)); changed(); draw(); }
+  /** 3.521.0: around `x` (px in the view), else around the playhead when it is in view, else the middle (the place you looked at jumped away) */
+  function zoom(f, x) {
+    var sc = $("syTScroll"), w = sc ? sc.clientWidth : 600, X = x != null ? x : px(S.ph); if (x == null && (X < 0 || X > w)) X = w / 2;
+    var t = tAt(X); TLD.zoom = Math.max(4, Math.min(400, TLD.zoom * f)); draw();
+    if (sc) { sc.scrollLeft = Math.max(0, t * TLD.zoom - X); S.scroll = sc.scrollLeft; }
+    changed(); draw();
+  }
   function init(o) { O = o; TLD = T.cleanTL(o.saved); layout(); wire(); wireCanvas(); wirePicker(); heads(); picker(); paintSnap(); paintRecBar(); paintTempoBtn(); draw(); root.setTimeout(warm, 600); }
+  /** another timeline (🗂 Load, 🆕 New); o.undo (3.521.0): ↶ / ↷ - it goes on playing, and the layer, the lane views and an open
+   *  piano roll / step sequencer stay (every undo stopped it and closed what you were looking at) */
+  function setTL(j, o) {
+    var un = o && o.undo; if (S.rec) endRec(); if (!un) stop(); S.drag = null;
+    var clip = S.clip, was = clip && L(clip.l) && L(clip.l).clips[clip.c];
+    TLD = T.cleanTL(j); S.tpt = null; S.key = null; S.apt = null; S.missing = {}; S.clip = null;
+    if (un) {
+      S.sel = Math.max(0, Math.min(S.sel, TLD.layers.length - 1)); if (!L(S.arm)) S.arm = null;
+      var c = clip && L(clip.l) && L(clip.l).clips[clip.c]; if (c && was && c.kind === was.kind && c.src === was.src && c.name === was.name) S.clip = clip;
+      if (S.playing && S.only != null && !L(S.only)) stop();
+    } else { S.arm = null; S.picked = false; S.sel = 0; S.view = {}; var sc = $("syTScroll"); S.ph = 0; if (sc) sc.scrollLeft = 0; S.scroll = 0; }
+    if (S.ed) {
+      var ed = S.ed, ec = L(ed.l) && L(ed.l).clips[ed.c], E2 = ed.kind === "notes" ? root.H3SynthRoll : root.H3SynthSteps;
+      if (E2) { if (un && ec && ec.kind === ed.kind && E2.rebind) E2.rebind(ec); else E2.close(); }
+    }
+    root.setTimeout(paintWhat, 0); layout(); paintTempoBtn(); keyEd(); heads(); paintRecBar(); paintSnap(); draw(); warm(); changed();
+  }
   function setSources(g) { sources = g || []; picker(); }
-  root.H3SynthTL = { saveSong: saveSong, _ctx: function () { return O.ctx(); }, addSteps: addSteps, openSteps: openSteps, tempo: toggleTempo, tmap: function () { return tmap(); }, delTempo: delTempo, selTempo: function (i) { S.tpt = i; keyEd(); draw(); }, rec: startRec, endRec: endRec, recording: function () { return S.rec ? { layer: S.rec.layer, passes: S.rec.passes.slice(), at: S.rec.at, from: S.rec.from, loop: S.rec.loop, punch: S.rec.punch } : null; }, lastRec: function () { return S.lastRec || null; }, toggle: toggle, setLoop: setLoop, toggleLoop: toggleLoop, arm: function (i) { S.arm = i; heads(); }, comp: function (l, ci, a, b) { compApply({ l: l, ci: ci, grp: L(l).clips[ci].grp, a: a, b: b }); }, flatten: flattenSel, bounce: bounce, renderDry: renderDry, renderMix: renderMix, patchLayer: patchLayer, setView: function (i, k) { S.view[i] = k; heads(); draw(); }, stems: stems, addMarker: addMarker, setFxLive: function () { liveMix(); }, changedFx: function () { liveMix(); changed(); draw(); },
-    meters: function () { return S.nodes ? { layers: S.nodes.map(function (n) { return n.meter; }), master: S.mMeter } : null; }, playing: function () { return S.playing; }, addNotes: addNotes, openRoll: openRoll, split: split, dup: dup, select: function (l, c) { S.sel = l; S.picked = l != null && l >= 0; paintWhat(); S.clip = c == null ? null : { l: l, c: c }; S.key = null; keyEd(); draw(); }, init: init, play: play, stop: stop, seek: seek, addClip: addClip, addLoop: addLoop, addNewLayer: addNewLayer, newLayer: newLayer, ask: ask, dropped: dropped, render: render, exportTL: exportTL, del: del, draw: draw, setSources: setSources,
-    tl: function () { return TLD; }, setTL: function (j) { if (S.rec) endRec(); stop(); TLD = T.cleanTL(j); S.arm = null; S.tpt = null; S.picked = false; S.missing = {}; root.setTimeout(paintWhat, 0); layout(); paintTempoBtn(); S.sel = 0; S.clip = null; S.key = null; S.apt = null; S.view = {}; keyEd(); heads(); paintRecBar(); draw(); warm(); changed(); },
+  root.H3SynthTL = { saveSong: saveSong, _ctx: function () { return O.ctx(); }, addSteps: addSteps, openSteps: openSteps, tempo: toggleTempo, tmap: function () { return tmap(); }, delTempo: delTempo, selTempo: function (i) { S.tpt = i; keyEd(); draw(); }, rec: startRec, endRec: endRec, recording: function () { return S.rec ? { layer: S.rec.layer, passes: S.rec.passes.slice(), at: S.rec.at, from: S.rec.from, loop: S.rec.loop, punch: S.rec.punch } : null; }, lastRec: function () { return S.lastRec || null; }, toggle: toggle, setLoop: setLoop, toggleLoop: toggleLoop, arm: function (i) { S.arm = i; heads(); }, comp: function (l, ci, a, b) { compApply({ l: l, ci: ci, grp: L(l).clips[ci].grp, a: a, b: b }); }, flatten: flattenSel, bounce: bounce, renderDry: renderDry, renderMix: renderMix, patchLayer: patchLayer, setView: function (i, k) { S.view[i] = k; heads(); draw(); }, stems: stems, addMarker: addMarker, setFxLive: function () { liveMix(); }, changedFx: function () { liveMix(); changed(); sync(); draw(); },
+    meters: function () { return S.nodes ? { layers: TLD.layers.map(function (l, i) { var n = nodeOf(l, i); return n && n.meter; }), master: S.mMeter } : null; }, playing: function () { return S.playing; }, addNotes: addNotes, openRoll: openRoll, split: split, dup: dup, select: function (l, c) { S.sel = l; S.picked = l != null && l >= 0; paintWhat(); S.clip = c == null ? null : { l: l, c: c }; S.key = null; keyEd(); draw(); }, init: init, play: play, stop: stop, seek: seek, addClip: addClip, addLoop: addLoop, addNewLayer: addNewLayer, newLayer: newLayer, ask: ask, dropped: dropped, render: render, exportTL: exportTL, del: del, draw: draw, setSources: setSources,
+    tl: function () { return TLD; }, setTL: setTL, dragging: function () { return !!S.drag; }, busy: function () { return !!(S.rec || S.saving || S.asking); }, knob: knob, sync: sync, copy: copyClip, paste: pasteClip, playClip: playClip, zoom: zoom, layerOf: function (c) { return TLD.layers.findIndex(function (l) { return l.clips.indexOf(c) >= 0; }); }, forgetSounds: function () { peaks = {}; dur = {}; S.missing = {}; warm(); }, looper: function () { if (!TLD.tempoOn) { draw(); live(); } }, tails: function () { return S.tails.length; }, latency: latency,
     geo: function () { return { RULER: RULER, LH: LH, zoom: TLD.zoom, scroll: S.scroll }; },
-    info: function () { return { picked: S.picked, what: playWhat(), only: S.only, missing: Object.keys(S.missing), layers: TLD.layers.length, clips: TLD.layers.map(function (l) { return l.clips.length; }), keys: TLD.layers.map(function (l) { return l.keys.length; }), sel: S.sel,
+    info: function () { return { picked: S.picked, what: playWhat(), only: S.only == null ? null : S.only, tails: S.tails.length, held: !!S.held, missing: Object.keys(S.missing), layers: TLD.layers.length, clips: TLD.layers.map(function (l) { return l.clips.length; }), keys: TLD.layers.map(function (l) { return l.keys.length; }), sel: S.sel,
       clip: S.clip, key: S.key, apt: S.apt, tpt: S.tpt == null ? null : S.tpt, tempoOn: !!TLD.tempoOn, tempo: TLD.tempo, bpmNow: T.bpmAt(tmap(), S.ph), arm: armed(), loop: TLD.loop, looping: !!S.loopAB, takes: TLD.layers.map(function (l) { var g = T.groups(l); return Object.keys(g).map(function (k) { return k + ":" + g[k].length; }).join(); }), views: TLD.layers.map(function (l, i) { return view(i); }), ph: S.ph, markers: (TLD.markers || []).map(function (m) { return m.name + "@" + m.t; }), clicking: !!S.click, playing: S.playing, end: T.end(TLD), snap: TLD.snap, zoom: TLD.zoom, waves: Object.keys(peaks).length }; } };
 })(typeof window !== "undefined" ? window : globalThis);

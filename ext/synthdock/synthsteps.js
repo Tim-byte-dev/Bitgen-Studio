@@ -75,7 +75,7 @@
       + '<label title="Feel: how much of the timing you played is heard - 0 = every hit on the grid, 1 = as played (🥁 Drumify keeps it)">Feel <input type="range" id="syStepFeel" min="0" max="1" step="0.05"></label>'
       + '<button type="button" class="sydk" id="syStepAdd" title="＋ A row (8 at most)">＋ Row</button>'
       + '<button type="button" class="sydk" id="syStepGroove" aria-expanded="false" title="🥁 Drumify: tap a rhythm, or take a note clip or a sound -> a drum pattern with your feel">🥁 Drumify…</button>'
-      + '<button type="button" class="sydk" id="syStepPlay" title="▶ Hear the clip">▶</button>'
+      + '<button type="button" class="sydk" id="syStepPlay" title="▶ Hear the clip (Space) - again = stop">▶</button>'
       + '<span class="hint">click = on → accent → off · drag = paint · right-click = off · the pattern repeats over the clip</span>'
       + '<button type="button" class="sydk" id="syStepX" title="Done (Esc)">✕ Done</button></div>'
       + grooveHtml() + '<div id="syStepGrid" class="systepgrid"></div></div>';
@@ -89,7 +89,12 @@
     q("syStepGroove").onclick = function () { grooveShow(!Z.gOpen); };
     grooveWire(q);
     q("syStepAdd").onclick = function () { if (c.rows.length >= T().MAXROWS) return; var used = c.rows.map(function (r) { return r.src; }), next = (Z.o.sounds || []).map(function (p) { return p[0]; }).filter(function (s) { return used.indexOf(s) < 0; })[0] || "kit:clap"; c.rows.push({ src: next, vol: 0.8, hits: fit([], c.n) }); build(); changed(); };
-    q("syStepPlay").onclick = function () { if (Z.o.play) Z.o.play(); };
+    var playIt = function () {   // 3.521.0: the clip alone; again = stop
+      if (!Z || !Z.o.play) return; Z.o.play(); root.clearInterval(Z.pt);
+      var paint = function () { var b = back.querySelector("#syStepPlay"), on = !!(Z && Z.o.playing && Z.o.playing()); if (b) { b.textContent = on ? "■" : "▶"; b.classList.toggle("on", on); } if (!on && Z) root.clearInterval(Z.pt); };
+      Z.pt = root.setInterval(paint, 120); paint();
+    };
+    q("syStepPlay").onclick = playIt;
     q("syStepX").onclick = close;
     back.addEventListener("click", function (e) { if (e.target === back) close(); });
     back.addEventListener("change", function (e) { var t = e.target; if (t.dataset.snd != null) { c.rows[+t.dataset.snd].src = t.value; changed(); } });
@@ -106,6 +111,9 @@
     back.addEventListener("keydown", function (e) {
       e.stopPropagation();
       if (e.key === "Escape") { e.preventDefault(); if (Z.tapping) tapStop(false); else close(); return; }
+      var tn = e.target.tagName || "", kl = String(e.key).toLowerCase();   // 3.521.0: Ctrl+Z / Ctrl+Y and Space work here too
+      if (!Z.tapping && (e.ctrlKey || e.metaKey) && (kl === "z" || kl === "y") && !/^(SELECT|TEXTAREA)$/.test(tn) && !Z.paint) { e.preventDefault(); if (root.H3Synth) { if (kl === "z" && !e.shiftKey) root.H3Synth.undo(); else root.H3Synth.redo(); } return; }
+      if (!Z.tapping && e.key === " " && !e.repeat && !/^(SELECT|INPUT|TEXTAREA)$/.test(tn) && !(tn === "BUTTON" && !e.target.classList.contains("systep"))) { e.preventDefault(); playIt(); return; }
       // 2.992.0: while ● Tap records, any key is a hit (Shift = a loud one) - except in a text box / list
       if (Z.tapping && !e.repeat && e.key !== "Tab" && e.key !== "Shift" && !/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName || "")) { e.preventDefault(); tap(e.shiftKey ? 1 : 0.75, e.timeStamp); }
     });
@@ -277,9 +285,12 @@
     if (go && Z.taps.length) make(); else if (go) gmsg("👆 No hits taken - tap the pad or any key after the bar of clicks", true);
     return true;
   }
+  /** 3.521.0: after ↶ / ↷ - go on with the clip as it is now (the box edited the old copy: what you did next was lost) */
+  function rebind(c) { if (!Z) return false; var o = Z.o, g = Z.gOpen; Z.o = Object.assign({}, o, { closed: null }); open(c, o); if (g) grooveShow(true); return true; }
   function close() {
     if (!Z) return false;
     if (Z.tapping) tapStop(false);
+    root.clearInterval(Z.pt);
     var b = Z.box, up = Z.up, done = Z.o.closed; Z = null;
     if (up) root.removeEventListener("pointerup", up);
     if (b && b.parentNode) b.parentNode.removeChild(b);

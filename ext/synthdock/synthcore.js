@@ -191,7 +191,7 @@
     return { v: 1, bpm: 120, swing: 0, pat: 0, chain: false,
              rows: ROWS.map(function (snd) { return { snd: snd, vol: 0.8, pitch: 0, pan: 0, mute: false, solo: false }; }), pats: pats };
   }
-  function okSnd(s) { return typeof s === "string" && /^(kit|my|sfx|snd|out):[^\u0000-\u001f<>]{1,160}$/.test(s) && s.indexOf("..") < 0 ? s : null; }
+  function okSnd(s) { return typeof s === "string" && /^(kit|my|sfx|snd|out):[^\u0000-\u001f<>\/\\]{1,250}$/.test(s) && !/^\w+:\.+$/.test(s) ? s : null; }
   /** a loop from a save / a file: always 8 rows x 16 steps x 8 patterns, values 0 / 1 / 2, ranges kept */
   function cleanLoop(j) {
     var d = newLoop();

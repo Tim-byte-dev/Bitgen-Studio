@@ -21,7 +21,7 @@ check("the install: NumPy kept < 2.4 by a pip constraints file through the list 
 
 // ---- 💾 Save song
 const SS = require(path.join(ROOT, "lib/synthSong.js"));
-check("stemOf: a safe file stem (the extension, odd characters out), 'song' when empty", SS.stemOf("My Song: take 2!.mp3") === "My Song take 2" && SS.stemOf("") === "song" && SS.stemOf("../../x") === "x");
+check("stemOf: a safe file stem (the extension, odd characters out), 'song' when empty", SS.stemOf("My Song: take 2!.mp3") === "My Song take 2!" /* 3.521.0: ! & , ' + stay */ && SS.stemOf("เพลงของฉัน.mp3") === "เพลงของฉัน" && SS.stemOf("") === "song" && SS.stemOf("../../x") === "x");
 const fa = SS.ffArgs("in.wav", "out.mp3", "mp3", { title: "Hey", date: "2026-11-28" }), fw = SS.ffArgs("in.wav", "out.wav", "wav", { title: "Hey" });
 check("ffArgs: MP3 = LAME 320 kb/s, ID3v2.4, 44.1 kHz stereo, title / date / encoded_by; WAV = 16-bit PCM + its INFO tags",
   fa.join(" ").includes("-ac 2 -ar 44100 -c:a libmp3lame -b:a 320k -id3v2_version 4") && fa.includes("title=Hey") && fa.includes("encoded_by=bitGen Studio") && fa[fa.length - 1] === "out.mp3"

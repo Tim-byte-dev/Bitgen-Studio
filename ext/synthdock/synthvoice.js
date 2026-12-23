@@ -218,7 +218,7 @@
   Engine.prototype.noteOn = function (m, vel, when) {
     var E = this, t = when == null ? E.now() : when, p = E.p;
     m = Math.round(m); vel = vel == null ? 0.8 : Math.max(0.05, Math.min(1, vel));
-    E.held[m] = true; delete E.susHeld[m];
+    E.hn = (E.hn || 0) + 1; E.held[m] = E.hn; delete E.susHeld[m];
     if (p.mode === "mono") {
       var cur = E.voices.filter(function (x) { return !x.rel; })[0];
       if (cur && bufTone(p)) { E.release(cur, t, true); cur = null; }   // 2.972.0: a string note cannot slide - a new pluck
@@ -244,7 +244,7 @@
     delete E.held[m];
     if (E.sus) { E.susHeld[m] = true; return; }
     if (E.p.mode === "mono") {
-      var still = Object.keys(E.held).map(Number);
+      var still = Object.keys(E.held).map(Number).sort(function (a, b) { return E.held[a] - E.held[b]; });   // 3.521.0: back to the key pressed last (it was the highest)
       var cur = E.voices.filter(function (x) { return !x.rel; })[0];
       if (cur && still.length) { if (cur.m === m) E.noteOn(still[still.length - 1], cur.vel, t); return; }   // back to a key still down
       if (cur && cur.m !== m) return;
@@ -296,9 +296,10 @@
     var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!OAC) return Promise.reject(new Error("this browser cannot render sound"));
     var p = C.cleanPatch(patch); sr = sr || 48000; holdSec = Math.max(0.05, Math.min(6, holdSec || 1));
     var tail = Math.min(4, p.aR * 1.6 + 0.1 + (p.rMix > 0.02 ? Math.min(3, p.rSize) * 0.6 : 0) + (p.dMix > 0.02 ? p.dTime * 3 : 0));
-    var secs = Math.min(10, holdSec + tail), ctx = new OAC(2, Math.round(sr * secs), sr), E = new Engine(ctx);
-    E.setAll(p); E.noteOn(m, 0.9, 0.01); E.noteOff(m, 0.01 + holdSec);
-    return ctx.startRendering().then(function (b) { return { chans: [b.getChannelData(0), b.getChannelData(1)], sampleRate: sr, seconds: secs }; });
+    var secs = Math.min(10, holdSec + tail), AT = 0.15, i0 = Math.round((AT + 0.005) * sr), ctx = new OAC(2, i0 + Math.round(sr * secs), sr), E = new Engine(ctx);
+    // 3.521.0: the note starts once the knobs have settled, and the sample begins with it (its attack came 16 ms late, half faded in)
+    E.setAll(p); E.noteOn(m, 0.9, AT); E.noteOff(m, AT + holdSec);
+    return ctx.startRendering().then(function (b) { return { chans: [b.getChannelData(0).slice(i0), b.getChannelData(1).slice(i0)], sampleRate: sr, seconds: secs }; });
   }
   root.H3SynthVoice = { Engine: Engine, sampleNote: sampleNote, MAXV: MAXV, zoneCache: function () { return ZB.size; } };
 })(typeof window !== "undefined" ? window : globalThis);

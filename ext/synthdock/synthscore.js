@@ -27,7 +27,7 @@
   /** played notes [{m, t0, t1}] (seconds) -> an ABC tune: L:1/16 at `bpm`, from the first note, 16 sixteenths a bar */
   function toAbc(notes, o) {
     o = o || {};
-    var bpm = Math.max(30, Math.min(300, Math.round(o.bpm || 120))), sixteenth = 60 / bpm / 4, BAR = 16, MAXQ = BAR * 64;
+    var bpm = Math.max(30, Math.min(300, Math.round(o.bpm || 120))), sixteenth = 60 / bpm / 4, BAR = 16, MAXQ = BAR * 256;   // 3.521.0: 256 bars (after 64 - two minutes at 120 - the notes were left out)
     var ns = (notes || []).filter(function (n) { return n && Number.isFinite(n.m) && Number.isFinite(n.t0); }).slice().sort(function (a, b) { return a.t0 - b.t0; });
     var head = "X:1\nT:" + String(o.title || "Played").replace(/[\r\n]/g, " ").slice(0, 60) + "\nM:4/4\nL:1/16\nQ:1/4=" + bpm + "\nK:C\n";
     if (!ns.length) return head + "z16|]\n";
@@ -189,7 +189,7 @@
   }
   function save() {
     if (!Z.abc) { msg("Nothing to save yet", true); return null; }
-    var name = ((Z.r && Z.r.title) || "sheet").replace(/[^\w\- ]+/g, "").trim() || "sheet";
+    var name = ((Z.r && Z.r.title) || "sheet").normalize("NFC").replace(/[^\p{L}\p{M}\p{N}_\- ]+/gu, "").trim() || "sheet";
     var a = doc.createElement("a"), u = root.URL.createObjectURL(new root.Blob([Z.abc], { type: "text/plain" }));
     a.href = u; a.download = name + ".abc"; doc.body.appendChild(a); a.click(); a.remove(); root.setTimeout(function () { root.URL.revokeObjectURL(u); }, 4000);
     msg("💾 " + name + ".abc"); return name + ".abc";
