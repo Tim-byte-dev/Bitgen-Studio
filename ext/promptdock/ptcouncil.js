@@ -34,16 +34,16 @@
   async function panel() {
     let d = $("ptCouncilPanel");
     if (d) { d.remove(); return null; }
-    const b = $("ptCouncil"), s = load();
+    const b = $("ptCouncil"), s = load(), r = b.getBoundingClientRect();   // 3.526.0: where it is NOW - the ring it sits in closes behind the click
     let names = []; try { names = (((await (await root.fetch("/api/characters")).json()).characters) || []).map((c) => c.name).sort((x, y) => x.localeCompare(y)); } catch (e) { names = []; }
     d = doc.createElement("div"); d.id = "ptCouncilPanel";
-    d.style.cssText = "position:absolute;z-index:60;background:var(--panel,#1d1a15);border:1px solid var(--line,#3a342a);border-radius:8px;padding:8px 10px;box-shadow:0 6px 18px #0008;display:flex;flex-direction:column;gap:6px;min-width:250px";
+    d.style.cssText = "position:absolute;z-index:2147483640;background:var(--panel,#1d1a15);border:1px solid var(--line,#3a342a);border-radius:8px;padding:8px 10px;box-shadow:0 6px 18px #0008;display:flex;flex-direction:column;gap:6px;min-width:250px";
     d.innerHTML = `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pcOn"${s.on ? " checked" : ""}> <b>🏛 Council for 🎯 goals</b></label>`
       + `<label class="dim" title="Writes the plan and revises it after the critic">Planner <select id="pcPlanner">${optionsHtml(names, s.planner)}</select></label>`
       + `<label class="dim" title="Reviews the plan (OK or the problems) and says at the end whether the goal is met">Critic <select id="pcCritic">${optionsHtml(names, s.critic)}</select></label>`
       + `<label class="dim" title="How many times the critic reviews the plan (0 = only the last word)">Reviews <input type="number" id="pcRounds" min="0" max="4" value="${+s.rounds || 0}" style="width:46px"></label>`
       + `<span class="dim" id="pcNote" style="font-size:11px;max-width:260px">Each runs on its own LLM (🧠 in the chat docker or the 👥 Room); the steps are done by the LLM picked here in the Prompt docker.</span>`;
-    const r = b.getBoundingClientRect(); d.style.left = Math.max(4, r.left) + "px"; d.style.top = (r.bottom + 4) + "px"; d.style.position = "fixed";
+    d.style.left = Math.max(4, r.left) + "px"; d.style.top = (r.bottom + 4) + "px"; d.style.position = "fixed";
     doc.body.appendChild(d);
     const h = d.offsetHeight, w = d.offsetWidth;                          // no room below (🎯 sits low) -> it opens upwards; kept on screen
     if (r.bottom + 4 + h > root.innerHeight) d.style.top = Math.max(4, r.top - h - 4) + "px";

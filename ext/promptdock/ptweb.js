@@ -46,7 +46,7 @@
   }
   function wire() {
     const b = $("ptWeb"); if (!b || b.dataset.wired) return; b.dataset.wired = "1";
-    b.addEventListener("click", () => { set(!on()); if (typeof root.appNote === "function") root.appNote(on() ? "🌐 web search on - the chat's LLM can search the web and read pages (search and read only)" : "🌐 web search off"); });
+    b.addEventListener("click", () => { set(!on()); const t = on() ? "🌐 web search on - the chat's LLM can search the web and read pages (search and read only)" : "🌐 web search off"; if (root.H3PtRing && root.H3PtRing.note(t)) return; if (typeof root.appNote === "function") root.appNote(t); });
     root.setInterval(tick, 800);
     paint();
   }

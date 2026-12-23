@@ -70,7 +70,7 @@
   }
   function wire() {
     const b = $("ptApp"); if (!b || b.dataset.wired) return; b.dataset.wired = "1";
-    b.addEventListener("click", () => { set(!on()); if (typeof root.appNote === "function") root.appNote(on() ? "🎛 app actions on - the chat's LLM can write the prompt, pick styles and settings, press Generate, work the StoryBoard and use your skills (never while web pages are in its answer)" : "🎛 app actions off"); });
+    b.addEventListener("click", () => { set(!on()); const t = on() ? "🎛 app actions on - the chat's LLM can write the prompt, pick styles and settings, press Generate, work the StoryBoard and use your skills (never while web pages are in its answer)" : "🎛 app actions off"; if (root.H3PtRing && root.H3PtRing.note(t)) return; if (typeof root.appNote === "function") root.appNote(t); });
     root.setInterval(tick, 500);
     paint();
   }

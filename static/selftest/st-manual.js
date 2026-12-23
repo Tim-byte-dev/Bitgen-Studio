@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.526.0", "ptring-open", "test-ptring526 (10) + -ui (24)");
+  M("3.526.0", "ptring-switch", "test-ptring526 (10) + -ui (24)");
   M("3.525.0", "story-plan", "test-storyaudit525 (23) + -live (33) + -ui (16)");
   M("3.525.0", "story-edit", "test-storyaudit525 (23) + -live (33) + -ui (16)");
   M("3.525.0", "story-redo", "test-storyaudit525 (23) + -live (33) + -ui (16)");

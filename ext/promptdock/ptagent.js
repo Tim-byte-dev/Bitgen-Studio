@@ -14,7 +14,7 @@
   const on = () => { try { return root.localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status); return j; };
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const note = (t) => { if (typeof root.appNote === "function") root.appNote(t); };
+  const note = (t) => { if (root.H3PtRing && root.H3PtRing.note(t)) return; if (typeof root.appNote === "function") root.appNote(t); };   // 3.526.0: said in the ring while it is open
   function paint() {
     const b = $("ptFiles"); if (!b) return;
     const v = on(); b.classList.toggle("on", v); b.setAttribute("aria-pressed", v ? "true" : "false");

@@ -36,19 +36,19 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => H3PromptFront.front()); await p.waitForTimeout(900);         // the prompt docker on screen (Ctrl+P's way)
 
     /* ---- the button */
-    const btn = await ev(() => { const b = document.getElementById("ptRestore"), col = document.getElementById("ptools"), ids = [...col.querySelectorAll("button")].map((x) => x.id); return { icon: b.textContent, inCol: col.contains(b), last: ids[ids.length - 1], after: ids.indexOf("ptRestore") > ids.indexOf("ptMusicVideo"), title: b.title, shown: b.getBoundingClientRect().width > 0 }; });
-    check("🩹 in the prompt docker's left column, after 🎤 (a tooltip says what it does)", btn.icon === "🩹" && btn.shown && btn.inCol && btn.after && /Restore \/ fix a photo/.test(btn.title) && /Shift\+click/.test(btn.title), btn);
-    await p.click("#ptRestore"); await p.waitForTimeout(300);
+    await ev(() => H3PtRing.open()); const btn = await ev(() => { const b = document.getElementById("ptRestore"), col = document.getElementById("ptools"), ids = [...col.querySelectorAll("button")].map((x) => x.id); return { icon: b.textContent, inCol: col.contains(b), last: ids[ids.length - 1], after: ids.indexOf("ptRestore") > ids.indexOf("ptMusicVideo"), title: b.title, shown: b.getBoundingClientRect().width > 0 }; });
+    check("🩹 in the prompt docker's ring, after 🎤 (a tooltip says what it does)", btn.icon === "🩹" && btn.shown && btn.inCol && btn.after && /Restore \/ fix a photo/.test(btn.title) && /Shift\+click/.test(btn.title), btn);
+    await ev(() => H3PtRing.open()); await p.click("#ptRestore"); await p.waitForTimeout(300);
     const s1 = await st();
     check("a click: 🖼 Image mode, ▾ ✏ Edit, the restore instruction leads the prompt (the typed words kept after it)",
       s1.mode === "image" && s1.op === "edit" && /^Restore this photo: remove scratches/.test(s1.prompt) && /her dress is dark green$/.test(s1.prompt) && !/colourise/.test(s1.prompt), s1);
     check("…no picture yet: the note says to put the photo in the 🖼 References docker (or the image editor)", s1.noteShown && /put the photo in the 🖼 References docker/.test(s1.note), s1.note);
     const go = await ev(() => document.getElementById("go").textContent);
     check("…the Generate button reads ✏ Edit", /✏ Edit/.test(go), go);
-    await p.click("#ptRestore"); await p.waitForTimeout(200);
+    await ev(() => H3PtRing.open()); await p.click("#ptRestore"); await p.waitForTimeout(200);
     const s2 = await st();
     check("a second click adds nothing", s2.prompt === s1.prompt, s2.prompt);
-    await p.click("#ptRestore", { modifiers: ["Shift"] }); await p.waitForTimeout(200);
+    await ev(() => H3PtRing.open()); await p.click("#ptRestore", { modifiers: ["Shift"] }); await p.waitForTimeout(200);
     const s3 = await st();
     check("Shift+click: + colourise (once), the rest kept", (s3.prompt.match(/colourise/g) || []).length === 1 && /her dress is dark green$/.test(s3.prompt) && s3.prompt.indexOf("colourise") < s3.prompt.indexOf("her dress"), s3.prompt);
 
@@ -57,7 +57,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const bl = await new Promise((ok) => c.toBlob(ok, "image/png")); const f = new File([bl], "old-photo.png", { type: "image/png" });
       refs.push({ file: f, url: URL.createObjectURL(f), subject: 1, role: "person", roleOther: "" }); renderTray(); });
     await p.waitForTimeout(700);
-    await p.click("#ptRestore"); await p.waitForTimeout(200);
+    await ev(() => H3PtRing.open()); await p.click("#ptRestore"); await p.waitForTimeout(200);
     const s4 = await st();
     check("with a photo in the References docker: the note says ✏ Edit restores it", /restores the picture in the 🖼 References docker/.test(s4.note), s4.note);
     await ev(() => { const E = window.imageEditorInstance.E; window.__sent = []; window.__realAi = E.api.aiedit; E.api.aiedit = async (req) => { window.__sent.push({ mode: req.mode, prompt: req.prompt, w: req.width, h: req.height, crop: !!req.crop }); return { jobs: [{ id: "stub1" }] }; }; });
@@ -70,7 +70,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     /* ---- the image editor open: its layer */
     await ev(() => new Promise((ok) => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock");
       const c = document.createElement("canvas"); c.width = 400; c.height = 300; c.getContext("2d").fillStyle = "#777"; c.getContext("2d").fillRect(0, 0, 400, 300); window.imageEditorInstance.load(c.toDataURL("image/png")); setTimeout(ok, 1200); }));
-    await p.click("#ptRestore"); await p.waitForTimeout(300);
+    await ev(() => H3PtRing.open()); await p.click("#ptRestore"); await p.waitForTimeout(300);
     const s5 = await st();
     check("the image editor open: the note says ✏ Edit restores its layer", /restores (the layer “.+”|the picture) in the image editor|the selection on/.test(s5.note), s5.note);
 

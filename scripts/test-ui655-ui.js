@@ -35,7 +35,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => H3PromptFront.front()); await p.waitForTimeout(900);
 
     /* ---- no photo: Ctrl+click starts nothing */
-    await reset(); await p.click("#ptRestore", { modifiers: ["Control"] }); await p.waitForTimeout(1900);
+    await reset(); await ev(() => H3PtRing.open()); await p.click("#ptRestore", { modifiers: ["Control"] }); await p.waitForTimeout(1900);
     const n0 = await note(), s0 = await sent();
     check("Ctrl+click with no photo: nothing sent, the note says it was not started and what to do", s0.length === 0 && /^🩹 Not started - put the photo in the 🖼 References docker/.test(n0), { n0, s0 });
 
@@ -44,10 +44,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const bl = await new Promise((ok) => c.toBlob(ok, "image/png")); const f = new File([bl], "old-photo.png", { type: "image/png" });
       refs.push({ file: f, url: URL.createObjectURL(f), subject: 1, role: "person", roleOther: "" }); renderTray(); });
     await p.waitForTimeout(600);
-    await reset(); await p.click("#ptRestore"); await p.waitForTimeout(1900);
+    await reset(); await ev(() => H3PtRing.open()); await p.click("#ptRestore"); await p.waitForTimeout(1900);
     check("a plain click still only sets it up (nothing sent)", (await sent()).length === 0, await sent());
 
-    await reset(); await p.click("#ptRestore", { modifiers: ["Control"] });
+    await reset(); await ev(() => H3PtRing.open()); await p.click("#ptRestore", { modifiers: ["Control"] });
     const n1 = await note();
     await p.waitForFunction(() => window.__sent.length >= 1, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(400);
     const s1 = await sent();
@@ -55,7 +55,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("…the restore starts by itself: ONE ✏ Edit job with the restore instruction (no colourising), the photo and the typed words",
       s1.length === 1 && s1[0].mode === "edit" && s1[0].crop && /^Restore this photo:/.test(s1[0].prompt) && !/colourise/.test(s1[0].prompt) && /her dress was dark green$/.test(s1[0].prompt), s1);
 
-    await reset(); await p.click("#ptRestore", { modifiers: ["Shift"] });
+    await reset(); await ev(() => H3PtRing.open()); await p.click("#ptRestore", { modifiers: ["Shift"] });
     const n2 = await note();
     await p.waitForFunction(() => window.__sent.length >= 1, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(400);
     const s2 = await sent();
@@ -63,7 +63,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       /^🎨 Restoring and colourising/.test(n2) && s2.length === 1 && s2[0].mode === "edit" && /^Restore this photo:/.test(s2[0].prompt) && (s2[0].prompt.match(/colourise/g) || []).length === 1, { n2, s2 });
 
     // two quick Ctrl+clicks = one job (the newer click wins)
-    await reset(); await p.click("#ptRestore", { modifiers: ["Control"] }); await p.waitForTimeout(250); await p.click("#ptRestore", { modifiers: ["Control"] });
+    await reset(); await ev(() => H3PtRing.open()); await p.click("#ptRestore", { modifiers: ["Control"] }); await p.waitForTimeout(250); await ev(() => H3PtRing.open()); await p.click("#ptRestore", { modifiers: ["Control"] });
     await p.waitForTimeout(2600);
     check("two quick Ctrl+clicks start ONE job", (await sent()).length === 1, await sent());
 

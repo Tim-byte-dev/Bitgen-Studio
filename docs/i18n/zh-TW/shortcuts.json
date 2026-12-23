@@ -2,7 +2,7 @@
   "lang": "zh-TW",
   "groups": [
     {
-      "en": "d01153dd5f33",
+      "en": "bf56c6edb303",
       "title": "在應用程式中的任意位置",
       "rows": [
         [
@@ -64,6 +64,10 @@
         [
           "Shift+Enter",
           "在提示詞輸入框中：換行"
+        ],
+        [
+          "Shift+Click",
+          "在提示詞框中：在滑鼠周圍開啟含 🎬 🖼 📹 🎵 🎤 🩹 🌐 🧰 🎛 🎯 🏛 💻 🎮 的環形選單；按 Esc 隱藏"
         ],
         [
           "Ctrl+Shift+Alt+E",

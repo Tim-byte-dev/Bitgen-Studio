@@ -1,7 +1,106 @@
 {
  "made": "2026-11-07",
- "count": 7366,
+ "count": 7377,
  "strings": [
+  {
+   "s": "Screenplay",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Image prompt",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Video prompt",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Fix photo",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Web search",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "App actions",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Goal mode",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Council",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "Esc closes",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "off - click: on",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
+  {
+   "s": "on - click: off",
+   "kinds": [
+    "text"
+   ],
+   "where": [
+    "#ptools"
+   ]
+  },
   {
    "s": "(no list yet - 🔄)",
    "kinds": [
@@ -41601,7 +41700,7 @@
    ]
   },
   {
-   "s": "Your prompt — or a question for the chat above (💬 Send to chat, or Ctrl+Enter). e.g. <subject 1> walks through a rain-soaked laneway at night, neon reflections, handheld camera, ambient street sound",
+   "s": "Your prompt — or a question for the chat above (💬 Send to chat, or Ctrl+Enter). Shift+click here: the ring with 🎬 🎵 🌐 🎯 and the other tools. e.g. <subject 1> walks through a rain-soaked laneway at night, neon reflections, handheld camera, ambient street sound",
    "kinds": [
     "placeholder"
    ],

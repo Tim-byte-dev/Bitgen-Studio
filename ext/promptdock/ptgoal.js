@@ -130,7 +130,7 @@
   }
   function wire() {
     const b = $("ptGoal"); if (!b || b.dataset.wired) return; b.dataset.wired = "1";
-    b.addEventListener("click", () => { set(!on()); if (root.appNote) root.appNote(on() ? "🎯 Goal mode on - what you send is planned and done step by step with the app's tools, each step checked (printing / machines only after your yes)" : "🎯 Goal mode off - ordinary chat"); });
+    b.addEventListener("click", () => { set(!on()); const t = on() ? "🎯 Goal mode on - what you send is planned and done step by step with the app's tools, each step checked (printing / machines only after your yes)" : "🎯 Goal mode off - ordinary chat"; if (root.H3PtRing && root.H3PtRing.note(t)) return; if (typeof root.appNote === "function") root.appNote(t); });
     paint();
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();

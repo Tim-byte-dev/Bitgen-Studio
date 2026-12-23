@@ -45,7 +45,7 @@ const REPLY = "A click counter, a crate in Unreal and its BeginPlay graph.\n```h
     check("the agent folder for the test was taken", ag && ag.folder && ag.folder.includes("bg-codedock-"), ag);
     const pd = await ev(() => { const d = document.getElementById("promptdock"); if (d && d.classList.contains("dockgone")) toggleDockGone("promptdock"); if (d && d.classList.contains("collapsed")) toggleCollapse("promptdock"); return [!!document.getElementById("ptCode"), !!document.getElementById("ptUe"), !!document.getElementById("codedock")]; });
     const shut = () => ev(() => { const d = document.getElementById("notedlg"); if (d && d.open) d.close(); });   // the toggles' note (appNote)
-    await p.click("#ptCode"); await p.waitForTimeout(150); await shut(); await p.click("#ptUe"); await p.waitForTimeout(150); await shut();
+    await ev(() => H3PtRing.open()); await p.click("#ptCode"); await p.waitForTimeout(150); await shut(); await ev(() => H3PtRing.open()); await p.click("#ptUe"); await p.waitForTimeout(150); await shut(); await ev(() => H3PtRing.close());
     const on = await ev(() => [H3CodeMode.on(), H3UeTools.on(), document.getElementById("ptCode").getAttribute("aria-pressed"), document.getElementById("ptUe").getAttribute("aria-pressed")]);
     check("the prompt docker has 💻 and 🎮 (and the 💻 Code docker is on the page); clicked = both on", JSON.stringify(pd) === "[true,true,true]" && JSON.stringify(on) === '[true,true,"true","true"]', { pd, on });
     await ev(() => window.chatSend("make me a click counter and a crate in Unreal"));

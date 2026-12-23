@@ -152,7 +152,7 @@ In the **Video** docker's **Characters** section:
 2. **Scenes**: type how many scenes you want, or leave it blank — then
    `projects\<name>\scenes.txt`, the number in your request, or the LLM
    decides.
-3. In the prompt, press **🎬** (*create screenplay*) and describe the story,
+3. **Shift+click in the prompt box** and press **🎬 Screenplay** in the ring (*create screenplay*), then describe the story,
    e.g. *create screenplay: Anna and Rex reach the rooftop at night…* The LLM
    writes the scenes onto the board, with the characters speaking their lines
    (`@anna says: "We made it."`). No song = a film: the model makes the
@@ -3309,6 +3309,21 @@ They write one continuous shot that carries on from the video, or leads into it,
 
 One video at a time can be Append / Prepend. It works with MiniMax H3 styles and Wan styles. **Refmods** (a character's
 extracted identity mod) also work in fl2va renders - experimental, used by the board's continuation chunks.
+
+## 🎯 The prompt box's ring (3.526.0)
+
+The buttons that stood to the left of the prompt box are in a **ring** now, hidden until you want it - the box has their place.
+
+- **Shift+click in the prompt box** opens the ring round the mouse. **Esc**, a click in its middle or a click beside it hides it.
+- **The whole wedge is the button.** 🎬 Screenplay, 🖼 Image prompt, 📹 Video prompt, 🎵 Song, 🎤 Music video and 🩹 Fix photo write into the prompt box
+  and the ring goes away, so you can type on. 🏛 Council opens its own box.
+- **🌐 Web search, 🧰 Files, 🎛 App actions, 🎯 Goal mode, 💻 Code and 🎮 Unreal are switches**: the ring stays open for the next one, the
+  ones that are on are lit, and what a switch does is said in the middle of the ring.
+- **With the ring hidden, the switches that are on show beside ＋** under the prompt box (for example 🌐 🎯) - they change what the chat does.
+  A click there opens the ring too.
+- **Ctrl+click, Shift+click and right-click** work on a wedge as they did on the button (🩹 Ctrl = start at once, Shift = colourise too; 🧰
+  right-click = another folder). **← →** go round the ring when a button has the keyboard.
+- On a touch screen, where there is no Shift+click, the buttons stay beside the prompt box.
 
 ## The floating prompt docker (2.389.0)
 
@@ -17323,7 +17338,7 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
 
 ## 🌐 Web search for the LLM (2.885.0)
 
-- **🌐** in the prompt docker's left column lets the chat's LLM search the web and read pages before it answers. It decides
+- **🌐** in the prompt box's ring (Shift+click in the box) lets the chat's LLM search the web and read pages before it answers. It decides
   when it needs to (anything current, prices, versions, news, a page you name), searches, reads the best one or two pages and
   answers in its own words with **Sources:** listed under the reply. While it works the "…thinking" line says what it is doing
   (searching "…", reading a site). It works with every LLM bitGen uses - one on this computer, a pod, OpenRouter or an API

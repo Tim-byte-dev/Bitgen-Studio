@@ -65,6 +65,10 @@
           "In the prompt box: a new line"
         ],
         [
+          "Shift+Click",
+          "In the prompt box: the ring with 🎬 🖼 📹 🎵 🎤 🩹 🌐 🧰 🎛 🎯 🏛 💻 🎮 round the mouse; Esc hides it"
+        ],
+        [
           "Ctrl+Shift+Alt+E",
           "Edit theme mode with the dialogs too (an open Settings stays open to be styled) - again to leave"
         ],

@@ -21,6 +21,7 @@
     "promptsize.js",
     "ptdocs.js",
     "llmthink.js",
-    "ptassistant.js"
+    "ptassistant.js",
+    "ptring.js"
   ]
 }

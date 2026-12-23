@@ -40,7 +40,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       for (const x of document.getElementById("maincol").children) if (x.id && x.id !== "chatdock" && /dock$/.test(x.id) && x.getBoundingClientRect().height > 120 && !x.classList.contains("collapsed")) toggleCollapse(x.id);
       setVar("ch2", 380); reflowSoon(); const pd = document.getElementById("promptdock"); if (pd && getComputedStyle(pd).position === "fixed") { window.__pd442 = [pd.style.left, pd.style.top]; pd.style.left = "1220px"; pd.style.top = "80px"; } });
     await p.waitForTimeout(1500);
-    if (await ev(() => !H3Goal.on())) await p.locator("#ptGoal").click();
+    if (await ev(() => !H3Goal.on())) { await ev(() => H3PtRing.open()); await p.locator("#ptGoal").click(); await ev(() => H3PtRing.close()); }
     check("🎯 on (its button)", await ev(() => H3Goal.on()));
     const okNote = async () => { if (await ev(() => document.getElementById("notedlg").open)) await p.locator("#note_ok").click(); };   // its note (OK), as Tim would
     await okNote();

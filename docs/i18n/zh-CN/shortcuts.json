@@ -2,7 +2,7 @@
   "lang": "zh-CN",
   "groups": [
     {
-      "en": "d01153dd5f33",
+      "en": "bf56c6edb303",
       "title": "在应用中的任意位置",
       "rows": [
         [
@@ -64,6 +64,10 @@
         [
           "Shift+Enter",
           "在提示词输入框中：换行"
+        ],
+        [
+          "Shift+Click",
+          "在提示词框中：在鼠标周围打开含 🎬 🖼 📹 🎵 🎤 🩹 🌐 🧰 🎛 🎯 🏛 💻 🎮 的环形菜单；按 Esc 隐藏"
         ],
         [
           "Ctrl+Shift+Alt+E",

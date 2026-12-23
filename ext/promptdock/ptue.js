@@ -14,7 +14,7 @@
   function paint() {
     for (const [id, f] of [["ptCode", code], ["ptUe", ue]]) { const b = $(id); if (!b) continue; const v = f.on(); b.classList.toggle("on", v); b.setAttribute("aria-pressed", v ? "true" : "false"); b.style.outline = v ? "2px solid var(--tiger, #f5a623)" : ""; }
   }
-  const note = (t) => { if (typeof root.appNote === "function") root.appNote(t); };
+  const note = (t) => { if (root.H3PtRing && root.H3PtRing.note(t)) return; if (typeof root.appNote === "function") root.appNote(t); };   // 3.526.0: said in the ring while it is open
   /* the ue_python ask - its own small dialog */
   let shown = null; const seen = new Set();
   function dialog() {

@@ -38,7 +38,10 @@
                prompt ONCE (pressing it again while the phrase is already
                there does nothing); the phrase leads the prompt so the chat
                reads the intent first. -->
-          <div id="ptools" style="display:flex;flex-direction:column;gap:6px;flex:0 0 auto;align-self:flex-start">
+          <!-- 3.526.0 (Tim: "can we make all the buttons on the left of the prompt input in prompt docker into a ring menu, default hidden,
+               shift+click on the prompt input makes it visible, esc hides it again"): ptring.js makes this box the ring -->
+          <style>#ptools:not(.ptring):not(.ptcol) { display: none; }</style>
+          <div id="ptools">
             <button class="ghost gbtn" id="ptScreenplay" type="button" aria-label="Create screenplay"
               title="Create screenplay — adds &quot;create screenplay&quot; to the prompt (once)">🎬</button>
             <button class="ghost gbtn" id="ptImage" type="button" aria-label="Create image prompt from image"
@@ -107,7 +110,7 @@
               #pdDocs .pddocall { padding: 1px 7px; font-size: 11px; }
             </style>
             <div id="pdDocs" class="hidden" aria-label="Files the chat's LLM reads"></div>
-            <textarea id="prompt" style="flex:1;min-height:0" placeholder="Your prompt — or a question for the chat above (💬 Send to chat, or Ctrl+Enter). e.g. <subject 1> walks through a rain-soaked laneway at night, neon reflections, handheld camera, ambient street sound."></textarea>
+            <textarea id="prompt" style="flex:1;min-height:0" placeholder="Your prompt — or a question for the chat above (💬 Send to chat, or Ctrl+Enter). Shift+click here: the ring with 🎬 🎵 🌐 🎯 and the other tools. e.g. <subject 1> walks through a rain-soaked laneway at night, neon reflections, handheld camera, ambient street sound."></textarea>
             <div class="llmrow">
               <!-- 2.233.0: ＋ opens a multi-image picker (png/jpg/webp);
                    picked files become chips above the prompt input. NOTE the
