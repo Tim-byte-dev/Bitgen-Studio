@@ -54,21 +54,21 @@ print(json.dumps({"p": G["74"]["inputs"]["text"], "n": G["75"]["inputs"]["text"]
   check("imageArch: moss - ComfyUI only, Qwen3.5 9B (moss_image), the small FLUX.2 VAE, a negative, 25 / 2.5", AR && AR.comfy_only && AR.negative && /moss_image/.test(AR.te[0].hint) && /flux2-vae_small/.test(AR.vae.hint) && AR.defaults.steps === 25 && AR.defaults.cfg === 2.5);
   const CAT = JSON.parse(rd("lib", "modelCatalog.json")), MS = CAT.models.filter((m) => m.group === "moss");
   check("modelCatalog: group moss - SFT / Base int8 + bf16 (diffusion_models), the w4a8 + int8 text encoders (text_encoders), the VAE (vae), all from Comfy-Org/MOSS-Image",
-    CAT.groups.some((g) => g.id === "moss") && MS.map((m) => m.id).join() === "moss_sft_int8,moss_base_int8,moss_sft_bf16,moss_base_bf16,moss_te,moss_te_int8,moss_vae"
+    CAT.groups.some((g) => g.id === "moss") && MS.map((m) => m.id).join() === "moss_sft_int8,moss_base_int8,moss_sft_bf16,moss_base_bf16,moss_te,moss_te_int8,moss_edit_lora,moss_vae"
     && MS.every((m) => m.repo === "Comfy-Org/MOSS-Image" && m.as === path.basename(m.file)) && MS.find((m) => m.id === "moss_te").dest === "comfy/text_encoders" && MS.find((m) => m.id === "moss_vae").dest === "comfy/vae"
     && MS.filter((m) => /int8|bf16/.test(m.id) && !/te/.test(m.id)).every((m) => m.dest === "comfy/diffusion_models"));
   const MC = require(path.join(ROOT, "lib", "modelCards.js"));
   check("the Model manager knows the family: moss_image_*.safetensors / \"MOSS-Image\" -> MOSS-Image (its styles as templates)",
-    MC.nameFamily("MOSS/moss_image_sft_int8_convrot.safetensors") === "moss" && MC.baseFamily("MOSS-Image") === "moss" && MC.FAMILIES.moss.template.join() === "MOSS-Image,MOSS-Image Base" && MC.nameFamily("qwen3.5_9b_w4a8_gptq.safetensors") === "qwen");
+    MC.nameFamily("MOSS/moss_image_sft_int8_convrot.safetensors") === "moss" && MC.baseFamily("MOSS-Image") === "moss" && MC.FAMILIES.moss.template.join() === "MOSS-Image,MOSS-Image Base,MOSS-Image Edit" && MC.nameFamily("qwen3.5_9b_w4a8_gptq.safetensors") === "qwen");
 
   /* 3 the add-on */
   const M = require(path.join(ROOT, "lib", "mossAddon.js"));
-  check("wanted: the text encoder + VAE always, the models ticked (none ticked = SFT)", M.wanted([]).join() === "sft,te,vae" && M.wanted(["base", "sft_bf16"]).join() === "base,sft_bf16,te,vae" && M.wanted(["bogus"]).join() === "te,vae");
+  check("wanted: the text encoder + VAE always, the models ticked (none ticked = SFT)", M.wanted([]).join() === "sft,edit,te,vae" && M.wanted(["base", "sft_bf16"]).join() === "base,sft_bf16,te,vae" && M.wanted(["bogus"]).join() === "te,vae");
   const t2 = fs.mkdtempSync(path.join(os.tmpdir(), "moss566p-"));
   try {
     const pl = { ok: true, models: t2, customNodes: "", python: "" };
     const s0 = M.status(pl);
-    check("status: nothing yet = not installed, every item listed with its size (SFT / te / VAE ticked by default, te + VAE needed)", !s0.installed && s0.items.length === 7 && s0.items.find((i) => i.id === "te").need && s0.items.find((i) => i.id === "sft").dflt && /5\.4 GB/.test(s0.items[0].size) && /not installed/.test(s0.note), s0);
+    check("status: nothing yet = not installed, every item listed with its size (SFT / te / VAE ticked by default, te + VAE needed)", !s0.installed && s0.items.length === 8 && s0.items.find((i) => i.id === "te").need && s0.items.find((i) => i.id === "sft").dflt && /5\.4 GB/.test(s0.items[0].size) && /not installed/.test(s0.note), s0);
     const got = [], logs = [];
     const fakeDl = async (m) => { got.push(m.id); const p = path.join(t2, m.dest.split("/").slice(1).join("/"), m.as); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, "x"); return { ok: true }; };
     const r1 = await M.install((l, e) => logs.push((e ? "! " : "") + l), ["base"], { place: pl, download: fakeDl, comfy: async () => ({ online: true, moss: false }), styles: () => ["MOSS-Image Base"] });

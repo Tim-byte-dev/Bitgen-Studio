@@ -291,7 +291,7 @@
         L = E.makeLayer(l.name, W, H, "pixel");
         const g = L.canvas.getContext("2d"); g.save(); clipBox(g, l); g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(l.x, l.y, l.w, l.h); g.restore();   // a soft place-holder until its picture comes
         const st = styleOf(D, l); if (st) L.styles = st;
-        (l.src ? srcs : waits).push(Object.assign({ id: L.id, prompt: l.prompt, src: l.src, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name }, l.craft && l.craft.rotate ? { rot: l.craft.rotate, lw: l.w, lh: l.h } : {}, tag));
+        (l.src ? srcs : waits).push(Object.assign({ id: L.id, prompt: l.prompt, src: l.src, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name }, l.craft && (l.craft.cutout || l.craft.recolor || (l.craft.preset && l.src)) ? { px: { cutout: l.craft.cutout, recolor: l.craft.recolor, preset: l.craft.preset }, whole: !!l.src } : {}, l.craft && l.craft.rotate ? { rot: l.craft.rotate, lw: l.w, lh: l.h } : {}, tag));
       } else {
         L = E.makeLayer(l.name, W, H, "shape");
         const sh = { kind: SHAPES.includes(l.shape) ? l.shape : "rect", x: Math.round(l.x), y: Math.round(l.y), w: Math.round(l.w), h: Math.round(l.h), radius: Math.round(Math.max(0, l.radius)), sides: l.sides, fill: l.fill, fillOn: l.fillOn,
@@ -326,7 +326,7 @@
    *  the picture laid out upright in the panel (lw × lh) and turned with it, so it reads upright when the box is folded */
   function drawCover(g, img, p) {
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, rot = +p.rot || 0;
-    const w = rot ? +p.lw || p.box.w : p.box.w, h = rot ? +p.lh || p.box.h : p.box.h, k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+    const w = rot ? +p.lw || p.box.w : p.box.w, h = rot ? +p.lh || p.box.h : p.box.h, k = p.whole ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
     g.save();
     if (rot) { g.translate(p.box.x + p.box.w / 2, p.box.y + p.box.h / 2); g.rotate(rot * Math.PI / 180); clipBox(g, { x: -w / 2, y: -h / 2, w, h, shape: p.shape, radius: p.radius }); g.drawImage(img, -dw / 2, -dh / 2, dw, dh); }
     else { clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); }
@@ -422,7 +422,9 @@
     // 3.534.0: a picture on a perspective plane - its flat pixels, then onto the plane (still movable on its grid)
     if (L.vpPic && p.plane && CR() && CR().landFlat) { CR().landFlat(E, L, (g) => drawCover(g, img, p)); if (E.refresh) E.refresh(); if (E.renderSoon) E.renderSoon(); if (ai) say(E, `🎨 the AI picture is in "${p.name}", on its plane`); return true; }
     const was = S.active; S.active = S.layers.indexOf(L);
-    const ok = E.pxOp(label, (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); drawCover(g, img, p); });
+    const ok = E.pxOp(label, (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); drawCover(g, img, p);
+      if (p.px && CR() && CR().pixels) { const t = { type: "pixel", canvas: c, styles: L.styles }, k = CR().pixels(E, t, p.px); if (t.canvas !== c) { g.clearRect(0, 0, c.width, c.height); g.drawImage(t.canvas, 0, 0); } L.styles = p.px.preset && k.length ? null : t.styles; } });   // 3.535.0: its plain ground away, its colour
+    if (ok && p.src && p.id !== S.layers[0].id) L.from = String(p.src).slice(0, 300);          // 3.535.0: Tim's own picture (kept in the .bgi) - a colour change never has it drawn again by the AI
     S.active = Math.min(was, S.layers.length - 1); if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
     if (ok && ai) say(E, `🎨 the AI picture is in "${p.name}"${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
     return !!ok;

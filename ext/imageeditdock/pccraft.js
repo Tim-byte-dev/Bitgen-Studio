@@ -14,6 +14,8 @@
  *     cut / add / intersect   [{shape, x, y, w, h, radius}] - shaping: other shapes taken out of / joined to / kept from a shape (exact curves, pcbool.js)
  *     shape      + star, burst, heart, arrow, chevron, plus, cross, check, bolt, bubble, drop, moon, house, cloud, ring, frame, ribbon, shield, wave, arch, tag, leaf
  *     plane      "wall" (a plane of the page) | {name, x, y, w} | perspective [[x, y] x 4] - on a vanishing point plane (pcvanish.js), still editable
+ *     cutout     true = a picture's plain ground taken away (a logo on white / black: only the mark is left)   3.535.0
+ *     recolor    "#hex" = the picture in that colour: a mark all of it, a photo toned (its own shapes and light stay)   3.535.0
  *     backlight  true | {mode halo | lightbox | neon, color}
  *   On the page: planes [{name, corners [[x, y] x 4 clockwise from the top left]}] · lighting {dim, sun {height, horizon, kelvin}, lights [{kind, x, y, kelvin, lumens, aim}]}
  *                (a live 💡 Lighting layer over the pictures, under the words - pclights.js)
@@ -61,8 +63,8 @@
   }
 
   /* ---- a layer's asks, tidied (px) */
-  const KEYS = ["preset", "clip", "frame", "fade", "rotate", "bevel", "inner_shadow", "inner_glow", "satin", "pattern", "path", "warp", "extrude", "puzzle", "plane", "perspective", "backlight", "cut", "add", "intersect"];
-  const ALIAS = { innerShadow: "inner_shadow", innerGlow: "inner_glow", inside: "frame", in_frame: "frame", mask: "clip", clip_to: "clip", clipping_mask: "clip", text_path: "path", on_path: "path", rotation: "rotate", angle: "rotate", three_d: "extrude", "3d": "extrude", subtract: "cut", union: "add", effect: "preset", style_preset: "preset", text_effect: "preset", transparency: "fade", corners: "perspective" };
+  const KEYS = ["cutout", "recolor", "preset", "clip", "frame", "fade", "rotate", "bevel", "inner_shadow", "inner_glow", "satin", "pattern", "path", "warp", "extrude", "puzzle", "plane", "perspective", "backlight", "cut", "add", "intersect"];
+  const ALIAS = { cut_out: "cutout", remove_background: "cutout", recolour: "recolor", tint: "recolor", innerShadow: "inner_shadow", innerGlow: "inner_glow", inside: "frame", in_frame: "frame", mask: "clip", clip_to: "clip", clipping_mask: "clip", text_path: "path", on_path: "path", rotation: "rotate", angle: "rotate", three_d: "extrude", "3d": "extrude", subtract: "cut", union: "add", effect: "preset", style_preset: "preset", text_effect: "preset", transparency: "fade", corners: "perspective" };
   const side = (v, S, d) => { if (typeof v === "string" && /%\s*$/.test(v)) return (parseFloat(v) / 100) * S; const n = num(v, d); return n == null ? n : Math.abs(n) <= 1.5 ? n * S : n; };
   const quad = (c, W, H) => { const q = Array.isArray(c) && c.length === 4 ? c.map((p) => (Array.isArray(p) ? p : p && typeof p === "object" ? [p.x, p.y] : [])).map((p) => [side(p[0], W, NaN), side(p[1], H, NaN)]) : null; if (!q || q.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return null;
     const X = (a, b, d) => (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]), s = [0, 1, 2, 3].map((i) => X(q[i], q[(i + 1) % 4], q[(i + 2) % 4])); return s.every((t) => t > 0) || s.every((t) => t < 0) ? q : null; };
@@ -86,6 +88,10 @@
     if (on("perspective")) { const q = quad(l.perspective, W, H); if (q) set("plane", { q, fill: true }); }
     if (on("plane") && !c.plane) { const b = typeof l.plane === "string" ? { name: l.plane } : obj("plane"), q = b.corners ? quad(b.corners, W, H) : null; if (b.name || q) set("plane", Object.assign({ name: String(b.name || "").slice(0, 40), x: clamp(num(b.x, 0.5), 0, 1), y: clamp(num(b.y, 0.5), 0, 1), w: clamp(num(b.w != null ? b.w : b.size, 0.85), 0.02, 3), fill: b.fill === true }, q ? { q } : {})); }
     if (on("backlight")) { const b = obj("backlight"), m = low(b.mode || (typeof l.backlight === "string" ? l.backlight : "")); set("backlight", { mode: /box/.test(m) ? "lightbox" : /neon|edge|tube/.test(m) ? "edge" : "halo", color: HEX(b.color || (typeof l.backlight === "string" ? l.backlight : ""), ""), kelvin: clamp(num(b.kelvin, 3000), 1500, 12000), lumens: clamp(num(b.lumens, 3500), 100, 60000) }); }
+    if (type === "image") {
+      if (on("cutout")) set("cutout", true);
+      if (on("recolor")) { const p = presetOf(l.recolor), h = HEX(l.recolor, ""); if (h) set("recolor", h); else if (p && !c.preset) set("preset", p); }
+    }
     if (text) {
       if (on("path")) { const b = typeof l.path === "string" ? { kind: l.path } : l.path === true ? {} : obj("path"), s = low(b.kind || b.shape || b.type || b.style), k = CURVES.includes(s) ? s : /circle|round|ring/.test(s) ? "circle" : /wav|s curve/.test(s) ? "wave" : /smile|down|valley|bottom|lower/.test(s) ? "smile" : /fall|descend/.test(s) ? "fall" : /rise|diagonal|ascend|slope/.test(s) ? "rise" : "arc"; set("path", { kind: k, bend: clamp(num(b.bend, num(b.amount, 0.3)), 0.03, 1) > 1 ? 1 : clamp(Math.abs(num(b.bend, num(b.amount, 0.3))) > 1 ? Math.abs(num(b.bend, num(b.amount, 0.3))) / 100 : Math.abs(num(b.bend, num(b.amount, 0.3))), 0.03, 1), side: /bottom|inside|lower/.test(low(b.side)) ? "bottom" : "top" }); }
       if (on("warp")) { const b = typeof l.warp === "string" ? { style: l.warp } : obj("warp"), s = low(b.style || b.kind).replace(/ /g, ""), k = WARPS.find((q) => q.toLowerCase() === s); if (k) { const n = num(b.bend, 35); set("warp", { style: k, bend: clamp(Math.abs(n) <= 1 && n !== 0 ? n * 100 : n, -100, 100) }); } }
@@ -143,7 +149,27 @@
     if (p.at && total === rows * cols) return ids.map((i) => [i, Math.hypot(((i % cols) + 0.5) / cols - p.at[0], (Math.floor(i / cols) + 0.5) / rows - p.at[1])]).sort((a, b) => a[1] - b[1]).slice(0, n).map((q) => q[0]);
     let s = p.seed * 7919 + 13; const out = []; while (out.length < n) { s = (s * 48271) % 2147483647; out.push(ids.splice(s % ids.length, 1)[0]); } return out;
   }
-  const pure = { KEYS, ALIAS, PRESETS, BLENDS, SHAPES, WARPS, CURVES, PATTERNS, LOOKS, LIGHTS, blendOf, presetOf, shapeName, lookOf, clean, cleanPage, cleanLight, pathOf, pathLen, fadeOf, stylesOf, shapeOf, missingOf, quad };
+  /* ---- 3.535.0: a logo is a PICTURE of a mark on a plain ground (Tim's: white glowing lines on black). d = RGBA pixels of its box, in place (pure) */
+  /** the ground's colour when the box's edge is one plain colour, null = it is not (a photo), "clear" = there is none (a cut-out picture) */
+  function groundOf(d, w, h) {
+    const P = [], at = (x, y) => { const i = (y * w + x) * 4; P.push([d[i], d[i + 1], d[i + 2], d[i + 3]]); }, sx = Math.max(1, Math.floor(w / 60)), sy = Math.max(1, Math.floor(h / 60)), k = Math.min(2, w - 1, h - 1);
+    for (let x = 0; x < w; x += sx) { at(x, k); at(x, h - 1 - k); } for (let y = 0; y < h; y += sy) { at(k, y); at(w - 1 - k, y); }
+    const see = P.filter((p) => p[3] > 200); if (see.length < P.length * 0.5) return "clear";
+    const mid = [0, 1, 2].map((c) => see.map((p) => p[c]).sort((a, b) => a - b)[see.length >> 1]), near = see.filter((p) => Math.max(...[0, 1, 2].map((c) => Math.abs(p[c] - mid[c]))) < 34).length; return near >= see.length * 0.8 ? mid : null;
+  }
+  /** the ground taken away: what differs from it stays, its soft edges half there; hard = without the glow round it -> true | false (no plain ground) */
+  function knock(d, w, h, hard) {
+    const G = groundOf(d, w, h); if (!G) return false; if (G === "clear") { if (hard) for (let i = 3; i < d.length; i += 4) { const a = d[i] / 255, t = clamp((a - 0.3) / 0.4, 0, 1); d[i] = Math.round(255 * t * t * (3 - 2 * t)); } return true; }
+    const n = w * h, D = new Uint8Array(n), H = new Uint32Array(256); for (let i = 0; i < n; i++) { const q = i * 4, v = d[q + 3] ? Math.max(Math.abs(d[q] - G[0]), Math.abs(d[q + 1] - G[1]), Math.abs(d[q + 2] - G[2])) : 0; D[i] = v; H[v]++; }
+    let far = 0, seen = 0; for (let v = 255; v > 24; v--) far += H[v]; if (far < n * 0.001) return false; let top = 255; for (let v = 255; v > 24; v--) { seen += H[v]; if (seen >= far * 0.12) { top = v; break; } }
+    const lo = hard ? top * 0.42 : Math.max(10, top * 0.08), hi = hard ? top * 0.72 : top * 0.85;
+    for (let i = 0; i < n; i++) { const q = i * 4, t = clamp((D[i] - lo) / Math.max(1, hi - lo), 0, 1), a = hard ? t * t * (3 - 2 * t) : t; if (a > 0 && a < 1) for (let c = 0; c < 3; c++) d[q + c] = clamp(Math.round((d[q + c] - G[c] * (1 - a)) / a), 0, 255); d[q + 3] = Math.round(d[q + 3] * a); }
+    return true;
+  }
+  /** a photo toned: its light and dark kept, dark - the colour - light (pure) */
+  function tone(d, hex) { const n = parseInt(String(hex).slice(1), 16), C = [n >> 16, (n >> 8) & 255, n & 255]; for (let i = 0; i < d.length; i += 4) { const v = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255; for (let c = 0; c < 3; c++) d[i + c] = Math.round(v < 0.55 ? C[c] * (v / 0.55) : C[c] + (255 - C[c]) * ((v - 0.55) / 0.45) * 0.9); } }
+  const MARK = { Gold: "#d9a520", Chrome: "#b8c0cc" };
+  const pure = { groundOf, knock, tone, KEYS, ALIAS, PRESETS, BLENDS, SHAPES, WARPS, CURVES, PATTERNS, LOOKS, LIGHTS, blendOf, presetOf, shapeName, lookOf, clean, cleanPage, cleanLight, pathOf, pathLen, fadeOf, stylesOf, shapeOf, missingOf, quad };
   if (isNode) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
@@ -165,7 +191,7 @@
     }
     if (L.type === "shape" && L.shape && extra && extra.shape) { const p = shapeOf(extra.shape, c); if (p) { L.shape = Object.assign({}, L.shape, { kind: "path", path: p }); delete L.shape._bb; root.PCPath.syncShape(L.shape); } }
     if (L.type !== "adjust") {
-      const u = L.type === "text" ? L.text.size * 0.72 : Math.min(W, H) * 0.06, keepShadow = !!(extra && extra.shadow), st = stylesOf(Object.assign({ keepShadow }, c), L.styles, u, L.text ? L.text.color : L.shape ? L.shape.fill : ""); if (st) L.styles = st; else delete L.styles;
+      const u = L.type === "text" ? L.text.size * 0.72 : (L.type === "pixel" && b && b.w > 0 ? Math.min(b.w, b.h) * 0.3 : Math.min(W, H) * 0.06), keepShadow = !!(extra && extra.shadow), st = stylesOf(Object.assign({ keepShadow }, c), L.styles, u, L.text ? L.text.color : L.shape ? L.shape.fill : ""); if (st) L.styles = st; else delete L.styles;
       if (c.fade !== undefined) { if (c.fade) L.transp = fadeOf(c.fade); else delete L.transp; }
       if (c.rotate !== undefined && L.type !== "pixel") { const a = c.rotate || 0; if (L.type === "text") { if (a) L.text = Object.assign({}, L.text, { rot: a }); else { L.text = Object.assign({}, L.text); delete L.text.rot; } } else if (a) { const Q = root.PCPath; if (L.shape.kind !== "path") L.shape = Q.toPathShape(L.shape); const r = (a * Math.PI) / 180, x = L.shape.x + L.shape.w / 2, y = L.shape.y + L.shape.h / 2, k = Math.cos(r), s = Math.sin(r); L.shape.path = Q.transform(L.shape.path, [k, s, -s, k, x - k * x + s * y, y - s * x - k * y]); Q.syncShape(L.shape); } }
     }
@@ -244,6 +270,15 @@
     if (pg.lighting || signs.length) { const t = light(E, pg.lighting || undefined, signs); if (t) notes.push(t); }
     S.active = Math.max(0, S.layers.findIndex((L, i) => i > 0 && !L.vp && L.type !== "adjust" && L.parent == null)); return notes;      // a layer on a plane picked = its grid opens
   }
+  /** 3.535.0: a picture's ground away, its colour changed - on its own pixels -> notes; own = the picture has just landed */
+  function pixels(E, L, c, b0) {
+    if (!c || L.type !== "pixel" || !(c.cutout || c.recolor || c.preset)) return []; const b = b0 || boxOf(L); if (!b) return []; const W = L.canvas.width, H = L.canvas.height, x = Math.max(0, Math.round(b.x)), y = Math.max(0, Math.round(b.y)), w = Math.min(W, Math.round(b.x + b.w)) - x, h = Math.min(H, Math.round(b.y + b.h)) - y; if (w < 4 || h < 4) return [];
+    const n = E.newCanvas(W, H), g = n.getContext("2d", { willReadFrequently: true }); g.drawImage(L.canvas, 0, 0); const I = g.getImageData(x, y, w, h), colour = !!(c.recolor || c.preset), mark = knock(I.data, w, h, colour), st = Object.assign({}, L.styles || {}); let note = "";
+    if (colour && !mark) { const hex = c.recolor || MARK[c.preset]; if (!hex) return []; tone(I.data, hex); for (const k of Object.keys(PXS).concat(["colorOverlay", "gradientOverlay"])) if (k !== "shadow") delete st[k]; note = "it is a photo, not a mark on a plain ground - toned in that colour"; }
+    else if (c.recolor) { st.colorOverlay = Object.assign({}, ((DD(E) || {}).STYLE_DEFAULTS || {}).colorOverlay, { on: true, color: c.recolor, opacity: 100 }); for (const k of ["gradientOverlay", "bevel", "innerGlow", "satin"]) delete st[k]; }
+    else if (!mark) return ["its background is not one plain colour - it was left as it is"];
+    g.putImageData(I, x, y); L.canvas = n; L.ver = (L.ver || 0) + 1; if (Object.keys(st).length) L.styles = st; else delete L.styles; return note ? [note] : [];
+  }
   /** a picture moved and scaled (whole, never squashed) so that it covers box b */
   function coverBox(E, L, b) {
     const a = boxOf(L); if (!a || L.type !== "pixel" || L.vp) return; const f = Math.max(b.w / a.w, b.h / a.h), w = a.w * f, h = a.h * f, c = E.newCanvas(L.canvas.width, L.canvas.height), g = c.getContext("2d"); g.imageSmoothingQuality = "high";
@@ -274,7 +309,8 @@
     if (c.clip === null) L.clip = false; if (c.frame === null && L.parent != null) { const id = L.id; inPlace(S, DD(E).fromTree((() => { const T = DD(E).toTree(S.layers), f = DD(E).findNode(T, id); if (f && f.parent) { const n = f.list.splice(f.i, 1)[0]; n.L.parent = null; T.push(n); } return T; })())); }
     if (c.plane === null && L.vp) { if (L.vpPic) { const g = L.canvas.getContext("2d"); g.clearRect(0, 0, L.canvas.width, L.canvas.height); g.drawImage(L.vpPic, 0, 0); delete L.vpPic; } delete L.vp; draw(E, L); }
     if (c.backlight === null) { const li = S.layers.find((q) => q.type === "adjust" && q.adj && q.adj.kind === "lights"), P = li && li.adj.params; if (P) { P.lights = (P.lights || []).filter((q) => !(q.type === "sign" && q.layer === L.id)); li.ver = (li.ver || 0) + 1; if (!P.lights.length && !P.sun) S.layers.splice(S.layers.indexOf(li), 1); } }
-    const parts = c.parts, own = Object.assign({}, c); delete own.parts; notes.push(...inLayer(E, L, own, b));
+    if (L.type === "pixel" && S.layers[0] !== L) notes.push(...pixels(E, L, c, b));
+    const parts = c.parts, own = Object.assign({}, c); delete own.parts; if (notes.some((t) => /toned in that colour/.test(t))) delete own.preset; notes.push(...inLayer(E, L, own, b));
     if (parts && L.type === "shape") { const Q = root.PCPath; if (L.shape.kind !== "path") L.shape = Q.toPathShape(L.shape); for (const q of parts) L.shape.path.subs.push(...pathFor(q, q.op).subs); Q.syncShape(L.shape); draw(E, L); }
     const back = S.layers[0] === L, n = arrange(E, [[L, Object.assign({}, c, back ? { clip: null, frame: null, plane: null } : {}, { puzzle: null })]], null, []); return notes.concat(n);
   }
@@ -288,5 +324,5 @@
   }
   /** a picture that has come for a layer on a plane: its flat pixels, then onto the plane */
   function landFlat(E, L, drawIt) { const g = L.vpPic.getContext("2d"); g.clearRect(0, 0, L.vpPic.width, L.vpPic.height); drawIt(g); delete L.vp.ref; const b = root.PCProof.alphaBox(L.vpPic, 2); void b; L._vpSig = ""; E.vanish.drawPix(L); return true; }
-  root.PCCraft = Object.assign({ boxOf, follow, refit, planeAt, inLayer, arrange, change, describe, light, landFlat, fxOf }, pure);
+  root.PCCraft = Object.assign({ pixels, boxOf, follow, refit, planeAt, inLayer, arrange, change, describe, light, landFlat, fxOf }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

@@ -16984,6 +16984,29 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎨 Kevin and your logo · 🖼 MOSS-Image Edit (3.535.0)
+
+**Your logo.** Put it in the reference docker, then ask Kevin: "add this logo to the flyer, make the logo gold". He places **that very picture**. Its plain
+background (black or white) is taken away, so only the mark is left, and the colour goes on it: gold, silver, neon, white, blue, any colour.
+
+- "Add my logo top right in white", "use my real logo", "make the logo gold and add it to Jason's design" work too. On a new piece: "… with my logo in gold".
+- A logo is never drawn by the AI any more when you have one. Kevin's own check of his work can't do it either: a colour change stays a colour change.
+- If the AI has already put a made-up logo on a piece, say "use my real logo": yours takes its place.
+- Several pictures in the docker? The one described as a logo is used (write "my logo" under it), else the one you put in last.
+- "Make the photo blue" tones a photo. "Give me another photo of a beach" still makes a new one.
+- **"Jason's design"** is the newest piece your creative director asked for.
+
+**The proof** also finds a thin line that runs through words (it goes under them) and tells you when something like [Phone] is still to be filled in. Kevin no
+longer makes up web addresses, phone numbers or prices.
+
+**🖼 MOSS-Image Edit** is a new picture style: say what to change in one sentence ("make the sky stormy, keep everything else"). Picture 1 is the one that is
+edited, up to four pictures can go in.
+
+- **Settings ▸ Add-ons ▸ MOSS-Image**: tick *MOSS-Image edit LoRA* (0.3 GB) and Install. It runs on the SFT model you may have already.
+- It needs ComfyUI 0.43.0 or newer. 30 steps, cfg 4, ComfyUI's own settings for it.
+- In the image editor it is in the ✏ Edit list; in the prompt docker pick it as the style with a picture in the reference docker.
+- Write only the change, and what must stay: "Change only the blue jacket to a black wool coat. Keep the face, pose and background unchanged."
+
 ## 🎨 Kevin's advanced tools (3.534.0)
 
 Kevin now uses the image editor's advanced features himself - when he designs a new piece and when he changes one. Say what you want in your own words;

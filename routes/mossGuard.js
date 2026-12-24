@@ -25,7 +25,7 @@ function mount(app) {
     let url = ""; try { url = require("../lib/comfy").comfyCfg().url; } catch (e) { url = ""; }
     if (!url) return next();
     check(url).then((cs) => {
-      const msg = require("../lib/mossAddon").tooOldMessage(cs);
+      const msg = require("../lib/mossAddon").tooOldMessage(cs, /img_moss_image_edit/.test(String(style.workflow || "")));
       if (msg) return res.status(409).json({ error: msg, comfy_version: cs.version || null, needs: require("../lib/mossAddon").MIN_VERSION });
       next();
     }).catch(() => next());

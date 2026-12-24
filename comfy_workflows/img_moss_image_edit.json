@@ -1,0 +1,340 @@
+{
+ "_comment": [
+  "MOSS-Image EDIT - change a picture with one sentence. Export (API) format for a bitGen Studio image style.",
+  "3.535.0 (Tim: \"can you add the moss image edit style please\"). ComfyUI's own template image_moss_image_edit (Comfy-Org/workflow_templates, 26 Oct 2026):",
+  "MOSS-Image SFT + the edit LoRA moss_image_edit_lora_rank_64_bf16 (chinoll/Moss-Image-Edit, rehosted by Comfy-Org/MOSS-Image), the instruction encoded with the",
+  "pictures by TextEncodeMOSSImageEdit (edit_format Moss-Image-Edit), skip layer guidance on layer 22, 30 steps, cfg 4, euler / normal.",
+  "Changes from the template: 4 picture slots (81-84; unused ones are taken out by scripts/comfy_image.py), 4 empty LoRA slots (101-104) after the edit LoRA,",
+  "which is (fixed): it is what makes the model edit, so a LoRA pick or an Override never takes its place. Each picture is scaled to 1 MP in steps of 16 px;",
+  "picture 1 is the one edited and gives the size. Needs ComfyUI with TextEncodeMOSSImageEdit."
+ ],
+ "70": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "moss_image_sft_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "71": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors",
+   "type": "moss_image",
+   "device": "default"
+  }
+ },
+ "72": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae_small.safetensors"
+  }
+ },
+ "100": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "70",
+    0
+   ],
+   "lora_name": "moss_image_edit_lora_rank_64_bf16.safetensors",
+   "strength_model": 1.0
+  },
+  "_meta": {
+   "title": "MOSS-Image edit LoRA (fixed)"
+  }
+ },
+ "101": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "100",
+    0
+   ],
+   "lora_name": "",
+   "strength_model": 1.0
+  }
+ },
+ "102": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "101",
+    0
+   ],
+   "lora_name": "",
+   "strength_model": 1.0
+  }
+ },
+ "103": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "102",
+    0
+   ],
+   "lora_name": "",
+   "strength_model": 1.0
+  }
+ },
+ "104": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "103",
+    0
+   ],
+   "lora_name": "",
+   "strength_model": 1.0
+  }
+ },
+ "105": {
+  "class_type": "SkipLayerGuidanceDiTSimple",
+  "inputs": {
+   "model": [
+    "104",
+    0
+   ],
+   "double_layers": "",
+   "single_layers": "22",
+   "start_percent": 0.0,
+   "end_percent": 1.0
+  }
+ },
+ "81": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "",
+   "upload": "image"
+  }
+ },
+ "91": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "81",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "megapixels": 1.0,
+   "resolution_steps": 16
+  }
+ },
+ "82": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "",
+   "upload": "image"
+  }
+ },
+ "92": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "82",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "megapixels": 1.0,
+   "resolution_steps": 16
+  }
+ },
+ "83": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "",
+   "upload": "image"
+  }
+ },
+ "93": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "83",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "megapixels": 1.0,
+   "resolution_steps": 16
+  }
+ },
+ "84": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "",
+   "upload": "image"
+  }
+ },
+ "94": {
+  "class_type": "ImageScaleToTotalPixels",
+  "inputs": {
+   "image": [
+    "84",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "megapixels": 1.0,
+   "resolution_steps": 16
+  }
+ },
+ "74": {
+  "class_type": "TextEncodeMOSSImageEdit",
+  "inputs": {
+   "clip": [
+    "71",
+    0
+   ],
+   "prompt": [
+    "76",
+    0
+   ],
+   "vae": [
+    "72",
+    0
+   ],
+   "edit_format": "Moss-Image-Edit",
+   "image_strength": 1.0,
+   "images.image_0": [
+    "91",
+    0
+   ],
+   "images.image_1": [
+    "92",
+    0
+   ],
+   "images.image_2": [
+    "93",
+    0
+   ],
+   "images.image_3": [
+    "94",
+    0
+   ]
+  }
+ },
+ "75": {
+  "class_type": "TextEncodeMOSSImageEdit",
+  "inputs": {
+   "clip": [
+    "71",
+    0
+   ],
+   "prompt": [
+    "77",
+    0
+   ],
+   "vae": [
+    "72",
+    0
+   ],
+   "edit_format": "Moss-Image-Edit",
+   "image_strength": 1.0,
+   "images.image_0": [
+    "91",
+    0
+   ],
+   "images.image_1": [
+    "92",
+    0
+   ],
+   "images.image_2": [
+    "93",
+    0
+   ],
+   "images.image_3": [
+    "94",
+    0
+   ]
+  }
+ },
+ "99": {
+  "class_type": "GetImageSize",
+  "inputs": {
+   "image": [
+    "91",
+    0
+   ]
+  }
+ },
+ "66": {
+  "class_type": "EmptyFlux2LatentImage",
+  "inputs": {
+   "width": [
+    "99",
+    0
+   ],
+   "height": [
+    "99",
+    1
+   ],
+   "batch_size": 1
+  }
+ },
+ "3": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "105",
+    0
+   ],
+   "positive": [
+    "74",
+    0
+   ],
+   "negative": [
+    "75",
+    0
+   ],
+   "latent_image": [
+    "66",
+    0
+   ],
+   "seed": 0,
+   "steps": 30,
+   "cfg": 4.0,
+   "sampler_name": "euler",
+   "scheduler": "normal",
+   "denoise": 1.0
+  }
+ },
+ "65": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "3",
+    0
+   ],
+   "vae": [
+    "72",
+    0
+   ]
+  }
+ },
+ "9": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "filename_prefix": "H3-Studio-Edit",
+   "images": [
+    "65",
+    0
+   ]
+  }
+ },
+ "76": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": ""
+  },
+  "_meta": {
+   "title": "Prompt"
+  }
+ },
+ "77": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact"
+  },
+  "_meta": {
+   "title": "Negative"
+  }
+ }
+}

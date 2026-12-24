@@ -11,7 +11,7 @@ let pass = 0, fail = 0; const check = (n, c, got) => { if (c) { pass++; console.
   check("…to use a few where they serve the idea, and the prompt stays small enough for a local model", /one to three/.test(S) && /never all of them/.test(S) && S.length < 13000, S.length);
   check("Kevin knows he can, and what he cannot see (a wall in a picture)", /clipping mask/.test(B) && /text on a path/.test(B) && /puzzle pieces/.test(B) && /vanishing point/.test(B) && /drag its corners/.test(B));
   // every key the designer is told about is one the editor takes
-  const told = [...C.block({}).matchAll(/"([a-z_]+)":/g)].map((m) => m[1]).filter((k) => !/^(?:from|to|angle|pattern|color|ground|look|pieces|missing|at|kind|bend|style|depth|name|x|y|w|corners|layers|dim|lights|kelvin|sun|height|mode|planes|lighting|blend|points|shape)$/.test(k));
+  const told = [...C.block({}).matchAll(/"([a-z_]+)":/g)].map((m) => m[1]).filter((k) => !/^(?:from|to|angle|pattern|color|ground|look|pieces|missing|at|kind|bend|style|depth|name|x|y|w|corners|layers|dim|lights|kelvin|sun|height|mode|planes|lighting|blend|points|shape|src)$/.test(k));
   check("every key he is told about is one the editor does", told.length > 12 && told.every((k) => PC.KEYS.includes(k)), told.filter((k) => !PC.KEYS.includes(k)));
   const A = (t) => C.asked(t), ks = (t) => Object.keys(A(t)).sort().join();
   check("what a brief asks for in so many words is read", ks('poster "SUMMER FAIR" with the title on an arc in gold letters, a picture of a ferris wheel in a heart, drop shadows and gradient fills') === "frame,gradient,path,preset,shadow"

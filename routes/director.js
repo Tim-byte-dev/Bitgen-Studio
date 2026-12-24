@@ -23,6 +23,6 @@ function mount(app) {
       res.json({ ok: true, was: CD().clear(core(), pj) }); } catch (e) { bad(res, e); }
   });
   app.post("/api/director/review", json, async (req, res) => { const b = req.body || {}; try { res.json(await J().review(core(), { name: b.name ? String(b.name) : "", id: String(b.id || ""), bgi: String(b.bgi || ""), brief: String(b.brief || "").slice(0, 3000), llm: String(b.llm_file || ""), project: b.project || undefined })); } catch (e) { bad(res, e); } });
-  app.post("/api/director/job", json, (req, res) => { const b = req.body || {}; try { res.json(require("../lib/quickChat").jobDone(String(b.name || ""), String(b.brief || ""), String(b.st || ""), String(b.note || ""))); } catch (e) { bad(res, e); } });
+  app.post("/api/director/job", json, (req, res) => { const b = req.body || {}; try { if (b.piece) require("../lib/designPieces").remember(core(), String(b.piece), { by: String(b.name || "").slice(0, 80) }, b.project || undefined);   /* 3.535.0: "Jason's design" */ res.json(require("../lib/quickChat").jobDone(String(b.name || ""), String(b.brief || ""), String(b.st || ""), String(b.note || ""))); } catch (e) { bad(res, e); } });
 }
 module.exports = { mount };

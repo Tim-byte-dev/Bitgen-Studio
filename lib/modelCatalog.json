@@ -1861,6 +1861,17 @@
       "for": "optional - a higher-precision text encoder (set it as the style's text encoder)"
     },
     {
+      "id": "moss_edit_lora",
+      "group": "moss",
+      "label": "MOSS-Image edit LoRA (rank 64, bf16)",
+      "repo": "Comfy-Org/MOSS-Image",
+      "file": "loras/moss_image_edit_lora_rank_64_bf16.safetensors",
+      "as": "moss_image_edit_lora_rank_64_bf16.safetensors",
+      "dest": "comfy/loras",
+      "size": 297000000,
+      "for": "the MOSS-Image Edit style (runs on the SFT model)"
+    },
+    {
       "id": "moss_vae",
       "group": "moss",
       "label": "MOSS-Image VAE (FLUX.2 VAE small)",

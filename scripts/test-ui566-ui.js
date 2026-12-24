@@ -39,12 +39,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const card = await ev(() => { const c = document.querySelector('#stab-addons [data-addon="moss"]'); const boxes = [...c.querySelectorAll("[data-aoi]")];
       return { title: c.querySelector("h4").textContent, n: boxes.length, on: boxes.filter((x) => x.checked).map((x) => x.value), locked: boxes.filter((x) => x.disabled).map((x) => x.value),
                text: c.textContent, btn: [...c.querySelectorAll("button")].map((x) => x.textContent), visible: !!c.offsetParent }; });
-    check("Settings ▸ Add-ons shows \"MOSS-Image\" with its seven files to tick (SFT / Base int8 + bf16, two text encoders, the VAE), each with its size; SFT ticked; the text encoder and the VAE ticked and needed",
-      /MOSS-Image/.test(card.title) && card.visible && card.n === 7 && card.on.join() === "sft,te,vae" && card.locked.join() === "te,vae" && /5\.4 GB/.test(card.text) && /\(needed\)/.test(card.text) && /0\.42\.2 or newer/.test(card.text) && card.btn.some((t) => /Download ticked/.test(t)), card);
+    check("Settings ▸ Add-ons shows \"MOSS-Image\" with its eight files to tick (SFT / Base int8 + bf16, two text encoders, the VAE), each with its size; SFT ticked; the text encoder and the VAE ticked and needed",
+      /MOSS-Image/.test(card.title) && card.visible && card.n === 8 && card.on.join() === "sft,edit,te,vae" && card.locked.join() === "te,vae" && /5\.4 GB/.test(card.text) && /\(needed\)/.test(card.text) && /0\.42\.2 or newer/.test(card.text) && card.btn.some((t) => /Download ticked/.test(t)), card);
     await ev(() => { const c = document.querySelector('#stab-addons [data-addon="moss"]'); const by = (v) => c.querySelector(`[data-aoi][value="${v}"]`); by("base").checked = true; by("base").dispatchEvent(new Event("change")); });
     await p.click('#stab-addons [data-addon="moss"] [data-act="install"]');
+    await p.waitForTimeout(400); await ev(() => { const d = [...document.querySelectorAll("dialog[open]")].pop(), b = d && [...d.querySelectorAll("button")].find((x) => /^(Download|OK)$/.test(x.textContent.trim())); if (b) b.click(); });   // 3.410.0: asked in the app's own dialog
     await p.waitForTimeout(600);
-    check("⤓ Download ticked posts the picks (SFT + Base + the needed text encoder and VAE)", posted && JSON.stringify(posted.items) === '["sft","base","te","vae"]', posted);
+    check("⤓ Download ticked posts the picks (SFT + Base + the needed text encoder and VAE)", posted && JSON.stringify(posted.items) === '["sft","base","edit","te","vae"]', posted);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e && e.stack || e)); }
   finally { await b.close(); }

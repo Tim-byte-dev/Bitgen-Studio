@@ -51,7 +51,7 @@
   }
   async function pieces(r, name, ui) {
     const J = r.jobs; J.list = J.list.map((b) => (typeof b === "string" ? { brief: b, st: "" } : b)); let made = 0;
-    const mark = (x, st, note) => { x.st = st; if (note !== undefined) x.note = note; ui.paint(); api("/api/director/job", { name, brief: x.brief, st, note: x.note || "" }).catch(() => {}); };
+    const mark = (x, st, note, piece) => { x.st = st; if (note !== undefined) x.note = note; ui.paint(); api("/api/director/job", { name, brief: x.brief, st, note: x.note || "", piece: piece || undefined }).catch(() => {}); };
     for (const x of J.list) {
       const was = await newest(); mark(x, "now");
       const out = await goal(x.brief, J), o = outcome(out);
@@ -59,7 +59,7 @@
       if (o === "stopped") { mark(x, "stopped"); J.list.filter((y) => !y.st).forEach((y) => mark(y, "stopped")); ui.say(made ? `Stopped - ${made} of ${J.list.length} made. Tell me when you want the rest.` : "Stopped. Tell me when you want to go again."); return false; }
       const now = await newest(), piece = now && (!was || now.id !== was.id) ? now : null;
       if (o || !piece) { mark(x, "failed", String(out || "").split("\n")[0].replace(/^🎯\s*/, "").slice(0, 160)); continue; }
-      made++; mark(x, "made");
+      made++; mark(x, "made", undefined, piece.id);
       const v = await look(name, piece.id, x.brief, ui); if (!v.said) continue;
       if (v.verdict !== "change") { ui.say(`"${piece.title}" - ${v.said}`); continue; }
       ui.say(`"${piece.title}" - ${v.said}${notes(v)}\n${J.speaks ? "Back to " + J.speaks + " for that." : "Fixing that."}`);

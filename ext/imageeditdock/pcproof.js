@@ -117,6 +117,22 @@
     }
     return out;
   }
+  /** 3.535.0 (Tim's flyer and poster): a thin rule that was set under one line of words runs THROUGH them once they take two - put in the gap under the words
+   *  (above them when there is none), else taken off -> issues */
+  function rules(E, o) {
+    const S = E.S, D = E.D || root.PCDoc, H = S.h, out = [], thin = (L) => L && L.type === "shape" && L.visible !== false && L.shape && L.canvas && !L.vp && !L.frame && L.parent == null, gap = Math.max(4, Math.round(H * 0.008));
+    const texts = S.layers.filter((L) => isText(L) && L.canvas && !held(S, L)).map((L) => ({ L, b: alphaBox(L.canvas, 2) })).filter((t) => t.b);
+    for (const R of S.layers.filter(thin)) {
+      const b = alphaBox(R.canvas, 2); if (!b || b.h > Math.max(8, H * 0.012) || b.w < b.h * 6 || b.w < S.w * 0.04) continue; const y = b.y + b.h / 2, on = (t, yy) => b.x < t.b.x + t.b.w && b.x + b.w > t.b.x && yy > t.b.y - 2 && yy < t.b.y + t.b.h + 2;
+      const T = texts.find((t) => on(t, y) && y > t.b.y + t.b.h * 0.12); if (!T) continue; const it = { kind: "rule", layer: R.name, what: `ran through "${String(T.L.text.str).replace(/\s+/g, " ").slice(0, 40)}"` };
+      if (!o.fix) { out.push(Object.assign(it, { what: it.what.replace("ran", "runs") })); continue; }
+      const free = (yy) => yy > o.m && yy < H - o.m && !texts.some((t) => on(t, yy) || (b.x < t.b.x + t.b.w && b.x + b.w > t.b.x && Math.abs(yy - (yy < t.b.y ? t.b.y : t.b.y + t.b.h)) < gap * 0.6)), under = T.b.y + T.b.h + gap, over = T.b.y - gap, to = free(under) ? under : free(over) ? over : null;
+      if (to == null) { R.visible = false; out.push(Object.assign(it, { what: it.what + " and there is no room for it - taken off", fixed: true })); continue; }
+      const dy = Math.round(to - y); R.shape = Object.assign({}, R.shape, { y: R.shape.y + dy }); if (R.shape.path) R.shape.path = { subs: R.shape.path.subs.map((s) => Object.assign({}, s, { pts: s.pts.map((q) => Object.assign({}, q, { y: q.y + dy, iy: q.iy + dy, oy: q.oy + dy })) })) };
+      if (D && D.rasterize) D.rasterize(R); R.ver = (R.ver || 0) + 1; out.push(Object.assign(it, { what: it.what + ` - moved ${to === under ? "under" : "over"} it`, fixed: true }));
+    }
+    return out;
+  }
   /** one page's texts (the page in E.S now): the size, the safe zone, the contrast - fixed when o.fix, in one undo step -> how many were changed */
   function proofPage(E, o, pg, issues, where) {
     const S = E.S, D = E.D || root.PCDoc, px = (mm) => Math.round((mm / 25.4) * pg.dpi), m = px(o.safeMm), can = o.fix && D && D.rasterize; let changed = 0;
@@ -151,6 +167,7 @@
       }
       // 3.532.0: texts on top of each other - taken apart before the contrast is looked at where they end up
       for (const a of apart(E, { minPt: o.minPt, dpi: pg.dpi, safe: m, fix: can })) { if (a.moved) changed++; say(a.moved ? { kind: "overlap", layer: a.layer, what: `was on top of "${a.on}" - moved to free room${a.small ? " and made smaller" : ""}`, fixed: true } : { kind: "overlap", layer: a.layer, what: `is on top of "${a.on}" and there is no free room for it - shorten it, make one smaller or move them apart` }); }
+      for (const r of rules(E, { m, fix: can })) { if (r.fixed) changed++; say(r); }
       for (let i = 0; i < S.layers.length; i++) {
         const L = S.layers[i]; if (!isText(L) || windowed(S, L)) continue; const b = alphaBox(L.canvas, 2); if (!b) continue;
         const pt = ptOf(L.text.size || 0, pg.dpi), bold = (+L.text.weight || 400) >= 600;
@@ -200,7 +217,8 @@
     // the press
     let pre = null;
     try { const r = E.dtpOut && E.dtpOut.exportDoc ? await E.dtpOut.exportDoc("pdf", { preflightOnly: true, download: false, print: { bleedMm: o.bleedMm, crop: true, cmyk: true, std: "x4" } }) : null; pre = r && r.preflight ? r.preflight : null; } catch (e) { pre = null; }
-    const notes = [];
+    const notes = [], blank = [...new Set(words.join(" ").match(/\[(?:your )?(?:phone|mobile|email|e-mail|address|website|web address|name|date|time|venue|place|price|company|url|social)[^\]\n]{0,24}\]/gi) || [])];
+    if (blank.length) notes.push(`${blank.join(", ")} ${blank.length > 1 ? "are" : "is"} still to be filled in - tell me what goes there, or say "take it out"`);   // 3.535.0
     if (pre) {   // an error stops the job; a warning is a note for Tim (a poster's 150 ppi picture is fine seen from a metre or more)
       for (const it of (pre.list || [])) { if (it.level === "error") issues.push({ kind: "print", what: it.msg }); else if (it.level === "warn") notes.push(it.code === "lowres" || /ppi/.test(it.msg) ? it.msg + " (fine for a poster seen from a metre or more; for close viewing make it at 300 dpi)" : it.msg); }
       checks.push(`print preflight: ${pre.errors || 0} error(s), ${pre.warnings || 0} warning(s)`);
