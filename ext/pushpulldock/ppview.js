@@ -453,7 +453,7 @@
     /** 2.648.0: ⊡ the box {min, max} fills the view (the way it looks now kept) */
     function frameBox(b) {
       if (!b || !b.min || !b.max) return extents();
-      const c = G().v3.mul(G().v3.add(b.min, b.max), 0.5), r = Math.max(0.4, G().v3.len(G().v3.sub(b.max, b.min)) / 2);
+      const c = G().v3.mul(G().v3.add(b.min, b.max), 0.5), r = Math.max(b.least || 0.4, G().v3.len(G().v3.sub(b.max, b.min)) / 2);   // 3.542.0: least - a calibrated picture may be 5 cm
       if (!c.every(Number.isFinite) || !Number.isFinite(r)) return extents();
       return extents({ c, r });
     }

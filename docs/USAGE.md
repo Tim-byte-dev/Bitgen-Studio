@@ -12971,8 +12971,12 @@ area of a keyboard case, say), pick that solid (the **cutter**) and press **▣ 
 - **＋ New**: pick a plane - **Top** (the ground), **Front**, **Right** or the sketch plane in use - and a picture (Gallery,
   Assets, References, a folder or a file), then **✓ Place**. It lies on the plane, its middle on the origin (standing on the
   ground on an upright plane), 100 pixels = 1 m. The tools draw over it - it is never picked.
-- **📏 Calibrate** (as Fusion's): click two points on the picture you know the distance between, type that distance in the
-  Measurements box + Enter - the picture is scaled about the first point. Esc cancels.
+- **📏 Calibrate** (as Fusion's): click two points on the picture you know the distance between - both show, with the line
+  between them - then type that distance in the canvas box + **Enter**. A plain number is in the unit beside it (remembered);
+  `30mm`, `1.5m`, `12in`, `5'6"` and `1,5` work whatever the unit is. The box says how big the picture will be before you
+  press Enter. **↶ Points again** picks new points, Esc cancels. The Measurements box works too (a plain number there is
+  metres). A picture you have not moved stays on the ground at the origin; one you have moved is scaled about the first
+  point. If it leaves the view or becomes a speck, the view goes to it. (3.542.0)
 - Its **Width** (the height follows), **X / Y** (its middle on the plane), **Turn**, **Offset** (along the plane's normal),
   **Opacity**, **⇋ Flip H / ⇵ Flip V**, **👁 Hide / Show**, **🔒 Lock** (no change) and **🗑**. Every change is one ↶ step; the
   canvases are saved with the model.
@@ -16982,6 +16986,16 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
   the same and they send you to Kevin.
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
+
+## 📏 Calibrating a reference picture in the Sketcher (3.542.0)
+
+📏 Sketcher ▸ **🖼 Canvas** ▸ **📏 Calibrate**: click two points you know the distance between, type the distance, press Enter.
+
+- The two points and the line between them now show on the picture.
+- The distance is typed in the canvas box, with the unit beside it: mm, cm, m, in or ft. It says how big the picture will be before you press Enter.
+- `1,5` is one and a half now (it was read as 1). Feet and inches (`5'6"`) and fractions (`1/2"`) work.
+- A picture that has not been moved stays on the ground at the origin, whatever its new size, and comes into view.
+- **⤢ Zoom extents** reaches the pictures, also in an empty model. **Model from canvases** takes its Depth from the picture's new size until you type one.
 
 ## ↪ Carry on: the movement goes over the join (3.541.0)
 

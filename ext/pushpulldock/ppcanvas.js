@@ -9,8 +9,10 @@
  *       plane, its middle on the origin, 100 pixels = 1 m.
  *     the picked canvas: Width (its height follows the picture), X / Y (its middle on the plane), Turn (°), ⇋ Flip H / ⇵ Flip V,
  *       Offset (along the plane's normal), Opacity, 👁 shown, 🔒 locked (no change), 📏 Calibrate, 🗑 Delete.
- *     📏 Calibrate: click two points ON the canvas, type their real distance in the Measurements box + Enter - the canvas is scaled
- *       about the first point (as Fusion's Calibrate). Esc cancels.
+ *     📏 Calibrate: click two points ON the canvas, type their real distance + Enter - the canvas is scaled about the first point
+ *       (as Fusion's Calibrate). Esc cancels. 3.542.0 (Tim: "can you check if the reference images calibrate in sketcher?"): both
+ *       points and the line between them show; the distance is typed in the canvas box itself (or in the Measurements box, as before),
+ *       with a unit for a plain number and what it will make of the picture; the picture comes into view afterwards.
  *   Kept in the model (M.canvases - ppgeo toJson / fromJson, lib/pushPull.js), every change one ↶ step. Drawn in the view as a
  *   picture on a flat quad (not picked, not snapped to - the tools draw over it).
  *
@@ -83,6 +85,23 @@
     const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]); if (!(d > 1e-9) || !(real > 0)) return null;
     const k = real / d;
     return { w: r9(c.w * k), h: r9(c.h * k), cx: r9(p1[0] + (c.cx - p1[0]) * k), cy: r9(p1[1] + (c.cy - p1[1]) * k), k };
+  }
+  /** 3.542.0: a typed distance -> metres | NaN: 30mm, 1.5 m, 12", 5'6", 1 1/2", 1,5 (a decimal comma), 1,500 (a thousand); a number with no unit is in `unit` */
+  const UNIT = { mm: 0.001, cm: 0.01, m: 1, km: 1000, in: 0.0254, '"': 0.0254, ft: 0.3048, "'": 0.3048 };
+  function realOf(text, unit) {
+    let s = String(text == null ? "" : text).trim().toLowerCase().replace(/[”″]/g, '"').replace(/[’′]/g, "'").replace(/(\d),(?=\d{3}(\D|$))/g, "$1").replace(/(\d),(?=\d)/g, "$1.");
+    const ft = /^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(.+)$/.exec(s); let more = 0;
+    if (ft) { more = +ft[1] * UNIT.ft; s = /[a-z"]$/.test(ft[2]) ? ft[2] : ft[2] + '"'; if (!/(in|")$/.test(s)) return NaN; }
+    const q = /^(?:(\d*\.?\d+)|(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+))\s*(mm|cm|m|km|in|"|ft|')?$/.exec(s); if (!q) return NaN;
+    const v = q[1] != null ? +q[1] : (+q[2] || 0) + +q[3] / +q[4], r = more + v * UNIT[q[5] || (UNIT[unit] ? unit : "m")];
+    return r > 0 && Number.isFinite(r) ? r9(r) : NaN;
+  }
+  /** 3.542.0: is it still where ＋ New put it - its middle, or the middle of its lower edge, on the origin? */
+  function asPlaced(c) { const e = 1e-6 * Math.max(1, c.w, c.h); return !c.rot && Math.abs(c.cx || 0) < e && (Math.abs(c.cy || 0) < e || Math.abs((c.cy || 0) - c.h / 2) < e); }
+  /** 3.542.0: is a plane point on the picture (a little over its edge counts)? */
+  function onPicture(c, p) {
+    const a = -(c.rot || 0) * Math.PI / 180, x = p[0] - (c.cx || 0), y = p[1] - (c.cy || 0), m = 0.02 * Math.max(c.w, c.h);
+    return Math.abs(x * Math.cos(a) - y * Math.sin(a)) <= c.w / 2 + m && Math.abs(x * Math.sin(a) + y * Math.cos(a)) <= c.h / 2 + m;
   }
   /** the quad's four corners (world) + their picture coordinates [u, v] (flips swap them) - bottom-left, bottom-right, top-right, top-left */
   function quad(c) {
@@ -232,7 +251,7 @@
   const facePlane = (W) => ({ o: W.o.slice(), u: W.X.slice(), w: W.Y.slice(), n: W.n.slice() });
   /** 3.235.0 ✨ the AI matte's mask (grey, white = the subject; W x H RGBA) made the picture's alpha -> a see-through picture's RGBA */
   function withMask(rgba, mask) { const out = new Uint8ClampedArray(rgba.length); for (let i = 0; i < rgba.length; i += 4) { out[i] = rgba[i]; out[i + 1] = rgba[i + 1]; out[i + 2] = rgba[i + 2]; out[i + 3] = Math.round((mask[i] + mask[i + 1] + mask[i + 2]) / 3 * (rgba[i + 3] / 255)); } return out; }
-  const pure = { PX, PLANES, AXES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat, halfOf, revolveFeat, traceKey, surfProfiles, facePlane, withMask };
+  const pure = { PX, PLANES, AXES, planeOf, clean, frameOf, toPlane, calibrate, realOf, onPicture, asPlaced, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat, halfOf, revolveFeat, traceKey, surfProfiles, facePlane, withMask };
   const doc = root.document;
   if (isNode || !doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCanvas = pure; return; }
 
@@ -303,9 +322,10 @@
     const top = el("div", "row"), sel = el("select"); sel.dataset.k = "cur";
     L.forEach((c) => { const o = el("option", "", c.name + (c.hidden ? " (hidden)" : "")); o.value = String(c.id); if (c.id === U.cur) o.selected = true; sel.appendChild(o); });
     if (!L.length) { const o = el("option", "", "no canvas yet"); o.value = ""; sel.appendChild(o); }
-    sel.onchange = () => { U.cur = +sel.value || null; paint(); draw(); };
-    const nb = el("button", "ghost", "＋ New"); nb.type = "button"; nb.title = "A picture on a plane"; nb.onclick = () => { U.pick = U.pick ? null : { plane: "top" }; paint(); };
+    sel.onchange = () => { stopCal(true); U.cur = +sel.value || null; paint(); draw(); };
+    const nb = el("button", "ghost", "＋ New"); nb.type = "button"; nb.title = "A picture on a plane"; nb.onclick = () => { stopCal(true); U.pick = U.pick ? null : { plane: "top" }; paint(); };
     top.appendChild(sel); top.appendChild(nb); b.appendChild(top);
+    if (U.cal && !U.pick) { const cc = L.find((q) => q.id === U.cal.id); if (cc) { calForm(b, cc); return; } U.cal = null; drawCal(); }
     if (U.pick) { newForm(b); return; }
     const c = curOf(st.M); if (!c) { b.appendChild(el("div", "", "＋ New puts a picture on a plane (Top, Front, Right or the sketch plane) - then 📏 Calibrate it to its real size.")); return; }
     const row = (label, input, title) => { const r = el("label"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
@@ -352,8 +372,9 @@
       const cb = el("input"); cb.type = "checkbox"; cb.dataset.k = "cutby"; cb.checked = !!U.cutBy; cb.onchange = () => { U.cutBy = cb.checked; };
       row("⊕ Cut", cb, "cut the turned body by the OTHER shown canvases (each extruded through and intersected) - a top view trims it (3.235.0)");
     } else {
-      const dp = el("input"); dp.type = "text"; dp.dataset.k = "depth"; if (U.depth == null) U.depth = Math.max(c.w, c.h) * 0.2; dp.value = G().fmtLen(U.depth);
-      dp.onchange = () => { const v = G().parseVcb(String(dp.value).replace(/\s+/g, "")); if (v && v.vals[0] > 0) U.depth = v.vals[0]; dp.value = G().fmtLen(U.depth); };
+      const dp = el("input"); dp.type = "text"; dp.dataset.k = "depth"; if (U.depth == null || !U.depthSet) U.depth = Math.max(c.w, c.h) * 0.2;   // 3.542.0: follows the picture's size until typed
+       dp.value = G().fmtLen(U.depth);
+      dp.onchange = () => { const v = G().parseVcb(String(dp.value).replace(/\s+/g, "")); if (v && v.vals[0] > 0) { U.depth = v.vals[0]; U.depthSet = true; } dp.value = G().fmtLen(U.depth); };
       row("Depth", dp, "one canvas: how thick the model is (two or more: they cut each other through the whole model)");
     }
     const ma = el("div", "row"), mb = el("button", "", "🧊 Model from canvases"); mb.type = "button"; mb.dataset.act = "model";
@@ -365,7 +386,6 @@
     pv.onclick = () => { U.prev = !U.prev; paint(); draw(); }; ma.appendChild(pv);
     b.appendChild(ma);
     if (U.prev) { const info = el("div", "pvinfo"); info.dataset.k = "previnfo"; info.textContent = previewWords(st.M); b.appendChild(info); }
-    if (U.cal) b.appendChild(el("div", "", U.cal.p.length < 2 ? "📏 click point " + (U.cal.p.length + 1) + " of 2 on the picture (Esc cancels)" : "📏 type the real distance in the Measurements box + Enter"));
   }
   function set(id, patch, label, evenLocked) {
     return change(label, (M) => { const c = list(M).find((q) => q.id === id); if (!c || (c.lock && !evenLocked)) return false; Object.assign(c, patch); });
@@ -446,8 +466,53 @@
   function remove(id) { change("canvas delete", (M) => { M.canvases = list(M).filter((q) => q.id !== id); if (!M.canvases.length) delete M.canvases; }); if (U.cur === id) U.cur = null; if (isOpen()) open(); }
   function pickCanvas(id) { U.cur = id; U.pick = null; if (!isOpen()) open(); else { paint(); draw(); } }
   /* ---------------- 📏 Calibrate: two clicks on the canvas's plane, then the Measurements box */
-  function startCal(id) { U.cal = { id, p: [] }; paint(); say("📏 click the first point on the picture (Esc cancels)"); }
-  function stopCal(quiet) { if (!U.cal) return; U.cal = null; if (!quiet) say("📏 calibrate cancelled"); paint(); }
+  const UKEY = "h3.pp.calunit";
+  function unit() { try { const u = root.localStorage.getItem(UKEY); return UNIT[u] ? u : "m"; } catch (e) { return "m"; } }
+  function startCal(id) { U.cal = { id, p: [], text: "" }; U.pick = null; paint(); drawCal(); say("📏 click the first point on the picture (Esc cancels)"); }
+  function stopCal(quiet) { if (!U.cal) return; U.cal = null; drawCal(); if (!quiet) say("📏 calibrate cancelled"); paint(); }
+  /** 3.542.0: the box while calibrating - which point is next, then the distance */
+  function calForm(b, c) {
+    const C = U.cal, f = el("div"); f.dataset.k = "calform"; b.appendChild(f);
+    f.appendChild(el("div", "h", "📏 Calibrate " + c.name));
+    if (C.p.length < 2) f.appendChild(el("div", "pvinfo", C.p.length ? "Now click the second point." : "Click two points on the picture you know the distance between - far apart is more exact. Zoom in with the wheel."));
+    else {
+      const r = el("label"), i = el("input"), u = el("select"), info = el("div", "pvinfo"); r.appendChild(el("span", "", "Real distance")); r.appendChild(i); r.appendChild(u); f.appendChild(r); f.appendChild(info);
+      i.type = "text"; i.dataset.k = "calreal"; i.autocomplete = "off"; i.style.width = "96px"; i.value = C.text || ""; u.dataset.k = "calunit"; u.style.width = "52px"; u.title = "The unit of a plain number (30mm, 1.5m, 12in, 5'6\" can be typed too)";
+      ["mm", "cm", "m", "in", "ft"].forEach((k) => { const o = el("option", "", k); o.value = k; if (k === unit()) o.selected = true; u.appendChild(o); });
+      const tell = () => { C.text = i.value; const v = realOf(i.value, u.value), d = v > 0 ? calibrate(c, C.p[0], C.p[1], v) : null; info.textContent = d ? "The picture becomes " + G().fmtLen(d.w) + " wide, " + G().fmtLen(d.h) + " high." : i.value.trim() ? "Type a length: 30mm, 1.5m, 12in" : "The distance between the two points."; ok.disabled = !d; };
+      i.oninput = tell; u.onchange = () => { try { root.localStorage.setItem(UKEY, u.value); } catch (e) { /* fine */ } tell(); i.focus(); };
+      i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); calDone(realOf(i.value, u.value)); } };
+      const row = el("div", "row"), ok = el("button", "", "✓ Calibrate"), again = el("button", "ghost", "↶ Points again"); ok.type = again.type = "button"; ok.dataset.act = "calok"; again.dataset.act = "calagain";
+      ok.onclick = () => calDone(realOf(i.value, u.value)); again.onclick = () => startCal(c.id); row.appendChild(ok); row.appendChild(again); f.appendChild(row); tell();
+      root.setTimeout(() => { if (U.cal === C && i.isConnected) i.focus({ preventScroll: true }); }, 0);
+    }
+    const x = el("button", "ghost", "✕ Cancel"); x.type = "button"; x.dataset.act = "calcancel"; x.onclick = () => stopCal(); f.appendChild(x);
+  }
+  /** 3.542.0: the points clicked and the line between them (to the pointer until the second one) - over everything, never picked */
+  function drawCal() {
+    const st = ST(), V = st && st.V, T = V && (V.T || root.THREE); if (!T || !V.scene) return;
+    if (U.calG) { U.calG.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.scene.remove(U.calG); U.calG = null; }
+    const C = U.cal, c = C && list(st.M).find((q) => q.id === C.id);
+    if (c && C.p.length) {
+      const g = new T.Group(), F = frameOf(c), at = (p) => add(add(add(c.plane.o, mul(c.plane.u, p[0])), mul(c.plane.w, p[1])), mul(F.n, c.off || 0)); g.name = "pp-cal"; U.calG = g;
+      const pts = C.p.concat(C.p.length < 2 && C.hov ? [C.hov] : []).map(at), geo = (L) => { const q = new T.BufferGeometry(); q.setAttribute("position", new T.Float32BufferAttribute([].concat(...L), 3)); return q; };
+      const put = (o, n) => { o.renderOrder = 20 + n; o.raycast = () => {}; o.frustumCulled = false; g.add(o); };
+      if (pts.length > 1) put(new T.Line(geo(pts), new T.LineBasicMaterial({ color: 0xf59e2c, depthTest: false, transparent: true })), 0);
+      put(new T.Points(geo(C.p.map(at)), new T.PointsMaterial({ color: 0x000000, size: 13, sizeAttenuation: false, depthTest: false, transparent: true })), 1);
+      put(new T.Points(geo(C.p.map(at)), new T.PointsMaterial({ color: 0xf59e2c, size: 9, sizeAttenuation: false, depthTest: false, transparent: true })), 2);
+      V.scene.add(g);
+    }
+    V.draw();
+  }
+  /** the shown pictures' box (world) | null */
+  function boxOf(L) { const P = [].concat(...L.map((c) => quad(c).P)); return P.length ? { min: [0, 1, 2].map((k) => Math.min(...P.map((q) => q[k]))), max: [0, 1, 2].map((k) => Math.max(...P.map((q) => q[k]))) } : null; }
+  /** a picture that went out of the view or became a speck is brought into it */
+  function bringIn(c) {
+    const V = ST().V, R = V.canvas.getBoundingClientRect(), S = quad(c).P.map((q) => V.screen(q)); if (!S.every(Boolean)) return;
+    const X = S.map((s) => s[0]), Y = S.map((s) => s[1]), w = Math.max(...X) - Math.min(...X), h = Math.max(...Y) - Math.min(...Y);
+    const seen = S.every((s) => s[0] > -0.1 * R.width && s[0] < 1.1 * R.width && s[1] > -0.1 * R.height && s[1] < 1.1 * R.height && s[2] < 1), big = Math.max(w / R.width, h / R.height) > 0.25;
+    if (!(seen && big) && V.frameBox) V.frameBox(Object.assign({ least: 0.02 }, boxOf([c])));
+  }
   function hitPlane(c, ev) {
     const st = ST(), r = st.V.ray(ev), n = c.plane.n, F = frameOf(c), den = dot(n, r.d); if (Math.abs(den) < 1e-9) return null;
     const t = dot(sub(F.o, r.o), n) / den; if (!(t > 0)) return null;
@@ -455,10 +520,16 @@
   }
   function calVcb(text) {
     const st = ST(), C = U.cal; if (!C || C.p.length < 2) return false;
-    const v = G().parseVcb(String(text).replace(/\s+/g, "")), real = v && v.vals.length ? v.vals[0] : NaN;
-    const c = curOf(st.M) && curOf(st.M).id === C.id ? curOf(st.M) : list(st.M).find((q) => q.id === C.id); if (!c) { U.cal = null; return false; }
-    const r = calibrate(c, C.p[0], C.p[1], real); if (!r) { say("📏 type a length (1.5, 150cm …)"); return true; }
-    U.cal = null; set(c.id, { w: r.w, h: r.h, cx: r.cx, cy: r.cy }, "canvas calibrate");
+    return calDone(realOf(text, "m"));                                   // the Measurements box: a plain number is metres there, always
+  }
+  function calDone(real) {
+    const st = ST(), C = U.cal; if (!C || C.p.length < 2) return false;
+    const c = list(st.M).find((q) => q.id === C.id); if (!c) { stopCal(true); return false; }
+    const r = calibrate(c, C.p[0], C.p[1], real); if (!r) { say("📏 type a length: 30mm, 1.5m, 12in"); return true; }
+    if (asPlaced(c)) { r.cx = 0; r.cy = r9(c.cy * r.k); }                 // not moved since ＋ New: it stays at the origin, on the ground (a 6 cm part hung 1.5 m up)
+    U.cal = null; drawCal(); set(c.id, { w: r.w, h: r.h, cx: r.cx, cy: r.cy }, "canvas calibrate");
+    const now = list(ST().M).find((q) => q.id === c.id); if (now) bringIn(now);
+    if (ST().V.canvas.focus) ST().V.canvas.focus({ preventScroll: true });
     say("📏 calibrated - those two points are " + G().fmtLen(real) + " apart now (× " + (+r.k.toFixed(4)) + ")");
     return true;
   }
@@ -592,18 +663,24 @@
   function install() {
     const st = ST(); if (!st || !st.V || !st.V.canvas || !st.V.hooks) { root.setTimeout(install, 500); return; }
     if (st.V.ppCanvas) return; st.V.ppCanvas = true;
-    st.V.hooks.push(() => { clearTimeout(U.ht); U.ht = setTimeout(() => { draw(); if (isOpen() && !U.pick) paint(); }, 0); });   // after every rebuild (an undo, another model opened)
+    (st.V.moreBoxes = st.V.moreBoxes || []).push(() => { const s = ST(); return s && s.M ? boxOf(list(s.M).filter((c) => !c.hidden)) : null; });   // 3.542.0: ⤢ Zoom extents and the views reach the pictures
+    st.V.hooks.push(() => { clearTimeout(U.ht); U.ht = setTimeout(() => { draw(); drawCal(); if (isOpen() && !U.pick) paint(); }, 0); });   // after every rebuild (an undo, another model opened)
     const sc = doc.getElementById("ppScene");
     if (sc && !doc.getElementById("ppCanvasBtn")) { const b = el("button", "ghost gbtn", "🖼 Canvas"); b.id = "ppCanvasBtn"; b.type = "button"; b.title = "🖼 Canvases: reference pictures on planes (Top / Front / Right), calibrated to real size - like Fusion's"; b.onclick = () => (isOpen() ? close() : open()); sc.insertAdjacentElement("afterend", b); }
     // 📏 the two calibrate clicks (before the tools) + Enter in the Measurements box
     root.addEventListener("pointerdown", (ev) => {
       const s = ST(); if (!U.cal || !s || !s.V || ev.target !== s.V.canvas || ev.button !== 0) return;
-      const c = list(s.M).find((q) => q.id === U.cal.id); if (!c) { U.cal = null; return; }
+      const c = list(s.M).find((q) => q.id === U.cal.id); if (!c) { stopCal(true); return; }
       ev.preventDefault(); ev.stopImmediatePropagation();
-      const q = hitPlane(c, ev); if (!q) return;
-      U.cal.p.push(q); paint();
-      say(U.cal.p.length < 2 ? "📏 now the second point" : "📏 type the real distance between them in the Measurements box + Enter");
-      if (U.cal.p.length >= 2) { const v = doc.getElementById("ppVcb"); if (v) v.focus(); }
+      if (U.cal.p.length >= 2) { say("📏 both points are set - type their real distance (↶ Points again picks new ones)"); paint(); return; }   // a third click used to be taken and ignored
+      const q = hitPlane(c, ev); if (!q || !onPicture(c, q)) { say("📏 click on the picture itself"); return; }
+      if (U.cal.p.length && !(Math.hypot(q[0] - U.cal.p[0][0], q[1] - U.cal.p[0][1]) > 1e-6)) { say("📏 the second point is on the first one - click another spot"); return; }
+      U.cal.p.push(q); U.cal.hov = null; if (!isOpen()) open(); else paint(); drawCal();
+      say(U.cal.p.length < 2 ? "📏 now the second point" : "📏 type the real distance between them + Enter");
+    }, true);
+    root.addEventListener("pointermove", (ev) => {                       // 3.542.0: the line to the pointer
+      const s = ST(), C = U.cal; if (!C || C.p.length !== 1 || !s || !s.V || ev.target !== s.V.canvas || C.raf) return;
+      C.raf = root.requestAnimationFrame(() => { C.raf = 0; if (U.cal !== C || C.p.length !== 1) return; const c = list(s.M).find((q) => q.id === C.id); if (c) { C.hov = hitPlane(c, ev); drawCal(); } });
     }, true);
     ["pointerup", "click"].forEach((t) => root.addEventListener(t, (ev) => { const s = ST(); if (U.cal && s && s.V && ev.target === s.V.canvas && ev.button === 0) ev.stopImmediatePropagation(); }, true));
     root.addEventListener("keydown", (ev) => {
@@ -613,6 +690,6 @@
     }, true);
     draw();
   }
-  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, revolveModel, traced, previewWords, pixelsOf, set, draw, paint, startCal, calVcb, hitPlane, placeOnFace, traceIntoSurf, onSurfStart, startFace, cleanPixels, remove, pickCanvas });
+  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, revolveModel, traced, previewWords, pixelsOf, set, draw, paint, startCal, stopCal, calVcb, calDone, bringIn, hitPlane, placeOnFace, traceIntoSurf, onSurfStart, startFace, cleanPixels, remove, pickCanvas });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
 })(typeof window !== "undefined" ? window : globalThis);

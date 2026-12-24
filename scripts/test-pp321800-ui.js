@@ -56,7 +56,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { const i = document.querySelector('#ppCanvasBox input[data-k="w"]'); i.value = "2"; i.dispatchEvent(new Event("change")); }); await p.waitForTimeout(300);
     const c2 = await cv();
     check("Width 2 m: its height follows (2 m), one step", Math.abs(c2.L[0].w - 2) < 1e-9 && Math.abs(c2.L[0].h - 2) < 1e-9 && c2.undo === c1.undo + 1, c2);
-    await ev(() => { const i = document.querySelector('#ppCanvasBox input[data-k="cy"]'); i.value = "1"; i.dispatchEvent(new Event("change")); H3PushPull.state.V.extents(); }); await p.waitForTimeout(500);
+    await ev(() => { const i = document.querySelector('#ppCanvasBox input[data-k="cy"]'); i.value = "0.9"; i.dispatchEvent(new Event("change")); H3PushPull.state.V.extents(); }); await p.waitForTimeout(500);
     // 📏 calibrate: two points 0.5 m apart on it (x −0.25 … 0.25 at the height 1 m) said to be 1 m
     await ev(() => { document.querySelector('#ppCanvasBox button[data-act="cal"]').click(); }); await p.waitForTimeout(200);
     const s1 = await scr([-0.25, 0, 1]), s2 = await scr([0.25, 0, 1]);
@@ -65,7 +65,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { const v = document.getElementById("ppVcb"); v.value = "1"; v.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); }); await p.waitForTimeout(400);
     const c3 = await cv();
     check("📏 Calibrate: two clicks on it 0.5 m apart + 1 m typed = × 2 about the first point (4 m wide, its middle from 0 to +0.25 m), one step",
-      Math.abs(c3.L[0].w - 4) < 0.02 && Math.abs(c3.L[0].cx - 0.25) < 0.01 && Math.abs(c3.L[0].cy - 1) < 0.01 && c3.undo === u3 + 1, { c3, u3 });
+      Math.abs(c3.L[0].w - 4) < 0.02 && Math.abs(c3.L[0].cx - 0.25) < 0.01 && Math.abs(c3.L[0].cy - 0.8) < 0.01 && c3.undo === u3 + 1, { c3, u3 });
     await p.screenshot({ path: "/tmp/pp3218.png" });
     await ev(() => [...document.querySelectorAll("#ppCanvasBox button")].find((b) => /Flip H/.test(b.textContent)).click()); await p.waitForTimeout(200);
     await ev(() => [...document.querySelectorAll("#ppCanvasBox button")].find((b) => /Lock/.test(b.textContent)).click()); await p.waitForTimeout(200);
