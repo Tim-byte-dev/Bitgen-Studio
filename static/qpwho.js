@@ -22,7 +22,7 @@
   /** what the character uses now, as a choice value ("" = nothing yet) - pure */
   const llmValue = (mind) => (mind && mind.llm_prompt ? PROMPT : base(mind && mind.llm_file));
   /** the list's rows: the assistant, the characters A-Z, then ＋ new and ⤓ import - pure */
-  function rowsOf(chars, picked, assistants, designers, directors, songwriters) {
+  function rowsOf(chars, picked, assistants, designers, directors, songwriters, scriptwriters) {
     const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     // 3.385.0 (Tim: "after adding sam, she doesn't show up in the list, still asks to add sam"): once made, the assistant shows as 🗂 <name>
     // - your assistant, and the 🗂 Add row goes
@@ -30,11 +30,13 @@
     const des = new Set((designers || []).concat((chars || []).filter((c) => c && c.designer).map((c) => c.name)));   // 3.407.0: 🎨 Kevin
     const dir = new Set((directors || []).concat((chars || []).filter((c) => c && c.director).map((c) => c.name)));   // 3.530.0: 💡 Jason
     const sng = new Set((songwriters || []).concat((chars || []).filter((c) => c && c.songwriter).map((c) => c.name)));   // 3.532.0: 🎵 Leslie
-    const rows = [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: asst.has(n) ? `🗂 ${n} - your assistant` : dir.has(n) ? `💡 ${n} - your creative director` : des.has(n) ? `🎨 ${n} - your designer` : sng.has(n) ? `🎵 ${n} - your songwriter` : "🎭 " + n, char: true, on: n === picked })));
+    const scw = new Set((scriptwriters || []).concat((chars || []).filter((c) => c && c.scriptwriter).map((c) => c.name)));   // 3.533.0: 🎬 Jesse
+    const rows = [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: asst.has(n) ? `🗂 ${n} - your assistant` : dir.has(n) ? `💡 ${n} - your creative director` : des.has(n) ? `🎨 ${n} - your designer` : sng.has(n) ? `🎵 ${n} - your songwriter` : scw.has(n) ? `🎬 ${n} - your scriptwriter` : "🎭 " + n, char: true, on: n === picked })));
     if (!asst.size) rows.push({ value: "__assistant", label: "🗂 Add your assistant (Samantha Guy)…" });
     if (!des.size) rows.push({ value: "__designer", label: "🎨 Add your designer (Kevin Smith)…" });   // 3.407.0   // 3.383.1 (Tim: "i don't see when i can add sam")
     if (!dir.size) rows.push({ value: "__director", label: "💡 Add your creative director (Jason Lee)…" });   // 3.530.0
     if (!sng.size) rows.push({ value: "__songwriter", label: "🎵 Add your songwriter (Leslie Haines)…" });   // 3.532.0
+    if (!scw.size) rows.push({ value: "__scriptwriter", label: "🎬 Add your scriptwriter (Jesse Paul)…" });   // 3.533.0
     return rows.concat([{ value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
   }
   const pure = { PROMPT, PROMPT_LABEL, llmChoices, llmValue, rowsOf };
@@ -66,7 +68,7 @@
   async function open() {
     close(); css();
     const sel = cfg.sel, r = sel.getBoundingClientRect(), pop = doc.createElement("div"); pop.id = "qpWhoPop"; pop.className = "qpwpop"; pop.setAttribute("role", "listbox");
-    const rows = rowsOf(cfg.chars(), cfg.who(), cfg.assistants ? cfg.assistants() : [], cfg.designers ? cfg.designers() : [], cfg.directors ? cfg.directors() : [], cfg.songwriters ? cfg.songwriters() : []), firstAdd = (rows.find((r) => /^__(?:assistant|designer|director|songwriter)$/.test(r.value)) || {}).value;
+    const rows = rowsOf(cfg.chars(), cfg.who(), cfg.assistants ? cfg.assistants() : [], cfg.designers ? cfg.designers() : [], cfg.directors ? cfg.directors() : [], cfg.songwriters ? cfg.songwriters() : [], cfg.scriptwriters ? cfg.scriptwriters() : []), firstAdd = (rows.find((r) => /^__(?:assistant|designer|director|songwriter|scriptwriter)$/.test(r.value)) || {}).value;
     pop.innerHTML = rows.map((w, i) => (firstAdd && w.value === firstAdd ? '<div class="qpwsep"></div>' : i === 1 && w.char ? '<div class="qpwhd">🎭 Your characters - specialists (right-click: edit, its LLM)</div>' : "")
       + `<div class="qpwrow${w.on ? " on" : ""}" role="option" data-who="${esc(w.value)}"${w.char ? ` title="Click: ${esc(w.value)} answers · right-click or ⋯: edit ${esc(w.value)}, pick its LLM"` : ""}><span>${esc(w.label)}</span>${w.char ? `<button type="button" class="qpwmore" data-more="${esc(w.value)}" title="Edit ${esc(w.value)} / its LLM" aria-label="More for ${esc(w.value)}">⋯</button>` : ""}</div>`).join("");
     pop.style.minWidth = Math.max(200, r.width) + "px";
@@ -142,6 +144,7 @@
   /** quickchat.js hands over its 🎭 select, its 🧠 select and what it knows */
   function attach(o) {
     cfg = o; const sel = o.sel;
+    sel.dataset.nosearch = "";   // 3.533.0: with ten names or more the search list (static/selsearch.js) opened on top of this one and took its clicks
     sel.addEventListener("mousedown", (e) => { if (e.button !== 0) return; e.preventDefault(); if ($("qpWhoPop")) { close(); return; } sel.focus(); Promise.resolve(o.fill && o.fill()).catch(() => {}).then(open); });   // 3.385.0: the list after its refresh (a character made elsewhere shows at once; 3.386.0: always fetched on a click - no 3 s skip)
     sel.addEventListener("contextmenu", (e) => { const n = o.who(); e.preventDefault(); if (n) menu(n, e.clientX, e.clientY); else open(); });
     if (o.llm) o.llm.onchange = () => { const n = o.who(), v = o.llm.value; if (n && v) setLlm(n, v); };

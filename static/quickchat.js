@@ -124,6 +124,7 @@
       + ((chars || []).some((c) => c && c.designer) ? "" : `<option value="__designer">🎨 Add your designer (Kevin Smith)…</option>`)   // 3.407.0 (Tim: "can i get a graphic designer character made(Kevin Smith)")   // 3.385.0: not once she is made   // 3.383.0 (Tim: "let the quickprompt docker add the new assistant call her Samantha Guy")
       + ((chars || []).some((c) => c && c.director) ? "" : `<option value="__director">💡 Add your creative director (Jason Lee)…</option>`)   // 3.530.0
       + ((chars || []).some((c) => c && c.songwriter) ? "" : `<option value="__songwriter">🎵 Add your songwriter (Leslie Haines)…</option>`)   // 3.532.0
+      + ((chars || []).some((c) => c && c.scriptwriter) ? "" : `<option value="__scriptwriter">🎬 Add your scriptwriter (Jesse Paul)…</option>`)   // 3.533.0
       + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
   }
   const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions, actsShown };
@@ -218,13 +219,14 @@
       if (v === "__assistant") { w.value = S.who; addAssistant(); return; }
       if (v === "__director") { w.value = S.who; addDirector(); return; }   // 3.530.0
       if (v === "__songwriter") { w.value = S.who; addSongwriter(); return; }   // 3.532.0
+      if (v === "__scriptwriter") { w.value = S.who; addScriptwriter(); return; }   // 3.533.0
       if (v === "__designer") { w.value = S.who; addDesigner(); return; }   // 3.407.0
       setWho(v);
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
     // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
-    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], directors: () => S.directors || [], songwriters: () => S.songwriters || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName, onLook: (j) => { tipFor(j); say("👗 " + (j.line || "")); },
-      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else if (v === "__designer") addDesigner(); else if (v === "__director") addDirector(); else if (v === "__songwriter") addSongwriter(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], directors: () => S.directors || [], songwriters: () => S.songwriters || [], scriptwriters: () => S.scriptwriters || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName, onLook: (j) => { tipFor(j); say("👗 " + (j.line || "")); },
+      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else if (v === "__designer") addDesigner(); else if (v === "__director") addDirector(); else if (v === "__songwriter") addSongwriter(); else if (v === "__scriptwriter") addScriptwriter(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
     fillWho();
     if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);
     setCtx(S.auto ? S.last : LS.get("ctx", "general"), true);
@@ -236,6 +238,7 @@
     let L = []; try { L = (await (await root.fetch("/api/characters")).json()).characters || []; } catch (e) { return; }
     S.speaks = {}; L.forEach((c) => { S.speaks[c.name] = (c.bitgen && c.bitgen.speaksAs) || c.name; });   // 3.386.0: "Sam is typing…"
     S.chars = L.map((c) => c.name); S.assistants = L.filter((c) => c.assistant).map((c) => c.name);
+    S.scriptwriters = L.filter((c) => c.scriptwriter).map((c) => c.name);   // 3.533.0: 🎬 Jesse
     S.songwriters = L.filter((c) => c.songwriter).map((c) => c.name);   // 3.532.0: 🎵 Leslie
     S.directors = L.filter((c) => c.director).map((c) => c.name);   // 3.530.0: 💡 Jason
     S.designers = L.filter((c) => c.designer).map((c) => c.name);   // 3.407.0: 🎨 Kevin   // 3.385.0: 🗂 shown by name once made
@@ -267,6 +270,19 @@
       say(`🎨 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.pack && j.pack.entries ? ` - ${j.pack.entries} notes on print, type, colour, brand and packaging` : ""}${j.guide && j.guide.pieces ? `, and the guide to the image editor, 📏 Sketcher and timeline (${j.guide.pieces} parts)` : ""}${j.llm_file ? "" : " - pick his 🧠 LLM (right-click his name)"}`);
       return j;
     } catch (e) { say("🎨 " + (e.message || e), true); return null; }
+  }
+  /** 3.533.0 🎬 make (or find) the music video scriptwriter - Jesse Paul (lib/scriptJesse.js) - and talk with him here */
+  async function addScriptwriter() {
+    const q = "Your scriptwriter's name (finds the idea for a music video, writes it scene by scene - the place, what happens, the light, the shot - changes any scene you ask, and puts it on the StoryBoard; Jesse Paul has written videos for a pile of small bands):";
+    const nm = typeof root.askText === "function" ? await root.askText("🎬 Your music video scriptwriter", q, "Jesse Paul") : "Jesse Paul";
+    if (nm == null || !String(nm).trim()) return null;
+    try {
+      const go = async () => { const r = await root.fetch("/api/scriptwriter/ensure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: String(nm).trim() }) }); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
+      const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎬 making your scriptwriter", go) : await go();
+      await fillWho(true); setWho(j.name);
+      say(`🎬 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"} - tell ${j.speaksAs || j.name} which song the video is for${j.llm_file ? "" : "; pick a 🧠 LLM for it (right-click the name)"}`);
+      return j;
+    } catch (e) { say("🎬 " + (e.message || e), true); return null; }
   }
   /** 3.532.0 🎵 make (or find) the songwriter - Leslie Haines (lib/songwriterLeslie.js) - and talk with her here */
   async function addSongwriter() {
@@ -411,7 +427,7 @@
     const nm = ((S.speaks || {})[m.who]) || m.who, at = +(m.at || m.t || 0), W = root.H3ChatWhen;
     // 3.438.0: "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam" (static/chatwhen.js) - not while it is typing
     const lab = W && at && !m.thinking ? `<span data-at="${at}" data-who="${esc(nm)}">${esc(W.label(at, nm))}</span>` : esc(nm);
-    return `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.directors || []).includes(m.who) ? "💡" : (S.designers || []).includes(m.who) ? "🎨" : (S.songwriters || []).includes(m.who) ? "🎵" : "🎭"} ${lab}</span>`;
+    return `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.directors || []).includes(m.who) ? "💡" : (S.designers || []).includes(m.who) ? "🎨" : (S.songwriters || []).includes(m.who) ? "🎵" : (S.scriptwriters || []).includes(m.who) ? "🎬" : "🎭"} ${lab}</span>`;
   }
   /** 3.438.0: your own line in a talk with a character - "12:50 : you" */
   function youTag(m) { const at = +(m.at || m.t || 0), W = root.H3ChatWhen; return m.role === "user" && W && at && (m.to || S.who) ? `<span class="qptag" data-at="${at}" data-who="you">${esc(W.label(at, "you"))}</span>` : ""; }
@@ -425,6 +441,7 @@
       + (m.handoff ? `<div class="qphand dim" style="font-size:11.5px;margin-top:3px">↪ over to ${esc(m.handoff.speaks || m.handoff.to)}</div>` : "")
       + (root.H3Director ? root.H3Director.directionHtml(m.direction) + root.H3Director.jobsHtml(m.jobs) : "")   // 3.530.0: 💡
       + (m.song && root.H3SongCard ? root.H3SongCard.html(m.song) : "")   // 3.532.0: 🎵
+      + (m.script && root.H3ScriptCard ? root.H3ScriptCard.html(m.script) : "")   // 3.533.0: 🎬
       + (m.design ? `<div class="qpdesign dim" style="font-size:11.5px;margin-top:3px">🎨 ${m.design.edit ? "" : "designing in bitGen: "}${esc(m.design.brief)}${m.design.summary ? "<br>" + esc(m.design.summary) : " - the plan is in the prompt chat"}</div>` : "");
   }
   function bubble(m, i) {
@@ -539,6 +556,7 @@
     if (j && j.ok && root.H3Roleplay) root.H3Roleplay.react(j.name || name, j);   // 3.421.0: 🎭 its voice + its sounds
     if (j && j.ok && j.npcs && j.npcs.length) { me.npcs = j.npcs; paint(); }
     if (j && j.ok && j.want) { me.want = j.want; paint(); }   // 3.499.0: 🖼 it asks for something in your reference pictures   // 3.485.0: 👥 met someone (🌍 ▸ 👥 NPCs)
+    if (j && j.ok && j.script) { me.script = Object.assign({}, j.script, { old: !j.script.fresh }); paint(); if (root.H3ScriptCard) await root.H3ScriptCard.take(j.script, { say: (x) => { say(x); } }); }   // 3.533.0: 🎬 his script
     if (j && j.ok && j.song) { me.song = Object.assign({}, j.song, { old: !j.song.fresh }); paint(); if (root.H3SongCard) await root.H3SongCard.take(j.song, { say: (x) => { say(x); } }); }   // 3.532.0: 🎵 her song
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
     else if (j && j.ok && root.H3Director && root.H3Director.mine(j)) direct(me, j, key);   // 3.530.0: 💡 the creative director's

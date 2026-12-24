@@ -1436,11 +1436,13 @@ function mount(app) {
         scenes: b.scenes || existing?.scenes || "all",
         ...(typeof b.web === "boolean" ? { web: b.web } : {}),   // 3.394.0: 🌐 the character editor's "Can search the web"
         ...(typeof b.specialty === "string" ? { specialty: b.specialty.replace(/\s+/g, " ").trim().slice(0, 300) } : {}),   // 3.407.0: 🎓 lib/characterTeam.js
+        ...(typeof b.scriptwriter === "boolean" ? { scriptwriter: b.scriptwriter } : {}),   // 3.533.0: 🎬 the editor's Scriptwriter tick
         ...(typeof b.songwriter === "boolean" ? { songwriter: b.songwriter } : {}),   // 3.532.0: 🎵 the editor's Songwriter tick
         ...(typeof b.director === "boolean" ? { director: b.director } : {}),   // 3.530.0: 💡 the editor's Creative director tick
         ...(typeof b.designer === "boolean" ? { designer: b.designer } : {}) }, b.project);   // 3.454.0: 🎨 the editor's Designer tick
       // 3.454.0: newly a designer - the design knowledge pack + the house style (their own persona kept; lib/designerKevin.js ensure)
       if (b.designer === true && !(existing && existing.designer === true)) { try { require("../lib/designerKevin").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still a designer */ } }
+      if (b.scriptwriter === true && !(existing && existing.scriptwriter === true)) { try { require("../lib/scriptJesse").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still the scriptwriter */ } }   // 3.533.0
       if (b.songwriter === true && !(existing && existing.songwriter === true)) { try { require("../lib/songwriterLeslie").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still the songwriter */ } }   // 3.532.0
       if (b.director === true && !(existing && existing.director === true)) { try { require("../lib/directorJason").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still the director */ } }   // 3.530.0
       chars.buildComposite(p.name, b.project);   // the stitch (2.168.0)
@@ -1765,6 +1767,8 @@ function mount(app) {
    */
   app.post("/api/screenplay", trap.guard(async (req, res) => {
     const b = req.body || {};
+    // 3.533.0: 🎬 a script of the scriptwriter's (lib/scriptJesse.js): his scenes ARE the film's plan (lib/filmPlan.js fromScript) - its count, moments, light and shots
+    const script = b.script && Array.isArray(b.script.scenes) && b.script.scenes.length ? b.script : null; if (script) { b.brief = require("../lib/scriptJesse").brief(script); b.n = b.n || script.scenes.length; }
     /* 2.283.0 (Tim's report: "5 segment(s) beyond the board's 12 scene(s)
        stay unassigned" — the writer was never told the song's shape): with
        the board on the music-video chain and a split on disk, the brief
@@ -1815,7 +1819,7 @@ function mount(app) {
     const askText = String(b.brief || b.prompt || "");
     let chatPrior = [];
     try { chatPrior = chatStore.current(core.pDir("chat")); } catch { /* no chat yet */ }
-    const convo = chatPrior.length
+    const convo = chatPrior.length && !script   // 3.533.0: a script tells the whole story - no other one from the chat
       ? chatRecall.digest(chatPrior, askText, 8000) : "";
     // 2.183.0: the chapter references' details ride EVERY writer call so
     // the model can use them in the screenplay (by instruction)
@@ -1952,7 +1956,8 @@ function mount(app) {
          number of scenes)"): the video docker's Scenes field, else
          projects/<p>/scenes.txt, else the request's number, else the LLM
          (below). A loaded song's segments still win (next block). */
-      if (!b.from) { const pk = sceneCount.pick(scenes.load(b.project).scene_count,
+      if (script && !b.from) notesProbe = `${nScenes} scene(s) - the script's`;
+      else if (!b.from) { const pk = sceneCount.pick(scenes.load(b.project).scene_count,
           core.projDir(b.project || core.getProject()), nScenes);
         if (pk) { nScenes = pk.n; notesProbe = `${pk.n} scene(s) - from ${pk.source}`; } }
       /* 2.285.0 (Tim: "have the llm create number of scenes = number of
@@ -2022,6 +2027,7 @@ function mount(app) {
         /* 3.525.0: the film planned first (lib/filmPlan.js) - what each scene shows, its light and its shot, one look per character */
         let film = from > 1 ? FP.safe(scenes.load(b.project).film) : null;
         if (film && film.scenes.length !== nScenes) film = null;
+        if (!film && script) { film = FP.fromScript(nScenes, script, cast); const k = script.scenes.length; if (k !== nScenes) notesProbe += `; the script has ${k} scene(s): ${k < nScenes ? "the parts between are the board writer's own" : `${k - nScenes} of its scenes had no part of the song and were left out`}`; }
         if (!film && nScenes > 1) {
           let ans = null;
           try {
@@ -2037,6 +2043,7 @@ function mount(app) {
             : "the model gave no plan of the film - each scene still gets its own shot");
         }
         if (film) {
+          if (script && from === 1 && Object.keys(script.look || {}).length) writerPrefix = FP.dropLook(writerPrefix);   // 3.533.0: the last film's clothes go - the script says them
           writerPrefix = FP.withLook(writerPrefix, film.look);
           try { scenes.save({ ...scenes.load(b.project), film }, b.project); } catch { /* the notes still ride */ }
         }

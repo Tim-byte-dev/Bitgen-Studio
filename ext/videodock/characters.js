@@ -236,7 +236,8 @@
               // 3.394.0: 🌐 on for an assistant (Sam) unless turned off, for any other character only when ticked (lib/characterMind.js webOn)
               if (el("chWeb")) el("chWeb").checked = p.web === true || (!!p.assistant && p.web !== false);
               // 3.407.0: 🎓 what it is best at (lib/characterTeam.js) - Sam / Kevin show their built-in one as the hint
-              if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.director ? "built in: creative director - ideas, campaigns, the look and the tone, reviewing the work" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : p.songwriter ? "built in: songwriter - lyrics, titles, hooks, jingles, the style line for the music model" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.director ? "built in: creative director - ideas, campaigns, the look and the tone, reviewing the work" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : p.scriptwriter ? "built in: music video scriptwriter - ideas, the script scene by scene, short films" : p.songwriter ? "built in: songwriter - lyrics, titles, hooks, jingles, the style line for the music model" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              if (el("chScriptwriter")) el("chScriptwriter").checked = p.scriptwriter === true;   // 3.533.0: 🎬
               if (el("chSongwriter")) el("chSongwriter").checked = p.songwriter === true;   // 3.532.0: 🎵
               if (el("chDirector")) el("chDirector").checked = p.director === true;   // 3.530.0: 💡
               // 3.454.0: 🎨 the designer tick - set, or (never set) a designer's Specialty, as lib/designerKevin.js isDesigner
@@ -308,6 +309,7 @@
         backstory: el("chBackstoryIn") ? el("chBackstoryIn").value : "",
         web: el("chWeb") ? el("chWeb").checked : undefined,   // 3.394.0: 🌐
         specialty: el("chSpecialty") ? el("chSpecialty").value : undefined,   // 3.407.0: 🎓
+        scriptwriter: el("chScriptwriter") ? el("chScriptwriter").checked : undefined,   // 3.533.0: 🎬
         songwriter: el("chSongwriter") ? el("chSongwriter").checked : undefined,   // 3.532.0: 🎵
         director: el("chDirector") ? el("chDirector").checked : undefined,   // 3.530.0: 💡
         designer: el("chDesigner") ? el("chDesigner").checked : undefined }) })   // 3.454.0: 🎨
@@ -1779,6 +1781,78 @@
       }).catch(function () {});
   }
 
+  /** The board's writer as the page runs it - base = {brief} (the chat's ask) or {script, llm_file} (3.533.0: the scriptwriter's script,
+   *  static/scriptcard.js); -> run(more): the message to show. */
+  function scWriter(base) {
+    /* 3.525.0: a writer that fails or is stopped at scene 12 of 16 can carry on from there - the 11 are on the board already */
+    var goOn = function (j, why) {
+      if (!j || !(j.from > 1) || !(j.n >= j.from) || !window.appConfirm) return Promise.resolve(why);
+      return Promise.resolve(window.appConfirm(why + "\n\nScenes 1 - " + (j.from - 1) + " are on the board. Write on from scene " + j.from + " of " + j.n + "?"))
+        .then(function (yes) { return yes ? runWriter({ from: j.from, n: j.n }) : why + "\nScenes 1 - " + (j.from - 1) + " stay on the board."; });
+    };
+    var runWriter = function (more) {
+    /* 2.293.0: the board REFRESHES while the writer works - each scene
+       appears the moment it is saved (and, with ▶ as written, starts
+       rendering) instead of all at once when the writer returns */
+    var liveTimer = setInterval(function () { scRefresh(); }, 3000);
+    var stopLive = function (x) { clearInterval(liveTimer); return x; };
+    return fetch("/api/screenplay", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({
+        // the model the user PICKED in the prompt dock rides along
+        // (2.145.0) — without it the route fell back to the first .gguf
+        llm_file: (document.getElementById("llmSel") || {}).value || undefined }, base, { from: more && more.from, n: more && more.n })) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.error) { clearInterval(liveTimer); scRefresh(); return goOn(j, "⚠ " + j.error); }
+        if (j.stopped != null) { scRefresh(); return "⏹ Stopped - scene" + (j.stopped === 1 ? " 1 is" : "s 1 - " + j.stopped + " are") + " on the board (" + j.n + " were planned)."; }
+        if (!j.ok) return "⚠ the screenplay would not render: "
+          + (j.errors || []).join("; ")
+          // the repair-pass notes (2.154.0) — what was tried and why it
+          // still stands — ride the same message
+          + ((j.warnings || []).filter(function (w) {
+               return /repair pass|folded into the user/.test(w);
+             }).map(function (w) { return " · " + w; }).join(""));
+        return fetch("/api/screenplay/apply", { method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plan: j.plan }) })
+          .then(function (r) { return r.json(); })
+          .then(function (a) {
+            if (a.error) return "⚠ " + a.error;
+            scRefresh();
+            var ws = j.warnings || [];
+            var grouped = {};
+            ws.forEach(function (w) {
+              var s = String(w).replace(/^shot [^:]+: /, "");
+              (grouped[s] = grouped[s] || []).push(w);
+            });
+            var lines = Object.keys(grouped).map(function (s) {
+              var a2 = grouped[s];
+              return a2.length > 2 ? a2.length + " shots: " + s : a2.join("\n⚠ ");
+            });
+            var rn = j.rendering || {};
+            return "🎬 Screenplay written — " + (a.scenes || 0)
+              + " scene(s) on the board. "
+              + ((rn.queued || []).length
+                ? "▶ as written: " + rn.queued.length + " scene(s) queued to render"
+                  + (rn.mode === "live" ? " as they were written." : ".")
+                : "Press ▶ on a scene to render it.")
+              + (lines.length ? "\n⚠ " + lines.join("\n⚠ ") : "");
+          });
+      }).then(stopLive, function (e) { stopLive(); throw e; });
+    };
+    return runWriter;
+  }
+  /** 3.533.0 🎬 (Tim: "add a movie script write for music videos called Jesse Paul"): his script onto the board - its Workflow the native music video one,
+   *  as for a music video asked for in the chat */
+  function writeScript(script, llm) {
+    return scPost("/api/scenes/style", { name: "MMH3_NativeAudio_MV" }).then(function () {
+      if (el("scStyleSel")) el("scStyleSel").value = "MMH3_NativeAudio_MV";
+      if (el("vdWorkflow")) el("vdWorkflow").value = "MMH3_NativeAudio_MV";
+      return scWriter(llm ? { script: script, llm_file: llm } : { script: script })();
+    });
+  }
+
   /**
    * The chat box's screenplay hand-off. The MATCHER LIVES SERVER-SIDE
    * (/api/screenplay/intent → lib/screenplay.js) so there is exactly one
@@ -1820,63 +1894,7 @@
                 + " — edit its prompt on the board, then ▶";
             });
         }
-        /* 3.525.0: a writer that fails or is stopped at scene 12 of 16 can carry on from there - the 11 are on the board already */
-        var goOn = function (j, why) {
-          if (!j || !(j.from > 1) || !(j.n >= j.from) || !window.appConfirm) return Promise.resolve(why);
-          return Promise.resolve(window.appConfirm(why + "\n\nScenes 1 - " + (j.from - 1) + " are on the board. Write on from scene " + j.from + " of " + j.n + "?"))
-            .then(function (yes) { return yes ? runWriter({ from: j.from, n: j.n }) : why + "\nScenes 1 - " + (j.from - 1) + " stay on the board."; });
-        };
-        var runWriter = function (more) {
-        /* 2.293.0: the board REFRESHES while the writer works - each scene
-           appears the moment it is saved (and, with ▶ as written, starts
-           rendering) instead of all at once when the writer returns */
-        var liveTimer = setInterval(function () { scRefresh(); }, 3000);
-        var stopLive = function (x) { clearInterval(liveTimer); return x; };
-        return fetch("/api/screenplay", { method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ brief: text, from: more && more.from, n: more && more.n,
-            // the model the user PICKED in the prompt dock rides along
-            // (2.145.0) — without it the route fell back to the first .gguf
-            llm_file: (document.getElementById("llmSel") || {}).value || undefined }) })
-          .then(function (r) { return r.json(); })
-          .then(function (j) {
-            if (j.error) { clearInterval(liveTimer); scRefresh(); return goOn(j, "⚠ " + j.error); }
-            if (j.stopped != null) { scRefresh(); return "⏹ Stopped - scene" + (j.stopped === 1 ? " 1 is" : "s 1 - " + j.stopped + " are") + " on the board (" + j.n + " were planned)."; }
-            if (!j.ok) return "⚠ the screenplay would not render: "
-              + (j.errors || []).join("; ")
-              // the repair-pass notes (2.154.0) — what was tried and why it
-              // still stands — ride the same message
-              + ((j.warnings || []).filter(function (w) {
-                   return /repair pass|folded into the user/.test(w);
-                 }).map(function (w) { return " · " + w; }).join(""));
-            return fetch("/api/screenplay/apply", { method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ plan: j.plan }) })
-              .then(function (r) { return r.json(); })
-              .then(function (a) {
-                if (a.error) return "⚠ " + a.error;
-                scRefresh();
-                var ws = j.warnings || [];
-                var grouped = {};
-                ws.forEach(function (w) {
-                  var s = String(w).replace(/^shot [^:]+: /, "");
-                  (grouped[s] = grouped[s] || []).push(w);
-                });
-                var lines = Object.keys(grouped).map(function (s) {
-                  var a2 = grouped[s];
-                  return a2.length > 2 ? a2.length + " shots: " + s : a2.join("\n⚠ ");
-                });
-                var rn = j.rendering || {};
-                return "🎬 Screenplay written — " + (a.scenes || 0)
-                  + " scene(s) on the board. "
-                  + ((rn.queued || []).length
-                    ? "▶ as written: " + rn.queued.length + " scene(s) queued to render"
-                      + (rn.mode === "live" ? " as they were written." : ".")
-                    : "Press ▶ on a scene to render it.")
-                  + (lines.length ? "\n⚠ " + lines.join("\n⚠ ") : "");
-              });
-          }).then(stopLive, function (e) { stopLive(); throw e; });
-        };
+        var runWriter = scWriter({ brief: text });
         /* 2.275.0 (Tim: "when i ask to create the music video change the
            video dockers workflow to the music video workflow ... the llm
            should send music videos scene prompts to video docker scenes"):
@@ -4079,7 +4097,7 @@
     document.addEventListener("DOMContentLoaded", init);
   else init();
   window.bgCharacters = { refresh: refresh, build: build, card: card };
-  window.bgScenes = { refresh: scRefresh, maybeScreenplay: maybeScreenplay,
+  window.bgScenes = { refresh: scRefresh, maybeScreenplay: maybeScreenplay, writeScript: writeScript,
                       select: scSelect, pickPicture: scFlPicker,   // 2.568.0: the StoryBoard's "change it" (slot "sb")
                       state: function () { return scState; } };   // 2.565.0: the StoryBoard grid (sbgrid.js) reads the board
 })();

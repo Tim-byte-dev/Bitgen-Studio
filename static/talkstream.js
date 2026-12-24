@@ -25,8 +25,8 @@
     // 3.448.0: a tool call being written (🌐 web search, 🗺 maps) is never shown - from where it starts
     const call = t.search(/<tool(?:_call)?>|<function=|```tool|(?:^|\n)\s*\{\s*"(?:name|tool)"\s*:/i); if (call >= 0) t = t.slice(0, call);
     if (/(?:^|\n)\s*(?:<t?o?o?l?|<f?u?n?c?|```t?o?o?|\{\s*"?)$/i.test(t) && /[<`{]\s*\S{0,8}$/.test(t)) t = t.replace(/[<`{][^\n]{0,10}$/, "");   // maybe one starting
-    // 3.532.0: 🎵 the songwriter's words show on her card - from LYRICS: on (or its first [verse]) nothing of them in the bubble
-    const sg = t.search(/(?:^|\n)[\s#>*_`-]*(?:LYRICS[*_`]*\s*:|\[(?:intro|verse|pre-?chorus|chorus|hook)[^\]\n]*\]\s*(?:\n|$))/); if (sg >= 0) t = t.slice(0, sg);
+    // 3.532.0: 🎵 the songwriter's words (3.533.0: 🎬 the scriptwriter's SCENES:) show on the card - from LYRICS: on (or its first [verse]) nothing of them in the bubble
+    const sg = t.search(/(?:^|\n)[\s#>*_`-]*(?:(?:LYRICS|SCENES)[*_`]*\s*:|\[(?:intro|verse|pre-?chorus|chorus|hook)[^\]\n]*\]\s*(?:\n|$))/); if (sg >= 0) t = t.slice(0, sg);
     const lines = t.split("\n"), last = lines.pop();
     // 3.530.0: 💡 the lines under the creative director's DIRECTION: / JOBS: / NOTES: (idea: …, - A3 poster …) belong to it
     let blk = false; const under = (l) => /^\s*(?:[-*•–]|\d+[.)])\s/.test(l) || /^[\s*_`>•-]*(?:idea|concept|audience|for|tone|look|pictures?|colou?rs?|palette|fonts?|type|line|tagline|avoid|never|don'?ts?)[*_`]*\s*:/i.test(l);

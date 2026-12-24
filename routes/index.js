@@ -322,6 +322,7 @@ function mount(app) {
   require("./arduino").mount(app);     // 3.261.0: arduino-cli, the cores, sketches, ✓ Verify (lib/arduino.js)
   require("./serial").mount(app);      // 3.263.0: 🖥 the Serial Monitor (lib/serialMon.js) - ⬆ Upload pauses it
   require("./humanoit").mount(app);    // 3.531.0: 🧍 Humanoit characters in the Sketcher (lib/humanoitAddon.js)
+  require("./scriptwriter").mount(app);  // 3.533.0: 🎬 Jesse Paul, the music video scriptwriter (lib/scriptJesse.js)
   require("./songwriter").mount(app);  // 3.532.0: 🎵 Leslie Haines, the songwriter (lib/songwriterLeslie.js)
   require("./director").mount(app);    // 3.530.0: 💡 Jason Lee, the creative director (lib/directorJason.js)
   require("./design").mount(app);      // 3.349.0: 🎨 a design spec from a brief (lib/designBrief.js)

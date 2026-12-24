@@ -16984,6 +16984,26 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎬 Jesse Paul, your music video scriptwriter (3.533.0)
+
+**Jesse Paul** writes the script of a music video: the idea, who is in it, what they wear, and every scene - the place, what happens, the light and the
+shot. Add him from the ✨ quick prompt: **🎭 ▾ ▸ 🎬 Add your scriptwriter (Jesse Paul)…**, then give him a 🧠 LLM (right-click his name). Another character
+can have the job: tick **🎬 Scriptwriter** in its editor.
+
+- **Which song?** Load the song on the 🖼 StoryBoard first: he sees its parts and what is sung in each (if the song has a transcript), and writes one scene
+  for each part. Without one there he takes the song you name, or the last one Leslie wrote.
+- **Ask him:** "write a music video script for Paper Boats", "give me three ideas for the video first", "a short film about a lighthouse, 5 scenes".
+  The script comes on a **card** under his words. ⧉ Copy gives it as text.
+- **Who can be in it:** your own characters. A name that is not one of them is marked on the card - add the character, or it looks different in every scene.
+- **Change it by asking:** "change scene 3 to the beach at night", "take out scene 2", "add a scene after scene 5", "a happier ending", "go back to the last
+  version". Every version is kept with the project.
+- **🖼 Put it on the StoryBoard** (or say "let's shoot it"): the board's writer turns each scene into its full prompt, one after another. The scenes' actors are set
+  to the script's, and the clothes go into the global prompt. It asks first when the board has written scenes or no song. Then press ▶ on one scene and
+  look at it before you render them all.
+- A song with more parts than the script has scenes: his scenes are spread over it and the board writes the parts between. With fewer parts, some scenes are left out. It
+  says so.
+- He keeps to the project's **creative direction** when Jason has set one, and sees none of your mail, calendar, texts or location - only Sam does.
+
 ## 🎵 Leslie Haines, your songwriter (3.532.0)
 
 **Leslie Haines** writes the songs: words, title and the sound of it. Add her from the ✨ quick prompt or the prompt docker: **🎭 ▾ ▸ 🎵 Add your
