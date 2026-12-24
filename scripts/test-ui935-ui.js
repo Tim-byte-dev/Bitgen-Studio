@@ -42,7 +42,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => window.H3Chase.info().ready && window.H3Chase.info().drawn > 0, null, { timeout: 60000 });
     await p.waitForTimeout(500);
     const v1 = await ev(() => { const d = document.getElementById("chasedock"), r = d.getBoundingClientRect(), c = document.getElementById("maincol").getBoundingClientRect(), cv = document.querySelector("#pcStage canvas");
-      return { shown: !d.classList.contains("dockgone"), inView: r.bottom <= c.bottom + 4, canvas: !!cv && cv.width > 100, msg: document.getElementById("pcMsg").textContent, i: window.H3Chase.info() }; });
+      return { shown: !d.classList.contains("dockgone"), inView: r.bottom <= c.bottom + 4 || (document.body.classList.contains("pc-full") && r.bottom <= innerHeight + 4), canvas: !!cv && cv.width > 100, msg: document.getElementById("pcMsg").textContent, i: window.H3Chase.info() }; });
     check("🚓 shows it, all in view (⛶ when it would not fit); the city is drawn (three.js), the title says how to play", v1.shown && v1.inView && v1.canvas && /POLICE CHASE/.test(v1.msg) && /burger/.test(v1.msg) && v1.i.phase === "title", v1);
     // (the art pack's pictures each ask for one more frame as they arrive - then it stops)
     const still = await p.waitForFunction(() => !window.H3Chase.info().looping, null, { timeout: 15000 }).then(() => true).catch(() => false);

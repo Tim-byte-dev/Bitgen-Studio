@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.537.0", "chase-look", "test-chase537 (13) + -ui (11)");
+  M("3.537.0", "chase-cab", "test-chase537 (13) + -ui (11)");
+  M("3.537.0", "chase-mirrors", "test-chase537 (13) + -ui (11)");
+  M("3.537.0", "chase-flat", "test-chase537 (13) + -ui (11)");
+  M("3.537.0", "chase-wide", "test-chase537 (13) + -ui (11)");
   M("3.536.0", "layout-make", "test-layout536 (14) + -ui (11)");
   M("3.536.0", "layout-again", "test-layout536 (14) + -ui (11)");
   M("3.536.0", "layout-clear", "test-layout536 (14) + -ui (11)");

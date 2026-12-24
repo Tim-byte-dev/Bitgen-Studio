@@ -46,6 +46,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.click("#pcExitFull"); await p.waitForTimeout(400);
     s = await st("chasedock");
     check("🚓 🗗 Exit full screen: back to the docker", !s.full && !s.maxed, s);
+    await ev(() => window.H3Chase.theme("city")); await p.waitForTimeout(2500);   // 3.537.0: Auto starts with the coast, its houses have roofs of their own
     const roofs = await ev(() => {
       const V = window.H3Chase._view(); let tops = 0, lit = 0, dark = 0;
       V.scene.traverse((o) => { if (!o.isInstancedMesh || !Array.isArray(o.material) || o.material.length !== 6) return; tops++;

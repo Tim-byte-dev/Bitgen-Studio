@@ -16984,6 +16984,19 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🚓 Police Chase from inside the car (3.537.0)
+
+Police Chase looks new, and you can sit in the car. The game itself is the same: pick up every burger, keep away from the police.
+
+- **Shift+V** puts you in the car. **Shift+V** again shows the flat **2D map**. Once more goes back to the view you had. The **🚘** button on the bar does the same. Plain **V** still goes through the overview, the drone and the driving view.
+- **The satnav** on the dashboard is the live map. The left side turns with the car, your nose always up: the roads, the burgers left, the police cars, 🚀 launchers, ⚡ boosts, roadblocks. The right side shows the whole city, how many burgers are left and how near the nearest police car is. A pink line and an arrow show the way to the nearest pick-up.
+- **The rear-view mirror and both wing mirrors work.** They show what is really behind you, turned left-right as a mirror does. A police car gets closer in them before it reaches you.
+- **The dials** show your speed and score.
+- In the car, **↑** drives on and **← / →** turn from where you are looking. A held key turns once.
+- **🌴 Sunset Coast** is a new setting: a seaside city at dusk with neon hotels, glass towers, palms, people on the pavements, a beach and the sea. **🗺 Auto** starts with it. From above, its buildings are drawn low so no street hides behind one.
+- All settings: new cars with real paint, light that glows, and a wet road that mirrors the street (not in the forest and the countryside).
+- **✨** on the bar sets how rich the picture is. **Auto** starts from your graphics card and steps down by itself when the game runs too slowly. **Low** leaves out the shadows, the glow and the road's mirror picture. While bitGen renders, *play lighter* uses Low.
+
 ## 🧭 Picture from Shapes (3.536.0)
 
 Draw where things go, and MOSS-Image paints the picture that way.
@@ -18597,7 +18610,7 @@ Everything you hear is made by bitGen as you play - no sound files. **M** (or **
 
 ### Settings and modern lighting (2.939.0)
 
-**🗺** picks the setting: **Auto** (a new one each level - city, suburbs, forest, countryside, round and round) or always the
+**🗺** picks the setting: **Auto** (a new one each level - Sunset Coast (3.537.0), city, suburbs, forest, countryside, round and round) or always the
 same one. The game is the same maze; the setting changes what stands on the blocks and what the roads are made of:
 - **🏙 City** - the buildings (the art pack's, or the painted ones) and street lamps; night.
 - **🏡 Suburbs** - houses with pitched roofs and lit windows facing the road, lawns, garden trees, hedges round the edge,

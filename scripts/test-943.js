@@ -75,7 +75,7 @@ check("...kept values read back; junk falls back; clamped 0-100", JSON.stringify
 check("...a slider -> a gain: 0 = silent, rising, effects' default 80 as loud as before (about 1)", S.gainOf(0) === 0 && Math.abs(S.gainOf(80) - 1.024) < 1e-9 && [0, 10, 30, 50, 70, 90, 100].map(S.gainOf).every((g, i, a) => i === 0 || g > a[i - 1]));
 
 // the wiring
-check("ext.json loads chasesound.js after the rules and settings, before the docker", JSON.parse(src("ext/chasedock/ext.json")).scripts.join() === "chasecore.js,chasetheme.js,chasesound.js,chasedock.js");
+check("ext.json loads chasesound.js after the rules and settings, before the docker", JSON.parse(src("ext/chasedock/ext.json")).scripts.join() === "chasecore.js,chasecoast.js,chasetheme.js,chasesound.js,chasegfx.js,chasecab.js,chasedock.js");
 check("chasedock.js no longer makes sounds itself (one AudioContext, in chasesound.js)", !/function tone\(|function noise\(|new AC\(\)|AudioContext/.test(J) && (SJ.match(/new AC\(\)/g) || []).length === 1);
 check("...plays every event through H3ChaseSound with a pan; squeals after each step; soundTick each frame and 4x a second",
   /AU\.play\(e, \{ pan: panFor\(e\) \}\)/.test(J) && /evs\.forEach\(onEvent\); squealCheck\(pd\); soundTick\(\);/.test(J) && /setInterval\(function \(\) \{ soundTick\(\);/.test(J));

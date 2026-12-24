@@ -35,6 +35,8 @@
  * 2.937.0 (Tim: "it would be nice if the cars were the 3d models with a little aesthetics and the square cubes were hamburgers
  * or cakes"): the pack's cars (cars/getaway.glb, cars/police.glb from scripts/chase_car.py) replace the box cars - the police
  * paint in each car's colour, our light bar on its roof; the pick-ups are burgers and the bonus a cake (made here, no files).
+ * 3.537.0: the picture is chasegfx.js' (HDR, glow, wet roads, reflections, ✨ quality), the 🌴 Sunset Coast is chasecoast.js, inside the car + the 2D
+ * map are chasecab.js: Shift+V / 🚘 -> "cab" -> "flat" -> the view before (camera() takes both names too).
  */
 (function (root) {
   "use strict";
@@ -48,6 +50,7 @@
   // hidden the first time - a game is not what the app opens with
   try { if (root.localStorage.getItem("h3.g.chasedock") == null) root.localStorage.setItem("h3.g.chasedock", "1"); } catch (e) { /* fine */ }
 
+  var GX = root.H3ChaseGfx, CAB = root.H3ChaseCab;                 // 3.537.0
   var T = null, loading = null;
   function three() {
     if (root.H3THREE) return Promise.resolve(T = root.H3THREE);
@@ -62,7 +65,7 @@
 
   // 2.943.0: the sound's kept settings (chasesound.js) - "Start with sound on" when ticked / unticked, else the last M
   var SP = root.H3ChaseSound, PR = SP ? SP.prefs(LS.get) : { music: 60, sfx: 80, start: null };
-  var G = { s: null, paused: true, why: "", auto: false, cam: ({ chase: "drone", drone: "drone", drive: "drive" })[LS.get("cam", "city")] || "city", theme: LS.get("theme", "auto"), sound: PR.start == null ? LS.get("sound", "0") === "1" : PR.start,
+  var G = { s: null, paused: true, why: "", auto: false, cam: ({ chase: "drone", drone: "drone", drive: "drive", cab: "cab", flat: "flat" })[LS.get("cam", "city")] || "city", camBack: "city", gfx: LS.get("gfx", "auto"), qs: { level: "high" }, theme: LS.get("theme", "auto"), sound: PR.start == null ? LS.get("sound", "0") === "1" : PR.start,
             render: LS.get("render", "light") === "pause" ? "pause" : "light", input: -1, raf: 0, last: 0, drawn: 0, frames: 0, V: null,
             scores: [], hiFile: 0, msgKey: "", padPrev: {}, swipe: null, light: false, mazeOf: null, err: "" };
 
@@ -72,20 +75,21 @@
   function setupView() {
     var stage = $("pcStage");
     var r = new T.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
-    r.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
+    r.setPixelRatio(Math.min(2, root.devicePixelRatio || 1)); r.info.autoReset = true;
     r.setClearColor(0x070a14);
     // 2.939.0 modern lighting: filmic tone mapping, soft shadows from the moon / the low sun
     if (T.ACESFilmicToneMapping) { r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; }
     r.shadowMap.enabled = true; if (T.PCFSoftShadowMap) r.shadowMap.type = T.PCFSoftShadowMap;
     if ("outputColorSpace" in r && T.SRGBColorSpace) r.outputColorSpace = T.SRGBColorSpace;
     stage.insertBefore(r.domElement, stage.firstChild);
+    var flat = doc.createElement("canvas"); flat.id = "pcFlat"; stage.insertBefore(flat, r.domElement.nextSibling);      // 3.537.0: the 2D view's own canvas
     var scene = new T.Scene();
     scene.fog = new T.Fog(0x070a14, 30, 70);
     var cam = new T.PerspectiveCamera(40, 1, 0.1, 200);
     var hemi = new T.HemisphereLight(0x9fb4ff, 0x1a1410, 1.25); scene.add(hemi);
     var sun = new T.DirectionalLight(0xffe6c8, 1.6); sun.position.set(-8, 18, 10); scene.add(sun); scene.add(sun.target);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
-    var V = { r: r, scene: scene, cam: cam, city: null, hemi: hemi, sun: sun, glowTex: glowTexture(), camPos: new T.Vector3(0, 30, 20), camLook: new T.Vector3(), player: null, police: [], lights: [] };
+    var V = { r: r, scene: scene, cam: cam, city: null, hemi: hemi, sun: sun, glowTex: glowTexture(), gfx: GX ? GX.create(T, r) : null, flat: flat, camPos: new T.Vector3(0, 30, 20), camLook: new T.Vector3(), player: null, police: [], lights: [] };
     var CM = G.pack && G.pack.cars || {};                          // 2.937.0: the pack's 3D cars, when there
     V.player = makeCar({ body: 0xff8a1c, roof: 0xffa94d, model: CM.getaway });
     scene.add(V.player.g);
@@ -100,7 +104,8 @@
     V.jamMat = new T.MeshStandardMaterial({ color: 0x39d0ff, emissive: 0x39d0ff, emissiveIntensity: 1.1, metalness: 0.2, roughness: 0.3 });
     V.bonus = makeCake();
     V.bonus.visible = false; scene.add(V.bonus);
-    G.V = V;
+    G.V = V; try { var gx = r.getContext(), dx = gx.getExtension("WEBGL_debug_renderer_info"); G.card = String(gx.getParameter(dx ? dx.UNMASKED_RENDERER_WEBGL : gx.RENDERER)); } catch (e) { G.card = ""; }
+    if (GX) { G.qs = { level: GX.startLevel(G.card) }; GX.quality(G.gfx, 0, G.qs); gfxNote(); }
     resize();
     if (root.ResizeObserver) new root.ResizeObserver(function () { resize(); kick(); }).observe(stage);
     return V;
@@ -129,12 +134,14 @@
   function resize() {
     var V = G.V, st = $("pcStage"); if (!V || !st) return;
     var w = Math.max(50, st.clientWidth), h = Math.max(50, st.clientHeight);
-    V.r.setSize(w, h, false); V.cam.aspect = w / h; V.cam.updateProjectionMatrix();
+    V.r.setSize(w, h, false); if (V.gfx) V.gfx.size(w, h, V.r.getPixelRatio()); if (V.cab) V.cab.fit(w / h); if (V.flat) { V.flat.width = Math.round(w * V.r.getPixelRatio()); V.flat.height = Math.round(h * V.r.getPixelRatio()); }
+    V.cam.aspect = w / h; V.cam.updateProjectionMatrix();
   }
   function box(w, h, d, m, x, y, z, g) { var o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
   /** a car, nose to -z: body, glass cabin, roof, wheels, lights; police: a red / blue light bar */
   function makeCar(o) {
     if (o.model) return modelCar(o);
+    if (GX) return GX.coupe(T, o);                                  // 3.537.0: a low sports car with real paint (chasegfx.js)
     var g = new T.Group(), inner = new T.Group(); g.add(inner);
     var M = function (p) { return new T.MeshStandardMaterial(Object.assign({ transparent: true }, p)); };
     var mBody = M({ color: o.body, metalness: 0.45, roughness: 0.4 }), mRoof = M({ color: o.roof, metalness: 0.3, roughness: 0.45 });
@@ -230,10 +237,12 @@
   function lightTheme(theme, m) {
     var V = G.V, th = (root.H3ChaseTheme && root.H3ChaseTheme.THEMES[theme]) || null; if (!th) return;
     if (V.scene.background && V.scene.background.dispose) V.scene.background.dispose();
-    V.scene.background = skyTexture(th.sky); V.scene.fog.color.setHex(th.fog);
+    if (theme === "coast") V.scene.background = null; else V.scene.background = skyTexture(th.sky);      // 3.537.0: the coast has a whole sky of its own
+    if (V.gfx) V.gfx.env(V.scene, th.env || { top: new T.Color(th.sky[0]).getHex(), mid: new T.Color(th.sky[0]).lerp(new T.Color(th.sky[1]), 0.6).getHex(), low: new T.Color(th.sky[1]).getHex(), ground: 0x08080a, sun: th.moon[0] }, th.envK || 0.3);
+    V.scene.fog.color.setHex(th.fog);
     V.hemi.color.setHex(th.hemi[0]); V.hemi.groundColor.setHex(th.hemi[1]); V.hemi.intensity = th.hemi[2];
     V.sun.color.setHex(th.moon[0]); V.sun.intensity = th.moon[1];
-    V.sun.position.set(-m.W * 0.45, 16, m.H * 0.55); V.sun.target.position.set(0, 0, 0);
+    V.sun.position.set(-m.W * 0.45, 16, m.H * 0.55); if (th.sunAt) V.sun.position.set(th.sunAt[0] * m.W, th.sunAt[1], th.sunAt[2] * m.W); V.sun.target.position.set(0, 0, 0);
     var sc = V.sun.shadow.camera, half = Math.max(m.W, m.H) * 0.62;
     sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 1; sc.far = 60; sc.updateProjectionMatrix();
   }
@@ -415,7 +424,7 @@
     if (boom) {
       big = boom.kind === "crash" ? 16 : boom.kind === "wreck" ? 11 : 6;
       put(V.boomLight, boom.x, boom.y); V.boomLight.position.y = 0.6; V.boomLight.distance = boom.kind === "boom" ? 4 : 7;
-      V.boomLight.intensity = big * Math.max(0, 1 - boom.t / (boom.kind === "boom" ? 0.5 : 0.9)) * (0.85 + R() * 0.3);
+      V.boomLight.intensity = big * Math.max(0, 1 - boom.t / (boom.kind === "boom" ? 0.5 : 0.9)) * (0.85 + R() * 0.3) * (following() ? 0.45 : 1);
     } else V.boomLight.intensity = 0;
     // wrecks burn and smoke; the getaway car too, once caught
     if (puff) {
@@ -472,7 +481,7 @@
     var items = TH ? TH.plan(theme, m, s.seed + s.level * 31) : [];
     G.themeNow = theme; lightTheme(theme, m);
     // the ground: one canvas - 32 px a tile painted, or (2.936.0) 64 px a tile from the art pack's road pictures
-    var RP = CITY && G.pack && G.pack.roadImgs, P = RP ? 64 : CITY ? 32 : 48, cv = doc.createElement("canvas"); cv.width = m.W * P; cv.height = m.H * P;
+    var RP = CITY && G.pack && G.pack.roadImgs, P = RP ? 64 : CITY ? 64 : theme === "coast" ? 112 : 48, cv = doc.createElement("canvas"); cv.width = m.W * P; cv.height = m.H * P;
     var g = cv.getContext("2d");
     g.fillStyle = "#2b2e38"; g.fillRect(0, 0, cv.width, cv.height);                       // pavement under the blocks
     var home = {}; m.station.tiles.forEach(function (t) { home[t[0] + "," + t[1]] = 1; });
@@ -482,7 +491,7 @@
       if (!C.open(m, x, y)) continue;
       g.fillStyle = home[x + "," + y] ? "#1b2846" : "#17191f"; g.fillRect(x * P, y * P, P, P);
     }
-    g.strokeStyle = RP ? "#a7abb3" : "#5b6070"; g.lineWidth = RP ? 3 : 2;               // kerbs
+    g.strokeStyle = RP ? "#a7abb3" : "#5b6070"; g.lineWidth = P / 21;               // kerbs
     for (var y2 = 0; y2 < m.H && CITY; y2++) for (var x2 = 0; x2 < m.W; x2++) {
       if (!C.open(m, x2, y2)) continue;
       C.DIRS.forEach(function (d) {
@@ -496,7 +505,7 @@
         g.stroke();
       });
     }
-    g.strokeStyle = "rgba(255, 214, 90, .55)"; g.lineWidth = 1.5; g.setLineDash([6, 6]);  // lane marks on the straights
+    g.strokeStyle = "rgba(255, 214, 90, .55)"; g.lineWidth = P / 21; g.setLineDash([P / 5.3, P / 5.3]);  // lane marks on the straights
     for (var y3 = 0; y3 < m.H && !RP && CITY; y3++) for (var x3 = 0; x3 < m.W; x3++) {             // (the pack's roads have their own)
       if (!C.open(m, x3, y3) || home[x3 + "," + y3]) continue;
       var lr = C.open(m, x3 - 1, y3) && C.open(m, x3 + 1, y3) && !C.open(m, x3, y3 - 1) && !C.open(m, x3, y3 + 1);
@@ -511,10 +520,11 @@
     var tw = g.measureText("POLICE").width; if (tw > P * 2.7) { fs = Math.floor(fs * P * 2.7 / tw); g.font = "bold " + fs + "px system-ui, sans-serif"; }
     g.fillText("POLICE", (m.station.x + 0.5) * P, (m.station.y + 0.5) * P);
     var gt = new T.CanvasTexture(cv); if (T.SRGBColorSpace) gt.colorSpace = T.SRGBColorSpace; gt.anisotropy = 4;
-    var ground = new T.Mesh(new T.PlaneGeometry(m.W, m.H), new T.MeshStandardMaterial({ map: gt, roughness: 0.95 }));
+    var ground = new T.Mesh(new T.PlaneGeometry(m.W, m.H), new T.MeshStandardMaterial({ map: gt, roughness: TH && TH.THEMES[theme].wet ? 0.6 : 0.95, envMapIntensity: 0.5 }));
+    if (V.gfx && TH && TH.THEMES[theme].wet) V.gfx.wet(ground.material, TH.THEMES[theme].wet);                       // 3.537.0: the road mirrors the street
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; city.add(ground);
     var under = new T.Mesh(new T.PlaneGeometry(m.W + 60, m.H + 60), new T.MeshStandardMaterial({ color: 0x0c0f18, roughness: 1 }));
-    under.rotation.x = -Math.PI / 2; under.position.y = -0.01; city.add(under);
+    under.rotation.x = -Math.PI / 2; under.position.y = -0.01; if (theme !== "coast") city.add(under);
     // the buildings: lit windows, three heights (low enough to see the streets behind them)
     var win = windowTextures(), R = C.rng(s.seed * 31 + s.level), byH = [[], [], [], []];
     var PB = G.pack && G.pack.json.buildings && G.pack.json.buildings.length ? G.pack.json.buildings : null, packed = [];   // 2.936.0
@@ -526,6 +536,7 @@
     }
     packed.forEach(function (list, vi) { if (list) packBuildings(city, m, PB[vi], list); });
     if (TH) TH.build(T, theme, m, items, city, world, V.glowTex);                       // houses, trees, barns, lamps, fireflies
+    V.coast = theme === "coast" ? root.H3ChaseCoast.build(T, m, items, city, world, V.glowTex) : null; V.coastNew = true;
     V.fireflies = []; city.children.forEach(function (o) { if (o.userData && o.userData.firefly != null) V.fireflies.push(o); });
     var tints = [0x8a93a8, 0x9c8f86, 0x7f8fa0, 0xa59a8a, 0x8796b0, 0x9aa3a8];
     byH.forEach(function (list, floors) {
@@ -703,11 +714,11 @@
         pc.inner.position.y = Math.sin(kc * Math.PI) * 0.55; pc.inner.rotation.z = kc * 2.2; pc.inner.rotation.x = Math.sin(kc * Math.PI) * 0.6;
         charCar(pc, Math.min(1, cr.t / 0.4)); pc.beam.visible = false;
       } else {
-        pc.ang += wrapA(want - pc.ang) * Math.min(1, dt * 14);
+        pc.ang += wrapA(want - pc.ang) * Math.min(1, dt * (view() === "cab" ? 9 : 14));
         pc.inner.position.y = p.moving && s.phase === "play" ? Math.abs(Math.sin(t * 30)) * 0.008 : 0; pc.inner.rotation.z = 0; pc.inner.rotation.x = 0;
         charCar(pc, 0); pc.beam.visible = true;
       }
-      pc.g.rotation.y = pc.ang;
+      pc.g.rotation.y = pc.ang; ownCar(true);
       // the police
       var flash = Math.floor(t * 6) % 2;
       s.police.forEach(function (c, i) {
@@ -732,10 +743,10 @@
       });
       // cash, jammers, the bonus
       if (!M4) { M4 = new T.Matrix4(); Q = new T.Quaternion(); E3 = new T.Euler(); S3 = new T.Vector3(); }
-      var P3 = new T.Vector3();
+      var P3 = new T.Vector3(), big2 = V.coast && view() === "city" ? 1.45 : view() === "cab" ? 0.85 : 1.05;
       V.cashIdx.forEach(function (k, j) {
         var on = s.items[k] === 1, x = k % m.W, y = (k / m.W) | 0, w = world(m, x, y);
-        E3.set(0, t * 1.2 + j * 0.37, 0); Q.setFromEuler(E3); S3.setScalar(on ? 1.05 : 0); P3.set(w[0], 0.03 + Math.abs(Math.sin(t * 3 + j)) * 0.04, w[1]);
+        E3.set(0, t * 1.2 + j * 0.37, 0); Q.setFromEuler(E3); S3.setScalar(on ? big2 : 0); P3.set(w[0], 0.03 + Math.abs(Math.sin(t * 3 + j)) * 0.04, w[1]);
         M4.compose(P3, Q, S3); for (var L = 0; L < V.cash.length; L++) V.cash[L].setMatrixAt(j, M4);
       });
       V.cash.forEach(function (im) { im.instanceMatrix.needsUpdate = true; });
@@ -743,29 +754,54 @@
       fxDraw(V, s, m, t, dt);
       V.bonus.visible = !!s.bonus && (s.bonus.t > 2 || Math.floor(t * 6) % 2 === 0);
       if (s.bonus) { var bw = world(m, s.bonus.x, s.bonus.y); V.bonus.position.set(bw[0], 0.02 + Math.abs(Math.sin(t * 3)) * 0.05, bw[1]); V.bonus.rotation.y = t * 1.5; }
+      if (V.coast) { V.coast.tick(t, V.coastNew || G.camJump ? 0 : dt, SQUASH[view()] || 1); V.coastNew = false; }
       camera(dt, m, pw, p.face);
     } else if (!G.mazeOf) {
       // the attract screen: a demo city behind the title
       G.s = C.newGame(Date.now() % 100000, 0); G.s.phase = "over"; G.demo = true;
       draw(dt, t); return;
     }
-    V.r.render(V.scene, V.cam);
+    picture(V, s, dt, t);
     G.drawn++;
+  }
+  /* ---- 3.537.0 (Tim: "look more like" a modern open-world city, "shift+v puts you in the car, shift+v again gives a 2d view … the game map in the cars dash like a satnav,
+   * make functional rearview mirror and wing mirrors"): the picture itself - chasegfx.js (light), chasecoast.js (the coast), chasecab.js (inside the car, the 2D map) ---- */
+  var SQUASH = { city: 0.4, drone: 0.5, drive: 1, cab: 1, flat: 0.4 };                    // the coast's buildings: low when seen from above, so no street hides behind one
+  function view() { return G.s && !G.demo ? G.cam : "city"; }
+  function following() { var v = view(); return v !== "city" && v !== "flat"; }
+  /** your own car seen or not (from inside only the wing mirrors see it) - its headlights' light on the road stays */
+  function ownCar(on) { var c = G.V.player, s = G.s; c.inner.visible = on; (c.headGlow || []).forEach(function (h) { h.visible = on; }); if (c.launcher) c.launcher.visible = on && s.jamT > 0 && s.phase !== "busted"; (c.turbo || []).forEach(function (f) { f.visible = on && s.player.turbo > 0 && s.phase === "play"; }); }
+  function picture(V, s, dt, t) {
+    var v = view(), fl = v === "flat" && CAB; V.flat.style.display = fl ? "block" : "none"; V.r.domElement.style.visibility = fl ? "hidden" : "";
+    if (fl) { CAB.paintFlat(V.flat, s, { theme: G.themeNow, t: t, ang: V.player.ang, police: V.police.map(function (c) { return c.ang; }), rot: cityRot(s.maze), ratio: V.r.getPixelRatio() }); return; }
+    if (!V.gfx) { V.r.render(V.scene, V.cam); return; }
+    var lv = V.gfx.level(G.light ? "low" : G.qs.level); if (lv !== V.lvWas || G.light !== V.liWas) { V.liWas = G.light; V.lvWas = lv; V.sun.castShadow = lv !== "low"; V.r.setPixelRatio(lv !== "low" ? Math.min(2, root.devicePixelRatio || 1) : GX.startLevel(G.card) === "low" ? 0.66 : 1); resize(); }      // the lightest: no shadows, one pixel per pixel (fewer still on a PC without a graphics card)
+    V.scene.environment = lv === "low" ? null : (V.scene.userData.env || {}).texture || null;                              // (nor the sky in the paint)
+    var over = null, TT = root.H3ChaseTheme, th = TT && TT.THEMES[G.themeNow]; if (th && th.street) { V.hemi.intensity = th.hemi[2] * (v === "city" ? 2.6 : v === "drone" ? 1.8 : 1); V.sun.intensity = th.moon[1] * (v === "city" ? 0.5 : v === "drone" ? 0.75 : 1); }      // from above the streets lie in the houses' shade: a little more light
+    if (v === "cab" && CAB) {
+      if (!V.cab || V.cabLv !== V.gfx.level()) { if (V.cab) V.cab.D.wing.concat(V.cab.D.rear).forEach(function (M) { M.rt.dispose(); }); V.cab = CAB.create(T, V.r, V.gfx); V.cabLv = V.gfx.level(); V.cab.fit(V.cam.aspect); V.cam.fov = V.cab.cam.fov; V.cam.updateProjectionMatrix(); }
+      var w = world(s.maze, s.player.x, s.player.y), sp = carSpeed(s); V.cab.frame({ s: s, theme: G.themeNow, t: t, dt: dt, x: w[0], z: w[1], ang: V.player.ang, speed: s.player.moving && s.phase === "play" ? sp.v : 0, moving: !!s.player.moving && s.phase === "play", flash: Math.floor(t * 6) % 2, light: G.light, sun: V.sun, hemi: V.hemi }, V.scene, ownCar); over = V.cab.draw;
+    }
+    V.gfx.frame(V.scene, V.cam, { wet: v !== "city" && G.themeNow !== "forest" && G.themeNow !== "country", over: over });
   }
   /** the city view turns a quarter when the docker is tall and narrow (a landscape city fills a portrait docker) */
   function cityRot(m) { var V = G.V; return V && m && V.cam.aspect < 0.9 && m.W > m.H ? 1 : 0; }
   function camera(dt, m, pw, face) {
     var V = G.V, cam = V.cam, k = Math.min(1, dt * 4.5), wantP = new T.Vector3(), wantL = new T.Vector3(), fog = V.scene.fog;
-    var fov = G.cam === "drive" && G.s && !G.demo ? 64 : 40;
+    var fov = view() === "cab" ? (V.cab ? V.cab.cam.fov : 66) : G.cam === "drive" && G.s && !G.demo ? 64 : 40, coast = G.themeNow === "coast";
     if (cam.fov !== fov) { cam.fov = fov; cam.near = fov > 50 ? 0.03 : 0.1; cam.updateProjectionMatrix(); }
     if (G.cam === "drone" && G.s && !G.demo) {                        // 2.939.0: the drone - high up behind the car, gliding
       var d = C.DIRS[face];
       wantP.set(pw[0] - d[0] * 2.6, 4.4, pw[1] - d[1] * 2.6); wantL.set(pw[0] + d[0] * 1.4, 0, pw[1] + d[1] * 1.4);
       k = Math.min(1, dt * 3.2); fog.near = 10; fog.far = 34;
+    } else if (view() === "cab") {                                    // 3.537.0: inside - your eyes, turning with the car
+      var a = V.player.ang, f0 = [-Math.sin(a), -Math.cos(a)], hit = G.s.phase === "busted" ? 1 : 0;
+      cam.near = 0.03; V.camPos.set(pw[0] + f0[0] * 0.06, 0.205 + hit * 0.1, pw[1] + f0[1] * 0.06); V.camLook.set(V.camPos.x + f0[0] * 3, V.camPos.y - 0.27, V.camPos.z + f0[1] * 3); G.camJump = false; G.camSet = true; fog.near = coast ? 7 : 5; fog.far = coast ? 60 : 24;
+      cam.position.copy(V.camPos); cam.up.set(0, 1, 0); cam.lookAt(V.camLook); if (hit) cam.rotateZ(Math.sin(performance.now() / 90) * 0.12); return;
     } else if (G.cam === "drive" && G.s && !G.demo) {                 // the driving view - just behind and above the roof
       var e = C.DIRS[face];
       wantP.set(pw[0] - e[0] * 0.95, 0.46, pw[1] - e[1] * 0.95); wantL.set(pw[0] + e[0] * 2.6, 0.16, pw[1] + e[1] * 2.6);
-      k = Math.min(1, dt * 7); fog.near = 4; fog.far = 18;
+      k = Math.min(1, dt * 7); fog.near = coast ? 7 : 4; fog.far = coast ? 60 : 18;
     } else {
       var rot = cityRot(m), BW = rot ? m.H : m.W, BH = rot ? m.W : m.H, az = rot * Math.PI / 2;
       var vf = cam.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect), phi = 64 * Math.PI / 180;
@@ -783,7 +819,7 @@
    *  the city view with its quarter turn */
   function toWorld(d) {
     var s = G.s; if (!s || d < 0) return d;
-    var rot = G.cam !== "city" ? s.player.face : cityRot(s.maze);
+    var rot = G.cam !== "flat" && G.cam !== "city" ? s.player.face : cityRot(s.maze);
     return (d + rot) % 4;
   }
 
@@ -804,6 +840,7 @@
     if (!busy && G.auto && G.paused) { resume(); }
     var light = busy && G.render === "light";
     if (light !== G.light) { G.light = light; G.V.r.setPixelRatio(light ? 1 : Math.min(2, root.devicePixelRatio || 1)); G.V.sun.castShadow = !light; resize(); }
+    if (GX && !light) { var ql = GX.quality(G.gfx, G.last && !G.paused && !G.demo && G.cam !== "flat" ? now - G.last : 0, G.qs); if (ql !== G.qShown) { G.qShown = ql; gfxNote(); } }
     if (light && G.last && now - G.last < 32) { G.raf = root.requestAnimationFrame(loop); return; }
     var dt = G.last ? Math.min(0.1, (now - G.last) / 1000) : 1 / 60; G.last = now;
     pad();
@@ -886,7 +923,7 @@
     if (live && s.jamT > 0) jb.firstChild.style.width = Math.round(100 * s.jamT / C.speeds(s.level).jam) + "%";
     var tb = $("pcTurbo"); if (tb) { tb.style.display = live && s.player.turbo > 0 ? "block" : "none"; if (live && s.player.turbo > 0) tb.firstChild.style.width = Math.round(100 * s.player.turbo / C.BOOST.last) + "%"; }
     $("pcPause").textContent = live && G.paused && s.phase !== "over" ? "▶ Carry on" : "⏸ Pause";
-    $("pcCam").textContent = ({ city: "🎥 Overview", drone: "🎥 Drone", drive: "🎥 Driving" })[G.cam];
+    $("pcCam").textContent = ({ city: "🎥 Overview", drone: "🎥 Drone", drive: "🎥 Driving", cab: "🎥 In the car", flat: "🎥 2D map" })[G.cam]; if ($("pcCab")) $("pcCab").textContent = G.cam === "cab" ? "🗺 2D map" : G.cam === "flat" ? "↩ Back" : "🚘 In the car";
     $("pcSound").textContent = G.sound ? "🔊" : "🔇";
     var key = !live ? "title" : G.paused ? "pause:" + G.why : s.phase + (s.phase === "ready" ? s.level : "");
     if (key === G.msgKey) return;
@@ -914,11 +951,13 @@
     if (e.code in KEYS) {
       if (!live) newGame();
       else if (G.s.phase === "over") { done = true; }
+      else if (e.repeat && following()) { done = true; }                  // 3.537.0: held down, a turn is one turn (← is from the car's nose there, so a held key drove in circles)
       else { if (G.paused) resume(); G.input = toWorld(KEYS[e.code]); }
       snd("unlock");
     }
     else if (e.code === "Space" || e.code === "KeyF" || e.code === "ControlRight") { if (live && !G.paused && G.s.phase === "play") G.fire = true; }   // 2.938.0: 🚀 fire
     else if (e.code === "KeyP" || e.code === "Escape") togglePause();
+    else if (e.code === "KeyV" && e.shiftKey) { if (!e.repeat) shiftV(); }                                                                 // 3.537.0: into the car, the 2D map, back
     else if (e.code === "KeyV" || e.code === "KeyC") setCamera(nextCam());
     else if (e.code === "KeyM") setSound(!G.sound);
     else if (e.code === "Enter") { if (!live || G.s.phase === "over") newGame(); else if (G.paused) resume(); }
@@ -931,7 +970,8 @@
     if (!gp) return;
     var b = function (n) { return !!(gp.buttons[n] && gp.buttons[n].pressed); }, ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, d = -1;
     if (b(12) || ay < -0.55) d = 0; else if (b(14) || ax < -0.55) d = 1; else if (b(13) || ay > 0.55) d = 2; else if (b(15) || ax > 0.55) d = 3;
-    if (d >= 0 && G.s && !G.demo && !G.paused) G.input = toWorld(d);
+    if (d >= 0 && G.s && !G.demo && !G.paused && !(following() && G.padPrev.d === d)) G.input = toWorld(d);
+    G.padPrev.d = d;
     if ((b(0) || b(2) || b(7)) && !G.padPrev.fire && G.s && !G.demo && !G.paused) G.fire = true;      // 2.938.0: A / X / right trigger fire
     G.padPrev.fire = b(0) || b(2) || b(7);
     var st = b(9);
@@ -941,7 +981,11 @@
   var CAMS = ["city", "drone", "drive"];
   function nextCam() { return CAMS[(CAMS.indexOf(G.cam) + 1) % CAMS.length]; }
   /** 2.939.0: V - the overview, the drone following the car, the driving view (C still works; "chase" = the drone) */
-  function setCamera(c) { G.cam = c === "chase" ? "drone" : CAMS.indexOf(c) >= 0 ? c : "city"; LS.set("cam", G.cam); G.camSettling = 40; hud(); kick(); }
+  function setCamera(c) { var was = G.cam; G.cam = c === "chase" ? "drone" : CAMS.indexOf(c) >= 0 || (CAB && (c === "cab" || c === "flat")) ? c : "city"; if (G.cam !== was && (was === "cab" || was === "flat" || G.cam === "cab")) G.camJump = true; LS.set("cam", G.cam); G.camSettling = 40; hud(); kick(); }
+  /** 3.537.0: Shift+V - into the car, then the 2D map, then the view you came from */
+  function shiftV() { if (!CAB) return; if (CAMS.indexOf(G.cam) >= 0) G.camBack = G.cam; setCamera(CAB.turn(G.cam, G.camBack)); }
+  function setGfx(q) { G.gfx = q; LS.set("gfx", q); G.qs = { level: GX ? GX.startLevel(G.card) : "low" }; if (GX && G.V) GX.quality(q, 0, G.qs); G.qShown = G.qs.level; gfxNote(); G.camSettling = 3; kick(); }
+  function gfxNote() { var e = $("pcGfx"); if (!e) return; e.value = G.gfx; e.options[0].textContent = "✨ Auto" + (G.gfx === "auto" && G.qs.level !== "high" ? " (" + G.qs.level + ")" : ""); }
   function setTheme(id) { G.theme = id; LS.set("theme", id); G.mazeOf = null; G.camSettling = 4; kick(); }
   function setSound(on) { G.sound = !!on; LS.set("sound", G.sound ? "1" : "0"); if (AU) AU.on(G.sound); if (G.sound) { snd("unlock"); soundTick(); } hud(); }
 
@@ -959,6 +1003,7 @@
     if (k) (s.fx || []).forEach(function (f) { if (f.kind === k) { x = f.x; y = f.y; } });
     else if (e === "dodge") s.police.forEach(function (c) { if (c.evade) { x = c.x; y = c.y; } });
     if (x == null) return 0;
+    if (G.cam === "flat") return SP.panOf(cityRot(s.maze) ? 0 : (x + 0.5) / s.maze.W * 2 - 1);
     var w = world(s.maze, x, y), v = new T.Vector3(w[0], 0, w[1]).project(V.cam);
     return SP.panOf(v.x);
   }
@@ -1037,7 +1082,9 @@
     Array.prototype.forEach.call(d.querySelectorAll(".pcbar button"), function (b) { b.addEventListener("pointerdown", function (e) { e.preventDefault(); }); });
     $("pcNew").addEventListener("click", function () { start().then(function () { newGame(); }); });
     $("pcPause").addEventListener("click", togglePause);
-    $("pcCam").addEventListener("click", function () { setCamera(nextCam()); focus(); });
+    $("pcCam").addEventListener("click", function (e) { if (e.shiftKey) shiftV(); else setCamera(nextCam()); focus(); });
+    if ($("pcCab")) $("pcCab").addEventListener("click", function () { shiftV(); focus(); });
+    if ($("pcGfx")) { gfxNote(); $("pcGfx").addEventListener("change", function () { setGfx($("pcGfx").value); focus(); }); }
     if ($("pcTheme")) { $("pcTheme").value = G.theme; $("pcTheme").addEventListener("change", function () { setTheme($("pcTheme").value); focus(); }); }
     $("pcSound").addEventListener("click", function () { setSound(!G.sound); focus(); });
     // 2.943.0: ⚙ the mixer
@@ -1097,7 +1144,7 @@
 
   root.H3Chase = {
     newGame: function (seed) { return start().then(function () { return newGame(seed); }); },
-    pause: pause, resume: resume, camera: setCamera, theme: setTheme, sound: setSound, scores: loadScores, save: saveScore,
+    pause: pause, resume: resume, camera: setCamera, theme: setTheme, shiftV: shiftV, gfx: function (q) { if (q) setGfx(q); return { picked: G.gfx, level: G.light ? "low" : G.qs.level }; }, cab: function () { return G.V && G.V.cab ? G.V.cab.info() : null; }, sound: setSound, scores: loadScores, save: saveScore,
     audio: function () { return AU ? AU.info() : null; }, mixer: mixer, mix: function (music, sfx) { if (music != null) mixSet("music", music); if (sfx != null) mixSet("sfx", sfx); return { music: PR.music, sfx: PR.sfx, start: PR.start }; },   // 2.943.0
     state: function () { return G.demo ? null : G.s; },
     full: function (on) { if (on == null) return isFull(); if (typeof root.toggleMax === "function") root.toggleMax("chasedock", !!on); return isFull(); },   // 2.942.0

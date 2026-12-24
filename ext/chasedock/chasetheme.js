@@ -17,13 +17,15 @@
  */
 (function (root) {
   "use strict";
+  var COAST = typeof require === "function" && typeof module !== "undefined" ? require("./chasecoast.js") : root.H3ChaseCoast;      // 3.537.0: 🌴 Sunset Coast (chasecoast.js)
   var THEMES = {
-    city: { name: "City", sky: ["#05070f", "#141a2c"], fog: 0x0a0e1a, hemi: [0x9fb4ff, 0x1a1410, 1.0], moon: [0xbfd0ff, 1.5], lamps: 0.22 },
-    suburbs: { name: "Suburbs", sky: ["#1b1638", "#e07a4f"], fog: 0x3a2a3a, hemi: [0xffc9a0, 0x22301c, 1.1], moon: [0xffc08a, 1.9], lamps: 0.16 },
+    coast: COAST.THEME,
+    city: { name: "City", sky: ["#05070f", "#141a2c"], fog: 0x0a0e1a, hemi: [0x9fb4ff, 0x1a1410, 1.0], moon: [0xbfd0ff, 1.5], lamps: 0.22, wet: 0.9, envK: 0.3 },
+    suburbs: { name: "Suburbs", sky: ["#1b1638", "#e07a4f"], fog: 0x3a2a3a, hemi: [0xffc9a0, 0x22301c, 1.1], moon: [0xffc08a, 1.9], lamps: 0.16, wet: 0.35, envK: 0.35 },
     forest: { name: "Forest", sky: ["#02060a", "#0f2420"], fog: 0x0b1712, hemi: [0x8fb8d8, 0x10180c, 0.8], moon: [0xa8c8ff, 1.3], lamps: 0 },
     country: { name: "Countryside", sky: ["#2a3a6a", "#f3a65a"], fog: 0x6a5a58, hemi: [0xffe0b0, 0x2a2410, 1.25], moon: [0xffd29a, 2.2], lamps: 0 },
   };
-  var ORDER = ["city", "suburbs", "forest", "country"];
+  var ORDER = ["coast", "city", "suburbs", "forest", "country"];
   function pick(id, level) { return THEMES[id] ? id : ORDER[(Math.max(1, level | 0) - 1) % ORDER.length]; }
   function rng(seed) { var a = (Number(seed) >>> 0) || 1; return function () { a = (a + 0x6d2b79f5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   var DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]];
@@ -33,7 +35,7 @@
 
   /** what stands where: [{type, x, y (tile coords, centre = integer), rot (quarter turns), s (size), c (colour index)}] */
   function plan(id, m, seed) {
-    id = THEMES[id] ? id : "city";
+    id = THEMES[id] ? id : "city"; if (id === "coast") return COAST.plan(m, seed);
     var R = rng((seed | 0) * 13 + id.length * 101), out = [], st = m.station;
     var add = function (type, x, y, rot, s, c) { out.push({ type: type, x: x, y: y, rot: rot || 0, s: s || 1, c: c || 0 }); };
     for (var y = 0; y < m.H; y++) for (var x = 0; x < m.W; x++) {
@@ -78,6 +80,7 @@
   function speckle(g, x, y, P, n, cols, R) { for (var i = 0; i < n; i++) { g.fillStyle = cols[Math.floor(R() * cols.length)]; g.fillRect(x + R() * P, y + R() * P, 1 + R() * 2, 1 + R() * 2); } }
   /** paint the roads and blocks of a setting (not the city - chasedock.js paints that) */
   function paintGround(id, g, m, P, home, items, seed) {
+    if (id === "coast") return COAST.paintGround(g, m, P, home, items, seed);
     var R = rng(seed * 7 + 3), fields = {};
     (items || []).forEach(function (it) { if (it.type === "field") fields[it.x + "," + it.y] = it; });
     for (var y = 0; y < m.H; y++) for (var x = 0; x < m.W; x++) {

@@ -31,6 +31,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForTimeout(1500);
     await ev(() => { const d = document.getElementById("chasedock"); if (d.classList.contains("maxed")) toggleMax("chasedock", false); document.getElementById("pcStage").scrollIntoView({ block: "nearest" }); });
     await p.waitForFunction(() => window.H3Chase.info().ready, null, { timeout: 60000 });
+    await ev(() => { document.getElementById("promptdock").style.visibility = "hidden"; });   // it floats over the bottom of the column here
     await p.click("#pcStage"); await p.keyboard.press("Enter");
     await p.waitForFunction(() => window.H3Chase.info().phase === "play", null, { timeout: 15000 });
     await p.waitForTimeout(600);

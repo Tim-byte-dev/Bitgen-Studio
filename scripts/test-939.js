@@ -10,9 +10,9 @@ let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 500))); } };
 const src = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const C = require("../ext/chasedock/chasecore.js"), H = require("../ext/chasedock/chasetheme.js");
-check("four settings: City, Suburbs, Forest, Countryside - each with its own sky, fog and light", H.ORDER.join() === "city,suburbs,forest,country"
+check("five settings: Sunset Coast (3.537.0), City, Suburbs, Forest, Countryside - each with its own sky, fog and light", H.ORDER.join() === "coast,city,suburbs,forest,country"
   && H.ORDER.every((k) => H.THEMES[k].sky.length === 2 && H.THEMES[k].hemi.length === 3 && H.THEMES[k].moon.length === 2));
-check("Auto: a new setting each level, round and round; a chosen one stays", [1, 2, 3, 4, 5].map((l) => H.pick("auto", l)).join() === "city,suburbs,forest,country,city" && H.pick("forest", 3) === "forest");
+check("Auto: a new setting each level, round and round; a chosen one stays", [1, 2, 3, 4, 5, 6].map((l) => H.pick("auto", l)).join() === "coast,city,suburbs,forest,country,coast" && H.pick("forest", 3) === "forest");
 const m = C.makeMaze(5, 21, 17), count = (p) => p.reduce((o, i) => (o[i.type] = (o[i.type] || 0) + 1, o), {});
 const onRoad = (p, types) => p.filter((i) => types.includes(i.type)).some((i) => C.open(m, Math.round(i.x), Math.round(i.y)));
 const sub = H.plan("suburbs", m, 5), fo = H.plan("forest", m, 5), co = H.plan("country", m, 5), ci = H.plan("city", m, 5);

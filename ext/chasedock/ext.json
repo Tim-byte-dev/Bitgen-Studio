@@ -5,8 +5,11 @@
   "html": "dock.html",
   "scripts": [
     "chasecore.js",
+    "chasecoast.js",
     "chasetheme.js",
     "chasesound.js",
+    "chasegfx.js",
+    "chasecab.js",
     "chasedock.js"
   ],
   "server": "chaseserver.js"
