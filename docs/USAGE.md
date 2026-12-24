@@ -16984,6 +16984,32 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎨 Kevin's advanced tools (3.534.0)
+
+Kevin now uses the image editor's advanced features himself - when he designs a new piece and when he changes one. Say what you want in your own words;
+everything he does stays **live**, so you can change it by hand in the image editor afterwards.
+
+| Ask him for | What he does |
+|---|---|
+| "a picture inside the letters" | a clipping mask: the picture shows only in the title |
+| "a picture of a big wheel in a heart" | the picture inserted in a shape (heart, star, circle, cloud, shield, arch …) |
+| "the title on an arc" (a wave, round a circle) | text on a path; "straighten the title" takes it off |
+| "gold letters", "neon", "chrome", "glass", "fire", "ice" … | ready-made letters - your own imported text presets too, by their names |
+| "3D letters", "warped text" | 3D depth; arc, flag, bulge and other warps |
+| "a drop shadow", "a glow", "a gradient", "a bevel" | layer styles; "remove the shadow from the title" takes it off |
+| "set the photo to multiply" | any of the blend modes; pictures can also fade out |
+| "the price in a starburst" | more shapes, and shapes cut out of, joined to or crossed with each other |
+| "cut the background into 40 puzzle pieces with 3 missing" | real puzzle pieces, some taken out; stained glass, broken tiles, shattered glass too |
+| "add spotlights", "sunlight from the left" | a 💡 Lighting layer over the pictures; a title can be a lit sign |
+| "the words on the road, in perspective" | a perspective plane (vanishing point) with the words or picture lying on it |
+
+- **On a piece that is there** say it the same way: "put the title on an arc and make it chrome", "put the photo in a star", "remove the lighting". Only that
+  changes, in one undo step. "Put it back" takes it back.
+- When you move or resize a shape or a title by asking him, the picture inside it goes with it. Take the title out and its picture goes too.
+- On a new piece he uses one to three of them where they suit the idea. Name one and you get it, even when his LLM forgets it.
+- **Perspective:** he chooses where the plane goes, but he can't see where a wall or a road is in the AI background. Drag the plane's corners with the
+  Vanishing Point tool to match the picture.
+
 ## 🎬 Jesse Paul, your music video scriptwriter (3.533.0)
 
 **Jesse Paul** writes the script of a music video: the idea, who is in it, what they wear, and every scene - the place, what happens, the light and the

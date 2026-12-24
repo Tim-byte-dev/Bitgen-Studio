@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+/* bitGen Studio 3.534.0 against the RUNNING app (+ a real browser): KEVIN USES THE IMAGE EDITOR'S ADVANCED TOOLS (pccraft.js, lib/designCraft.js) - Tim (24 Dec,
+ * verbatim): "can we get kevin to use image-editors advanced features like clipping mask, blend modes, text on path, insert in frame, shaping tools, drop shadows,
+ * gradient fills, puzzle pieces, lighting, vanishing point, perspective planes, preset text options etc?" His real 🎯 goal with a stand-in render and no LLM.
+ * SHOTS=folder keeps the pictures to look at. */
+"use strict";
+const fs = require("fs"), path = require("path"), { execSync } = require("child_process");
+let chromium = null;
+for (const p of ["playwright", (() => { try { return path.join(execSync("npm root -g", { encoding: "utf8" }).trim(), "playwright"); } catch { return ""; } })()]) { if (!p) continue; try { ({ chromium } = require(p)); break; } catch { /* next */ } }
+const URL_ = process.env.H3_URL || "http://127.0.0.1:8311/", SHOTS = process.env.SHOTS || "";
+let pass = 0, fail = 0; const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 1300))); } };
+(async () => {
+  const BGI = await require("./bgikeep").snap(URL_), DTH = require("../lib/designTheme").snapshot(require("../lib/core"));
+  if (!chromium) { console.log("FAIL: playwright is not installed here"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
+  const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  const p = await b.newPage({ viewport: { width: 1500, height: 950 } }), errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
+  const asked = [], started = {}, pdfs = []; let PNG = null;
+  await p.route("**/api/genimage", (r) => { asked.push(JSON.parse(r.request().postData() || "{}")); r.fulfill({ json: { ok: true, id: "j534_" + asked.length } }); });
+  await p.route(/\/api\/jobs\/j534_\d+$/, (r) => { const id = r.request().url().split("/").pop(); started[id] = started[id] || Date.now(); const over = Date.now() - started[id] > 1500; r.fulfill({ json: { id, status: over ? "done" : "running", mode: "image", output: over ? "p534.png" : "", outputs: over ? ["p534.png"] : [], log: [] } }); });
+  await p.route("**/outputs/p534.png*", (r) => r.fulfill({ contentType: "image/png", body: PNG }));
+  const ev = (fn, a) => p.evaluate(fn, a);
+  const run = (goal, edit) => ev(async ([g, e]) => { const out = await Promise.race([window.H3Goal.run(g, { who: "Kevin", char: "nobody534", edit: e || null }), new Promise((r) => setTimeout(() => r("TIMEOUT"), 90000))]); const C = [...document.querySelectorAll(".goalcard")].pop(); return { out, steps: [...C.querySelectorAll(".gstep")].map((x) => x.innerText) }; }, [goal, edit]);
+  const shot = async (n) => { if (!SHOTS) return; const u = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, k = E.D.render({ w: S.w, h: S.h, layers: S.layers }, E.docEnv()), f = 900 / Math.max(S.w, S.h), o = document.createElement("canvas"); o.width = S.w * f; o.height = S.h * f; const g = o.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.imageSmoothingQuality = "high"; g.drawImage(k, 0, 0, o.width, o.height); return o.toDataURL("image/png"); }); fs.writeFileSync(path.join(SHOTS, n + ".png"), Buffer.from(u.split(",")[1], "base64")); };
+  // a point of the finished page (shares), and what every layer is
+  const at = (pts) => ev((P) => { const E = window.imageEditorInstance.E, S = E.S, k = E.D.render({ w: S.w, h: S.h, layers: S.layers }, E.docEnv()), g = k.getContext("2d"); return P.map(([x, y]) => Array.from(g.getImageData(Math.round(x * S.w), Math.round(y * S.h), 1, 1).data)); }, pts);
+  const info = () => ev(() => { const E = window.imageEditorInstance.E, S = E.S; return { n: S.layers.length, undo: S.undo.length, planes: ((S.vp || {}).planes || []).map((q) => q.name), L: Object.fromEntries(S.layers.map((l) => [l.name, Object.assign({ type: l.type, blend: l.blend, clip: !!l.clip, vp: !!l.vp, pic: !!l.vpPic, parent: (S.layers.find((q) => q.id === l.parent) || {}).name, fade: !!l.transp, box: l.canvas ? window.PCProof.alphaBox(l.canvas, 2) : null, z: l.text && l.text.size, path: l.text && l.text.path && l.text.path.kind, kind: l.shape && l.shape.kind, lights: l.adj && l.adj.params && (l.adj.params.lights || []).map((q) => q.type) }, { craft: window.PCCraft.describe(E, l) })])) }; });
+  const design = (spec) => ev(async (spec) => { let R = null; const f = window.fetch, un = () => { window.fetch = f; }; window.fetch = function (u, o) { if (/\/api\/agent\/answer/.test(String(u))) { R = JSON.parse(o.body); return Promise.resolve(new Response("{}")); } return f.apply(this, arguments); }; try { await window.H3AppTools.run({ id: "d534", action: { do: "editor_design", spec } }); for (let i = 0; i < 400 && !R; i++) await new Promise((r) => setTimeout(r, 50)); } finally { un(); } const w = await window.PCDesign.settled(window.imageEditorInstance.E, { ms: 60000 }); return { R, left: w.left.length, lost: w.lost.length }; }, spec);
+  const red = (c) => c[0] > 150 && c[1] < 110, isPic = (c) => Math.abs(c[0] - 30) < 60 && c[1] > 130 && c[2] < 140;   // the stand-in picture is green with a red middle band
+  try {
+    await p.goto(URL_, { waitUntil: "domcontentloaded" });
+    await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3Goal && window.PCDesign && window.PCCraft && window.PCPieceEdit && window.mountImageEditor, null, { timeout: 60000 }); await p.waitForTimeout(1500);
+    PNG = Buffer.from((await ev(() => { const c = document.createElement("canvas"); c.width = 640; c.height = 640; const g = c.getContext("2d"); g.fillStyle = "#1ea04a"; g.fillRect(0, 0, 640, 640); g.fillStyle = "#d02020"; g.fillRect(0, 270, 640, 100); return c.toDataURL("image/png"); })).split(",")[1], "base64");
+    await ev(() => { ensureComfyReady = async () => true; comfyPreflight = async () => null; refreshJobs = async () => {}; if (window.H3ModelsFound) H3ModelsFound.ensure = async () => true; const s = document.getElementById("styleSel"); if (!s.value) { s.add(new Option("s534", "s534")); s.value = "s534"; } });   // eslint-disable-line no-undef
+    // 1. his job, asked for in Tim's words, no model to write the layout
+    const r1 = await run('A4 poster for print, bold, title "SUMMER 534" in gold letters on an arc, a picture of a big wheel in a heart, cut the background into puzzle pieces with 3 missing, spotlights, "Sat 20 Dec, 9 am"'); await ev(() => window.PCDesign.settled(window.imageEditorInstance.E, { ms: 30000 })); await p.waitForTimeout(500);
+    const i1 = await info(), T1 = i1.L.Title || {}, pdf = (r) => (/print PDF: (.+?\.pdf)/.exec(r.steps.join("\n")) || [])[1]; if (pdf(r1)) pdfs.push(pdf(r1)); await shot("1-goal");
+    check("asked in Tim's words: gold letters on an arc, the picture in a heart, the background a puzzle with pieces out, lights", /Done/.test(r1.out) && T1.path === "curve" && T1.craft.effects.includes("bevel") && i1.L["Heart frame"].kind === "path" && Object.values(i1.L).some((l) => l.parent === "Heart frame" && l.type === "pixel") && /3 out/.test((i1.L["Puzzle picture"] || { craft: {} }).craft.puzzle || "") && Object.values(i1.L).some((l) => l.lights && l.lights.length === 2), [r1, i1]);
+    check("…the card says which tools he used, it was proofed and its print PDF made", /✨ .*on a curve/.test(r1.steps.join("\n")) && !!pdf(r1), r1.steps);
+    check("…none of the instructions are printed on it", !(await ev(() => window.imageEditorInstance.E.S.layers.filter((l) => l.text).map((l) => l.text.str).join("|"))).match(/puzzle|letters|spotlight|heart/i));
+    // 2. every tool on one piece, the AI pictures landing where they belong
+    const W = 1000, H = 1400, spec = { kind: "poster", title: "Craft 534", size: [W, H], background: { gradient: { angle: 180, stops: ["#101030", "#402060"] } }, planes: [{ name: "wall", corners: [[0.05, 0.2], [0.45, 0.27], [0.45, 0.45], [0.05, 0.5]] }], layers: [
+      { type: "text", name: "Title", text: "OPEN", x: 0.05, y: 0.02, w: 0.9, size: 0.14, font: "Arial", weight: 900, color: "#ffffff", align: "center" }, { type: "image", name: "In the letters", prompt: "a", x: 0, y: 0, w: 0.2, h: 0.1, clip: "Title" },
+      { type: "shape", name: "Star", shape: "star", x: 0.55, y: 0.22, w: 0.38, h: 0.27, fill: "#ffffff" }, { type: "image", name: "In the star", prompt: "b", x: 0, y: 0, w: 0.1, h: 0.1, frame: "Star" },
+      { type: "image", name: "On the wall", prompt: "c", x: 0, y: 0, w: 0.5, h: 0.3, plane: { name: "wall", fill: true } },
+      { type: "image", name: "Jigsaw", prompt: "d", x: 0.05, y: 0.55, w: 0.4, h: 0.2, puzzle: { pieces: 12, missing: 2, at: [1, 1] } }, { type: "image", name: "Screened", prompt: "e", x: 0.55, y: 0.55, w: 0.4, h: 0.2, blend: "screen", fade: { from: 1, to: 0, angle: 90 } },
+      { type: "shape", name: "Ticket", shape: "rect", x: 0.1, y: 0.8, w: 0.3, h: 0.1, gradient: { angle: 90, stops: ["#ffcc00", "#ff6600"] }, cut: [{ shape: "circle", x: 0.2, y: 0.82, w: 0.1, h: 0.06 }], shadow: { opacity: 0.6 } },
+      { type: "text", name: "Wave", text: "all night long", x: 0.5, y: 0.8, w: 0.45, size: 0.035, font: "Georgia", color: "#ffffff", align: "center", path: { kind: "wave" }, preset: "Neon" }, { type: "text", name: "Block", text: "FREE", x: 0.5, y: 0.89, w: 0.4, size: 0.05, font: "Impact", color: "#ffffff", align: "center", extrude: true, warp: "flag" }] };
+    const n0 = asked.length, r2 = await design(spec), i2 = await info(), c = await at([[0.25, 0.35], [0.74, 0.3], [0.02, 0.35], [0.6, 0.47], [0.1, 0.58], [0.44, 0.74], [0.25, 0.85], [0.13, 0.85], [0.57, 0.6], [0.93, 0.6]]); await shot("2-all");
+    check("all of them on one piece: built, no notes, five AI pictures asked for and landed", r2.R && r2.R.ok !== false && !/"notes":\["/.test(JSON.stringify(r2.R)) && asked.length === n0 + 5 && !r2.left && !r2.lost, [r2, asked.length - n0]);
+    check("a clipping mask: the picture only inside the letters, covering them", i2.L["In the letters"].clip && i2.L["In the letters"].box.w >= i2.L.Title.box.w - 4 && i2.L["In the letters"].box.h >= i2.L.Title.box.h - 4, [i2.L["In the letters"], i2.L.Title]);
+    check("in a frame: inside the star, not in its corner", i2.L["In the star"].parent === "Star" && (isPic(c[1]) || red(c[1])) && !isPic(c[3]) && !red(c[3]), c);
+    check("on the perspective plane: there, and not outside it; still the flat picture underneath", i2.L["On the wall"].vp && i2.L["On the wall"].pic && (red(c[0]) || isPic(c[0])) && !isPic(c[2]), [c[0], c[2], i2.planes]);
+    check("puzzle pieces: cut, the two at the corner out", /2 out/.test(i2.L.Jigsaw.craft.puzzle) && isPic(c[4]) && !isPic(c[5]), [i2.L.Jigsaw.craft, c[4], c[5]]);
+    check("shaping: the hole is through the ticket, the gradient beside it", c[6][0] < 120 && c[7][0] > 220 && c[7][1] > 120, [c[6], c[7]]);
+    check("blend mode and fade: over the ground on the left, gone on the right", i2.L.Screened.blend === "screen" && i2.L.Screened.fade && c[8][1] > c[9][1] + 60, [c[8], c[9]]);
+    check("text on a path, a preset, warped 3D letters", i2.L.Wave.path === "curve" && i2.L.Wave.craft.effects.includes("glow") && i2.L.Block.craft.extrude && i2.L.Block.craft.warp === "flag", [i2.L.Wave, i2.L.Block]);
+    // 3. all live: kept, opened again, the same
+    const back = await ev(async () => { const E = window.imageEditorInstance.E, bgi = E.S.bgiName; await new Promise((r) => setTimeout(r, 4000)); E.docs.closeNow(E.docs.live()); await window.PCPieceEdit.open(E, { bgi, fresh: true }); await new Promise((r) => setTimeout(r, 800)); return bgi; }), i3 = await info(), c3 = await at([[0.25, 0.35], [0.74, 0.3], [0.25, 0.85], [0.1, 0.58]]);
+    check("closed and opened from the project: every one of them still there and still live", !!back && ["In the letters", "In the star", "On the wall", "Jigsaw", "Screened", "Wave", "Block", "Star", "Title"].every((k) => i3.L[k] && JSON.stringify(i3.L[k].craft) === JSON.stringify(i2.L[k].craft) && i3.L[k].parent === i2.L[k].parent) && i3.planes[0] === "wall" && c3.every((q, k) => q.every((v, j) => Math.abs(v - c[[0, 1, 6, 4][k]][j]) < 12)), [back, i3.planes, c3, c, Object.keys(i2.L).filter((k) => !i3.L[k] || JSON.stringify(i3.L[k].craft) !== JSON.stringify(i2.L[k].craft)).map((k) => [k, i2.L[k].craft, i3.L[k] && i3.L[k].craft])]);
+    // 4. changes to the piece that is there, in plain words
+    const u0 = i3.undo, ed = async (t) => ev(async (ops) => { const E = window.imageEditorInstance.E, r = await window.PCPieceEdit.apply(E, ops); return [r.did, r.notes]; }, require("../lib/designEdit").simple(t, await ev(() => window.PCPieceEdit.view(window.imageEditorInstance.E))).ops);
+    const e1 = await ed("move the star down, straighten the wave, make the block chrome, put the title on an arc"), i4 = await info(); await shot("3-changed");
+    check("changed: the picture went with its star, the wave is straight, chrome letters, the title on an arc with its picture still filling it", i4.L.Star.box.y > i3.L.Star.box.y + 20 && Math.abs((i4.L["In the star"].box.y - i3.L["In the star"].box.y) - (i4.L.Star.box.y - i3.L.Star.box.y)) < 12 && !i4.L.Wave.path && i4.L.Block.craft.effects.includes("bevel") && i4.L.Title.path === "curve" && i4.L["In the letters"].box.y <= i4.L.Title.box.y + 4 && i4.L["In the letters"].box.y + i4.L["In the letters"].box.h >= i4.L.Title.box.y + i4.L.Title.box.h - 4, [e1, i4.L.Star, i4.L["In the star"], i4.L.Title, i4.L["In the letters"]]);
+    check("…one undo step", i4.undo === u0 + 1, [u0, i4.undo]);
+    const e2 = await ed("add a spotlight"), i5 = await info(), e3 = await ed("remove the lighting"), i6 = await info(), e4 = await ed("remove the title"), i7 = await info();
+    check("a spotlight on and off; the title taken out takes the picture in its letters with it", i5.n === i4.n + 1 && i6.n === i4.n && !i7.L.Title && !i7.L["In the letters"] && i7.n === i4.n - 2, [e2, e3, e4, i7.n]);
+    // 5. his real change job
+    const P1 = (await ev(async () => (await (await fetch("/api/design/pieces")).json()).pieces)).find((q) => /SUMMER 534/.test(q.title)), r5 = await run("Change it", { id: P1.id, bgi: P1.bgi, title: P1.title, print: true, changes: "straighten the title, make the title neon and remove the lighting" }), i8 = await info(); if (pdf(r5)) pdfs.push(pdf(r5)); await shot("4-job");
+    check("'straighten the title, make it neon and remove the lighting' as his job: done, nothing else touched, its print PDF made again", /Done/.test(r5.out) && !i8.L.Title.path && i8.L.Title.craft.effects.includes("glow") && !Object.values(i8.L).some((l) => l.lights) && /3 out/.test(i8.L["Puzzle picture"].craft.puzzle) && !!pdf(r5), [r5, i8.L.Title]);
+    check("no page errors", !errs.length, errs);
+  } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
+  await b.close();
+  for (const f of new Set(pdfs)) { try { fs.unlinkSync(path.join(__dirname, "..", "projects", "default", "dtp", f)); } catch (e) { /* gone */ } }
+  BGI.put(); DTH.put();
+  console.log(`\nRESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();

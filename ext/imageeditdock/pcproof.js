@@ -82,13 +82,23 @@
     const p = map(A), q = map(B); let both = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 14 && q[i] > 14) both++;
     return both * cell * cell > Math.min(a.w * a.h, b.w * b.h) * 0.03 && both >= 2;
   }
+  /** 3.534.0: a text the design holds on purpose: inserted in a frame, on a perspective plane, or a window for the picture clipped to it - never moved or made bigger */
+  const held = (S, L) => { const F = L.parent != null && S.layers.find((q) => q.id === L.parent); return !!((F && F.frame) || L.vp); };
+  const windowed = (S, L) => { const n = S.layers[S.layers.indexOf(L) + 1]; return !!(n && n.clip && n.type === "pixel" && n.visible !== false); };
+  /** the colour a text is really seen in: under a preset or an overlay its own colour does not show */
+  function seen(L) {
+    const st = L.styles || {}, X = root.H3TextFx, go = st.gradientOverlay, co = st.colorOverlay;
+    if (L.text.fx && X && X.avgColor) { try { const a = X.avgColor(L.canvas); if (a) return Array.isArray(a) ? a : hexRgb(a); } catch (e) { /* its own */ } }
+    if (go && go.on && (go.opacity == null || go.opacity > 0.6)) { const a = hexRgb(go.c1), b = hexRgb(go.c2); return a.map((v, i) => (v + b[i]) / 2); }
+    return co && co.on && (co.opacity == null || co.opacity > 0.6) ? hexRgb(co.color) : hexRgb(L.text.color);
+  }
   const strong = (L) => (L.opacity == null ? 1 : L.opacity > 1 ? L.opacity / 100 : L.opacity) >= 0.4;                  // a faint big word behind the others is a design
   const inside = (a, b) => a.x >= b.x - 3 && a.y >= b.y - 3 && a.x + a.w <= b.x + b.w + 3 && a.y + a.h <= b.y + b.h + 3;
   /** the texts of the page in E.S that sit on each other moved apart: o = {minPt, dpi, safe (px), ids (only these are moved - else the smaller one), fix} -> [{layer, id, on, moved, small?}] */
   function apart(E, o) {
     const S = E.S, D = E.D || root.PCDoc, W = S.w, H = S.h, m = o.safe || Math.round(Math.min(W, H) * 0.03), gap = Math.max(3, Math.round(H * 0.012)), out = [], stuck = new Set(), box = new Map();
     const bx = (L) => { if (!box.has(L.id)) box.set(L.id, alphaBox(L.canvas, 2)); return box.get(L.id); };
-    const T = () => S.layers.filter((L) => isText(L) && L.canvas && strong(L) && bx(L)), shapes = S.layers.filter((L, i) => i && L.visible !== false && L.canvas && (L.type === "shape" || L.type === "pixel") && !L.guide);
+    const T = () => S.layers.filter((L) => isText(L) && L.canvas && strong(L) && !held(S, L) && bx(L)), shapes = S.layers.filter((L, i) => i && L.visible !== false && L.canvas && (L.type === "shape" || L.type === "pixel") && !L.guide);
     /** the button / label a text sits on: a shape round it, its own = the first text above that shape (another text on it landed there) */
     const holder = (L) => { const b = bx(L), H_ = shapes.filter((s) => s.type === "shape" && s.shape && s.shape.kind !== "line" && S.layers.indexOf(s) < S.layers.indexOf(L) && bx(s) && inside(b, bx(s)) && bx(s).w * bx(s).h < b.w * b.h * 9); return H_.filter((s) => { const own = T().filter((t) => S.layers.indexOf(t) > S.layers.indexOf(s) && inside(bx(t), bx(s))); return own[0] === L; }).pop() || null; };
     const shift = (L, dx, dy) => { if (L.text) L.text = Object.assign({}, L.text, { x: L.text.x + dx, y: L.text.y + dy }); else { L.shape = Object.assign({}, L.shape, { x: L.shape.x + dx, y: L.shape.y + dy }); if (L.shape.path) L.shape.path = { subs: L.shape.path.subs.map((s) => Object.assign({}, s, { pts: s.pts.map((q) => Object.assign({}, q, { x: q.x + dx, y: q.y + dy }, q.ix != null ? { ix: q.ix + dx, iy: q.iy + dy } : {}, q.ox != null ? { ox: q.ox + dx, oy: q.oy + dy } : {})) })) }; } D.rasterize(L); L.ver = (L.ver || 0) + 1; box.delete(L.id); };
@@ -113,7 +123,7 @@
     const say = (it) => { if (where) { it.page = where; it.layer = `${it.layer} (${where})`; } issues.push(it); };
     const work = () => {
       for (let i = 0; i < S.layers.length; i++) {
-        const L = S.layers[i]; if (!isText(L)) continue;
+        const L = S.layers[i]; if (!isText(L) || held(S, L)) continue;
         if (D && D.rasterize) D.rasterize(L);
         let b = alphaBox(L.canvas, 2); if (!b) continue;
         let pt = ptOf(L.text.size || 0, pg.dpi);
@@ -142,19 +152,21 @@
       // 3.532.0: texts on top of each other - taken apart before the contrast is looked at where they end up
       for (const a of apart(E, { minPt: o.minPt, dpi: pg.dpi, safe: m, fix: can })) { if (a.moved) changed++; say(a.moved ? { kind: "overlap", layer: a.layer, what: `was on top of "${a.on}" - moved to free room${a.small ? " and made smaller" : ""}`, fixed: true } : { kind: "overlap", layer: a.layer, what: `is on top of "${a.on}" and there is no free room for it - shorten it, make one smaller or move them apart` }); }
       for (let i = 0; i < S.layers.length; i++) {
-        const L = S.layers[i]; if (!isText(L)) continue; const b = alphaBox(L.canvas, 2); if (!b) continue;
+        const L = S.layers[i]; if (!isText(L) || windowed(S, L)) continue; const b = alphaBox(L.canvas, 2); if (!b) continue;
         const pt = ptOf(L.text.size || 0, pg.dpi), bold = (+L.text.weight || 400) >= 600;
         // contrast
         // an outline already on it (strong enough to read) is the edge the eye reads: the text against its outline counts
-        const tc = hexRgb(L.text.color), bg = behind(E, S, i, b), st = L.styles && L.styles.stroke;
+        const tc = seen(L), bg = behind(E, S, i, b), st = L.styles && L.styles.stroke;
         const r = Math.max(ratio(tc, bg), st && st.on && (st.opacity == null || st.opacity >= 60) && st.color ? ratio(tc, hexRgb(st.color)) : 0), need = minRatio(pt, bold);
         if (r < need) {
           if (can) {
             // the outline contrasts with the TEXT (dark text -> a light outline, light text -> a dark one); the shadow lifts it off the picture
             const lightText = lum(tc) > 0.4, edge = lightText ? "#000000" : "#ffffff";
-            L.styles = Object.assign({}, L.styles || {}, { stroke: { on: true, size: Math.max(2, Math.round((L.text.size || 40) * 0.05)), color: edge, opacity: 85 }, shadow: { on: true, color: lightText ? "#000000" : "#ffffff", opacity: 45, distance: Math.round((L.text.size || 40) * 0.04), size: Math.round((L.text.size || 40) * 0.12), angle: 120 } });
+            const dressed = L.text.fx || (L.styles && ((L.styles.bevel && L.styles.bevel.on) || (L.styles.gradientOverlay && L.styles.gradientOverlay.on)));
+            if (dressed) L.styles = Object.assign({}, L.styles || {}, { outerGlow: { on: true, color: edge, opacity: 0.85, size: Math.max(4, Math.round((L.text.size || 40) * 0.16)) } });   // 3.534.0: a preset keeps its look - a halo behind it
+            else L.styles = Object.assign({}, L.styles || {}, { stroke: { on: true, size: Math.max(2, Math.round((L.text.size || 40) * 0.05)), color: edge, opacity: 85 }, shadow: { on: true, color: lightText ? "#000000" : "#ffffff", opacity: 45, distance: Math.round((L.text.size || 40) * 0.04), size: Math.round((L.text.size || 40) * 0.12), angle: 120 } });
             D.rasterize(L); L.ver = (L.ver || 0) + 1; changed++;
-            say({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need}) - given an outline and a soft shadow`, fixed: true });
+            say({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need}) - given ${dressed ? "a halo behind it (its preset stays)" : "an outline and a soft shadow"}`, fixed: true });
           } else say({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need})` });
         }
       }
