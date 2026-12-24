@@ -114,6 +114,10 @@
       "label": "PlatoKeys - a lighter text encoder for a style"
     },
     {
+      "id": "realita",
+      "label": "Video - SenseNova-Realita (a talking character, a fine-tune of MiniMax H3; Settings ▸ Add-ons ▸ SenseNova-Realita)"
+    },
+    {
       "id": "singularity",
       "label": "Video - MiniMax H3 Singularity V3 (a community fine-tune of H3 Ref2VA; Settings ▸ Add-ons ▸ H3 Singularity V3)"
     },
@@ -267,6 +271,16 @@
       "dest": "comfy/loras/minimax-h3",
       "size": 310000000,
       "for": "Quality ▸ Pika Turbo at 4 steps when the 8-step HD file is not there (3.159.0)"
+    },
+    {
+      "id": "h3_realita_v1",
+      "group": "realita",
+      "label": "SenseNova-Realita V1.0 (pruned int8, ComfyUI's own copy)",
+      "repo": "Comfy-Org/SenseNova-Realita",
+      "file": "diffusion_models/minimax_h3_sensenova_realita_v1_pruned_int8_convrot.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 20970387212,
+      "for": "the two H3 Realita video styles - Settings ▸ Add-ons ▸ SenseNova-Realita (lib/realitaAddon.js)"
     },
     {
       "id": "h3_singularity_v3",

@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.543.0", "realita-selfie", "test-realita543 (17), .py (27), -ui (7), -live (15, a real ComfyUI), -parity (5, the makers' own code); how it looks and speaks is for a person");
+  M("3.543.0", "realita-recording", "test-realita543 (17), .py (27), -ui (7), -live (15, a real ComfyUI), -parity (5, the makers' own code); how it looks and speaks is for a person");
   M("3.542.0", "calibrate", "test-calibrate542 (6), -ui (18, the mouse and the keyboard)");
   M("3.541.0", "carry-scene", "test-carryon541 (15), -board (10), -live (21, a real ComfyUI with a tiny model)");
   M("3.541.0", "carry-long", "test-carryon541 (15), -board (10), -live (21, a real ComfyUI with a tiny model)");

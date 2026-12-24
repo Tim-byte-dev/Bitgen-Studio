@@ -4358,7 +4358,16 @@ function framesFromSeconds() {
    17k+5 grid (5, 22, 39 ... 362), ceiling 362. */
 const MAX_SINGLE_RUN = 361;
 function comfyEngine() { return ((cfg && cfg.engine) || {}).backend === "comfy"; }
+/* 3.543.0: an H3 Realita style (lib/realita.js) makes up to 957 frames (39.9 s) in one run, piece by piece */
+function talkStyleOn() {
+  if (!comfyEngine() || !$("videoStyleSel")) return false;
+  let list = [];
+  try { list = Array.isArray(videoStyles) ? videoStyles : []; } catch (e) { list = []; }   // declared further down (TDZ)
+  const st = list.find((s) => s.id === $("videoStyleSel").value);
+  return !!(st && /(?:^|[\\/])h3_realita_(?:talk|recording)\.json$/i.test(String(st.workflow || "")));
+}
 function vramCeiling() {   // the learned single-run ceiling (0 = model max), comfy only
+  if (talkStyleOn()) return 957;
   const v = +(((cfg && cfg.engine && cfg.engine.comfy) || {}).vram_ceiling || 0);
   // 107f floor (2.99.4): a smaller saved value is a bug, not a memory limit.
   return comfyEngine() && v >= 107 ? Math.max(5, Math.min(362, snapDown(v))) : 0;

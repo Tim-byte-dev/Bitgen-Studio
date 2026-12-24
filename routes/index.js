@@ -573,7 +573,8 @@ function mount(app) {
   const effectiveCeiling = (grid, long) => {
     const G = GRIDS[grid];
     // 2.503.0: a video style with Long video on (lib/h3Long) - one run up to 719f (30 s) on the H3 grid
-    const MC = h3Long.modelCeiling(grid, G.ceiling, !!long);
+    const MC = h3Long.modelCeiling(grid, G.ceiling, long);
+    if (typeof long === "number") return MC;            // 3.543.0: Realita works piece by piece - a limit learned from whole clips says nothing about it
     // 107f floor (2.99.4): below it a "ceiling" is not a memory limit but a bad
     // value, and honouring it shreds a clip into dozens of hand-offs.
     let v = grid === "17k5" ? (+((core.getConfig().engine || {}).comfy || {}).vram_ceiling || 0) : 0;
@@ -583,7 +584,7 @@ function mount(app) {
   /** 2.503.0: does the request's video style run H3 long single runs? (?video_style_id= / body.video_style_id) */
   const longFor = (id) => {
     if (!id) return false;
-    try { return h3Long.on(styles.byId(core.STYLES_DIR, String(id))); } catch { return false; }
+    try { const st = styles.byId(core.STYLES_DIR, String(id)); return require("../lib/realita").ceiling(st) || h3Long.on(st); } catch { return false; }
   };
 
   // ------------------------------------------- generation tools: plan API
@@ -672,7 +673,9 @@ function mount(app) {
     let speechNote = "";
     // 3.471.0 (Tim: "… + refmod + voice .. for minimax h3 video"): a character's video after its photo (char_voice) - its own voice clip rides
     // as a reference sound (lib/characterVoice.js clipOf), named as the voice timbre in the H3 prompt
-    const charVoice = f.character && f.char_voice === "1" && mode === "ref2va" ? require("../lib/characterVoice").clipOf(String(f.character).slice(0, 120)) : null;
+    // 3.543.0: in H3 Realita (follows a recording) a sound is what the lips say - a voice clip would be spoken
+    const talkStyle = f.video_style_id ? styles.byId(core.STYLES_DIR, String(f.video_style_id)) : null;
+    const charVoice = require("../lib/realita").kindOf(talkStyle) === "recording" ? null : f.character && f.char_voice === "1" && mode === "ref2va" ? require("../lib/characterVoice").clipOf(String(f.character).slice(0, 120)) : null;
     {
       const vs = require("../lib/voiceStyle");
       let auNames = [];
@@ -691,6 +694,14 @@ function mount(app) {
     if (mode === "t2va" && hasAv) {
       mode = "ref2va";
       modeNote = "a reference video / sound is loaded - rendered as ref2va so the model uses it";
+    }
+    // 3.543.0: SenseNova-Realita (lib/realita.js) - one picture and, for one of its styles, the recording that decides the length
+    let talkNote = "";
+    if (!f.ref_video_op) {
+      let snds = []; try { snds = JSON.parse(f.ref_audios || "[]").map((n) => path.join(core.pDir("sound"), path.basename(String(n)))); } catch { snds = []; }
+      const T = require("../lib/realita").forGenerate({ style: talkStyle, pictures: files.length, sounds: snds, frames: f.frames || core.getConfig().defaults.frames });
+      if (T && T.error) return res.status(400).json({ error: T.error });
+      if (T) { mode = T.mode; f.frames = String(T.frames); f.pipeline = "auto"; f.force_chunks = "false"; f.segment_seconds = ""; talkNote = T.notes.join(" · "); }
     }
     if (mode === "ref2va" && files.length === 0 && !hasAv)
       return res.status(400).json({ error: "ref2va needs at least one reference image, video or sound" });
@@ -911,6 +922,7 @@ function mount(app) {
     job.chunk = { i: 0, n: plan.chunks.length };
     if (modeNote) try { job.log.push("[bitgen-studio] " + modeNote); } catch {}
     if (speechNote) try { job.log.push("[bitgen-studio] " + speechNote); } catch {}
+    if (talkNote) try { job.log.push("[bitgen-studio] " + talkNote); } catch {}
     if (pan2Note) try { job.log.push("[bitgen-studio] " + pan2Note); } catch {}
     if (frameOp) try { job.log.push("[bitgen-studio] " + frameOp.note); } catch {}
     for (const n of camNotes) try { job.log.push("[camera] " + n); } catch {}      // 2.399.0
@@ -920,7 +932,7 @@ function mount(app) {
     // 3.454.3: which pictures a character's shot took as its references (the 🎒 / 👗 pictures should be among them) - seen in the Queue row's log
     if (f.character && referenceNames.length) try { job.log.push(`[character] ${referenceNames.length} reference picture(s): ${referenceNames.join(", ")}`); } catch {}
     for (const n of libNotes) try { job.log.push("[refmod] " + n); } catch {}     // 2.588.0
-    const notes = [pan2Note, modeNote, speechNote, frameOp && frameOp.note, ...camNotes, ...libNotes].filter(Boolean).join(" · ");
+    const notes = [pan2Note, modeNote, talkNote, speechNote, frameOp && frameOp.note, ...camNotes, ...libNotes].filter(Boolean).join(" · ");
     res.json({ ...core.jobDict(job), ...(notes ? { note: notes } : {}) });
   });
 

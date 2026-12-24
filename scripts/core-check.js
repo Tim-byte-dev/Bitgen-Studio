@@ -59,8 +59,8 @@ function restore() {
     console.log("starting the app on :8311 …");
     // the browser's clock: a calendar time the page writes is the server's too (TZ=Australia/Sydney here broke ⏰ and the brief)
     server = spawn(process.execPath, [path.join(ROOT, "misc", "server.js")], { cwd: ROOT, env: process.env, stdio: "ignore", detached: true });
-    for (let i = 0; i < 60 && !(await up()); i++) await sleep(1000);
-    if (!(await up())) { console.log("✗ the app did not start"); process.exit(1); }
+    for (let i = 0; i < 180 && !(await up()); i++) await sleep(1000);   // 3.543.0: 60 s was too short once on a cold disk - and the app stayed behind
+    if (!(await up())) { console.log("✗ the app did not start"); try { process.kill(-server.pid); } catch (e) { /* gone */ } restore(); process.exit(1); }
   }
   const rows = [];
   const unit = run("test-core456", 240); rows.push(["🛡 core (code)", unit]);

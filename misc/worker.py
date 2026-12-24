@@ -186,6 +186,11 @@ try:
     import carryon as _co
 except Exception:                  # noqa: BLE001 - the runs then join on one frame, as before
     _co = None
+# 3.543.0 (Tim: "ok, lets go with your suggestion"): SenseNova-Realita - a talking character made piece by piece (bitGen's own node)
+try:
+    import realita as _re
+except Exception:                  # noqa: BLE001
+    _re = None
 
 
 def _tail_comfy(cfg):
@@ -340,7 +345,8 @@ GRIDS = {  # grid -> (snap_up, snap_down, single-run ceiling)
 # feed-forward) - one generation up to 17*42+5 = 719 frames (29.96 s) when the video style's accel.long is "on".
 # GRID_MAX = the most a caller may pass as `ceiling` (lib/framePlan.js GRIDS[...].max mirrors it).
 LONG_SINGLE_RUN_COMFY = 719
-GRID_MAX = {"4n1": MAX_SINGLE_RUN, "17k5": LONG_SINGLE_RUN_COMFY}
+TALK_SINGLE_RUN_COMFY = 957      # 3.543.0: 17*56+5 = 39.9 s - Realita works piece by piece (scripts/realita.py)
+GRID_MAX = {"4n1": MAX_SINGLE_RUN, "17k5": TALK_SINGLE_RUN_COMFY}
 
 
 def long_on(vstyle) -> bool:
@@ -3433,6 +3439,26 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
         for x in params.get("ref_audios") or []:
             say(f"[comfy] uploading {Path(x).name}")
             up_auds.append(_up(x))
+    is_talk = _re.detect(g) if _re is not None else None      # 3.543.0: Realita, a talking character piece by piece
+    if is_talk:
+        lack = _re.missing(is_talk, refs or first_frame, params.get("ref_audios"))
+        if lack:
+            fail(f"Realita: {lack}")
+        if rp:
+            fail("Realita needs bitGen's own ComfyUI nodes, and a RunPod serverless endpoint has only its own - render it on your own ComfyUI")
+        try:
+            there = _re.NODE in (_http_json(f"{base}/object_info/{_re.NODE}", timeout=15) or {})
+        except Exception:                                     # noqa: BLE001
+            there = False
+        if not there:
+            fail("Realita: bitGen's own ComfyUI nodes are not loaded in this ComfyUI yet - close ComfyUI and start it from bitGen once "
+                 "(it puts them in), then render again")
+        if params.get("refmods"):
+            say("[comfy] Realita: the character's RefMod is left out (it was made for H3's own model) - the picture is who it is")
+            params["refmods"] = None
+        if params.get("upscale_stage"):
+            say("[comfy] Realita: the upscale stage is left out (it samples with the style's model, which only works piece by piece)")
+            params["upscale_stage"] = None
     seed = int(params.get("seed", -1))
     if seed < 0:
         seed = random.randrange(0, 2**31)
@@ -3496,6 +3522,17 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
         elif float(cfg_val or 1) > 1:
             say(f"[comfy] FastH3: cfg {cfg_val} -> 1 (the model is distilled with guidance built in)")
             cfg_val = 1.0
+    if is_talk:                            # 3.543.0: its description, its timed lines, 4 steps, cfg 1
+        try:
+            g, tnotes = _re.apply(g, params["prompt"], frames, steps=int(params.get("steps", 0) or 0) if params.get("cfg_override") is not None else 0,
+                                 ram=bool(params.get("_talk_ram")))
+        except ValueError as e:
+            fail(f"Realita: {e}")
+        for n in tnotes:
+            say(f"[comfy] {n}")
+        if float(cfg_val or 1) != 1:
+            say(f"[comfy] Realita: cfg {cfg_val} -> 1 (its guidance is built in)")
+            cfg_val = 1.0
     is_pi = _pi is not None and _pi.detect(g)
     if is_pi:                              # 3.5.0: pi-H3 - its attention, cfg 1 (distilled), no 16 GB mode
         try:
@@ -3524,7 +3561,7 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
         if float(cfg_val or 1) > 1 and not cfg_kept:
             say(f"[comfy] pi-H3: cfg {cfg_val} -> 1 (a 2 / 4-step distilled model)")
             cfg_val = 1.0
-    if not rp and not is_pi:               # 2.708.0: 16 GB mode (Settings ▸ ComfyUI ▸ 16 GB mode); 3.5.0: not pi-H3
+    if not rp and not is_pi and not is_talk:   # 2.708.0: 16 GB mode (Settings ▸ ComfyUI ▸ 16 GB mode); 3.5.0: not pi-H3
         o16 = _vram16_opts(base, cfg, upscale_stage=bool(params.get("upscale_stage")))
         if o16 is not None and int(params.get("steps", 0) or 0) > 0 and params.get("cfg_override") is not None:
             o16["steps"] = int(params.get("steps"))       # 2.905.0: Override style's steps win in pass 1
@@ -3618,7 +3655,7 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
                 ins["scene_range"] = want
             else:
                 say(f"[comfy] scene pin: rendering board scene {sc_n} ({want})")
-    if vstyle and isinstance(vstyle.get("accel"), dict):
+    if vstyle and isinstance(vstyle.get("accel"), dict) and not is_talk:
         # accelerators go in AFTER the lora bypass/pruning settled the model
         # chain, and BEFORE schema sync fills their parameters (see the block
         # above apply_video_accel for why this exact spot).
@@ -4239,9 +4276,22 @@ def join_seam_drop(segments, out_path: Path, fmt: str, limit_frames=None) -> Non
         fail("seam-drop join failed (is ffmpeg on PATH?)")
 
 
+def _style_talks(params, cfg, mode):
+    """3.543.0: does this render's style make a talking character piece by piece (Realita)? -> None, "talk" or "recording" """
+    st = params.get("video_style") if isinstance(params.get("video_style"), dict) else None
+    if _re is None or not st or not (st.get("workflow") or st.get("workflows")):
+        return None
+    try:
+        return _re.detect(_style_workflow(st, cfg, mode)[0])
+    except Exception:                       # noqa: BLE001 - an unreadable workflow says so itself, later
+        return None
+
+
 def _carry_why(params, cfg, mode):
     """3.541.0: "" when the next run can carry on from the frames of the one before (bitGen's own nodes are in this ComfyUI
     and the workflow has a place for them), else the reason in words."""
+    if _style_talks(params, cfg, mode):
+        return "Realita carries its own movement on inside a run"
     if _co is None:
         return "scripts/carryon.py did not load"
     if ((cfg.get("engine") or {}).get("comfy") or {}).get("carry_on") is False:
@@ -5941,7 +5991,16 @@ def main() -> None:
     # than it died of GPU out-of-memory before, so plans are made below it.
     # 0 = the model's own ceiling. Only the comfy grid learns one.
     vram_ceiling = 0
-    if engine == "comfy":
+    talks = _style_talks(params, cfg, mode) if engine == "comfy" else None
+    if talks:                                       # 3.543.0: only one piece of 17 frames is ever worked on
+        model_ceiling = TALK_SINGLE_RUN_COMFY
+        params["segment_frames"] = TALK_SINGLE_RUN_COMFY
+        if total > model_ceiling:
+            say(f"[worker] Realita: {total / FPS:.1f} s asked for - it makes up to {model_ceiling / FPS:.0f} s in one go, so that is the clip")
+            total = model_ceiling
+        params["pipeline"] = "auto"
+        params["force_chunks"] = False
+    if engine == "comfy" and not talks:
         try:
             vram_ceiling = int(((cfg.get("engine") or {}).get("comfy") or {})
                                .get("vram_ceiling") or 0)
@@ -6325,6 +6384,14 @@ def main() -> None:
             break                               # every chunk rendered
         except ComfyOOM as oom:
             oom_tries += 1
+            if talks:                          # 3.543.0: shorter does not help - what it remembers can go to RAM
+                if _cc is not None:
+                    _cc.forget_loaded(_comfy_url(cfg))
+                if oom.oom and not params.get("_talk_ram"):
+                    params["_talk_ram"] = True
+                    say(f"[worker] {oom} - once more with everything Realita remembers in RAM instead of on the graphics card")
+                    continue
+                fail(f"{oom} - Realita needs less: pick a smaller size (832x480 is half the pixels of 1344x768), and close other programs that use the graphics card")
             if _cc is not None:                # 2.722.0: the retry starts from an empty card, same model or not
                 _cc.forget_loaded(_comfy_url(cfg))
             if not _chunk_on_oom(cfg):

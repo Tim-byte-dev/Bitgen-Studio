@@ -16987,6 +16987,30 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🗣 A character that talks: SenseNova-Realita (3.543.0)
+
+An optional add-on: **Settings ▸ Add-ons ▸ SenseNova-Realita** (21 GB; H3's text encoder and VAEs only when they are missing). It is MiniMax H3 trained to
+keep **one person talking**. After installing, close ComfyUI and start it from bitGen once: that puts in bitGen's own node for it. ComfyUI 0.49 or newer.
+
+Two video styles come with it, in the prompt docker:
+
+- **H3 Realita (speaks your words)**: put one picture of the person in the References docker and write what happens and what is said, for example
+  `A woman in a sunny kitchen. She lifts her mug. She says: "Good morning, the coffee is ready."` A sound in the References docker is whose voice it is.
+- **H3 Realita (follows a recording)**: the same, with a recording of the speech (or a song's vocals) in the References docker. The lips follow it word for
+  word, the clip is as long as it, and the clip keeps the recording itself as its sound.
+
+Good to know:
+
+- It uses **one** picture and keeps its framing: the camera stands still. Up to **39.9 seconds** in one go, no joins.
+- Your own timing: write lines such as `0-3s: she waves` and `0:04 she says: "Hello"`. Without times bitGen shares the clip out itself: about 2.6 words a
+  second. The job's log lists every line with its moment, and says when there are too many words for the length.
+- It always runs with 4 steps and CFG 1. Basic Settings' **Override** can change the steps.
+- **A character's 🎥 video selfie** can use it: pick **speaks your words** in ✏ ▸ 🎨 Their model. The photo is made first, then they talk in it, with their
+  voice clip if they have one. That is the way to compare it with your other H3 styles.
+- Not for big movements, several people or camera moves, and not on the StoryBoard. Without a recording it can swallow a word now and then.
+- It remembers what came before: about 10 GB at 960x544, 19 GB at 1344x768, on the graphics card as far as there is room, the rest in RAM. If the card runs
+  out of memory, bitGen tries once more with all of it in RAM.
+
 ## 📏 Calibrating a reference picture in the Sketcher (3.542.0)
 
 📏 Sketcher ▸ **🖼 Canvas** ▸ **📏 Calibrate**: click two points you know the distance between, type the distance, press Enter.

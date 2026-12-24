@@ -253,10 +253,10 @@
       showInDock(j.name, vr);
       const vp = asPictures(numbered(j.prompt, vr, false));
       pending.push({ text: vp, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf("video", x.shot), say: j.say }); if (pending.length > 12) pending.shift();
-      root.H3GenOnce = { character: j.name, ref: first, refs: vr, selfie: "video", mode: "ref2va", charVoice: true, from: pic, seconds: j.speech ? j.speech.seconds : undefined, asked: !!(j.speech && j.speech.asked) };
+      root.H3GenOnce = { character: j.name, ref: first, refs: vr, selfie: "video", mode: "ref2va", charVoice: true, only: j.onePicture ? true : undefined, from: pic, seconds: j.speech ? j.speech.seconds : undefined, asked: !!(j.speech && j.speech.asked) };
       root.H3GenInto = row;
       try { await root.generateFrom("video", vp, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
-      if (x.onNote) { try { x.onNote(j.dressFirst ? `${icon} ${who}: the video now - her picture in her clothes as the person, the place, her things and the pose (ref2va, its RefMod and voice)` : `${icon} ${who}: the video now - the photo as the person, the place and the pose (ref2va, its RefMod and voice)`); } catch (e) { /* fine */ } }   // 3.482.0
+      if (x.onNote) { try { x.onNote(j.onePicture ? `${icon} ${who}: the video now, from that photo - ${who} talks in it (Realita, with ${who}'s voice clip if there is one)` : j.dressFirst ? `${icon} ${who}: the video now - her picture in her clothes as the person, the place, her things and the pose (ref2va, its RefMod and voice)` : `${icon} ${who}: the video now - the photo as the person, the place and the pose (ref2va, its RefMod and voice)`); } catch (e) { /* fine */ } }   // 3.482.0
     };
     const step2 = async (pic) => {
       if (row && !H.alive(row)) return;
