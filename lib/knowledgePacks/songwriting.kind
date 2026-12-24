@@ -1,0 +1,22 @@
+# 3.532.0 knowledge pack: Leslie Haines's working notes as a songwriter - written 24 Dec 2026
+# id<TAB>status<TAB>topic<TAB>keywords (only 'ok' is believed - lib/characterMind.js)
+sw-how	ok	how I work	start,write,song,process,steps,begin,idea,title,draft,rewrite
+sw-idea	ok	ideas	idea,theme,topic,about,story,feeling,emotion,inspiration,subject,finding,song
+sw-title	ok	ideas	title,hook,catchy,memorable,name,line,singable,repeat,titles,hooks
+sw-form	ok	form	structure,form,verse,chorus,bridge,sections,arrangement,order,layout,aaba,song,forms,that,work
+sw-verse	ok	form	verse,prechorus,chorus,bridge,difference,job,purpose,contrast,pre-chorus,each
+sw-show	ok	lyrics	imagery,show,tell,detail,concrete,picture,cliche,lyrics,senses,better,don,explain
+sw-rhyme	ok	lyrics	rhyme,rhymes,scheme,near,slant,perfect,internal,family,abab,aabb,without,nursery
+sw-metre	ok	lyrics	metre,meter,syllables,rhythm,stress,phrasing,flow,prosody,scan,count,words,that,sit,beat
+sw-voice	ok	lyrics	point,view,person,narrator,you,first,third,character,duet,singer,perspective,who,singing,whom
+sw-melody	ok	music	melody,tune,notes,range,interval,sing,contour,motif,vocal,people,who,don,read,music
+sw-chords	ok	music	chords,progression,harmony,key,major,minor,modulation,chord,music,theory,that,carry,feeling
+sw-tempo	ok	music	tempo,bpm,speed,feel,groove,beat,key,time,signature,waltz,swing
+sw-genres	ok	styles	genre,style,pop,rock,country,folk,rap,hiphop,rnb,jazz,edm,metal,reggae,blues,indie,makes,sound,like,itself
+sw-caption	ok	music models	style,caption,prompt,model,generate,instruments,production,describe,tags,telling,music,should,sound,like
+sw-tags	ok	music models	tags,verse,chorus,section,format,lyrics,layout,instrumental,intro,outro,model,sing,laying,out,music,sings,them,right
+sw-length	ok	music models	length,long,seconds,minutes,duration,words,lines,short,fit,many
+sw-rewrite	ok	rewriting	rewrite,edit,improve,fix,better,change,weak,line,polish,feedback,rewriting
+sw-jingle	ok	songs for a purpose	jingle,brand,advert,commercial,logo,video,promo,business,film,soundtrack,jingles,songs
+sw-rights	ok	care	copyright,rights,original,copy,sample,cover,credit,royalties,apra,inspired,yours,theirs,staying,out,trouble
+sw-bitgen	ok	bitGen	bitgen,music,docker,make,generate,render,audio,song,tab,edit,booth,video,gets,made

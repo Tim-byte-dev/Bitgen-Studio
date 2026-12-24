@@ -6,12 +6,13 @@
  *     words     every word / phrase Tim gave is on the piece (a missing one cannot be fixed here - it is reported; editor_layer text adds it)
  *     safe      each text inside the safe zone (safeMm from the trim) - fix: moved inward
  *     size      type at least minPt at the printed size (px / dpi × 72) - fix: made bigger, kept in its place
+ *     overlap   two texts on top of each other (3.532.0) - fix: the smaller one moved (with its button) to the nearest free room, made smaller if there is none
  *     contrast  a text's colour against what is behind it (WCAG ratio, 3 for big type, 4.5 for small) - fix: a soft shadow + outline
  *     pictures  the AI pictures have all arrived (pcdesign's queue)
  *     print     the PDF/X preflight (pcpdfx.js through pcdtpout.js): low-res pictures, RGB, hairlines, ink, bleed
  *   printPdf(E, o) -> {file, url, size, bleedMm} - the document as a print PDF: its paper size, 3 mm bleed, crop marks, CMYK (coated press),
  *                   fonts embedded - saved in the project's dtp folder (nothing is printed or sent - that is always Tim's yes)
- * Pure (Node: scripts/test-proof434.js): wordsMissing, lum, ratio, hexRgb, ptOf, safeMove, minRatio.
+ * Pure (Node: scripts/test-proof434.js): wordsMissing, lum, ratio, hexRgb, ptOf, safeMove, minRatio, freeSpot.
  */
 (function (root) {
   "use strict";
@@ -46,7 +47,15 @@
     if (b.y < m) dy = m - b.y; else if (b.y + b.h > H - m) dy = Math.max(m - b.y, (H - m) - (b.y + b.h));
     return { dx: Math.round(dx), dy: Math.round(dy) };
   }
-  const pure = { wordsMissing, hexRgb, lum, ratio, minRatio, ptOf, safeMove };
+  const hits = (a, b, gap) => a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
+  /** 3.532.0: the nearest place for a box that touches none of the others, inside the margin -> {dx, dy} | null */
+  function freeSpot(b, others, W, H, m, gap) {
+    const xs = [...new Set([b.x, m, W - m - b.w, (W - b.w) / 2].map(Math.round))].filter((x) => x >= m - 1 && x + b.w <= W - m + 1), step = Math.max(2, Math.round(H / 120)); let best = null;
+    const ys = [b.y]; for (let y = m; y + b.h <= H - m; y += step) ys.push(y); for (const o of others) ys.push(o.y - gap - b.h, o.y + o.h + gap);
+    for (const x of xs) for (const y of ys) { if (y < m - 1 || y + b.h > H - m + 1) continue; const c = { x, y, w: b.w, h: b.h }; if (others.some((o) => hits(c, o, gap * 0.9))) continue; const d = Math.abs(y - b.y) + Math.abs(x - b.x) * 1.5; if (!best || d < best.d) best = { d, dx: Math.round(x - b.x), dy: Math.round(y - b.y) }; }
+    return best && { dx: best.dx, dy: best.dy };
+  }
+  const pure = { wordsMissing, hexRgb, lum, ratio, minRatio, ptOf, safeMove, freeSpot };
 
   /* ================================ the page ================================ */
   /** a layer's drawn box (its pixels' alpha), sampled every `st` px */
@@ -65,6 +74,39 @@
     return n ? [r / n, gg / n, bb / n] : [255, 255, 255];
   }
   function pageInfo(E) { const P = E.pages && E.pages.current ? E.pages.current() : null, dpi = (P && P.dpi) || 150, S = E.S; return { dpi, wmm: Math.round((S.w / dpi) * 25.4), hmm: Math.round((S.h / dpi) * 25.4) }; }
+  /* ---- 3.532.0 (Tim's flyer: a column of features printed over the line above it): texts on top of each other, taken apart */
+  /** do the letters of two layers really run into each other? (their boxes may touch where neither has a letter) */
+  function inked(E, A, B, a, b, cell) {
+    const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y), w = Math.min(a.x + a.w, b.x + b.w) - x, h = Math.min(a.y + a.h, b.y + b.h) - y; if (w <= 2 || h <= 2) return false;
+    const cw = Math.max(1, Math.round(w / cell)), ch = Math.max(1, Math.round(h / cell)), map = (L, bx) => { const c = E.newCanvas ? E.newCanvas(cw, ch) : root.document.createElement("canvas"); c.width = cw; c.height = ch; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(L.canvas, x, y, w, h, 0, 0, cw, ch); return g.getImageData(0, 0, cw, ch).data; };
+    const p = map(A), q = map(B); let both = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 14 && q[i] > 14) both++;
+    return both * cell * cell > Math.min(a.w * a.h, b.w * b.h) * 0.03 && both >= 2;
+  }
+  const strong = (L) => (L.opacity == null ? 1 : L.opacity > 1 ? L.opacity / 100 : L.opacity) >= 0.4;                  // a faint big word behind the others is a design
+  const inside = (a, b) => a.x >= b.x - 3 && a.y >= b.y - 3 && a.x + a.w <= b.x + b.w + 3 && a.y + a.h <= b.y + b.h + 3;
+  /** the texts of the page in E.S that sit on each other moved apart: o = {minPt, dpi, safe (px), ids (only these are moved - else the smaller one), fix} -> [{layer, id, on, moved, small?}] */
+  function apart(E, o) {
+    const S = E.S, D = E.D || root.PCDoc, W = S.w, H = S.h, m = o.safe || Math.round(Math.min(W, H) * 0.03), gap = Math.max(3, Math.round(H * 0.012)), out = [], stuck = new Set(), box = new Map();
+    const bx = (L) => { if (!box.has(L.id)) box.set(L.id, alphaBox(L.canvas, 2)); return box.get(L.id); };
+    const T = () => S.layers.filter((L) => isText(L) && L.canvas && strong(L) && bx(L)), shapes = S.layers.filter((L, i) => i && L.visible !== false && L.canvas && (L.type === "shape" || L.type === "pixel") && !L.guide);
+    /** the button / label a text sits on: a shape round it, its own = the first text above that shape (another text on it landed there) */
+    const holder = (L) => { const b = bx(L), H_ = shapes.filter((s) => s.type === "shape" && s.shape && s.shape.kind !== "line" && S.layers.indexOf(s) < S.layers.indexOf(L) && bx(s) && inside(b, bx(s)) && bx(s).w * bx(s).h < b.w * b.h * 9); return H_.filter((s) => { const own = T().filter((t) => S.layers.indexOf(t) > S.layers.indexOf(s) && inside(bx(t), bx(s))); return own[0] === L; }).pop() || null; };
+    const shift = (L, dx, dy) => { if (L.text) L.text = Object.assign({}, L.text, { x: L.text.x + dx, y: L.text.y + dy }); else { L.shape = Object.assign({}, L.shape, { x: L.shape.x + dx, y: L.shape.y + dy }); if (L.shape.path) L.shape.path = { subs: L.shape.path.subs.map((s) => Object.assign({}, s, { pts: s.pts.map((q) => Object.assign({}, q, { x: q.x + dx, y: q.y + dy }, q.ix != null ? { ix: q.ix + dx, iy: q.iy + dy } : {}, q.ox != null ? { ox: q.ox + dx, oy: q.oy + dy } : {})) })) }; } D.rasterize(L); L.ver = (L.ver || 0) + 1; box.delete(L.id); };
+    const clash = () => { const L = T(); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = L[i], B = L[j], a = bx(A), b = bx(B); if (stuck.has(A.id + ":" + B.id) || !hits(a, b, 0)) continue; if (o.ids && !o.ids.has(A.id) && !o.ids.has(B.id)) continue; if (inked(E, A, B, a, b, Math.max(3, Math.min(A.text.size, B.text.size) * 0.3))) return [A, B]; } return null; };
+    for (let k = 0; k < 24; k++) {
+      const c = clash(); if (!c) break; const [A, B] = c, onlyA = o.ids && o.ids.has(A.id) && !o.ids.has(B.id), onlyB = o.ids && o.ids.has(B.id) && !o.ids.has(A.id);
+      const mv = onlyA ? A : onlyB ? B : A.text.size < B.text.size * 0.98 ? A : B, on = mv === A ? B : A, rec = { layer: mv.name, id: mv.id, on: on.name, moved: false }; let done = false;
+      if (o.fix) for (let s = 0; s < 8 && !done; s++) {
+        if (s) { const z = Math.round(mv.text.size * 0.92); if (ptOf(z, o.dpi) < o.minPt || !o.minPt) break; mv.text = Object.assign({}, mv.text, { size: z }); D.rasterize(mv); mv.ver = (mv.ver || 0) + 1; box.delete(mv.id); rec.small = true; }
+        const hold = holder(mv), b = hold ? bx(hold) : bx(mv), rest = T().filter((t) => t !== mv).map((t) => { const h = holder(t); return h ? bx(h) : bx(t); });
+        const things = shapes.filter((x) => x !== hold && bx(x) && (bx(x).w * bx(x).h < W * H * 0.3) && (!inside(b, bx(x)) || rest.some((r) => r === bx(x)))).map(bx);   // pictures, buttons, lines - kept clear of when there is room
+        const spot = freeSpot(b, rest.concat(things), W, H, m, gap) || (s > 2 ? freeSpot(b, rest, W, H, m, gap) : null); if (!spot) continue;
+        if (hold) shift(hold, spot.dx, spot.dy); shift(mv, spot.dx, spot.dy); done = true;
+      }
+      rec.moved = done; if (!done) stuck.add(A.id + ":" + B.id); const had = out.find((x) => x.id === rec.id); if (had) { had.moved = done; had.small = had.small || rec.small; if (!done) had.on = rec.on; if (done && ++had.n > 3) { stuck.add(A.id + ":" + B.id); had.moved = false; } } else out.push(Object.assign(rec, { n: 1 }));
+    }
+    return out;
+  }
   /** one page's texts (the page in E.S now): the size, the safe zone, the contrast - fixed when o.fix, in one undo step -> how many were changed */
   function proofPage(E, o, pg, issues, where) {
     const S = E.S, D = E.D || root.PCDoc, px = (mm) => Math.round((mm / 25.4) * pg.dpi), m = px(o.safeMm), can = o.fix && D && D.rasterize; let changed = 0;
@@ -74,7 +116,7 @@
         const L = S.layers[i]; if (!isText(L)) continue;
         if (D && D.rasterize) D.rasterize(L);
         let b = alphaBox(L.canvas, 2); if (!b) continue;
-        let pt = ptOf(L.text.size || 0, pg.dpi); const bold = (+L.text.weight || 400) >= 600;
+        let pt = ptOf(L.text.size || 0, pg.dpi);
         // size
         if (pt < o.minPt) {
           if (can) { const was = pt; L.text = Object.assign({}, L.text, { size: Math.ceil((o.minPt / 72) * pg.dpi) }); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; pt = ptOf(L.text.size, pg.dpi); L.ver = (L.ver || 0) + 1; changed++; say({ kind: "size", layer: L.name, what: `${was} pt is too small to read printed - made ${o.minPt} pt`, fixed: true }); }
@@ -96,6 +138,12 @@
             say(mv.dx || mv.dy || big() ? { kind: "safe", layer: L.name, what: `too big to sit inside the ${o.safeMm} mm safe zone - make it smaller` } : { kind: "safe", layer: L.name, what: `was within ${o.safeMm} mm of the trim - ${small ? "made smaller and " : ""}moved inside the safe zone`, fixed: true });
           } else say({ kind: "safe", layer: L.name, what: `within ${o.safeMm} mm of the trim - a cut could clip it` });
         }
+      }
+      // 3.532.0: texts on top of each other - taken apart before the contrast is looked at where they end up
+      for (const a of apart(E, { minPt: o.minPt, dpi: pg.dpi, safe: m, fix: can })) { if (a.moved) changed++; say(a.moved ? { kind: "overlap", layer: a.layer, what: `was on top of "${a.on}" - moved to free room${a.small ? " and made smaller" : ""}`, fixed: true } : { kind: "overlap", layer: a.layer, what: `is on top of "${a.on}" and there is no free room for it - shorten it, make one smaller or move them apart` }); }
+      for (let i = 0; i < S.layers.length; i++) {
+        const L = S.layers[i]; if (!isText(L)) continue; const b = alphaBox(L.canvas, 2); if (!b) continue;
+        const pt = ptOf(L.text.size || 0, pg.dpi), bold = (+L.text.weight || 400) >= 600;
         // contrast
         // an outline already on it (strong enough to read) is the edge the eye reads: the text against its outline counts
         const tc = hexRgb(L.text.color), bg = behind(E, S, i, b), st = L.styles && L.styles.stroke;
@@ -131,7 +179,7 @@
     // the words
     const miss = wordsMissing(o.words, words);
     if (miss.length) issues.unshift({ kind: "words", missing: miss, what: `not on the piece: ${miss.map((w) => `"${w}"`).join(", ")} - add them (editor_layer text)` }); else if ((o.words || []).length) checks.push(`all ${o.words.length} of the words you gave are on it`);
-    if (nText) checks.push(`${nText} text layer(s)${many ? ` on ${E.pages.count()} pages` : ""} checked for size, safe zone and contrast`);
+    if (nText) checks.push(`${nText} text layer(s)${many ? ` on ${E.pages.count()} pages` : ""} checked for size, safe zone, sitting on each other and contrast`);
     // the AI pictures
     const PD = root.PCDesign, W = PD && PD.waiting ? PD.waiting(E) : { on: [], lost: [] };
     if (W.on.length) issues.push({ kind: "pictures", what: `${W.on.length} AI picture(s) still on the way - proof again when they are in` });
@@ -157,7 +205,7 @@
     // what the export says it made: print-ready (MediaBox / BleedBox / TrimBox + crop marks), CMYK, the bleed (pt)
     return { file: r.name, url: "/api/dtp/file/" + encodeURIComponent(r.name), size: r.size, bleedMm: o.bleedMm, page: pageInfo(E), printReady: !!r.print, cmyk: !!r.cmyk, bleedPt: r.bleed || 0 };
   }
-  const api = Object.assign({ proof, printPdf, alphaBox }, pure);
+  const api = Object.assign({ proof, printPdf, alphaBox, apart }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PCProof = api;
 })(typeof window !== "undefined" ? window : globalThis);

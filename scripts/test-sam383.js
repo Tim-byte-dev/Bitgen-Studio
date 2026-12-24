@@ -40,7 +40,7 @@ const asks = { "what is the minimum wage now": "pc-wages-2026", "can I sack a te
   "prepare the board papers and minutes": "pc-ea-diary", "students using chatgpt in assignments": "pc-assessment", "paid parental leave for a new baby": "pc-parental" };
 const misses = Object.entries(asks).filter(([q, id]) => !R(q).includes(id)).map(([q, id]) => [q, id, R(q)]);
 check("her questions find the right notes (12 everyday asks)", misses.length === 0, misses);
-check("an assistant reads more of its knowledge than other characters (4600 vs 2200 characters)", /p\.assistant(?: \|\| p\.designer)?(?: \|\| p\.director)? \? KNOW_ASSISTANT : KNOW_CHARS/   /* 3.407.0: the designer too */.test(rd("lib", "characterMind.js")) && /KNOW_ASSISTANT = 4600/.test(rd("lib", "characterMind.js")));
+check("an assistant reads more of its knowledge than other characters (4600 vs 2200 characters)", /p\.assistant(?: \|\| p\.designer)?(?: \|\| p\.director)?(?: \|\| p\.songwriter)? \? KNOW_ASSISTANT : KNOW_CHARS/   /* 3.407.0: the designer too */.test(rd("lib", "characterMind.js")) && /KNOW_ASSISTANT = 4600/.test(rd("lib", "characterMind.js")));
 check("scripts/make-knowledge-pathway.py writes the pack (one source - edit it there)", /pathway-college-act\.kind/.test(rd("scripts", "make-knowledge-pathway.py")));
 
 // ---- making her (under the test's own name, as Sam)
@@ -64,7 +64,7 @@ const NAME = "Sam383 Test";
     // the quick prompt
     const QS = rd("static", "quickchat.js"), QJ = require(path.join(ROOT, "static", "quickchat.js"));
     const vals = [...QJ.whoOptions([{ name: "Kevin" }], "").matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
-    check("✨ quick prompt 🎭 ▾: 🗂 Add your assistant (Samantha Guy)… before ＋ Add new / ⤓ Import (still the last two)", vals.join("|") === "|Kevin|__assistant|__designer|__director|__new|__import"   /* 3.407.0: 🎨 */ && /🗂 Add your assistant \(Samantha Guy\)…/.test(QJ.whoOptions([], "")));
+    check("✨ quick prompt 🎭 ▾: 🗂 Add your assistant (Samantha Guy)… before ＋ Add new / ⤓ Import (still the last two)", vals.join("|") === "|Kevin|__assistant|__designer|__director|__songwriter|__new|__import"   /* 3.407.0: 🎨 */ && /🗂 Add your assistant \(Samantha Guy\)…/.test(QJ.whoOptions([], "")));
     check("…picking it asks the name in the app's own box (Samantha Guy filled in; 3.385.0 - no window.prompt in the desktop app), POST /api/assistant/ensure, then talks with her", /v === "__assistant"\) \{ w\.value = S\.who; addAssistant\(\)/.test(QS) && /await root\.askText\("🗂 Your assistant", q, "Samantha Guy"\)/.test(QS) && /const q = "Your assistant's name/.test(QS) && /\/api\/assistant\/ensure/.test(QS) && /setWho\(j\.name\)/.test(QS));
     check("…her event cards show under her answers there and a decision goes into that talk", /me\.cards = j\.suggestions/.test(QS) && /H3Assistant\.cards\(el, m\.cards, m\.who, \{ onDecide/.test(QS) && /\/api\/quick\/decide/.test(QS));
     Q.decide(NAME, "(Tim agreed: \"Staff meeting\" is in the calendar for Wed 16 Dec, 9:00 am - 10:00 am.)");

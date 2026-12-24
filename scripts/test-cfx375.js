@@ -36,7 +36,7 @@ const LOOP = "127.0." + "0.1";   // spelt in two so ci-units (which skips files 
     if (j.mode === "search") return { ok: true, engine: "duckduckgo", results: [{ title: "<b>One</b>", url: "https://example.com/1", snippet: "a" }, { title: "Bad", url: "javascript:alert(1)", snippet: "" }] }; return { ok: false, error: "?" }; };
   const looked = []; W.HOOK.lookup = (h) => { looked.push(h); if (/internal/.test(h)) throw Object.assign(new Error("that name points at this computer or a private network - not read"), { status: 400 }); };
   let seenHeaders = null;
-  W.HOOK.get = (u, h) => { seenHeaders = h; return { status: 403, type: "text/html", body: Buffer.from("Forbidden"), url: u }; };
+  W.HOOK.get = (u, h) => { seenHeaders = seenHeaders || h; return { status: 403, type: "text/html", body: Buffer.from("Forbidden"), url: u }; };
   let p = await W.read("https://example.com/page");
   check("a plain read goes with a browser's headers (a Firefox User-Agent, Accept-Language)", /Firefox\//.test(seenHeaders["User-Agent"]) && !!seenHeaders["Accept-Language"], seenHeaders);
   check("403 + When blocked: the page read again by the real browser, turned into words (the script dropped), marked 🦊", jobs.some((j) => j.mode === "read") && p.title === "Real" && /Words from the real browser/.test(p.text) && !/evil/.test(p.text) && p.via === "🦊 real browser", p);

@@ -1436,10 +1436,12 @@ function mount(app) {
         scenes: b.scenes || existing?.scenes || "all",
         ...(typeof b.web === "boolean" ? { web: b.web } : {}),   // 3.394.0: 🌐 the character editor's "Can search the web"
         ...(typeof b.specialty === "string" ? { specialty: b.specialty.replace(/\s+/g, " ").trim().slice(0, 300) } : {}),   // 3.407.0: 🎓 lib/characterTeam.js
+        ...(typeof b.songwriter === "boolean" ? { songwriter: b.songwriter } : {}),   // 3.532.0: 🎵 the editor's Songwriter tick
         ...(typeof b.director === "boolean" ? { director: b.director } : {}),   // 3.530.0: 💡 the editor's Creative director tick
         ...(typeof b.designer === "boolean" ? { designer: b.designer } : {}) }, b.project);   // 3.454.0: 🎨 the editor's Designer tick
       // 3.454.0: newly a designer - the design knowledge pack + the house style (their own persona kept; lib/designerKevin.js ensure)
       if (b.designer === true && !(existing && existing.designer === true)) { try { require("../lib/designerKevin").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still a designer */ } }
+      if (b.songwriter === true && !(existing && existing.songwriter === true)) { try { require("../lib/songwriterLeslie").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still the songwriter */ } }   // 3.532.0
       if (b.director === true && !(existing && existing.director === true)) { try { require("../lib/directorJason").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still the director */ } }   // 3.530.0
       chars.buildComposite(p.name, b.project);   // the stitch (2.168.0)
       syncTmp(b.project, "character saved");

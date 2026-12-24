@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.532.0", "songwriter-add", "test-songwriter532 (20) + -ui (13)");
+  M("3.532.0", "songwriter-change", "test-songwriter532 (20) + -ui (13)");
+  M("3.532.0", "songwriter-hear", "test-songwriter532 (20) + -ui (13)");
+  M("3.532.0", "kevin-403", "test-songwriter532 (20) + -ui (13)");
+  M("3.532.0", "kevin-overlap", "test-songwriter532 (20) + -ui (13)");
   M("3.531.0", "humanoit-install", "test-humanoit531 (21) + -ui (9)");
   M("3.531.0", "humanoit-export", "test-humanoit531 (21) + -ui (9)");
   M("3.531.0", "humanoit-pose", "test-humanoit531 (21) + -ui (9)");

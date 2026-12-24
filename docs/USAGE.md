@@ -16984,6 +16984,29 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎵 Leslie Haines, your songwriter (3.532.0)
+
+**Leslie Haines** writes the songs: words, title and the sound of it. Add her from the ✨ quick prompt or the prompt docker: **🎭 ▾ ▸ 🎵 Add your
+songwriter (Leslie Haines)…**, then give her a 🧠 LLM (right-click her name). Another character can have the job: tick **🎵 Songwriter** in its editor.
+
+- **Tell her what it is about:** "write me a song about the rain on the roof", "a 30 second jingle for Tiger Art", "something for the end of my film".
+  The song comes on a **card** under her words - the title, the style line for the music model, the length and the words.
+- **It goes into the 🎶 Music docker by itself** (Title, Style, Length, Lyrics). If words of your own are there they are left alone: **🎵 Put it in the
+  Music docker** swaps hers in, **↶ Put my words back** brings yours back.
+- **Hear it:** say "let's hear it", or press **▶ Make it**. It uses the music style picked in the Music docker and comes out in the Gallery's Audio tab.
+- **Change it by asking:** "rewrite the second verse", "make the chorus shorter", "sadder", "make it country". You get the whole song back.
+- **Every version is kept** in the project's songs ("Paper Boats", "Paper Boats v2" …) - Music docker ▸ Load. What you change there and Save under the
+  song's name is the song she works on next.
+- She keeps to the project's **creative direction** when Jason has set one. The words are her own: she does not write out existing songs.
+- She sees none of your mail, calendar, texts or location - only Sam does.
+
+**🌐 "HTTP 403" when a character reads a web page.** Some sites refuse a program that calls itself a browser. bitGen now asks tigerart.com.au openly under
+its own name, and asks any other site that refuses once more that way. If your own site still answers 403, its firewall is turning bitGen away: in Plesk open
+**Web Application Firewall**, find the refusal in the log, and switch that rule off for the site.
+
+**🔍 Kevin's proof looks for texts printed on top of each other** and moves them apart - a button keeps its words. A text he adds to a finished piece
+goes where there is room.
+
 ## 🧍 Humanoit - make 3D people for the Sketcher (3.531.0)
 
 **Humanoit** is a 3D character editor by Avetis Zakharyan: a body and a face shaped with sliders and handles, hair combed and cut, clothes sewn from

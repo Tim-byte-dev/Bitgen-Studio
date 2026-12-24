@@ -87,10 +87,11 @@
       E.structOp(step, () => {
         const boxes = () => S.layers.filter((x, k) => k && x.visible !== false && (x.type === "text" || (x.type === "shape" && x.shape && x.shape.kind === "line"))).map((x) => Object.assign({ id: x.id }, boxOf(x) || { x: 0, y: 0, w: 0, h: 0 })).filter((b) => b.w);
         const shift = (L, dx, dy) => { if (L.text) L.text = Object.assign({}, L.text, { x: Math.round(L.text.x + dx), y: Math.round(L.text.y + dy) }); else if (L.shape) { L.shape = Object.assign({}, L.shape, { x: Math.round(L.shape.x + dx), y: Math.round(L.shape.y + dy) }); if (L.shape.path) L.shape.path = { subs: L.shape.path.subs.map((s) => Object.assign({}, s, { pts: s.pts.map((q) => Object.assign({}, q, { x: q.x + dx, ix: q.ix + dx, ox: q.ox + dx, y: q.y + dy, iy: q.iy + dy, oy: q.oy + dy })) })) }; } else { const c = L.canvas, n = E.newCanvas(c.width, c.height); n.getContext("2d").drawImage(c, dx, dy); L.canvas = n; } if (L.type !== "pixel") D.rasterize(L); L.ver = (L.ver || 0) + 1; };
+        const fresh = new Set();   // 3.532.0: the texts added now - put where there is room when they land on another
         for (const o of mine) {
           if (o.add) {
             const N = PD.sideOf({ layers: [o.add] }, W, H).layers; if (!N.length) { notes.push("a new layer had nothing in it"); continue; }
-            PD.slots(N, H); const L = PD.layerOf(E, N[0], W, H, tag, waits, srcs); S.layers.push(L); did.push(`${L.name}${by}: added${L.text ? ` “${cut(L.text.str)}”` : ""}`); continue;
+            PD.slots(N, H); const L = PD.layerOf(E, N[0], W, H, tag, waits, srcs); S.layers.push(L); if (L.text) fresh.add(L.id); did.push(`${L.name}${by}: added${L.text ? ` “${cut(L.text.str)}”` : ""}`); continue;
           }
           const L = L_(MAP.get(+o.layer).id); if (!L) continue; const back = S.layers[0] === L, nm = (L.name || "layer") + by;
           if (o.delete) { S.layers.splice(S.layers.indexOf(L), 1); S.active = Math.min(S.active, S.layers.length - 1);   /* in place: a page of several keeps its own list */ did.push(`${nm}: taken out`); continue; }
@@ -131,6 +132,9 @@
           if (o.opacity != null) L.opacity = o.opacity; if (o.hide != null) L.visible = !o.hide;
           did.push(said(nm, {}, o, {}));
         }
+        if (fresh.size && root.PCProof && root.PCProof.apart) try {
+          for (const a of root.PCProof.apart(E, { ids: fresh, fix: true, safe: m, dpi: (p && p.dpi) || (E.pages && E.pages.current && (E.pages.current() || {}).dpi) || 150, minPt: 9 })) notes.push(a.moved ? `${a.layer}: it landed on "${a.on}", so it was put where there is room${a.small ? ", a little smaller" : ""}` : `${a.layer} is on top of "${a.on}" and there is no free room - make one of them smaller or take something out`);
+        } catch (e) { /* as it was placed */ }
         return did.length ? undefined : false;
       });
     });

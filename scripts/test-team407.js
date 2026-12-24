@@ -77,7 +77,7 @@ const asks = { "how much bleed do I need for the printer": "gd-print-basics", "w
   "how do you design in bitgen": "gd-bitgen" };
 const miss = Object.entries(asks).filter(([q, id]) => !R(q).includes(id));
 check("his talk finds the right note for everyday design questions (12 asked)", !miss.length, miss.map(([q, id]) => [q, id, R(q)]));
-check("characterMind: the designer reads as much of his pack as Sam (KNOW_ASSISTANT)", /p\.assistant \|\| p\.designer(?: \|\| p\.director)? \? KNOW_ASSISTANT : KNOW_CHARS/.test(rd("lib", "characterMind.js")));
+check("characterMind: the designer reads as much of his pack as Sam (KNOW_ASSISTANT)", /p\.assistant \|\| p\.designer(?: \|\| p\.director)?(?: \|\| p\.songwriter)? \? KNOW_ASSISTANT : KNOW_CHARS/.test(rd("lib", "characterMind.js")));
 
 // ---- made for real (a test name), then talked to with a stand-in LLM
 const KN = "Kev Designtest407", CN = "Lena Cheftest407", PN = "Bob Plaintest407";
