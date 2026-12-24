@@ -16984,6 +16984,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🧍 Humanoit - make 3D people for the Sketcher (3.531.0)
+
+**Humanoit** is a 3D character editor by Avetis Zakharyan: a body and a face shaped with sliders and handles, hair combed and cut, clothes sewn from
+patterns, animation. bitGen installs it as an add-on, runs it on this computer, and takes its characters into the 📏 Sketcher.
+
+- **Install:** Sketcher ▸ **🧍 Humanoit** ▸ ▶ Open the editor asks first (or Settings ▸ Add-ons ▸ 🧍 Humanoit). It needs **Node.js 22.12 or newer**
+  (the LTS version from nodejs.org) and about 350 MB. The editor opens in your browser - Chrome or Edge.
+- **⚠ Read this before you tick the character data:** Humanoit's code is free (MIT), but the 83 MB of character data it cannot work without hold
+  **MetaHuman data of Epic Games**, under [Epic's Unreal Engine terms](https://www.unrealengine.com/eula/unrealengine). bitGen never ticks them for you.
+  The characters you export carry the same terms - check them before you sell or share one.
+- **A character into the Sketcher:** in Humanoit choose **Export ▸ Game-ready GLB**. It comes into the Sketcher by itself and stands on the floor
+  with its clothes and hair: click it to move or turn it, **🕺 Pose** its 52 bones (🪞 Mirror does both sides), play a **🎬 Mixamo** motion on it.
+- **🎚 Shape** holds its **51 facial shapes** - smile, blink, open the jaw - and they move at once. ↺ all puts the face to rest.
+- **Change it and export again** under the same name: the same character is changed, and its place, pose and face stay.
+- **📂 Bring in a .glb…** takes a Game-ready GLB you exported before, or made on humanoit.dev, without installing anything. The characters of the project
+  are listed there too - a click stands one in the Sketcher.
+- Its own animation is left out (use 🎬 Motion). Clothes and body dials of a Daz library do not fit it - dress and shape it in Humanoit.
+- **⏹ Stop the editor** ends it on this computer; it also ends with bitGen. Save your Humanoit project there first.
+
 ## 💡 Jason Lee, your creative director (3.530.0)
 
 **Jason Lee** finds the idea, sets the look and the tone, sends the pieces to your designer and looks over what comes back. Kevin makes

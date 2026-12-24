@@ -197,6 +197,13 @@ mail/
 # 2.997.0: the app's runtimes (uv and the Pythons it fetches for add-ons) - this machine's own
 /runtime/
 /unirig/
+# 3.531.0: Humanoit - its character data (Epic's terms) must never leave the machine; + the add-on folders that were missing here
+/humanoit/
+/acemusic/
+/amt/
+/deformer/
+/direct3d_v3/
+/rawdev/
 /hyworld/
 /flowhmr/
 /garmentcode/

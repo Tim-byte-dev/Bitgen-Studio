@@ -53,6 +53,10 @@
     deformer: { name: "12 stems (DeFormer)", desc: "Splits a song into up to 12 instrument layers - drums, bass, vocals, piano, guitars, wind, keys, strings and more. Non-commercial use only (CC BY-NC 4.0).",
       hint: "about 3 GB: PyTorch in its own Python and DeFormer-M (610 MB; -S is 184 MB). The weights are gated: accept their terms on huggingface.co/facebook/DeFormer and put your token in Settings ▸ Paths ▸ Hugging Face first",
       status: "/api/deformer", addon: "deformer", choose: true },
+    // 3.531.0: 🧍 Humanoit (Settings ▸ Add-ons ▸ 🧍 Humanoit); choose = the character data are a tick of their own (Epic's terms)
+    humanoit: { name: "Humanoit (3D character editor)", desc: "Makes 3D people - body, face, hair, sewn clothes - for the Sketcher. Its code is MIT; its character data hold MetaHuman data of Epic Games.",
+      hint: "about 350 MB, needs Node.js 22.12 or newer. Read Epic's terms first (unrealengine.com/eula/unrealengine) and tick the character data only if you accept them - the editor cannot make a character without them",
+      status: "/api/humanoit", addon: "humanoit", choose: true },
     // 2.965.0: 🎤 Sing in my voice - one engine of the add-on at a time (its item)
     sing_seedvc: { name: "Seed-VC (singing voice conversion)", desc: "Sings the vocal again in your voice from a 10-30 second clip of it - the notes and feeling stay the song's.",
       hint: "about 7.5 GB: its code (GPL-3.0, from its own repository), PyTorch and its packages in their own Python, and its singing model (~1.5 GB, on the first use)",

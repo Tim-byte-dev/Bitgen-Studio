@@ -270,7 +270,7 @@
     $("dzTry").onclick = () => tryIt($("dzRoute").value);
     $("dzMRead").onclick = () => measureIt().catch((e) => say("⚠ " + e.message));
     $("dzMMake").onclick = () => makeFromMeasures().catch((e) => { st.busy = false; tree(); say("⚠ 📏 " + e.message); });
-    $("dzReset").onclick = () => { const c = cur(); if (!c) return; c.dials = {}; keep(); dialsPaint(); say("↺ every dial of " + c.name + " back to 0"); };
+    $("dzReset").onclick = () => { const c = cur(); if (!c) return; c.dials = {}; keep(); dialsPaint(); faceNow(c); say("↺ every dial of " + c.name + " back to 0"); };
   }
   /* ---------------- 📚 the library */
   async function list() {
@@ -308,11 +308,26 @@
     if (onId && onId !== st.scene.sel) { st.scene.sel = onId; keep(); tree(); dialsLoad(); }
     const c = cur(); if (!c) { say("pick a character first (drag a 🧍 figure into the 3D view)"); return null; }
     if (it.kind === "pose") return applyPreset(c, it);
+    if (ready(c)) { say("👕 " + ONLYDAZ); return null; }   // 3.531.0
     if (it.kind === "shape") return applyPreset(c, it);
     const on = wearToggle(c, it); keep(); tree(); marks(); say((on ? "👕 " + c.name + " wears " : "✕ " + c.name + " took off ") + it.name + (c.last ? " - building…" : ""));
     if (c.last) rebuildSoon(c);
     return c;
   }
+  /* ---------------- 3.531.0: 🧍 a character made elsewhere (Humanoit - pphumanoit.js, lib/humanoitRig.js): its .glb is ready as it is, nothing is built */
+  const ready = (c) => !!(c && c.fig && c.fig.root === "humanoit"), ONLYDAZ = "that is for the figures of your Daz library - change this one in 🧍 Humanoit and export it again";
+  /** into the explorer and the scene; the same model again = that character, changed (its place, pose and face kept) -> {c, again} */
+  async function addModel(model, name) {
+    const old = st.scene.chars.find((c) => ready(c) && c.last === model), c = old || newChar({ root: "humanoit", rel: model, name: "Humanoit", kind: "figure" }, 1);
+    if (!old) { c.name = String(name || "Character").slice(0, 60); c.last = model; c.place = freeSpot(st.scene.chars); st.scene.chars.push(c); }
+    c.inScene = true; st.scene.sel = c.id; keep(); tree(); await stand(c); return { c, again: !!old };
+  }
+  async function stand(c) {
+    c.last = c.last || c.fig.rel; let seen = null; st.dialFor = "";
+    if (sceneV() && root.H3DazScene) { seen = (await root.H3DazScene.put(c)).seen; root.H3DazScene.select(c.id); }
+    tree(); dialsLoad(); if (st.tab === "pose") { boneList(); axes(); } if (seen && !seen.ok) throw new Error(c.name + " is in the scene but cannot be seen: " + seen.why); return seen;
+  }
+  function faceNow(c) { const S = root.H3DazScene; if (S && ready(c)) S.express(c.id, S.faceOf(c.dials)); }
   let rebuildT = 0;
   function rebuildSoon(c) { clearTimeout(rebuildT); rebuildT = root.setTimeout(() => { if (cur() === c) buildChar(); }, 450); }
   async function applyPreset(c, it) {
@@ -333,7 +348,7 @@
   function tree() {
     const t = $("dzTree"); if (!t) return;
     const chars = st.scene.chars;
-    t.innerHTML = chars.length ? "" : '<span class="hint">No characters yet - click a figure or a character in the 📚 DAZ Library.</span>';
+    t.innerHTML = chars.length ? "" : '<span class="hint">No characters yet - click a figure or a character in the 📚 DAZ Library, or 🧍 Humanoit on the bar above.</span>';
     chars.forEach((c) => {
       const row = doc.createElement("div"); row.className = "dzc" + (c.id === st.scene.sel ? " sel" : ""); row.setAttribute("role", "treeitem"); row.dataset.char = c.id;
       row.innerHTML = "<span title=\"Double-click to rename\">🧍 " + esc(c.name) + (c.last ? ' <small style="opacity:.6">✔</small>' : "") + '</span><button type="button" class="ghost dzx" data-del title="Remove this character from the explorer">✕</button>';
@@ -383,6 +398,7 @@
   }
   async function buildChar() {
     const c = cur(); if (!c || st.busy) return;
+    if (ready(c)) { try { await stand(c); say("🧍 " + c.name + " is as it was exported from Humanoit"); } catch (e) { say("⚠ " + e.message); } return; }   // 3.531.0
     st.busy = true; tree(); say("🧍 building " + c.name + "…");
     try {
       const j = await jpost("/api/dazlib/build", { root: c.fig.root, rel: c.fig.rel, dials: Object.keys(c.dials).filter((u) => +c.dials[u]).map((u) => ({ url: u, value: +c.dials[u] })),
@@ -414,6 +430,7 @@
   async function tryIt(route) {
     const base = cur(); if (!base) { say("pick a character first - its figure is the one shaped (click a figure in the 📚 DAZ Library)"); return; }
     if (!st.photo) { say("📷 pick the photo first (🖼 Gallery, 🗂 Assets, 📌 References, 📁 a folder, 📄 a file)"); return; }
+    if (ready(base)) { say("📷 " + ONLYDAZ); return; }   // 3.531.0
     if (st.busy) return; st.busy = true; tree(); $("dzTry").disabled = true;
     const paint = $("dzPaint").value, PP = root.H3PicPick;
     try {
@@ -522,12 +539,14 @@
   const dialsOf = (c) => Object.keys(c.dials).filter((u) => +c.dials[u]).map((u) => ({ url: u, value: +c.dials[u] }));
   async function measureIt() {
     const c = cur(); if (!c) { say("pick a character first"); return null; }
+    if (ready(c)) { say("📏 " + ONLYDAZ); return null; }   // 3.531.0
     $("dzMNow").textContent = "📏 measuring…";
     const j = await jpost("/api/dazlib/body/measures", { root: c.fig.root, rel: c.fig.rel, dials: dialsOf(c), measure_only: true });
     $("dzMNow").textContent = "Now: " + fmtM(j.now) + " (the weight from its volume - a guide)"; return j.now;
   }
   async function makeFromMeasures() {
     const base = cur(); if (!base) { say("pick a character first - its figure is the one shaped"); return; }
+    if (ready(base)) { say("📏 " + ONLYDAZ); return; }   // 3.531.0
     const target = { height: +$("dzMH").value || 0, weight: +$("dzMW").value || 0, chest: +$("dzMC").value || 0, waist: +$("dzMWa").value || 0, hips: +$("dzMHi").value || 0 };
     if (!Object.values(target).some((x) => x > 0)) { say("📏 type a height and / or a weight (tape measurements if you have them)"); return; }
     if (st.busy) return; st.busy = true; tree(); say("📏 fitting " + base.name + "'s body dials…");
@@ -562,7 +581,9 @@
       (s.dials || []).forEach((d) => { if (+d.value) c.dials[d.url] = +d.value; });
       c.wear = (s.wear || []).map((w) => ({ root: w.root, rel: w.rel, name: w.name || String(w.rel).split("/").pop().replace(/\.duf$/i, ""), kind: w.kind || (/hair/i.test(w.rel) ? "hair" : "clothing") }));
       if (s.drape && s.drape.kinds) c.drape = { kinds: s.drape.kinds, frames: s.drape.frames || 45 };
-      st.scene.chars.push(c); st.scene.sel = c.id; keep(); tree(); dialsLoad(); list(); say("📂 " + name + " in the explorer - 🧍 Build to make it");
+      st.scene.chars.push(c); st.scene.sel = c.id;
+      if (ready(c)) { c.place = freeSpot(st.scene.chars); c.inScene = true; keep(); await stand(c); say("📂 " + name + " is back in the scene"); return; }   // 3.531.0
+      keep(); tree(); dialsLoad(); list(); say("📂 " + name + " in the explorer - 🧍 Build to make it");
     } catch (e) { say("⚠ " + e.message); }
   }
   /* ---------------- 🎚 the shape controls */
@@ -571,6 +592,8 @@
     if (!c) { st.dialList = []; st.dialFor = ""; box.innerHTML = '<span class="hint">pick a character in the explorer</span>'; return; }
     const q = $("dzDialQ").value || "", key = c.fig.root + "|" + c.fig.rel + "|" + q;
     if (!typed && st.dialFor === key) { dialsPaint(); return; }
+    // 3.531.0: 🙂 a Humanoit character's dials are the facial shapes it brought - they move at once
+    if (ready(c)) { const r = rigOf(c), F = (r && r.daz.faces) || []; st.dialList = F.filter((f) => !q || (f.label + " " + f.n).toLowerCase().includes(q.toLowerCase())).map((f) => ({ url: "face:" + f.n, label: f.label, group: "🙂 " + f.group, min: 0, max: 1 })); st.dialFor = r ? key : ""; dialsPaint(); return; }
     box.textContent = "…";
     try { const j = await jget("/api/dazlib/dials?root=" + encodeURIComponent(c.fig.root) + "&rel=" + encodeURIComponent(c.fig.rel) + "&q=" + encodeURIComponent(q) + "&limit=600"); st.dialList = j.dials || []; st.dialFor = key; dialsPaint(); }
     catch (e) { box.textContent = "⚠ " + e.message; }
@@ -590,8 +613,8 @@
         row.innerHTML = "<span>" + esc(d.label) + '</span><input type="range" min="' + d.min + '" max="' + d.max + '" step="0.01" value="' + v + '"><output>' + v.toFixed(2) + "</output>";
         row.dataset.url = d.url;
         const r = row.querySelector("input");
-        r.oninput = () => { const x = +r.value; if (x) c.dials[d.url] = x; else delete c.dials[d.url]; row.querySelector("output").textContent = x.toFixed(2); row.classList.toggle("set", !!x); keep(); };
-        r.onchange = () => say("🎚 " + d.label + " " + (+r.value).toFixed(2) + " - 🧍 Build to see it");
+        r.oninput = () => { const x = +r.value; if (x) c.dials[d.url] = x; else delete c.dials[d.url]; row.querySelector("output").textContent = x.toFixed(2); row.classList.toggle("set", !!x); keep(); if (ready(c)) faceNow(c); };
+        r.onchange = () => say(ready(c) ? "🙂 " + d.label + " " + (+r.value).toFixed(2) : "🎚 " + d.label + " " + (+r.value).toFixed(2) + " - 🧍 Build to see it");
         r.ondblclick = () => { r.value = 0; r.oninput(); };
         det.appendChild(row);
       });
@@ -771,6 +794,6 @@
     button();   // 3.2.0: an old menu-bar button gone
     if (LS.get("on", false)) toggle(true);
   }
-  root.H3DazTools = Object.assign({ makePerson, carried: () => st.scene.chars.filter((c) => c.inScene && !c.hidden).flatMap((c) => c.fromRefs || []), deleteSel, undoDelete, toggle, list, tree, libClick, buildChar, dialsLoad, tryIt, measureIt, makeFromMeasures, tab, pickChar, pickBone, motionOpen, restore, state: st, cur, setAxis, posed, placed, assetMoved, pickAsset, assetReset, setHidden, pieceShow, info: () => ({ on: st.on, chars: st.scene.chars.length, sel: (cur() || {}).name || "", dials: st.dialList.length, wear: (cur() || { wear: [] }).wear.map((w) => w.name) }) }, pure);
+  root.H3DazTools = Object.assign({ addModel, makePerson, carried: () => st.scene.chars.filter((c) => c.inScene && !c.hidden).flatMap((c) => c.fromRefs || []), deleteSel, undoDelete, toggle, list, tree, libClick, buildChar, dialsLoad, tryIt, measureIt, makeFromMeasures, tab, pickChar, pickBone, motionOpen, restore, state: st, cur, setAxis, posed, placed, assetMoved, pickAsset, assetReset, setHidden, pieceShow, info: () => ({ on: st.on, chars: st.scene.chars.length, sel: (cur() || {}).name || "", dials: st.dialList.length, wear: (cur() || { wear: [] }).wear.map((w) => w.name) }) }, pure);
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })(typeof window !== "undefined" ? window : globalThis);

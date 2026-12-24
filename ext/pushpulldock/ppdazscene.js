@@ -78,7 +78,7 @@
     group().add(outer); rigs.set(c.id, r); setPlace(r, (old && old.place) || c.place);
     outer.visible = c.hidden ? false : true;
     pieceVis(r); moveVis(r);
-    apply(r); if (st.sel === c.id) select(c.id, true); else changed("put");
+    apply(r); express(c.id, faceOf(c.dials), true); if (st.sel === c.id) select(c.id, true); else changed("put");
     r.seen = seenCheck(r, !old);      // 3.24.0: what it draws, checked - and the view turned to it when it is not in sight
     return r;
   }
@@ -135,6 +135,14 @@
     for (const m of r.meshes) { const d = m.morphTargetDictionary, inf = m.morphTargetInfluences; if (!d || !inf) continue; for (const id of Object.keys(r.daz.rest || {})) { const i = d["jcm:" + id]; if (i != null) inf[i] = r.weights[id] || 0; } }
     if (r.box) r.box.update();
   }
+  /** 3.531.0: the facial shapes a character brought with it (🧍 Humanoit's 51) - {name: 0..1}; the ones not named rest at 0 */
+  function express(id, w, quiet) {
+    const r = rigs.get(id); if (!r) return null; r.expr = Object.assign({}, w || {});
+    const L = (r.daz.faces || []).map((f) => f.n || f); if (!L.length) return r;
+    for (const m of r.meshes) { const d = m.morphTargetDictionary, inf = m.morphTargetInfluences; if (!d || !inf) continue; for (const n of L) if (d[n] != null) inf[d[n]] = +r.expr[n] || 0; }
+    if (!quiet) changed("face"); return r;
+  }
+  const faceOf = (dials) => Object.fromEntries(Object.entries(dials || {}).filter(([k, v]) => /^face:/.test(k) && +v).map(([k, v]) => [k.slice(5), Math.max(0, Math.min(1, +v))]));
   function pose(id, p, o) { const r = rigs.get(id); if (!r) return null; if (p) r.pose = p; if (o && o.muscles != null) r.muscles = !!o.muscles; if (o && o.hips) r.hips = vec3(o.hips); if (o && o.fig) r.fig = figOf(o.fig); apply(r); changed("pose"); return r; }
   /** 2.985.0: the pieces a character was built of (figure, eyes, mouth, graft, hair, clothing) and which are shown */
   function pieces(id) {
@@ -252,14 +260,14 @@
       const t = Math.min(M.dur, f / fps), fr = motionAt(t); times.push(+t.toFixed(4));
       for (const [bid, b] of r.bones) { const q = b.quaternion, nm = r.daz.bones[bid].name; (rot[nm] = rot[nm] || []).push(q.x, q.y, q.z, q.w); }
       if (hipName && hr) (tr[hipName] = tr[hipName] || []).push(hr[0] + fr.hips[0], hr[1] + fr.hips[1], hr[2] + fr.hips[2]);
-      for (const k of tn) weights.push(/^jcm:/.test(k) ? +(r.weights[k.slice(4)] || 0).toFixed(4) : 0);
+      for (const k of tn) weights.push(/^jcm:/.test(k) ? +(r.weights[k.slice(4)] || 0).toFixed(4) : +(r.expr && r.expr[k]) || 0);   // 3.531.0: + its face as it is
     }
     for (const nm of Object.keys(rot)) { const a = rot[nm]; let still = true; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i + 3]) < 0.99999) { still = false; break; } if (still) delete rot[nm]; }
     const res = await fetch("/api/dazlib/motion/bake", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: r.model, clip: M.name, times, rotations: rot, translations: tr, weights: weights.some((x) => x) ? weights : [] }) });
     const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || res.statusText);
     return j;
   }
-  root.H3DazScene = Object.assign({ put, remove, clear, select, place, show, pose, apply, pickChar, pickBone, ground, pieces, pieceShow, box: box3, pieceMove, pieceNode, pieceBox, hitPiece,
+  root.H3DazScene = Object.assign({ put, remove, clear, select, place, show, pose, apply, express, faceOf, pickChar, pickBone, ground, pieces, pieceShow, box: box3, pieceMove, pieceNode, pieceBox, hitPiece,
     rig: (id) => rigs.get(id) || null, list: () => [...rigs.keys()], sel: () => st.sel, onChange: (fn) => { st.onChange = fn; }, V,
     motion: { load: motionLoad, at: motionAt, play: motionPlay, off: motionOff, bake: motionBake, state: () => st.motion } }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

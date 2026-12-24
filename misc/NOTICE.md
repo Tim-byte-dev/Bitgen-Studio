@@ -406,3 +406,13 @@ and packages, and downloads the models you tick - [stanford-crfm/music-small-800
 (Apache-2.0; the large one was also trained on transcriptions of commercial records - their model card) - into the Hugging Face
 cache. misc/amt_run.py (bitGen's own) calls its generate() unchanged. bitGen ships none of its code or models.
 
+## 🧍 Humanoit - 3D people for the Sketcher (3.531.0)
+
+Settings ▸ Add-ons ▸ 🧍 Humanoit fetches [azakhary/humanoit](https://github.com/azakhary/humanoit) (code MIT, Copyright (c) 2026 Avetis
+Zakharyan and Humanoit contributors; the version bitGen was checked with) into <app>/humanoit, installs its packages and builds its
+editor there. Its character data (83 MB, from humanoit.dev) are NOT under the MIT licence: they hold MetaHuman data of Epic Games
+under the [Unreal Engine End User License Agreement](https://www.unrealengine.com/eula/unrealengine), and are downloaded only when you
+tick that you have read and accept those terms; they also apply to the characters you export. Humanoit's own list of its parts and
+their licences: [LICENSES.md](https://github.com/azakhary/humanoit/blob/main/LICENSES.md). misc/humanoit_serve.mjs, misc/humanoit_bridge.js
+and lib/humanoitRig.js are bitGen's own. scripts/fixtures/humanoit-game.glb is a test figure of plain boxes, with no data of theirs or
+Epic's in it. bitGen ships none of Humanoit's code or data.

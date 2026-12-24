@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.531.0", "humanoit-install", "test-humanoit531 (21) + -ui (9)");
+  M("3.531.0", "humanoit-export", "test-humanoit531 (21) + -ui (9)");
+  M("3.531.0", "humanoit-pose", "test-humanoit531 (21) + -ui (9)");
+  M("3.531.0", "humanoit-again", "test-humanoit531 (21) + -ui (9)");
   M("3.530.0", "director-add", "test-director530 (32) + -ui (9)");
   M("3.530.0", "director-direction", "test-director530 (32) + -ui (9)");
   M("3.530.0", "director-pieces", "test-director530 (32) + -ui (9)");
