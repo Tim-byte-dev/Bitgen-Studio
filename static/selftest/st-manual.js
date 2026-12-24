@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.540.0", "song-style", "test-songstyle540 (17)");
+  M("3.540.0", "song-change", "test-songstyle540 (17)");
+  M("3.540.0", "song-like", "test-songstyle540 (17)");
   M("3.539.0", "open-vanish", "test-opendoc539 (34) + -ui (14)");
   M("3.539.0", "open-new", "test-opendoc539 (34) + -ui (14)");
   M("3.539.0", "open-back", "test-opendoc539 (34) + -ui (14)");

@@ -16983,6 +16983,18 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎵 Leslie makes the song in the style you ask for (3.540.0)
+
+Say what the music is to be and that is what the song is: *make a gangster song about …*, *make it reggae*, *in the style of a sea shanty*, *the music theme is dark trap*.
+
+- Her **style line** is checked against what you asked for. When her model writes another music, the song is written again in yours: the style, the words and the hook.
+- **Instruments, voice and tempo** you name go into the style line: *with saxophone*, *a deep male voice*, *100 bpm*. *No banjo* takes it out.
+- **In the style of** an artist: the song gets their kind of sound, described in plain words. The name does not go to the music model.
+- **Make it gangster** changes the song that is open. **Make a gangster song** starts a new one.
+- *Add a verse* or *add a bridge* leaves the music as it is.
+
+The style line is on the song's card and in the Music docker, where you can change it before you press Generate.
+
 ## 📂 Kevin and Leslie work on the open document · 🎞 Kevin designs slides (3.539.0)
 
 **The document that is open is the one they work on.** Ask Kevin for *vanishing point text and my logo* and it goes on what is open in the image editor, whoever made it. He starts a new document when:
