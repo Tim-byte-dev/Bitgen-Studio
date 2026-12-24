@@ -12,6 +12,7 @@
   const doc = root.document, $ = (id) => doc.getElementById(id);
   const B = { filter: "open", lastRead: null, check: null };
   const enc = encodeURIComponent;
+  const closeKey = (c, acc) => "bankClose." + (c.S.biz === "main" ? "" : c.S.biz + ".") + acc;   // 3.538.0: each business its own (another's closing balance stood in the box)
   const readText = (f) => new Promise((ok, no) => { const fr = new root.FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => no(new Error("the file could not be read")); fr.readAsText(f); });
 
   function account(c) {
@@ -48,7 +49,7 @@
     const F = { open: (l) => l.state === "unmatched", all: () => true, matched: (l) => l.state === "matched" || l.state === "reconciled", ignored: (l) => l.state === "ignored" };
     const rows = V.lines.filter(F[B.filter] || F.all);
     const last = V.last ? `last reconciled ${V.last.date} at $${c.dollars(V.last.balance)}` : "not reconciled yet";
-    const closing = c.store.get("bankClose." + acc, "");
+    const closing = c.store.get(closeKey(c, acc), "");
     let cl = {}; try { cl = JSON.parse(closing || "{}"); } catch (e) { cl = {}; }
     const recDate = cl.date || (V.lines[0] && V.lines[0].date) || c.todayStr(), recBal = cl.balance != null ? (cl.balance / 100).toFixed(2) : "";
     const fbtn = (k, t, n) => `<button type="button" class="ghost${B.filter === k ? " on" : ""}" data-bfilter="${k}">${esc(t)}${n != null ? " (" + n + ")" : ""}</button>`;
@@ -93,7 +94,7 @@
       + `<div class="acrow" data-for="payment"><span>${inn ? "Invoice" : "Bill / credit note"}</span><select id="acbDoc">${open.length ? open.map((d) => `<option value="${esc(d.id)}">${esc((d.number || "") + " · " + d.party + " · owing $" + c.dollars(d.balance))}</option>`).join("") : `<option value="">— none open —</option>`}</select></div>`
       + `<div class="acrow" data-for="sale spend split"><span>${inn ? "From" : "Paid to"}</span><input id="acbParty" value="${esc(p.party || l.desc.split(" · ")[0])}" style="width:220px"></div>`
       + `<div class="acrow" data-for="sale spend journal split"><span>Words</span><input id="acbDesc" value="${esc(l.desc)}" style="width:260px"></div>`
-      + `<div class="acrow" data-for="sale spend"><span>Account</span><select id="acbAcc">${c.accOpts(lineAcc, p.as !== "journal" ? p.account : "")}</select><span>Tax</span><select id="acbTax">${Object.entries(S.books.tax).map(([k, t]) => `<option value="${k}"${k === p.tax ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`
+      + `<div class="acrow" data-for="sale spend"><span>Account</span><select id="acbAcc">${c.accOpts(lineAcc, p.as !== "journal" ? p.account : "")}</select><span>Tax</span><select id="acbTax">${Object.entries(S.books.tax).filter(([k]) => !inn || k !== "CAP").map(([k, t]) => `<option value="${k}"${k === p.tax ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`
       + `<div class="acrow" data-for="sale spend split"><span>Job</span><select id="acbJob">${c.jobOpts("")}</select></div>`
       + `<div data-for="split">${partsTable(c, l.account, p.as === "split" && p.parts && p.parts.length ? p.parts.map((x) => Object.assign({}, x, { amount: (x.amount / 100).toFixed(2) })) : [{ amount: (amt / 100).toFixed(2) }, {}], "amount")}`
       + `<div class="acrow"><span id="acbLeft" class="bank-left"></span><button type="button" class="ghost" data-partadd>+ a part</button>`
@@ -179,7 +180,7 @@
           + `<div class="acrow"><button type="button" id="acbRSave">💾 Save the rule</button><button type="button" class="ghost" id="acbRCancel">Cancel</button></div>`;
         const ed = $("acbREd");
         const show = () => { const as = $("acbRAs").value; ed.querySelectorAll("[data-rfor]").forEach((x) => { x.style.display = x.dataset.rfor.split(" ").includes(as) ? "" : "none"; }); };
-        const left = () => { const n = sumParts($("acbRParts")); $("acbRLeft").textContent = n === 100 ? "✔ 100 %" : `${n} % - make it 100 %`; $("acbRLeft").classList.toggle("bad", n !== 100); };
+        const left = () => { const n = Math.round(readParts($("acbRParts")).reduce((s, x) => s + num(x.pct), 0) * 100) / 100; $("acbRLeft").textContent = n === 100 ? "✔ 100 %" : `${n} % - make it 100 %`; $("acbRLeft").classList.toggle("bad", n !== 100); };
         $("acbRAs").addEventListener("change", show); show();
         partsWire(c, ed, $("acbRParts"), "pct", left, false); left();
         $("acbRCancel").addEventListener("click", () => { ed.innerHTML = ""; });
@@ -206,7 +207,7 @@
     const S = c.S, acc = account(c);
     try {
       const r = await c.api("/api/accounts/bank/import", { account: acc, text, name, dayFirst: $("acBankDmy") ? $("acBankDmy").checked : true, map });
-      if (r.closing) c.store.set("bankClose." + acc, JSON.stringify(r.closing));
+      if (r.closing) c.store.set(closeKey(c, acc), JSON.stringify(r.closing));
       B.filter = "open"; await c.show();
       c.msg(`✔ ${r.format.toUpperCase()}: ${r.read} line(s) read · ${r.added} added${r.dupes ? ` · ${r.dupes} already there` : ""}${r.auto ? ` · ${r.auto} matched by themselves` : ""}${r.warnings.length ? ` · ${r.warnings.length} left out (${r.warnings[0]})` : ""}`);
     } catch (e) {
@@ -253,7 +254,7 @@
     if (t.id === "acBankChk" || t.id === "acBankRec") {
       const date = $("acBankRecDate").value, balance = $("acBankRecBal").value, acc = account(c);
       if (!balance.trim()) { c.msg("✗ type the statement's closing balance", true); return true; }
-      c.store.set("bankClose." + acc, JSON.stringify({ date, balance: Math.round(parseFloat(balance.replace(/[$,]/g, "")) * 100) }));
+      const cents = Math.round(parseFloat(balance.replace(/[$,\s]/g, "")) * 100); if (Number.isFinite(cents)) c.store.set(closeKey(c, acc), JSON.stringify({ date, balance: cents }));
       if (t.id === "acBankRec") {
         const r = await c.api("/api/accounts/bank/reconcile", { account: acc, date, balance });
         await c.show(); c.msg(`✔ reconciled to ${date} - ${r.rec.lines} line(s)`); return true;

@@ -13,7 +13,7 @@
   async function ato(c, o) {
     const S = c.S, esc = c.esc, $d = (v) => "$" + c.dollars(v);
     let plan = null;
-    const html = `<div class="acrow"><span>BAS period</span><select id="acstPer"><option value="lastquarter">Last quarter</option><option value="quarter">This quarter</option><option value="month">This month</option><option value="custom">From - to…</option></select>`
+    const html = `<div class="acrow"><span>BAS period</span><select id="acstPer"><option value="lastquarter">Last quarter</option><option value="quarter">This quarter</option><option value="lastmonth">Last month</option><option value="month">This month</option><option value="lastfy">Last financial year</option><option value="custom">From - to…</option></select>`
       + `<input type="date" id="acstFrom" style="display:none"><input type="date" id="acstTo" style="display:none">`
       + `<span>GST basis</span><select id="acstBasis"><option value="cash"${S.books.settings.basis === "cash" ? " selected" : ""}>Cash</option><option value="accrual"${S.books.settings.basis === "accrual" ? " selected" : ""}>Accrual</option></select></div>`
       + `<div id="acstPlan"></div>`
@@ -30,6 +30,7 @@
       const done = plan.already.length > 0, refund = plan.owed < 0;
       box.innerHTML = `<div class="acsub">${esc(plan.from)} - ${esc(plan.to)} · ${esc(plan.basis)} basis · <b>${esc(plan.label)}</b></div>`
         + (done ? `<div class="acnote">This BAS is already in the books (entered ${esc(plan.already[0].date)}). Still owed to the ATO now: <b>${$d(Math.max(0, plan.atoBalance))}</b>${plan.atoBalance < 0 ? ` · the ATO owes you ${$d(-plan.atoBalance)}` : ""}. Record a payment${plan.atoBalance < 0 ? " or the refund" : ""} below.</div>`
+          : (plan.overlap || []).length ? `<div class="acnote bad">${esc(`The BAS for ${plan.overlap[0].from} - ${plan.overlap[0].to} is in the books and has some of the same days: its GST would count twice.`)}</div>`
           : plan.lines.length ? `<table class="actab"><tr><th>Account</th><th>For</th><th class="n">Debit</th><th class="n">Credit</th></tr>${plan.lines.map((l) => `<tr><td>${esc(l.account)} ${esc(l.name)}</td><td>${esc(l.why)}</td><td class="n">${l.dr ? c.N(l.dr) : ""}</td><td class="n">${l.cr ? c.N(l.cr) : ""}</td></tr>`).join("")}</table>`
           : `<div class="acnote">Nothing to lodge for this period - no GST and no PAYG.</div>`);
       $("acstLodgeRow").style.display = done || !plan.lines.length ? "none" : "";
@@ -52,6 +53,8 @@
       const r = await c.api("/api/accounts/settle/ato", { lodge: { from: plan.from, to: plan.to, basis: plan.basis, date: $("acstDate").value, pay } });
       c.msg(`✔ BAS ${plan.from} - ${plan.to} in the books (${plan.label})` + (r.paid ? ` and ${r.paid.settle.refund ? "the refund received" : "paid"}: $${c.dollars(r.paid.lines[0].dr)}` : " - record the payment when it is made"));
     }, () => {
+      // 3.538.0: how often the BAS is lodged (🧾 Taxes) picks the period
+      const cyc = ((S.books.settings.tax || {}).cycle), per = { monthly: "lastmonth", annual: "lastfy" }[cyc]; if (per) $("acstPer").value = per;
       if (o && o.from && o.to) { $("acstPer").value = "custom"; $("acstFrom").value = o.from; $("acstTo").value = o.to; }
       if (o && o.basis) $("acstBasis").value = o.basis;
       ["acstPer", "acstFrom", "acstTo", "acstBasis"].forEach((id) => $(id).addEventListener("change", load));

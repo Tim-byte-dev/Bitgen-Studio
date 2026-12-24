@@ -92,7 +92,7 @@ check("report(): every report by name; an unknown one refused", ["summary", "jou
 
 /* ---- 4 changes that would break the books are refused */
 check("a job with entries cannot be deleted; a system account stays; an account with entries stays", throws(() => A.removeJob("t", "JOB-1"), /has entries/) && throws(() => A.removeAccount("t", "1200"), /system/) && throws(() => A.removeAccount("t", "6170"), /has entries/) || throws(() => A.removeAccount("t", "6160"), /has entries/));
-check("an account added (code + type) and deleted when unused", A.saveAccount("t", { code: "6270", name: "Training", type: "expense", tax: "GST" }).code === "6270" && A.removeAccount("t", "6270") === true && throws(() => A.saveAccount("t", { code: "ab", type: "expense" }), /3 - 6 digits/));
+check("an account added (code + type) and deleted when unused", A.saveAccount("t", { code: "6280", name: "Training", type: "expense", tax: "GST" }).code === "6280" && A.removeAccount("t", "6280") === true && throws(() => A.saveAccount("t", { code: "ab", type: "expense" }), /3 - 6 digits/));
 check("a document's total under what was paid on it refused", throws(() => A.saveDoc("t", { id: inv.id, kind: "invoice", date: "2026-10-05", lines: [{ account: "4200", amount: 10 }] }), /more has been paid/));
 check("deleting a document takes its payments and its file", A.removeDoc("t", rc.id) && !fs.existsSync(path.join(tmp, "t", "files", rc.file)) && A.removeDoc("t", inv.id) && A.load("t").payments.length === 0);
 check("settings: cash / accrual, GST registered, the invoice prefix", A.saveSettings("t", { basis: "accrual", gstRegistered: false, invoicePrefix: "TA-" }).basis === "accrual" && A.load("t").settings.invoicePrefix === "TA-");
@@ -112,7 +112,7 @@ check("docker filters: due to be paid to us / by us, overdue, paid to us / by us
 check("docker: the tabs Summary … Accounts (2.882.0 + 🏦 Bank); on the app strip; its own extension", D.TABS.map((t) => t[1]).join("|") === "Summary|Documents|Journals|Ledger|Trial Balance|Profit & Loss|Balance Sheet|BAS|🏦 Bank|Jobs|Accounts|🧺 Shopping|📦 Inventory" /* 3.391.0 */
   && /\["tX_acctdock", "📒", "Accounts"\]/.test(src("static/appstrip.js")) && JSON.parse(src("ext/acctdock/ext.json")).scripts.join() === "acctdock.js,acctbank.js,accttax.js,acctsettle.js,acctinv.js");
 const H = src("ext/acctdock/dock.html");
-check("the old accounting look: a green columnar pad (ruled lines, red margin), index-card tabs, typewriter figures, double-ruled totals, rubber stamps",
-  /repeating-linear-gradient/.test(H) && /#acPaper::before/.test(H) && /border-bottom: 3px double/.test(H) && /Courier/.test(H) && /\.acstamp/.test(H) && /font-variant: small-caps/.test(H));
+check("the old accounting look: a green pad (3.538.0: plain - no ruled lines, no red margin), index-card tabs, typewriter figures, double-ruled totals, rubber stamps",
+  !/repeating-linear-gradient/.test(H) && !/#acPaper::before/.test(H) && /border-bottom: 3px double/.test(H) && /Courier/.test(H) && /\.acstamp/.test(H) && /font-variant: small-caps/.test(H));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

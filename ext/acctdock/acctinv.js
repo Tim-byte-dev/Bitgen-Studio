@@ -197,7 +197,7 @@
   function wire() {
     const P = $("acPaper"); if (!P || P.dataset.invwired) return; P.dataset.invwired = "1";
     P.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || !(e.target.id === "invAddName" || e.target.id === "invAddQty")) return;
+      if (e.key !== "Enter" || !/^invAdd(Name|Qty|Store|Price)$/.test(e.target.id)) return;
       e.preventDefault(); const A = root.H3Accounts; if (A) addTyped(A.ctx()).catch((er) => A.ctx().msg("✗ " + er.message, true));
     });
   }

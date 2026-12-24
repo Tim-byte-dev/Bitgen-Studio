@@ -3,7 +3,7 @@
       <div class="bbody" id="acBody" style="display:flex;flex-direction:column;gap:6px;min-height:0">
         <!-- 2.877.0 (Tim: "one more docker for Accounting ... give the layout the old accounting style aesthetic, with journals,
              ledger, balance sheet, bas statement ..."): the books of a business (lib/accounting.js, routes/accounting.js) on an
-             accountant's green columnar pad - documents (receipts, bills to pay, invoices we sent), the five journals, the
+             accountant's green pad (3.538.0: plain - Tim: "remove the schoolbook lines") - documents (receipts, bills to pay, invoices we sent), the five journals, the
              ledger, trial balance, profit and loss, balance sheet, the BAS worksheet, jobs, the chart of accounts. -->
         <style>
           #acctdock { min-height: 140px; }
@@ -18,11 +18,9 @@
           #acTabs button { font: 600 11px Georgia, "Times New Roman", serif; letter-spacing: .02em; background: #d9c58e; color: #3b2f17; border: 1px solid #a88f4f;
             border-bottom: none; border-radius: 7px 7px 0 0; padding: 3px 10px 2px; margin: 0; }
           #acTabs button.on { background: #eef4e4; color: #1f3a17; position: relative; top: 1px; padding-bottom: 3px; }
-          /* the columnar pad */
+          /* the pad - plain paper (3.538.0): no ruled lines, no red margin, no red column rules; every other row a shade darker instead */
           #acPaper { flex: 1; min-height: 180px; overflow: auto; background: #eef4e4; color: #23301f; border: 1px solid #a88f4f; border-radius: 0 4px 4px 4px;
-            background-image: repeating-linear-gradient(to bottom, transparent 0 21px, #b9d3a9 21px 22px); background-attachment: local;
-            font: 13px Georgia, "Times New Roman", serif; padding: 10px 14px 18px 26px; position: relative; box-shadow: inset 0 0 0 1px #f8fbf3; }
-          #acPaper::before { content: ""; position: absolute; top: 0; bottom: 0; left: 16px; width: 3px; border-left: 1px solid #c9655a; border-right: 1px solid #c9655a; pointer-events: none; }
+            font: 13px Georgia, "Times New Roman", serif; padding: 10px 16px 18px; position: relative; box-shadow: inset 0 0 0 1px #f8fbf3; }
           #acPaper h3 { font: 700 15px Georgia, serif; font-variant: small-caps; letter-spacing: .06em; margin: 0 0 2px; color: #1f3a17; }
           #acPaper .acsub { font-style: italic; color: #4c5d43; margin-bottom: 8px; }
           #acPaper .acnum, #acPaper td.n { font-family: "Courier Prime", "Courier New", Courier, monospace; text-align: right; white-space: nowrap; }
@@ -30,13 +28,15 @@
           .actab th { font: 600 11px Georgia, serif; font-variant: small-caps; letter-spacing: .05em; text-align: left; color: #2f4a26; border-bottom: 2px solid #2f4a26; padding: 0 6px; }
           .actab th.n { text-align: right; }
           .actab td { padding: 0 6px; vertical-align: top; }
-          .actab td.n, .actab th.n { border-left: 1px solid #d48a7f; min-width: 74px; }
+          #acPaper .nb { white-space: nowrap; }
+          .actab td.n, .actab th.n { min-width: 74px; }
+          #acPaper .actab tr:nth-child(even) > td { background: rgba(47, 74, 38, .05); }
           .actab tr.tot td { border-top: 1px solid #23301f; font-weight: 700; }
           .actab tr.gtot td.n { border-bottom: 3px double #23301f; }
           .actab tr.sec td { font-variant: small-caps; font-weight: 700; color: #2f4a26; padding-top: 6px; }
           .actab tr.ind td.p { padding-left: 34px; font-style: italic; }
           .actab tr.click { cursor: pointer; }
-          .actab tr.click:hover td { background: rgba(255, 246, 200, .7); }
+          #acPaper .actab tr.click:hover > td { background: rgba(255, 246, 200, .7); }
           .actab .neg { color: #b1302a; }
           .actab td.act { white-space: nowrap; text-align: right; }
           .actab td.act button { font: 11px system-ui, sans-serif; padding: 0 4px; background: transparent; border: 1px solid transparent; color: #2f4a26; cursor: pointer; }
@@ -91,10 +91,10 @@
           .accard { border: 1px solid #8aa77b; background: rgba(248, 251, 243, .85); padding: 6px 10px; border-radius: 3px; }
           .accard .k { font: 600 11px Georgia, serif; font-variant: small-caps; color: #4c5d43; letter-spacing: .05em; }
           .accard .v { font: 700 18px "Courier Prime", "Courier New", monospace; }
-          .accard .s { font-size: 11px; font-style: italic; color: #b1302a; }
+          .accard .s { font-size: 11px; font-style: italic; color: #4c5d43; } .accard .s.late { color: #b1302a; }
           .acnote { font-size: 11px; font-style: italic; color: #4c5d43; margin-top: 8px; }
           .acrow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
-          .acrow select, .acrow input { font-size: 12px; width: auto; background: #f8fbf3; color: #23301f; border: 1px solid #8aa77b; }
+          .acrow select, .acrow input, .acrow textarea { font-size: 12px; width: auto; background: #f8fbf3; color: #23301f; border: 1px solid #8aa77b; }
           /* the BAS worksheet */
           .acbas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; max-width: 760px; }
           .acbas .box { display: flex; align-items: center; gap: 8px; }
@@ -119,7 +119,7 @@
           <span class="acsep"></span>
           <select id="acPer" title="The period the reports cover">
             <option value="quarter">This quarter</option><option value="lastquarter">Last quarter</option><option value="fy">This financial year</option>
-            <option value="lastfy">Last financial year</option><option value="month">This month</option><option value="all">All dates</option><option value="custom">From … to …</option>
+            <option value="lastfy">Last financial year</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">From … to …</option>
           </select>
           <input type="date" id="acFrom" style="display:none" title="From"><input type="date" id="acTo" style="display:none" title="To">
           <span class="acsep"></span>

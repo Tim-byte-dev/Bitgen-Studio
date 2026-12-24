@@ -49,7 +49,9 @@
   const TABS = [["summary", "Summary"], ["docs", "Documents"], ["journals", "Journals"], ["ledger", "Ledger"], ["tb", "Trial Balance"], ["pl", "Profit & Loss"],
     ["bs", "Balance Sheet"], ["bas", "BAS"], ["bank", "🏦 Bank"], ["jobs", "Jobs"], ["accounts", "Accounts"],
     ["shop", "🧺 Shopping"], ["inv", "📦 Inventory"]];   // 3.391.0: 🏠 Home + each business (acctinv.js - never in the books)
-  const pure = { dollars, filterDocs, FILTERS, TABS };
+  /** 3.538.0: may a list's amounts be added up? Not when it mixes money coming in with money going out (or quotes, which are neither) */
+  const oneWay = (rows) => { const k = new Set((rows || []).map((d) => (d.kind === "invoice" ? "in" : d.kind === "receipt" || d.kind === "bill" ? "out" : d.kind))); return k.size <= 1; };
+  const pure = { dollars, filterDocs, oneWay, FILTERS, TABS };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   const doc = root.document, $ = (id) => doc.getElementById(id);
@@ -59,13 +61,13 @@
     const r = await root.fetch(u, body || method ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(Object.assign({ biz: S.biz }, body)) : undefined } : {});
     const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || "HTTP " + r.status); return j;
   };
-  const msg = (t, bad) => { const m = $("acMsg"); if (m) { m.textContent = t || ""; m.classList.toggle("bad", !!bad); } };
+  const msg = (t, bad) => { const m = $("acMsg"); if (m) { m.title = t || ""; m.textContent = t || ""; m.classList.toggle("bad", !!bad); } };
   const qs = (o) => Object.entries(o).filter(([, v]) => v != null && v !== "").map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
   const perQ = () => ({ period: S.per, from: S.per === "custom" ? $("acFrom").value : "", to: S.per === "custom" ? $("acTo").value : "" });
   const report = (kind, extra) => api("/api/accounts/report?" + qs(Object.assign({ biz: S.biz, kind }, perQ(), extra || {})));
   const N = (c, dash) => `<span class="${Number(c) < 0 ? "neg" : ""}">${dollars(c, dash)}</span>`;
   const acc = (code) => (S.books.accounts.find((a) => a.code === code) || { name: "?" });
-  const STAMP = { paid: "paid", overdue: "overdue", due: "due", "part paid": "part", draft: "due", sent: "part", accepted: "ok", declined: "overdue", invoiced: "paid", expired: "overdue", applied: "paid", open: "due", refunded: "paid", credited: "paid" };
+  const STAMP = { paid: "paid", overdue: "overdue", due: "due", "part paid": "part", draft: "due", sent: "part", accepted: "ok", declined: "overdue", invoiced: "paid", expired: "overdue", applied: "paid", open: "due", used: "paid", refunded: "paid", credited: "paid" };
   const KIND_ICON = { receipt: "🧾", bill: "📥", invoice: "📤", quote: "📝", credit: "⤺", scredit: "↪" };   // 3.396.0: ↪ a supplier credit
   /* 2.879.0: 🖨 - the ledger page, or (Layout ▾ = an image editor template) that template opened in the image editor, filled */
   const ledgerPage = (id, auto) => root.open("/api/accounts/print/" + encodeURIComponent(id) + "?" + qs({ biz: S.biz, auto: auto ? 1 : "" }), "_blank");
@@ -132,21 +134,26 @@
     s.innerHTML = list.map((b) => `<option value="${esc(b.id)}"${b.id === S.biz ? " selected" : ""}>${esc(b.name)}</option>`).join("");
   }
   function paintTabs() { $("acTabs").innerHTML = TABS.map(([id, t]) => `<button type="button" data-tab="${id}"${id === S.tab ? ' class="on"' : ""}>${esc(t)}</button>`).join(""); }
+  /** a date or a document's number is never broken over two lines (a narrow docker cut "2026-12-15" after its first dash) */
+  const keepDates = (h) => h.replace(/>(\d{4}-\d\d-\d\d|[A-Z]{1,6}-\d{2,8})</g, '><span class="nb">$1</span><');
+  let turn = 0;   // 3.538.0: a slow tab that answers late does not paint over the one opened after it
   async function show(tab) {
     if (tab) { S.tab = tab; store.set("tab", tab); }
     paintTabs();
-    const P = $("acPaper");
+    const P = $("acPaper"), me = ++turn;
     try {
       if (!S.books) await loadBooks();
-      P.innerHTML = await (VIEWS[S.tab] || VIEWS.summary)();
-      msg("");
-    } catch (e) { P.innerHTML = `<div class="acnote">${esc(e.message)}</div>`; msg("✗ " + e.message, true); }
+      const h = await (VIEWS[S.tab] || VIEWS.summary)(); if (me !== turn) return;
+      P.innerHTML = keepDates(h); msg("");
+    } catch (e) { if (me !== turn) return; P.innerHTML = `<div class="acnote">${esc(e.message)}</div>`; msg("✗ " + e.message, true); }
   }
+  /** 3.538.0: paint again, THEN say it (show() clears the line, so "✔ job added" was never seen) */
+  const said = async (t) => { await refresh(); msg(t); };
   const refresh = () => loadBooks().then(() => show()).catch((e) => msg("✗ " + e.message, true));
   // 2.880.0: ⤓ CSV of the list / report in front (and 🖨 the BAS worksheet)
   const CSV_OF = { docs: "docs", journals: "journal", ledger: "ledger", tb: "tb", pl: "pl", bs: "bs", bas: "bas", jobs: "jobs" };
   const head = (title, sub) => `<h3>${esc(title)}${CSV_OF[S.tab] ? `<span style="float:right;font:12px system-ui,sans-serif">${S.tab === "bas" ? `<button type="button" class="ghost" data-basprint title="The BAS worksheet as a page to print or save as PDF">🖨 Print</button> ` : ""}<button type="button" class="ghost" data-csv="${CSV_OF[S.tab]}" title="This list as a CSV file (opens in any spreadsheet)">⤓ CSV</button></span>` : ""}</h3><div class="acsub">${esc(sub || "")}</div>`;
-  const reportQ = (kind) => qs(Object.assign({ biz: S.biz, kind, journal: S.journal, account: S.account, basis: S.basis || (S.books && S.books.settings.basis) }, perQ()));
+  const reportQ = (kind) => qs(Object.assign({ biz: S.biz, kind, filter: kind === "docs" ? S.filter : "", journal: S.journal, account: S.account, basis: S.basis || (S.books && S.books.settings.basis) }, perQ()));
   /* ---- 2.880.0: ✨ a receipt / bill read by the vision LLM -> the dialog filled (nothing saved until Save) */
   const fileAsDataUrl = (f) => new Promise((ok, no) => { const fr = new root.FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => no(new Error("the file could not be read")); fr.readAsDataURL(f); });
   const loadScript = (src, test) => new Promise((ok, no) => { if (test()) return ok(test()); const sc = doc.createElement("script"); sc.src = src; sc.onload = () => ok(test()); sc.onerror = () => no(new Error("could not load " + src)); doc.head.appendChild(sc); });
@@ -174,6 +181,8 @@
   /* ---------------- the views ---------------- */
   // 2.882.0: 🏦 the Bank tab lives in acctbank.js (window.H3AcctBank) - it gets the docker's own helpers through ctx()
   const ctx = () => ({ S, api, qs, esc, dollars, N, head, dialog, msg, show, refresh, loadBooks, yes, accOpts, jobOpts, todayStr, store });
+  /** 3.538.0: an entry typed by hand - pay runs, a BAS lodged and stock counts are made by their own dialogs, not changed line by line */
+  const plainJnl = (id) => { const j = S.books.journals.find((x) => x.id === id); return !!j && !j.payrun && !j.settle && !/^📦 /.test(j.ref || ""); };
   const VIEWS = {
     async bank() { return root.H3AcctBank ? root.H3AcctBank.view(ctx()) : `<div class="acnote">${esc("The bank tab did not load.")}</div>`; },
     // 3.391.0: 🧺 the shopping list + 📦 the inventory of 🏠 Home and each business (acctinv.js, window.H3AcctInv)
@@ -181,18 +190,18 @@
     async inv() { return root.H3AcctInv ? root.H3AcctInv.inv(ctx()) : `<div class="acnote">${esc("The inventory tab did not load.")}</div>`; },
     async summary() {
       const s = await report("summary"), bas = s.gst;
-      const card = (k, v, sub) => `<div class="accard"><div class="k">${esc(k)}</div><div class="v">$${dollars(v)}</div><div class="s">${esc(sub || "")}</div></div>`;
+      const card = (k, v, sub, late) => `<div class="accard"><div class="k">${esc(k)}</div><div class="v">$${dollars(v)}</div><div class="s${late ? " late" : ""}">${esc(sub || "")}</div></div>`;
       const aged = (rows, kind) => rows.length ? `<table class="actab"><tr><th>${kind === "invoice" ? "Customer" : "Supplier"}</th><th>No.</th><th>Due</th><th class="n">Balance</th><th>Status</th></tr>${rows.map((r) => `<tr class="click" data-doc="${esc(r.id)}"><td>${esc(r.party)}</td><td>${esc(r.number)}</td><td>${esc(r.due)}</td><td class="n">${N(r.balance)}</td><td><span class="acstamp ${STAMP[r.status]}">${esc(r.status)}${r.late ? " " + r.late + "d" : ""}</span></td></tr>`).join("")}</table>` : `<div class="acnote">Nothing outstanding.</div>`;
-      const [ar, ap] = await Promise.all([report("aged", { which: "invoice" }), report("aged", { which: "bill" })]);
+      const [ar, ap] = await Promise.all([report("aged", { which: "invoice", period: "all" }), report("aged", { which: "bill", period: "all" })]);
       return head("Summary", `As at ${s.at} · ${s.quarter.label} · ${s.fy.label}`)
-        + `<div class="accards">${s.banks.filter((b) => b.balance).map((b) => card(b.name, b.balance)).join("") || card("Bank", 0)}`
-        + card("Owed to us", s.owedToUs, s.overdueToUs ? `$${dollars(s.overdueToUs)} overdue` : `${s.unpaidInvoices} invoice(s)`)
-        + card("We owe", s.owedByUs, s.overdueByUs ? `$${dollars(s.overdueByUs)} overdue` : `${s.unpaidBills} bill(s)`)
+        + `<div class="accards">${s.banks.filter((b) => b.balance).map((b) => card(b.name, b.balance, b.type === "liability" ? (b.balance > 0 ? "you owe this" : "in credit") : "")).join("") || card("Bank", 0)}`
+        + card("Owed to us", s.owedToUs, (s.overdueToUs ? `$${dollars(s.overdueToUs)} overdue` : `${s.unpaidInvoices} invoice(s)`) + (s.creditsToThem ? ` · less $${dollars(s.creditsToThem)} in credits` : ""), s.overdueToUs)
+        + card("We owe", s.owedByUs, (s.overdueByUs ? `$${dollars(s.overdueByUs)} overdue` : `${s.unpaidBills} bill(s)`) + (s.creditsToUs ? ` · less $${dollars(s.creditsToUs)} in credits` : ""), s.overdueByUs)
         + `<div class="accard"><div class="k">GST this quarter (${esc(S.books.settings.basis)})</div><div class="v">$${Math.abs(bas.net).toLocaleString("en-AU")}</div><div class="s">${esc(bas.verdict)} · 1A $${bas["1A"]} − 1B $${bas["1B"]}</div></div>`
         + card(`Profit ${s.fy.label} to date`, s.profit, `income $${dollars(s.income)} (no GST)`)
         + (() => { const oq = S.books.docs.filter((d) => d.kind === "quote" && ["draft", "sent", "accepted"].includes(d.status)); return oq.length ? card("Quotes open", oq.reduce((t, d) => t + d.total, 0), `${oq.length} quote(s) - ${oq.filter((d) => d.status === "accepted").length} accepted`) : ""; })() + `</div>`
         + `<h3>Due to be paid to us</h3>${aged(ar.rows, "invoice")}<h3 style="margin-top:12px">Due to be paid by us</h3>${aged(ap.rows, "bill")}`
-        + `<div class="acnote">Amounts in Australian dollars. GST at 10 %; the financial year runs 1 July - 30 June. Your own tax settings come in a later release.</div>`;
+        + `<div class="acnote">Amounts in Australian dollars. GST at 10 %; the financial year runs 1 July - 30 June. Your own tax settings: 🧾 Taxes….</div>`;
     },
     async docs() {
       const B = S.books, rows = filterDocs(B.docs, S.filter), sum = (k) => rows.reduce((s, d) => s + d[k], 0);
@@ -205,15 +214,15 @@
           + `${["invoice", "quote", "credit"].includes(d.kind) ? `<button type="button" data-print="${esc(d.id)}" title="Print it or save it as a PDF">🖨</button><button type="button" data-pdf="${esc(d.id)}" title="The PDF file">⤓</button><button type="button" data-email="${esc(d.id)}" title="${d.sent ? "Emailed " + esc(d.sent) + " - email it again" : "Email it with its PDF (✉ Mail)"}">✉${d.sent ? "✓" : ""}</button>` : ""}`
           + `${d.kind === "invoice" ? `<button type="button" data-credit="${esc(d.id)}" title="A credit note for this invoice (an adjustment note)">⤺</button>` : ""}${d.kind === "quote" && d.status !== "invoiced" ? `<button type="button" data-q2i="${esc(d.id)}" title="Make this quote an invoice">➜📤</button>` : ""}`
           + `${d.kind !== "receipt" && d.balance > 0 ? `<button type="button" data-pay="${esc(d.id)}" title="${d.kind === "invoice" ? "Money received" : d.kind === "credit" ? "Refund the credit" : d.kind === "scredit" ? "The supplier's refund came in" : "Pay it"}">💵</button>` : ""}<button type="button" data-del="${esc(d.id)}" title="Delete">🗑</button></td></tr>`).join("")
-        + `<tr class="tot gtot"><td colspan="6">${rows.length} document(s)</td><td class="n">${N(sum("total"))}</td><td class="n">${N(sum("gst"))}</td><td class="n">${N(sum("paid"))}</td><td class="n">${N(sum("balance"))}</td><td colspan="2"></td></tr></table>`
-        + (B.payments.length ? `<h3 style="margin-top:14px">Payments</h3><table class="actab"><tr><th>Date</th><th>For</th><th>Through</th><th>Ref</th><th class="n">Amount</th><th></th></tr>${B.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map((p) => { const d = B.docs.find((x) => x.id === p.doc) || {}; return `<tr><td>${esc(p.date)}</td><td>${KIND_ICON[d.kind] || ""} ${esc(d.number)} ${esc(d.party)}</td><td>${esc(acc(p.account).name)}</td><td>${esc(p.ref)}</td><td class="n">${N(p.amount)}</td><td class="act"><button type="button" data-delpay="${esc(p.id)}" title="Delete the payment">🗑</button></td></tr>`; }).join("")}</table>` : "");
+        + `<tr class="tot${oneWay(rows) ? " gtot" : ""}"><td colspan="6">${rows.length} document(s)${oneWay(rows) ? "" : ` <i class="acnote" title="${esc("Money in and money out are not added together")}">${esc("- pick one kind above for its totals")}</i>`}</td>${["total", "gst", "paid", "balance"].map((k) => `<td class="n">${oneWay(rows) ? N(sum(k)) : ""}</td>`).join("")}<td colspan="2"></td></tr></table>`
+        + (B.payments.length ? `<h3 style="margin-top:14px">Payments</h3><table class="actab"><tr><th>Date</th><th>For</th><th>Through</th><th>Ref</th><th class="n">Amount</th><th></th></tr>${B.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map((p) => { const d = B.docs.find((x) => x.id === p.doc) || {}; return `<tr><td>${esc(p.date)}</td><td>${KIND_ICON[d.kind] || ""} ${esc(d.number)} ${esc(d.party)}</td><td>${p.credit ? esc("credit " + ((B.docs.find((x) => x.id === p.credit) || {}).number || "")) : esc(acc(p.account).name)}</td><td>${esc(p.ref)}</td><td class="n">${N(p.amount)}</td><td class="act"><button type="button" data-delpay="${esc(p.id)}" title="Delete the payment">🗑</button></td></tr>`; }).join("")}</table>` : "");
     },
     async journals() {
       const j = await report("journal", { journal: S.journal });
       const sel = `<div class="acrow"><span>Journal</span><select id="acJnl">${Object.entries(S.books.journalNames).map(([k, t]) => `<option value="${k}"${k === S.journal ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
       return head(j.name, j.period.label) + sel + `<table class="actab"><tr><th>Date</th><th>Particulars</th><th>Ref</th><th>Job</th><th class="n">Debit</th><th class="n">Credit</th><th></th></tr>`
         + j.rows.map((r) => r.lines.map((l, i) => `<tr class="${l.cr && !l.dr ? "ind" : ""}"><td>${i ? "" : esc(r.date)}</td><td class="p">${l.cr && !l.dr ? "To " : ""}${esc(l.name)} <span style="color:#6b7c62">${esc(l.account)}</span></td><td>${i ? "" : esc(r.ref)}</td><td>${esc(l.job)}</td><td class="n">${N(l.dr, 1)}</td><td class="n">${N(l.cr, 1)}</td>`
-          + `<td class="act">${!i && r.src.type === "journal" ? `<button type="button" data-deljnl="${esc(r.src.id)}" title="Delete the entry">🗑</button>` : ""}</td></tr>`).join("")
+          + `<td class="act">${!i && r.src.type === "journal" ? `${plainJnl(r.src.id) ? `<button type="button" data-editjnl="${esc(r.src.id)}" title="Change the entry">✎</button>` : ""}<button type="button" data-deljnl="${esc(r.src.id)}" title="Delete the entry">🗑</button>` : ""}</td></tr>`).join("")
           + `<tr><td></td><td colspan="6" style="font-style:italic;color:#4c5d43;padding-left:34px">(being ${esc(r.memo || r.party || "entry")}${r.party && r.memo ? " - " + esc(r.party) : ""})</td></tr>`).join("")
         + `<tr class="tot gtot"><td colspan="4">Totals</td><td class="n">${N(j.dr)}</td><td class="n">${N(j.cr)}</td><td></td></tr></table>`;
     },
@@ -260,7 +269,7 @@
             + `<h4>PAYG income tax instalment</h4>${b.payg.instalments === "rate" ? box("T1", "PAYG instalment income", b.payg.T1) + `<div class="box"><span class="cd">T2</span><span class="lbl">${esc("Instalment rate")}</span><span class="fig">${b.payg.T2} %</span></div>` + box("T11", "T1 × T2", b.payg.T11) : b.payg.instalments === "amount" ? box("T7", "Instalment amount (from the ATO)", b.payg.T7) : ""}${box("5A", "PAYG income tax instalment", b.payg["5A"])}`
             + `<h4>Summary</h4>${box("8A", "Owed to the ATO (1A + 4 + 5A)", b.payg["8A"])}${box("8B", "Owed by the ATO (1B)", b.payg["8B"])}<div class="box"><span class="cd">9</span><span class="lbl" style="font-weight:700">${esc(b.payg.verdictAll)}</span><span class="fig">$${Math.abs(b.payg["9"]).toLocaleString("en-AU")}</span></div></div>`
           : `<h4>Summary</h4><div class="box"><span class="lbl" style="font-weight:700">1A − 1B: ${esc(b.verdict)}</span><span class="fig">$${Math.abs(b.net).toLocaleString("en-AU")}</span></div></div>`)
-        + `<div class="acrow"><button type="button" class="ghost" data-settlebas data-from="${esc(b.period.from)}" data-to="${esc(b.period.to)}" data-basis="${esc(b.basis)}" title="Put this BAS in the books (into the ATO account) and record what you paid the ATO">💵 Lodge + pay this BAS…</button></div>`   // 2.889.0
+        + `<div class="acrow"><button type="button" class="ghost" data-settlebas data-from="${esc(b.period.from)}" data-to="${esc(b.period.to)}" data-basis="${esc(b.basis)}" title="Put this BAS in the books (into the ATO account) and record what you paid the ATO">${b.lodged ? "💵 Pay this BAS…" : "💵 Lodge + pay this BAS…"}</button>${b.lodged ? `<span class="acnote" style="margin:0">✔ In the books as lodged on ${esc(b.lodged.date)}: ${b.lodged.owed < 0 ? "refund" : "payable"} $${dollars(Math.abs(b.lodged.owed))}</span>` : ""}</div>${b.lodged && b.lodged.changed ? `<div class="acnote" style="color:#b1302a">${esc("⚠ The books of this period were changed after it was lodged: the figures above are not the ones you lodged. Ask your tax agent whether to revise it.")}</div>` : ""}`   // 2.889.0
         + (b.adjustments["1A"] || b.adjustments["1B"] ? `<div class="acnote">Includes GST adjustments from the General Journal: 1A $${dollars(b.adjustments["1A"])}, 1B $${dollars(b.adjustments["1B"])}.</div>` : "")
         + `<div class="acnote">Whole dollars, cents left off, as the ATO asks. A worksheet for your BAS - lodge it through the ATO or your tax agent and check it with them. ${b.payg && b.payg.paygShown ? "PAYG figures from your pay runs (👷) and the tax settings." : "PAYG withholding (W1, W2) and instalments (T1, T7): set them in 🧾 Taxes."}</div>`;
     },
@@ -277,7 +286,7 @@
       try { S.tpls = (await (await root.fetch("/api/doctemplates")).json()).templates || []; } catch (e) { S.tpls = []; }
       const B = S.books, T = { asset: "Asset", liability: "Liability", equity: "Equity", income: "Income", cos: "Cost of sales", expense: "Expense" };
       return head("Chart of Accounts", "Click an account for its ledger")
-        + `<div class="acrow"><input id="acAccCode" placeholder="6270" style="width:60px"><input id="acAccName" placeholder="Account name"><select id="acAccType">${Object.entries(T).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>`
+        + `<div class="acrow"><input id="acAccCode" placeholder="6280" style="width:60px"><input id="acAccName" placeholder="Account name"><select id="acAccType">${Object.entries(T).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>`
         + `<select id="acAccTax">${Object.entries(B.tax).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}</select><label><input type="checkbox" id="acAccBank"> bank / cash / card</label><button type="button" class="ghost" id="acAccAdd">＋ Add / change</button></div>`
         + `<div class="acrow"><span>GST registered</span><input type="checkbox" id="acGstReg"${B.settings.gstRegistered ? " checked" : ""}><span>Invoice numbers start</span><input id="acInvPre" value="${esc(B.settings.invoicePrefix)}" style="width:60px">`
         + `<span>Quote numbers start</span><input id="acQPre" value="${esc(B.settings.quotePrefix || "Q-")}" style="width:50px"><span>Invoices due after</span><input id="acTerms" type="number" min="0" max="365" value="${B.settings.terms != null ? B.settings.terms : 14}" style="width:56px"><span>days · quotes valid for</span><input id="acQDays" type="number" min="1" max="365" value="${B.settings.quoteDays || 30}" style="width:56px"><span>days</span></div>`
@@ -291,17 +300,18 @@
   };
 
   /* ---------------- the entry dialog ---------------- */
-  let dlgOk = null;
+  let dlgOk = null, dlgTurn = 0;
   function dialog(title, html, ok, init) {
     // a fresh body each time - the last dialog's listeners go with the old one
     const d = $("acDlg"), old = $("acDlgB"), nb = doc.createElement("div"); nb.id = "acDlgB"; nb.className = "db"; old.replaceWith(nb);
     $("acDlgT").textContent = title; nb.innerHTML = html; $("acDlgE").textContent = ""; dlgOk = ok;
-    if (!d.open) d.showModal();
+    if (!d.open) d.showModal(); dlgTurn++;
     if (init) init($("acDlgB"));
   }
   const accOpts = (filter, sel) => S.books.accounts.filter(filter).map((a) => `<option value="${a.code}"${a.code === sel ? " selected" : ""}>${a.code} ${esc(a.name)}</option>`).join("");
   const jobOpts = (sel) => `<option value="">— no job —</option>` + S.books.jobs.filter((j) => j.status === "open" || j.code === sel).map((j) => `<option value="${esc(j.code)}"${j.code === sel ? " selected" : ""}>${esc(j.code)} ${esc(j.name)}</option>`).join("");
-  const todayStr = () => new Date().toISOString().slice(0, 10);
+  /** today here (3.538.0: it was London's day - yesterday until 10 or 11 in the morning) */
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const toDollars = (c) => (c == null || c === "" ? "" : (Number(c) / 100).toFixed(2));
   function docForm(kind0, d0, pre) {
     const P0 = pre || {};
@@ -342,14 +352,14 @@
       if (kind === "quote") body.doc.qstatus = $("acfQst").value;
       if (kind === "credit" && d.forInvoice) Object.assign(body.doc, { forInvoice: d.forInvoice, ref: d.ref || "" });
       const saved = await api("/api/accounts/doc", body);
-      msg(`✔ ${saved.number || saved.party || "document"} kept - $${dollars(saved.total)} (GST $${dollars(saved.gst)})${sale ? " - 🖨 on its row prints it" : ""}`);
+      msg(`✔ ${saved.number || saved.party || "document"} kept - $${dollars(saved.total)} (GST $${dollars(saved.gst)})${sale ? " - 🖨 on its row prints it" : ""}${saved.twin ? ` - ⚠ ${saved.party || "this supplier"} already has a ${saved.kind === "scredit" ? "credit" : saved.kind} ${saved.number} of ${saved.twin.date} ($${dollars(saved.twin.total)}): is it the same one?` : ""}`, !!saved.twin);
     }, (b) => {
       const R = 0.1, tot = () => {
         let t = 0, g = 0;
         $("acfLines").querySelectorAll("tr").forEach((tr, i) => {
           if (!i) return;
-          if (sale) { const qv = parseFloat((tr.querySelector('[data-k="qty"]') || {}).value) || 0, uv = parseFloat(String((tr.querySelector('[data-k="unit"]') || {}).value || "").replace(/[$,]/g, "")) || 0; tr.querySelector('[data-k="amount"]').value = qv && uv ? (Math.round(qv * uv * 100) / 100).toFixed(2) : ""; }
-          const a = parseFloat(String((tr.querySelector('[data-k="amount"]') || {}).value || "").replace(/[$,]/g, "")) || 0, tax = (tr.querySelector('[data-k="tax"]') || {}).value;
+          if (sale) { const qv = parseFloat((tr.querySelector('[data-k="qty"]') || {}).value) || 0, uv = parseFloat(String((tr.querySelector('[data-k="unit"]') || {}).value || "").replace(/[$,\s]/g, "")) || 0; tr.querySelector('[data-k="amount"]').value = qv && uv ? (Math.round(qv * uv * 100) / 100).toFixed(2) : ""; }
+          const a = parseFloat(String((tr.querySelector('[data-k="amount"]') || {}).value || "").replace(/[$,\s]/g, "")) || 0, tax = (tr.querySelector('[data-k="tax"]') || {}).value;
           const gst = S.books.settings.gstRegistered && (tax === "GST" || tax === "CAP") ? Math.round(a * 100 * R / (1 + R)) : 0; t += Math.round(a * 100); g += gst;
           const cell = tr.querySelector("[data-gst]"); if (cell) cell.textContent = dollars(gst, true);
         });
@@ -379,25 +389,30 @@
     });
   }
   function payForm(d) {
+    // 3.538.0: an open credit of the same supplier / customer pays it too
+    const same = (x) => String(x.party || "").trim().toLowerCase() === String(d.party || "").trim().toLowerCase(), want = d.kind === "bill" ? "scredit" : d.kind === "invoice" ? "credit" : "";
+    const creds = S.books.docs.filter((x) => want && x.kind === want && !x.forInvoice && x.balance > 0 && same(x));
     const html = `<div>${KIND_ICON[d.kind]} ${esc(d.number)} ${esc(d.party)} - total $${dollars(d.total)}, still owing <b>$${dollars(d.balance)}</b></div><br>`
       + `<label class="f">Date<input type="date" id="acpDate" value="${todayStr() < d.date ? d.date : todayStr()}"></label><label class="f">Amount<input id="acpAmt" class="n" value="${toDollars(d.balance)}"></label>`
-      + `<label class="f">${d.kind === "invoice" ? "Into" : "From"}<select id="acpAcc">${accOpts((a) => a.bank, "1100")}</select></label><label class="f">Reference<input id="acpRef" style="width:140px"></label>`;
+      + `<label class="f">${d.kind === "invoice" || d.kind === "scredit" ? "Into" : "From"}<select id="acpAcc">${accOpts((a) => a.bank, "1100")}${creds.map((x) => `<option value="credit:${esc(x.id)}">${esc(`${KIND_ICON[x.kind]} their credit ${x.number || x.date}: $${dollars(x.balance)}`)}</option>`).join("")}</select></label><label class="f">Reference<input id="acpRef" style="width:140px"></label>`;
     dialog(d.kind === "invoice" ? "Money received" : d.kind === "credit" ? "Refund the credit" : d.kind === "scredit" ? "Refund from the supplier" : "Pay the bill", html, async () => {
-      await api("/api/accounts/payment", { payment: { doc: d.id, date: $("acpDate").value, amount: $("acpAmt").value, account: $("acpAcc").value, ref: $("acpRef").value } });
-      msg(`✔ $${$("acpAmt").value} ${d.kind === "invoice" ? "received" : d.kind === "credit" || d.kind === "scredit" ? "refunded" : "paid"} - ${d.party}`);
-    });
+      const from = $("acpAcc").value, cr = from.startsWith("credit:") ? from.slice(7) : "";
+      const r = await api("/api/accounts/payment", { payment: { doc: d.id, date: $("acpDate").value, amount: $("acpAmt").value, account: cr ? "" : from, credit: cr || undefined, ref: $("acpRef").value } });
+      msg(`✔ $${dollars(r.amount)} ${cr ? "of the credit used" : d.kind === "invoice" ? "received" : d.kind === "credit" || d.kind === "scredit" ? "refunded" : "paid"} - ${d.party}`);
+    }, () => { $("acpAcc").onchange = () => { const x = creds.find((y) => "credit:" + y.id === $("acpAcc").value); $("acpAmt").value = toDollars(x ? Math.min(x.balance, d.balance) : d.balance); if (x && $("acpDate").value < x.date) $("acpDate").value = x.date; }; });
   }
-  function journalForm() {
-    const line = () => `<tr><td><select data-k="account">${accOpts(() => true, "")}</select></td><td><input data-k="dr" class="n" placeholder="0.00"></td><td><input data-k="cr" class="n" placeholder="0.00"></td><td><select data-k="job">${jobOpts("")}</select></td><td><input data-k="memo" style="width:160px"></td></tr>`;
-    const html = `<label class="f">Date<input type="date" id="acjDate" value="${todayStr()}"></label><label class="f">Being (what it is for)<input id="acjMemo" style="width:300px"></label><label class="f">Ref<input id="acjRef" style="width:90px"></label>`
-      + `<table class="actab" id="acjLines"><tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th><th>Job</th><th>Note</th></tr>${line()}${line()}</table>`
+  function journalForm(j0) {
+    const j = j0 && j0.id ? j0 : null, amt = (c) => (c ? toDollars(c) : "");
+    const line = (l0) => { const l = l0 || {}; return `<tr><td><select data-k="account">${accOpts(() => true, l.account || "")}</select></td><td><input data-k="dr" class="n" placeholder="0.00" value="${amt(l.dr)}"></td><td><input data-k="cr" class="n" placeholder="0.00" value="${amt(l.cr)}"></td><td><select data-k="job">${jobOpts(l.job || "")}</select></td><td><input data-k="memo" value="${esc(l.memo || "")}" style="width:160px"></td></tr>`; };
+    const html = `<label class="f">Date<input type="date" id="acjDate" value="${esc(j ? j.date : todayStr())}"></label><label class="f">Being (what it is for)<input id="acjMemo" value="${esc(j ? j.memo : "")}" style="width:300px"></label><label class="f">Ref<input id="acjRef" value="${esc(j ? j.ref : "")}" style="width:90px"></label>`
+      + `<table class="actab" id="acjLines"><tr><th>Account</th><th class="n">Debit</th><th class="n">Credit</th><th>Job</th><th>Note</th></tr>${j ? j.lines.map(line).join("") : line() + line()}</table>`
       + `<div class="acrow"><button type="button" class="ghost" id="acjAdd">＋ Line</button><span style="flex:1"></span><span id="acjTot" class="acnum"></span></div>`;
-    dialog("General journal entry", html, async () => {
+    dialog(j ? "Change the journal entry" : "General journal entry", html, async () => {
       const lines = [...$("acjLines").querySelectorAll("tr")].slice(1).map((tr) => { const o = {}; tr.querySelectorAll("[data-k]").forEach((el) => { o[el.dataset.k] = el.value; }); return o; });
-      await api("/api/accounts/journal", { entry: { date: $("acjDate").value, memo: $("acjMemo").value, ref: $("acjRef").value, lines } });
+      await api("/api/accounts/journal", { entry: { id: j ? j.id : undefined, date: $("acjDate").value, memo: $("acjMemo").value, ref: $("acjRef").value, lines } });
       msg("✔ journal entry kept");
     }, (b) => {
-      const tot = () => { let dr = 0, cr = 0; b.querySelectorAll('[data-k="dr"]').forEach((i) => { dr += Math.round((parseFloat(i.value.replace(/[$,]/g, "")) || 0) * 100); }); b.querySelectorAll('[data-k="cr"]').forEach((i) => { cr += Math.round((parseFloat(i.value.replace(/[$,]/g, "")) || 0) * 100); }); $("acjTot").textContent = `Dr $${dollars(dr)} · Cr $${dollars(cr)} ${dr === cr && dr ? "✓ balances" : "- must balance"}`; };
+      const tot = () => { let dr = 0, cr = 0; b.querySelectorAll('[data-k="dr"]').forEach((i) => { dr += Math.round((parseFloat(i.value.replace(/[$,\s]/g, "")) || 0) * 100); }); b.querySelectorAll('[data-k="cr"]').forEach((i) => { cr += Math.round((parseFloat(i.value.replace(/[$,\s]/g, "")) || 0) * 100); }); $("acjTot").textContent = `Dr $${dollars(dr)} · Cr $${dollars(cr)} ${dr === cr && dr ? "✓ balances" : "- must balance"}`; };
       b.addEventListener("input", tot); $("acjAdd").onclick = () => { $("acjLines").tBodies[0].insertAdjacentHTML("beforeend", line()); }; tot();
     });
   }
@@ -419,13 +434,16 @@
       }
     } catch (e) { /* fine */ }
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
-    $("acPer").value = S.per;
+    $("acPer").value = S.per; if (!$("acPer").value) $("acPer").value = S.per = "quarter";
+    $("acFrom").value = store.get("from", ""); $("acTo").value = store.get("to", "");   // 3.538.0: the dates of From … to … come back too
+    if (S.per === "custom" && !($("acFrom").value && $("acTo").value)) $("acPer").value = S.per = "quarter";
     const custom = () => { const c = S.per === "custom"; $("acFrom").style.display = $("acTo").style.display = c ? "" : "none"; };
     custom();
     on("acCloseBtn", "click", (e) => { e.stopPropagation(); if (typeof root.toggleDockGone === "function") root.toggleDockGone("acctdock", "tX_acctdock"); });
-    on("acBiz", "change", (e) => { S.biz = e.target.value; store.set("biz", S.biz); refresh(); });
+    on("acBiz", "change", (e) => { S.biz = e.target.value; store.set("biz", S.biz); Object.assign(S, { basis: "", filter: "all", account: "1100", books: null }); refresh(); });   // 3.538.0: nothing of the other business's view is kept
     on("acPer", "change", (e) => { S.per = e.target.value; store.set("per", S.per); custom(); if (S.per !== "custom" || ($("acFrom").value && $("acTo").value)) show(); });
-    on("acFrom", "change", () => $("acTo").value && show()); on("acTo", "change", () => $("acFrom").value && show());
+    const dates = () => { store.set("from", $("acFrom").value); store.set("to", $("acTo").value); if ($("acFrom").value && $("acTo").value) show(); };
+    on("acFrom", "change", dates); on("acTo", "change", dates);
     on("acNewReceipt", "click", () => loadBooks().then(() => docForm("receipt")));
     on("acNewBill", "click", () => loadBooks().then(() => docForm("bill")));
     on("acNewInvoice", "click", () => loadBooks().then(() => docForm("invoice")));
@@ -437,7 +455,7 @@
       if (f.size > 25 * 1024 * 1024) return msg("✗ the file is over 25 MB", true);
       try { await loadBooks(); await readReceipt(await fileAsDataUrl(f), f.name); } catch (e) { msg("✗ " + e.message, true); }
     });
-    on("acNewJournal", "click", () => loadBooks().then(journalForm));
+    on("acNewJournal", "click", () => loadBooks().then(() => journalForm()));
     // 2.883.0: 🧾 the tax settings + 👷 a pay run (accttax.js)
     on("acTaxes", "click", () => loadBooks().then(() => root.H3AcctTax && root.H3AcctTax.open(ctx())).catch((er) => msg("✗ " + er.message, true)));
     on("acPaySum", "click", () => loadBooks().then(() => root.H3AcctTax && root.H3AcctTax.paySummary(ctx())).catch((er) => msg("✗ " + er.message, true)));   // 2.893.0
@@ -450,7 +468,8 @@
     on("acDlgOk", "click", async () => {
       if (!dlgOk) return; const b = $("acDlgOk"); b.disabled = true;
       // 2.889.0: what the dialog's save said stays on the message line (the refresh's show() cleared it at once)
-      try { await dlgOk(); $("acDlg").close(); const said = $("acMsg").textContent, wasBad = $("acMsg").classList.contains("bad"); await refresh(); if (said) msg(said, wasBad); } catch (e) { $("acDlgE").textContent = e.message; } finally { b.disabled = false; }
+      const was = dlgTurn;   // 3.538.0: a step that opened the next dialog (which column is which?) is not closed with the one before
+      try { await dlgOk(); if (dlgTurn !== was) return; $("acDlg").close(); const said = $("acMsg").textContent, wasBad = $("acMsg").classList.contains("bad"); await refresh(); if (said) msg(said, wasBad); } catch (e) { $("acDlgE").textContent = e.message; } finally { b.disabled = false; }
     });
     on("acPaper", "change", (e) => {
       const t = e.target;
@@ -458,7 +477,7 @@
       if (t.id === "acJnl") { S.journal = t.value; show(); }
       if (t.id === "acAcc") { S.account = t.value; show(); }
       if (t.id === "acBasis") { S.basis = t.value; if ($("acBasisKeep").checked) api("/api/accounts/settings", { settings: { basis: t.value } }).then(refresh); else show(); }
-      if (t.id === "acBasisKeep" && t.checked) api("/api/accounts/settings", { settings: { basis: $("acBasis").value } }).then(() => { S.basis = ""; msg("✔ the books' GST basis: " + $("acBasis").value); return refresh(); });
+      if (t.id === "acBasisKeep" && t.checked) api("/api/accounts/settings", { settings: { basis: $("acBasis").value } }).then((s) => { S.basis = ""; return said("✔ the books' GST basis: " + s.basis); }).catch((er) => msg("✗ " + er.message, true));
       if (t.id === "acGstReg") api("/api/accounts/settings", { settings: { gstRegistered: t.checked } }).then(refresh).catch((er) => msg("✗ " + er.message, true));
       if (t.id === "acInvPre") api("/api/accounts/settings", { settings: { invoicePrefix: t.value } }).then(refresh).catch((er) => msg("✗ " + er.message, true));
       const SET = { acInvLay: "invoiceLayout", acQLay: "quoteLayout", acQPre: "quotePrefix", acTerms: "terms", acQDays: "quoteDays", acPayTo: "payTo", acProfile: "profile" };
@@ -486,12 +505,13 @@
         if ((x = one("[data-pay]"))) { e.stopPropagation(); return payForm(B.docs.find((d) => d.id === x.dataset.pay)); }
         if ((x = one("[data-del]"))) { e.stopPropagation(); const d = B.docs.find((y) => y.id === x.dataset.del); if (await yes(`Delete ${d.number || "the document"} ${d.party} ($${dollars(d.total)}) and its payments?`, "Delete")) { await api("/api/accounts/doc/" + d.id + "?biz=" + encodeURIComponent(S.biz), null, "DELETE"); await refresh(); } return; }
         if ((x = one("[data-delpay]"))) { if (await yes("Delete this payment?", "Delete")) { await api("/api/accounts/payment/" + x.dataset.delpay + "?biz=" + encodeURIComponent(S.biz), null, "DELETE"); await refresh(); } return; }
+        if ((x = one("[data-editjnl]"))) { const j = B.journals.find((y) => y.id === x.dataset.editjnl); return j && journalForm(j); }
         if ((x = one("[data-deljnl]"))) { if (await yes("Delete this journal entry?", "Delete")) { await api("/api/accounts/journal/" + x.dataset.deljnl + "?biz=" + encodeURIComponent(S.biz), null, "DELETE"); await refresh(); } return; }
         if ((x = one("[data-deljob]"))) { if (await yes(`Delete the job ${x.dataset.deljob}?`, "Delete")) { await api("/api/accounts/job/" + encodeURIComponent(x.dataset.deljob) + "?biz=" + encodeURIComponent(S.biz), null, "DELETE"); await refresh(); } return; }
         if ((x = one("[data-jobtoggle]"))) { const j = B.jobs.find((y) => y.code === x.dataset.jobtoggle); await api("/api/accounts/job", { job: Object.assign({}, j, { status: j.status === "open" ? "closed" : "open" }) }); return refresh(); }
         if ((x = one("[data-delacc]"))) { e.stopPropagation(); if (await yes(`Delete the account ${x.dataset.delacc}?`, "Delete")) { await api("/api/accounts/account/" + x.dataset.delacc + "?biz=" + encodeURIComponent(S.biz), null, "DELETE"); await refresh(); } return; }
-        if (t.id === "acJobAdd") { await api("/api/accounts/job", { job: { code: $("acJobCode").value, name: $("acJobName").value, client: $("acJobClient").value } }); msg("✔ job added"); return refresh(); }
-        if (t.id === "acAccAdd") { await api("/api/accounts/account", { account: { code: $("acAccCode").value, name: $("acAccName").value, type: $("acAccType").value, tax: $("acAccTax").value, bank: $("acAccBank").checked } }); msg("✔ account kept"); return refresh(); }
+        if (t.id === "acJobAdd") { const code = $("acJobCode").value.trim().toUpperCase().replace(/\s+/g, "-"); if (B.jobs.some((j) => j.code === code) && !(await yes(`There is a job ${code} already. Change its name and client to these?`, "Change it"))) return; await api("/api/accounts/job", { job: { code: $("acJobCode").value, name: $("acJobName").value, client: $("acJobClient").value } }); return said("✔ job kept"); }
+        if (t.id === "acAccAdd") { const old = B.accounts.find((a) => a.code === $("acAccCode").value.trim()); if (old && !(await yes(`${old.code} is ${old.name} already. Change that account?`, "Change it"))) return; await api("/api/accounts/account", { account: { code: $("acAccCode").value, name: $("acAccName").value, type: $("acAccType").value, tax: $("acAccTax").value, bank: $("acAccBank").checked } }); return said("✔ account kept"); }
         if ((x = one("tr[data-ledger]"))) { S.account = x.dataset.ledger; return show("ledger"); }
         if ((x = one("tr[data-doc]"))) { const d = B.docs.find((y) => y.id === x.dataset.doc); if (d) docForm(d.kind, d); }
       } catch (er) { msg("✗ " + er.message, true); }

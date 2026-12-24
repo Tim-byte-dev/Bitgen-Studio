@@ -38,6 +38,8 @@ function mount(app) {
     let businesses = [];
     try { const BD = require("../lib/businessDb"); if (BD.store().mode === "db") BD.sync().catch(() => {}); } catch (e) { /* 2.897.0: a shared database's details - fetched for the next look, never waited for */ }
     try { businesses = require("../lib/businessProfiles").list().profiles.map((p) => ({ id: p.id, name: p.company || p.name })); } catch (e) { /* none */ }
+    // 3.538.0: books whose business details were deleted can still be opened (nothing led to them any more)
+    try { const fs = require("fs"), path = require("path"), root = A().root(); for (const n of fs.readdirSync(root)) if (n !== "main" && /^[a-z0-9_-]{1,40}$/i.test(n) && !businesses.some((b) => b.id === n) && fs.existsSync(path.join(root, n, "books.json"))) businesses.push({ id: n, name: "Books " + n + " (its business details are gone)", gone: true }); } catch (e) { /* no books yet */ }
     return Object.assign(A().view(B, req.query.at), { biz: biz(req), businesses, kinds: A().KINDS, tax: A().TAX, journalNames: A().JOURNALS });
   }));
   app.get("/api/accounts/report", wrap((req) => A().report(A().load(biz(req)), req.query)));
@@ -75,7 +77,7 @@ function mount(app) {
   app.get("/api/accounts/csv", (req, res) => {
     try {
       const B = A().load(biz(req)), kind = String(req.query.kind || ""), C = require("../lib/accountingCsv");
-      const R = kind === "docs" ? A().view(B) : A().report(B, Object.assign({}, req.query, { kind }));
+      const R = kind === "docs" ? (() => { const V = A().view(B); return Object.assign(V, { docs: require("../ext/acctdock/acctdock.js").filterDocs(V.docs, req.query.filter) }); })() : A().report(B, Object.assign({}, req.query, { kind }));
       const name = `${biz(req) === "main" ? "accounts" : "accounts-" + biz(req)}-${kind}${R.period ? "-" + R.period.from + "_" + R.period.to : ""}.csv`;
       res.set("Content-Disposition", `attachment; filename="${name}"`).type("text/csv; charset=utf-8").send(C.csv(C.rowsFor(kind, R, B)));
     } catch (e) { res.status(e.status || 500).json({ error: e.message || String(e) }); }

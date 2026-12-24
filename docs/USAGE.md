@@ -15965,7 +15965,7 @@ background and foot band. The size is kept with your details, so the next card f
 
 ## 📒 Accounts - the books, journals, ledger, balance sheet and BAS (2.877.0)
 
-📒 on the top bar opens the **Accounts** docker: a business's books on an accountant's green columnar pad. **Books of ▾**
+📒 on the top bar opens the **Accounts** docker: a business's books on an accountant's green pad. **Books of ▾**
 picks whose books - My business, or any business details you keep (✨ Create ▸ 💳 Business card). Each business has its
 own books, kept on this computer (accounting/<business>/books.json).
 
@@ -15990,8 +15990,7 @@ own books, kept on this computer (accounting/<business>/books.json).
 - **Accounts** - the chart of accounts (an Australian small-business chart); add your own, mark bank / cash / card accounts,
   GST registered or not, the invoice number's start.
 
-The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
-settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
+The BAS figures are a worksheet: lodge through the ATO or your tax agent.
 
 ## 🌍 A StoryBoard scene is set in a place from your library (3.466.0)
 
@@ -16983,6 +16982,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
   the same and they send you to Kevin.
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
+
+## 📒 The Accounts audit (3.538.0)
+
+The pad in 📒 Accounts is plain now: no ruled lines, no red margin, no red rules beside the figures. Invoices, quotes and credit notes lost the red margin too, on the page and in the PDF.
+
+**New**
+- **💵 A credit pays a bill.** Under *From* in the payment box is the supplier's open credit. A customer's credit pays their invoice the same way. No bank account moves.
+- **✎ in the General Journal** changes an entry you typed. Pay runs, a BAS lodged and stock counts are still changed where they were made.
+- **Last month** in the period list, and in 💵 Pay the ATO…. How often you lodge (🧾 Taxes…) picks the period there.
+- **The BAS tab** says when that BAS was put in the books, and warns when the books of its period were changed after that.
+- **A copy of the books** is kept for each day they change: accounting/<business>/backups, the last 30.
+- The same supplier's invoice number twice: a warning as you save it.
+
+**Changed rules**
+- What is in a bank reconciliation is not changed or deleted until you undo that reconciliation.
+- An invoice number is used once. The accounts bitGen posts to are not deleted, and an account with entries keeps its type.
+- One day cannot be in two BAS periods (July, then July - September).
+- In **Documents**, *All* has no total: money in and money out are not added together. Pick one kind for its total. ⤓ CSV has the list in front.
+- A 📦 stock item with stock is counted to 0 before it is deleted. Ticking 📒 *Stock in the books* on an item brings what is there into the books.
 
 ## 🚓 Police Chase from inside the car (3.537.0)
 
