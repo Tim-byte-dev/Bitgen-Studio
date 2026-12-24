@@ -687,7 +687,7 @@
              all + ▶ Selected renders the lot in order, each First/Trans
              scene starting on the last frame of the scene before it. -->
         <span style="display:flex;gap:3px;align-items:center;font-size:.7rem;flex:none"
-              title="Set every scene's radio at once - Ref: each scene re-establishes from its references · First: each scene starts on the last frame (or the frame you picked) of the scene before · Cont: each scene opens on that frame with the cast sheets (keeps the character) · Trans: each scene travels from that frame to its new location picture. Scene 1 stays Ref.">All:
+              title="Set every scene's radio at once - Ref: each scene re-establishes from its references · First: each scene starts on the last frame (or the frame you picked) of the scene before · Cont: each scene opens on that frame with the cast sheets (keeps the character) · Trans: each scene travels from that frame to its new location picture · Carry on: each scene goes straight on from the one before, its movement too. Scene 1 stays Ref.">All:
           <button class="ghost gbtn" type="button" data-scallanchor="reference" style="font-size:.7rem;padding:1px 5px"
                   aria-label="Set every scene to Ref">Ref</button>
           <button class="ghost gbtn" type="button" data-scallanchor="first" style="font-size:.7rem;padding:1px 5px"
@@ -695,7 +695,9 @@
           <button class="ghost gbtn" type="button" data-scallanchor="continue" style="font-size:.7rem;padding:1px 5px"
                   aria-label="Set every scene to Cont">Cont</button>
           <button class="ghost gbtn" type="button" data-scallanchor="transition" style="font-size:.7rem;padding:1px 5px"
-                  aria-label="Set every scene to Trans">Trans</button></span>
+                  aria-label="Set every scene to Trans">Trans</button>
+          <button class="ghost gbtn" type="button" data-scallanchor="carry" style="font-size:.7rem;padding:1px 5px"
+                  aria-label="Set every scene to Carry on">Carry on</button></span>
         <button class="ghost gbtn" id="scDelSel" type="button"
                 title="Delete the ticked scenes from the board — their shots leave the plan; rendered files stay in the gallery"
                 aria-label="Delete the selected scenes">🗑 Selected</button>

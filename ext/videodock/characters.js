@@ -826,8 +826,9 @@
      its FIRST / LAST frame slots (Trans: both; First / Cont: the first)
      and its own reference pictures, each with a ✕. */
   /* 2.299.2: the scene TYPE radio group - one per scene, a valid group is
-     exactly these four values under the name scene_<n>_type_group */
-  var SC_TYPES = ["reference", "first", "continue", "transition"];
+     exactly these values under the name scene_<n>_type_group */
+  var SC_TYPES = ["reference", "first", "continue", "transition", "carry"];
+  var SC_WORDS = { reference: "Ref", first: "First", continue: "Cont", transition: "Trans", carry: "Carry on" };
   /* 2.358.0 (Tim: "render segment 1 and 3 as ref for example and segment 2
      as fl2va ... If user clicks transition then we can do standard
      transitions like wipe, fade, dissolve"): a BRIDGE scene (the song strip's
@@ -1019,14 +1020,14 @@
       + (r.bridge ? scBridgeSel(r) + "</div>" : '<span role="radiogroup" data-scanchorgroup="' + r.n + '" '
       + 'aria-label="Scene ' + r.n + ' type" '
       + 'style="display:flex;gap:6px;font-weight:400;font-size:.68rem;flex:none" '
-      + 'title="How this scene follows the one before: Ref = ref2va for a new location/character (its sheets and location pictures; on MMH3_NativeAudio_MV the previous take\'s end rides as the transition video) · First = fl2va, the clip starts EXACTLY on the frame picked on the scene before\'s filmstrip (else its last frame) - but fl2va carries no character sheets · Cont = ref2va opening on that frame as its first picture WITH the cast sheets, so the character stays when the frame shows no face (opens close to the frame, not pixel-exact) · Trans = fl2va from that frame to the new location\'s picture">'
+      + 'title="How this scene follows the one before: Ref = ref2va for a new location/character (its sheets and location pictures; on MMH3_NativeAudio_MV the previous take\'s end rides as the transition video) · First = fl2va, the clip starts EXACTLY on the frame picked on the scene before\'s filmstrip (else its last frame) - but fl2va carries no character sheets · Cont = ref2va opening on that frame as its first picture WITH the cast sheets, so the character stays when the frame shows no face (opens close to the frame, not pixel-exact) · Trans = fl2va from that frame to the new location\'s picture · Carry on = no cut: the last 1.6 s of the scene before are held at the start while this one is made (then cut off), so the movement goes on - with the cast sheets">'
       + SC_TYPES.map(function (a) {
           var gid = scTypeGroup(r.n), id = "scene_" + r.n + "_type_" + a;
           return '<label for="' + id + '" style="display:flex;gap:2px;align-items:center;cursor:pointer">'
             + '<input type="radio" id="' + id + '" name="' + gid + '" data-scanchor="'
             + r.n + '" value="' + a + '" '
             + (scTypeOf(r) === a ? "checked " : "") + ">"
-            + (a === "reference" ? "Ref" : a === "first" ? "First" : a === "continue" ? "Cont" : "Trans")
+            + SC_WORDS[a]
             + "</label>";
         }).join("")
       + "</span></div>")
@@ -1309,10 +1310,10 @@
         ev.stopPropagation();
         if (!b.checked) return;
         var n = parseInt(b.dataset.scanchor, 10);
-        // a VALID group: this scene's own name and one of the four types
+        // a VALID group: this scene's own name and one of the types
         if (b.name !== scTypeGroup(n) || SC_TYPES.indexOf(b.value) < 0) {
           el("scNotes").textContent = "⚠ scene " + n + ": \"" + b.value
-            + "\" is not a scene type (Ref, First, Cont or Trans)";
+            + "\" is not a scene type (Ref, First, Cont, Trans or Carry on)";
           return;
         }
         // the card shows the pick at once (its First/Last slots follow it),
@@ -1322,7 +1323,7 @@
         scPost("/api/scenes/" + n + "/anchor", { anchor: b.value })
           .then(function (d) {
             if (d && d.ok) el("scNotes").textContent = "scene " + n + " is "
-              + ({ reference: "Ref", first: "First", continue: "Cont", transition: "Trans" })[d.anchor];
+              + SC_WORDS[d.anchor];
           }); }); });
     function postWin(n) {
       var a = el("scList").querySelector('[data-scastart="' + n + '"]');

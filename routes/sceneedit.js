@@ -106,7 +106,7 @@ function gather(project, st, r, q, cast) {
   const picAPath = q.pica ? sceneEdit.picPath(d, q.pica.file) : null;
   const props = q.props.map((p) => ({ path: sceneEdit.picPath(d, p.file), label: p.label })).filter((p) => p.path);
   const firstSlot = sceneRefs.slotFor(project, r, "first");
-  const canContinue = ["first", "continue", "transition", "last"].includes(String(r.anchor || "")) && !!contSource(st, r);
+  const canContinue = ["first", "continue", "transition", "carry", "last"].includes(String(r.anchor || "")) && !!contSource(st, r);
   const base = sceneEdit.resolveBase(q.base, { hasPicA: !!picAPath, canContinue, hasLocation: !!locationPath, hasFirst: !!firstSlot, nChars: picked.length });
   let baseFile = null, baseLabel = "", tmp = null;
   if (base === "continue") {

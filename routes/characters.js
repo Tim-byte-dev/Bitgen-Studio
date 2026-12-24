@@ -790,7 +790,7 @@ function queueScene(project, n, opts) {
        writer-named source follows the scene BEFORE it - its last frame.
        The render queue is serial, so in a render-all that scene's take
        has landed by the time this one launches. */
-    if (!srcId && ["first", "continue", "transition", "last"].includes(String(r.anchor || ""))) {
+    if (!srcId && scenes.follows(r)) {
       const prev = (st.list || []).filter((x) => x && x.n < r.n)
         .sort((a, b) => b.n - a.n)[0];
       if (prev) srcId = prev.id;
@@ -840,7 +840,8 @@ function queueScene(project, n, opts) {
         } catch (e) { /* tail seek can miss on very short clips */ }
         // 2.292.0: the source take itself - a ref2va (new location) scene
         // carries its END as <Video 1>, the transition reference
-        contTake = { path: srcMaster || srcPath, n: srcRow.n, id: srcId };
+        contTake = { path: srcMaster || srcPath, n: srcRow.n, id: srcId,
+          ...(pickRow ? { end: Math.floor(Math.max(0, r.cont_time) * 24 + 1e-3) + 1 } : {}) };   // 3.541.0: up to the picked frame, itself too
         if (fs.existsSync(framePng)) {
           contFrame = { file: framePng, name: `continuation frame (${srcId})`,
                         kind: "frame", label: (pickRow
@@ -851,7 +852,7 @@ function queueScene(project, n, opts) {
           referenceNames.push(`continuation frame (${srcId})`);
           const anch = String(r.anchor || "reference");
           // 2.296.0: Cont is a ref2va mode (the frame + the sheets)
-          if (anch !== "reference" && anch !== "continue"
+          if (anch !== "reference" && anch !== "continue" && anch !== "carry"
               && ((styled || {}).workflows || {}).fl2va) queueMode = "fl2va";
           contNote = (pickRow
             ? `continues ${srcId} from the picked frame `
@@ -885,6 +886,7 @@ function queueScene(project, n, opts) {
      OPTIONAL - without one the scene renders through the same native-audio
      graphs with the lock taken out (scripts/nosong.py): the model speaks
      the scene's lines in the characters' own voices */
+  let carryFrom = null;
   const noSong = !!(conv && convName === "MMH3_NativeAudio_MV" && !upExport && !songPath);
   if (conv && convName === "MMH3_NativeAudio_MV" && !upExport) {
     /* 2.294.0: the render-time safety net - a scene written before the
@@ -923,7 +925,7 @@ function queueScene(project, n, opts) {
     }
     /* 3.525.0: the end of the scene before rode every Ref scene as <Video 1> ("carry its motion and look into this new shot"): a take
        that ended on a close-up made the next one end there too, a little darker each time. Now only when the ⚙ asks for it; Cont keeps it */
-    if (contTake && !["continue"].includes(String(r.anchor || "reference"))
+    if (contTake && !["continue", "carry"].includes(String(r.anchor || "reference"))
         && !renderSettings.read(core.projDir(project || core.getProject())).ref_tail) {
       contTake = null;
       if (!["first", "transition", "last"].includes(String(r.anchor || "reference")))        // a Ref scene uses nothing of it: not said
@@ -943,6 +945,7 @@ function queueScene(project, n, opts) {
     refVideos.length = 0; refVideos.push(...p.videos);
     jobPrompt = p.prompt;
     queueMode = p.mode;
+    carryFrom = upscale ? null : p.carry || null;        // 3.541.0
     if (p.mode === "fl2va" && convFl === conv.base) missing.push(
       `comfy_workflows/${conv.fl2va} is missing - restore it from the `
       + "delivery zip (this scene renders through the ref2va graph instead)");
@@ -961,6 +964,9 @@ function queueScene(project, n, opts) {
       notes.push(...q.notes); missing.push(...q.missing);
     } else { notes.push(...p.notes); missing.push(...p.missing); }
   }
+  // 3.541.0: Carry on with another MiniMax H3 board style (the worker says it when that workflow has no place for it)
+  if (!upscale && !conv && String(r.anchor || "") === "carry" && contTake)
+    carryFrom = { file: contTake.path, n: contTake.n, ...(Number.isFinite(contTake.end) ? { end: contTake.end } : {}) };
   const grid = framePlan.gridFor((core.getConfig().engine || {}).backend);
   const G = framePlan.GRIDS[grid];
   /* 2.503.0 (Tim: "the secret sauce workflow is meant to be able to do 25 sec video"): the ⚙ Long video (or a
@@ -998,9 +1004,9 @@ function queueScene(project, n, opts) {
     const sh2 = ((st.plan || {}).shots || []).find((x) => x && x.id === r.id) || {};
     const secs = [Number(r.audio_dur), Number(sh2.seconds)].find((x) => Number.isFinite(x) && x > 0);
     if (secs) {
-      frames = sceneTiming.framesFor(secs, CEIL);
+      frames = sceneTiming.framesFor(secs);          // 3.541.0: as long as it is - it was cut to one run (15 s)
       notes.push(`no song: the scene runs ${Math.round(frames / 24 * 10) / 10}s (${frames} frames)`
-        + (secs * 24 > CEIL + 1 ? ` - one run is ${(CEIL / 24).toFixed(1)} s at most; tick ⚙ Long video for its ${Math.round(secs * 10) / 10} s` : ""));   // 3.525.0: was cut without a word
+        + (frames > CEIL ? " in joined runs, each carrying on from the one before" : ""));
     }
   }
   /* 2.302.0 (Tim: "add a trim first frame checkbox ... right now if i use
@@ -1084,6 +1090,7 @@ function queueScene(project, n, opts) {
   }
   const job = core.makeJob({
     mode: queueMode,
+    ...(carryFrom ? { carry_from: carryFrom } : {}),      // 3.541.0: {file, n, end?} - its last frames held at the start (misc/worker.py)
     // 2.302.0: the worker drops this many frames from the head (0 = none)
     trim_head: trimHead ? 1 : 0,
     // 2.323.0: no song - the worker takes the song lock out (scripts/nosong.py)
@@ -1251,11 +1258,15 @@ function queueRefScene(project, st, r) {
   // slots; the worker's prune/grow machinery fills slot 0 and prunes the
   // rest). A missing prior is a NOTE, never a refusal — Tim renders out
   // of order; the scene then stands alone.
-  const refVids = []; let priorName = "";
+  const refVids = []; let priorName = "", carryFrom = null;
   if (n > 1) {
     const prior = extendVideo.priorTake(st, n, project);
     if (!prior.error) {
       refVids.push(prior.abs); priorName = prior.name;
+      if (String(r.anchor || "") === "carry") {          // 3.541.0: its last 1.6 s held at the start too
+        carryFrom = { file: rawMaster.forTake(prior.abs) || prior.abs, n: n - 1 };
+        notes.push(`Carry on: goes straight on from scene ${n - 1} - its last 1.6 s are held at the start while this one is made, then cut off`);
+      }
       notes.push("continues scene " + (n - 1) + "'s take (" + prior.name
         + ") as a video reference");
     } else notes.push(prior.error + " — this scene renders standalone");
@@ -1266,8 +1277,8 @@ function queueRefScene(project, st, r) {
      on the Timeline a 15 s song scene was 5.9 s of picture and 9 s of black */
   { const w0 = sceneTimeline.windowFor(st, n);
     if (Number.isFinite(w0.dur) && w0.dur > 0) {
-      frames = sceneTiming.framesFor(w0.dur, G.ceiling, w0.start);
-      if (w0.dur * 24 > G.ceiling + 1) notes.push(`${Math.round(w0.dur * 10) / 10} s is longer than one run here - ${(frames / 24).toFixed(1)} s`);
+      frames = sceneTiming.framesFor(w0.dur, 0, w0.start);          // 3.541.0: as long as it is
+      if (frames > G.ceiling) notes.push(`${Math.round(w0.dur * 10) / 10} s is longer than one run (${(G.ceiling / 24).toFixed(1)} s): joined runs, each carrying on from the one before`);
     }
     if (st.audio) notes.push(flow + " makes its own sound: the board's song is not sung in it (the Native audio Workflow lip-syncs it)"); }
   if (["first", "transition"].includes(String(r.anchor || ""))) notes.push(flow + " always follows the scene before by its take - First and Trans start on an exact frame on the Native audio Workflow");
@@ -1281,6 +1292,7 @@ function queueRefScene(project, st, r) {
   notes.push(...rs.notes);
   const job = core.makeJob({
     mode: "ref2va",
+    ...(carryFrom ? { carry_from: carryFrom } : {}),
     upscale: false,
     prompt: require("../lib/naturalLook").scene(require("../lib/characterLoras").withTriggers(map.prompt(((st.plan || {}).prompt_prefix || [])
       .concat(r.prompt || []).filter(Boolean).join("\n") || ("scene " + n)).replace(/(^|[^\w@<])@([A-Za-z][\w-]*)/g, (m, a, t) => (nameOf[t.toLowerCase()] && !map.tags[t.toLowerCase()] ? a + nameOf[t.toLowerCase()] : m)), castL.triggers), castL),   // 3.424.0: 🧬 its trigger words; 3.428.0: 🙂 natural
@@ -1336,7 +1348,7 @@ function queueLtxScene(project, st, r) {
   const rs = renderSettings.jobOverrides(rsRec, { width: d0.width, height: d0.height,
     style: extraV.length ? { ...style, loras: tempLoras.merge(style.loras, extraV) } : style });
   const first = sceneRefs.slotFor(project, r, "first"), last = sceneRefs.slotFor(project, r, "last");
-  const needCont = !first && ["first", "continue", "transition", "last"].includes(String(r.anchor || ""));
+  const needCont = !first && scenes.follows(r);
   const cont = needCont ? sceneFrames.contFrame(project, st, r) : null;
   const place = String(r.anchor || "") === "transition" && !last ? (((sceneRefs.forRender(project, r) || {}).refs || [])[0] || null) : null;
   let song = null, win = null;
@@ -3270,7 +3282,7 @@ function mount(app) {
     const b = req.body || {};
     const a = String(b.anchor || "");
     if (!scenes.ANCHORS.includes(a) || a === "last")
-      return res.status(400).json({ error: "anchor must be reference, first, continue or transition" });
+      return res.status(400).json({ error: "anchor must be reference, first, continue, transition or carry" });
     const st = scenes.load(b.project);
     const rows = (st.list || []).slice().sort((x, y) => x.n - y.n);
     let set = 0;
@@ -3280,7 +3292,7 @@ function mount(app) {
     });
     scenes.save(st, b.project);
     res.json({ ok: true, anchor: a, set, note: `${rows.length} scene(s) set to `
-      + ({ reference: "Ref", first: "First", continue: "Cont", transition: "Trans" }[a])
+      + ({ reference: "Ref", first: "First", continue: "Cont", transition: "Trans", carry: "Carry on" }[a])
       + (a !== "reference" && rows.length ? " (scene 1 stays Ref - nothing comes before it)" : "") });
   }));
   /* 2.295.0 (Tim: "allow user to add reference images to each scene
@@ -3518,7 +3530,7 @@ function mount(app) {
     const b = req.body || {};
     const a = String(b.anchor || "reference");
     if (!scenes.ANCHORS.includes(a))
-      return res.status(400).json({ error: "anchor must be reference, first, continue or transition" });
+      return res.status(400).json({ error: "anchor must be reference, first, continue, transition or carry" });
     const st = scenes.load(b.project);
     const r = scenes.at(st, req.params.n);
     if (!r) return res.status(404).json({ error: `no scene ${req.params.n}` });
@@ -3547,6 +3559,7 @@ function mount(app) {
       note: `scene ${next.n} will start from scene ${src.n}'s frame at `
         + `${Math.round(t * 10) / 10}s as ${next.anchor === "first" ? "First (fl2va)"
           : next.anchor === "transition" ? "Transition (fl2va to the new location)"
+          : next.anchor === "carry" ? "Carry on (the 1.6 s up to it held at the start, the movement goes on)"
           : next.anchor === "continue" ? "Cont (ref2va opening on it, the cast sheets keep the character)"
           : "Ref (ref2va - the frame's take rides as the transition video)"}` });
   }));

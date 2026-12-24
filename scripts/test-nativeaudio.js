@@ -253,7 +253,7 @@ print("@@PY " + json.dumps({
   check("scenes.safe keeps 'transition' (the sanitizer-whitelist lesson) and drops junk",
     s.list[0].anchor === "transition" && s.list[1].anchor === undefined
     // 2.296.0: + "continue" (Cont)
-    && SC.ANCHORS.join() === "reference,first,continue,transition,last");
+    && SC.ANCHORS.join() === "reference,first,continue,transition,carry,last"      /* 3.541.0: + Carry on */);
   const RC = read("routes", "characters.js");
   check("the anchor route validates against the ONE list (scenes.ANCHORS)",
     RC.includes("if (!scenes.ANCHORS.includes(a))"));
@@ -263,15 +263,15 @@ print("@@PY " + json.dumps({
   check("the scene card's radios are Ref / First / Trans (a legacy 'last' shows as First)",
     // 2.296.0: Cont joined between First and Trans
     // 2.299.2: the list is SC_TYPES (scene_<n>_type_group, scripts/test-scenetype.js)
-    VD.includes('var SC_TYPES = ["reference", "first", "continue", "transition"];')
+    VD.includes('var SC_TYPES = ["reference", "first", "continue", "transition", "carry"];')
     && VD.includes("SC_TYPES.map(function (a) {")
-    && VD.includes('(a === "reference" ? "Ref" : a === "first" ? "First" : a === "continue" ? "Cont" : "Trans")')
+    && VD.includes('SC_WORDS = { reference: "Ref", first: "First", continue: "Cont", transition: "Trans", carry: "Carry on" }')
     && VD.includes('var a = r && r.anchor === "last" ? "first" : ((r && r.anchor) || "reference");'));
   check("queueScene: the CONVERT entry names the fl2va twin, fl2va is pinned to it, the source take rides into the plan, and a missing twin falls back to ref2va in words",
     RC.includes('fl2va: "MMH3_NativeAudio_MV_fl2va.json",')
     && RC.includes('fl2va: "comfy_workflows/" + convFl } };')
     // 2.301.0: the source take is its lossless master when it has one
-    && RC.includes("contTake = { path: srcMaster || srcPath, n: srcRow.n, id: srcId };")
+    && RC.includes("contTake = { path: srcMaster || srcPath, n: srcRow.n, id: srcId,")
     && RC.includes("refVideos.length = 0; refVideos.push(...p.videos);")
     && RC.includes("is missing - restore it from the "));
 }

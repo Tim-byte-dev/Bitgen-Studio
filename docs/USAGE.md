@@ -16983,6 +16983,20 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ↪ Carry on: the movement goes over the join (3.541.0)
+
+A MiniMax H3 scene can now go straight on from the one before, without a cut. bitGen has its own ComfyUI nodes for it: the last 1.6 seconds of the scene before are held at the start while the new one is made, and then cut off. The model sees how things were moving, not only how they looked.
+
+- **On a scene:** pick **Carry on** on its card, beside Ref, First, Cont and Trans. **All ▸ Carry on** sets every scene but the first. Render the scene before it first. Pick a frame on its filmstrip to carry on from there.
+- **Its characters stay:** the character sheets, the scene's own pictures and the voices ride too. With a song, each scene stays on its own part of the song.
+- **Scenes over 15 seconds** are made in runs, and every run carries on from the run before. A scene without a song can now be longer than 15 seconds too. The same goes for a long MiniMax H3 video from the Prompt docker.
+- **The time it takes:** the held part is made again each time, so a 15 second scene that carries on needs two runs.
+- **To compare:** Settings ▸ ComfyUI ▸ *Carry the movement over where a long MiniMax H3 take is joined*. Off = the next run starts from the last frame only, as before.
+
+bitGen puts its nodes into ComfyUI by itself when it starts ComfyUI. If ComfyUI was running already, close it once and start it from bitGen. Without the nodes the scene opens on the last frame of the one before, and the Queue log says why.
+
+A long chain can slowly lose quality. Start a new shot with **Ref** or **First** now and then.
+
 ## 🎵 Leslie makes the song in the style you ask for (3.540.0)
 
 Say what the music is to be and that is what the song is: *make a gangster song about …*, *make it reggae*, *in the style of a sea shanty*, *the music theme is dark trap*.

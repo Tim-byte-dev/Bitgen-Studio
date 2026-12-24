@@ -310,7 +310,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     d && d.save && d.save.gap === 0.5 && d.save.gap_type === "fade" && J(d.save.durations) === "[15,15]"
     && d.offAgain && d.saveOff && d.saveOff.gap === 0, d && { save: d.save, saveOff: d.saveOff });
   check("jsdom: a bridge card shows the type picker (grouped) instead of the Ref/First/Cont/Trans radios; a pick posts it",
-    d && d.card && d.card.sel && d.card.val === "fade" && d.card.radios2 === 0 && d.card.radios1 === 4 && d.card.badge
+    d && d.card && d.card.sel && d.card.val === "fade" && d.card.radios2 === 0 && d.card.radios1 === 5 && d.card.badge
     && d.card.groups.includes("Wipes") && d.pick && d.pick.body && d.pick.body.type === "wipeleft", d && { card: d.card, pick: d.pick, e: d.error });
 }
 

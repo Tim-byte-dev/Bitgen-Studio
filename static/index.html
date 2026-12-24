@@ -2445,6 +2445,11 @@
       <b>reported</b>, not quietly rendered as two or more segments joined at a hand-off seam.
       Turn it on only if you would rather have a seam than no clip. While it is off the learned
       VRAM ceiling below never splits anything either.</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="s_ccarry">
+      Carry the movement over where a long MiniMax H3 take is joined</label>
+    <div class="hint help" style="margin:2px 0 4px">On by default: a take longer than one run (about 15 s) is made in runs,
+      and each run holds the last 1.6 s of the one before at its start while it is made (cut off again at the join).
+      Off: the next run starts from the last frame only.</div>
     <label class="f" style="margin-top:10px">VRAM ceiling (single-run frames)</label>
     <div class="rowbtns" style="align-items:center">
       <span id="s_cvram" class="hint" style="flex:1;font-family:var(--mono)">model max (362f)</span>
@@ -4617,6 +4622,7 @@ function fillSettings() {
   $("s_cfree").checked = (eng.comfy || {}).free_before_gen !== false;   // default ON
   if ($("s_cfreewhen")) $("s_cfreewhen").value = (eng.comfy || {}).free_vram === "always" ? "always" : "change";   // 2.722.0: default when the model changes
   if ($("s_cchunk")) $("s_cchunk").checked = (eng.comfy || {}).chunk_on_oom === true;
+  if ($("s_ccarry")) $("s_ccarry").checked = (eng.comfy || {}).carry_on !== false;   // 3.541.0: default ON
   if ($("s_cstdio")) $("s_cstdio").value = ((eng.comfy || {}).stdio === "console") ? "console" : "file";
   if ($("s_ccpuclip")) $("s_ccpuclip").checked = ((eng.comfy || {}).clip_device || "default") === "cpu";
   if (window.H3Vram16) H3Vram16.fill((eng.comfy || {}).vram16);          // 2.708.0: 16 GB mode
@@ -5927,6 +5933,7 @@ $("s_save").onclick = async () => {
                          clip_device: $("s_ccpuclip").checked ? "cpu" : "default",
                          vram16: window.H3Vram16 ? H3Vram16.read() : undefined,   // 2.708.0: 16 GB mode
                          chunk_on_oom: $("s_cchunk").checked,
+                         carry_on: $("s_ccarry") ? $("s_ccarry").checked : true,          // 3.541.0
                          stdio: $("s_cstdio") ? $("s_cstdio").value : "file",
                          lora_4step: $("s_clora").checked } },
       flags: { ref_image: $("s_fref").value, first_frame: $("s_ffirst").value, last_frame: $("s_flast").value,

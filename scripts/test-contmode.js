@@ -161,7 +161,7 @@ setTimeout(() => {
   } catch (e) { d = { error: String(e.message).slice(0, 600) }; }
   const P = (u) => (d && d.posts || []).filter((p) => p.u === u).map((p) => JSON.parse(p.body));
   check("jsdom: the card's radios are Ref / First / Cont / Trans and a Cont scene shows Cont checked",
-    d && JSON.stringify((d.radios || []).map((r) => r[2])) === '["Ref","First","Cont","Trans"]'
+    d && JSON.stringify((d.radios || []).map((r) => r[2])) === '["Ref","First","Cont","Trans","Carry on"]'
     && (d.radios || []).find((r) => r[0] === "continue")[1] === true, d && d.radios);
   check("jsdom: the strip carries '＋🖼 to scene n+1'",
     d && JSON.stringify(d.labels) === '["＋🖼 to scene 2","＋🖼 to scene 4"]', d && d.labels);

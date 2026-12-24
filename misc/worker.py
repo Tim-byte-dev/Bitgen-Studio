@@ -180,6 +180,13 @@ try:
 except Exception:                  # noqa: BLE001 - said when a job asks for it
     _cj = None
 
+# 3.541.0 (Tim: "yes but build our own custom nodes under bitgen studio"): scripts/carryon.py + comfy_nodes/ComfyUI-bitGen-Studio -
+# the next run of a long MiniMax H3 take, and a scene that carries on from the one before, start with its last frames held
+try:
+    import carryon as _co
+except Exception:                  # noqa: BLE001 - the runs then join on one frame, as before
+    _co = None
+
 
 def _tail_comfy(cfg):
     """The four ComfyUI calls the tail PNG upscale needs (2.313.0)."""
@@ -896,10 +903,11 @@ def _fill_trim_window(g, job):
         return 0
     # 3.525.0: a take made in several runs (a scene over 15 s, a learned VRAM limit) - run 2 sings from where run 1
     # ended; every run used to get the scene's own start again: the first 15 s of its song twice, the lips with them
+    # 3.541.0: below 0 = the held part of a run that carries on plays the song from before its own start
     off = float(job.get("_chunk_offset") or 0) / FPS
-    if off > 0 or job.get("_chunk_frames"):
-        if off > 0:
-            a = float(a or 0) + off
+    if off or job.get("_chunk_frames"):
+        if off:
+            a = max(0.0, float(a or 0) + off)
         if d is not None:
             d = max(1.0 / FPS, float(d) - off)
             if job.get("_chunk_frames"):
@@ -3620,6 +3628,12 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
         if not rp:
             _veda_resolve(base, g)          # 2.536.0: a predictor ComfyUI lists
     _apply_node_bypass(g, cfg)         # 2.177.0: the user's bypass list, first
+    cy = params.get("_carry")
+    if cy and _co is not None:         # 3.541.0: the clip before held at the start / this run's end kept
+        g, cnote = _co.put(g, hold=cy.get("hold") or 0, kept=cy.get("kept") or "",
+                           clip=_up(cy["clip"]) if cy.get("clip") else "", keep=cy.get("keep") or "")
+        if cnote:
+            say(f"[comfy] carry on: {cnote}")
     if not rp:
         _fill_trim_window(g, params)
         g = _schema_sync(base, g)
@@ -4223,6 +4237,47 @@ def join_seam_drop(segments, out_path: Path, fmt: str, limit_frames=None) -> Non
     rc = run(cmd, echo_cmd=False)
     if rc != 0 or not out_path.exists():
         fail("seam-drop join failed (is ffmpeg on PATH?)")
+
+
+def _carry_why(params, cfg, mode):
+    """3.541.0: "" when the next run can carry on from the frames of the one before (bitGen's own nodes are in this ComfyUI
+    and the workflow has a place for them), else the reason in words."""
+    if _co is None:
+        return "scripts/carryon.py did not load"
+    if ((cfg.get("engine") or {}).get("comfy") or {}).get("carry_on") is False:
+        return "it is switched off (engine.comfy.carry_on)"
+    if _runpod_cfg(cfg):
+        return "a serverless endpoint has only its own nodes"
+    base = _comfy_url(cfg)
+    try:
+        if _co.NODE not in (_http_json(f"{base}/object_info/{_co.NODE}", timeout=15) or {}):
+            return "bitGen's own ComfyUI nodes are not loaded yet - close ComfyUI and start it from bitGen once"
+    except Exception as e:                  # noqa: BLE001
+        return f"ComfyUI did not say which nodes it has ({e})"
+    st = params.get("video_style") if isinstance(params.get("video_style"), dict) else None
+    g = _style_workflow(st, cfg, mode)[0] if st else None
+    if g is None:
+        g = _load_api_workflow(cfg, mode if mode != "t2va" else ("t2va" if (((cfg.get("engine") or {}).get("comfy") or {})
+                                                                           .get("workflows") or {}).get("t2va") else "fl2va"))
+    return "" if _co.find(g) else "this style's workflow has no place for it (its MiniMax H3 latent does not go straight into the sampler)"
+
+
+def _carry_clip(src, end, hold, params, out: Path):
+    """3.541.0: the last `hold` frames up to frame `end` of a finished take, lossless, at the size this render is made in"""
+    rw, rh = int(params["width"]), int(params["height"])
+    up = str(params.get("h3_fit") or "") == "up"
+    w32 = [(-(-v // 32) if up else max(1, v // 32)) * 32 for v in (rw, rh)]
+    size = (rw, rh) if up else tuple(w32)
+    rc = run(_co.clip_cmd(src, out, end - hold, hold, size, tuple(w32), _rm.ffv1_args() + _rm.pcm_args(), FPS), echo_cmd=False)
+    return rc == 0 and out.exists() and probe_frames(out) == hold
+
+
+def _join_carried(paths, out_path: Path, p, enc, limit=None) -> None:
+    """3.541.0: the runs so far -> one, each one's held start taken off"""
+    k = len(paths)
+    rc = run(_co.join_cmd(paths, out_path, p["chunks"][:k], p["heads"][:k], probe_has_audio(paths[0]), enc, FPS, limit), echo_cmd=False)
+    if rc != 0 or not out_path.exists():
+        fail("could not join the runs that carry on (is ffmpeg on PATH?)")
 
 
 def _join_masters(masters, out_path: Path, limit_frames=None) -> None:
@@ -5926,6 +5981,43 @@ def main() -> None:
     p = plan_chunks(total, model_ceiling if pipeline == "single" else max_chunk,
                     grid=grid, force=force_chunks and pipeline != "single",
                     ceiling=ceiling)
+    # 3.541.0: runs that carry on (a take longer than one run; a scene that goes straight on from the one before). p["heads"] = the
+    # frames held at the start of each run and cut off again at the join; a plan without it joins on one frame, as before
+    carry_clip, carry_head, carry_no = None, 0, None
+    can_carry = engine == "comfy" and not (params.get("shots") or params.get("upscale_take") or fop)
+    cf = params.get("carry_from") if isinstance(params.get("carry_from"), dict) else None
+
+    def carry_plan(max_run):
+        """the plan with held starts, or None (said once) when this render cannot"""
+        nonlocal carry_no
+        if not can_carry:
+            return None
+        if carry_no is None:
+            carry_no = _carry_why(params, cfg, mode)
+            if carry_no:
+                say("[worker] the runs join on one frame, the movement is not carried over: " + carry_no)
+        return None if carry_no else _co.plan(total, max_run, carry_head)
+
+    if cf and cf.get("file") and can_carry:
+        carry_no = _carry_why(params, cfg, mode)
+        src = Path(str(cf["file"]))
+        have = probe_frames(src) if not carry_no and src.exists() else 0
+        end = min(have, int(cf.get("end") or have))
+        song_at = None if params.get("no_song") else params.get("audio_start")
+        hold = _co.pick_hold(end, float(song_at) if song_at is not None else None) if have > 0 else 0
+        if hold and _carry_clip(src, end, hold, params, workdir / "carry_from.avi"):
+            carry_clip, carry_head = workdir / "carry_from.avi", hold
+            say(f"[worker] carries on from scene {cf.get('n')}: its last {hold} frames ({hold / FPS:.1f} s, up to frame {end} of {src.name}) "
+                "are held at the start and cut off again")
+        else:
+            say("[worker] this scene does not carry the movement of the one before over - it opens on its last frame instead: "
+                + (carry_no or ("the take before is not on disk" if not src.exists() else "its end could not be read")))
+    if carry_head or len(p["chunks"]) > 1:
+        p = carry_plan(ceiling if not (force_chunks and pipeline != "single") else max_chunk) or p
+        if not p.get("heads"):
+            carry_clip, carry_head = None, 0
+        else:
+            pipeline = pipeline if pipeline == "png_rebuild" else "chunked" if len(p["chunks"]) > 1 else "single"
     chunks = p["chunks"]
     n = len(chunks)
     # ---- music video: one shot per segment, each on the frame grid ----
@@ -5957,7 +6049,8 @@ def main() -> None:
             + (f", song {Path(music).name}" if music else ", no song"))
     say(f"[worker] pipeline={pipeline} grid={grid} target={total}f "
         f"({total / FPS:.2f}s @ {FPS}fps) "
-        f"plan={chunks} unique={p['unique']} trim={p['trim']}")
+        f"plan={chunks} unique={p['unique']} trim={p['trim']}"
+        + (f" held at each start={p['heads']}" if p.get("heads") else ""))
 
     # validation up front, before touching the GPU
     if engine != "comfy":
@@ -5983,7 +6076,7 @@ def main() -> None:
         fail("fl2va takes at most 2 frames (first, last).")
     for r in refs:
         require("reference image", r)
-    needs_ffmpeg = n > 1 or pipeline == "png_rebuild" or (trim_exact and p["trim"] > 0)
+    needs_ffmpeg = n > 1 or bool(p.get("heads")) or pipeline == "png_rebuild" or (trim_exact and p["trim"] > 0)
     if needs_ffmpeg and not shutil.which("ffmpeg"):
         fail("this render needs ffmpeg on PATH (winget install Gyan.FFmpeg) "
              "for frame hand-off, seam-drop joining and the exact trim.")
@@ -6038,14 +6131,28 @@ def main() -> None:
     # planned to fit from the start. Bounded: three re-plans, then the advice.
     # Music videos (shots) are per-shot lengths and are not re-planned here.
     oom_tries = 0
+    words, kept_id = str(params.get("prompt") or ""), uuid.uuid4().hex[:12]
+    try:
+        base_seed = int(params.get("seed", -1))
+    except (TypeError, ValueError):
+        base_seed = -1
     while True:
         try:
             for i, cframes in enumerate(chunks, start=1):
                 seg_out = workdir / f"chunk_{i:02d}.{fmt}"
+                heads = p.get("heads")
+                params.pop("_carry", None)
+                # 3.541.0: the closing picture belongs to the LAST run (a long First -> Last take landed on it after 15 s and went on)
+                closing = refs[1] if mode == "fl2va" and len(refs) > 1 and i == n else None
                 if i == 1:
                     seg_mode, seg_refs = mode, refs
                     first = refs[0] if mode == "fl2va" and refs else None
-                    last = refs[1] if mode == "fl2va" and len(refs) > 1 else None
+                    last = closing
+                elif heads:
+                    # 3.541.0: the run before is held at the start, so this one keeps its own mode - its pictures, voices and all.
+                    # A first / last FRAME workflow gets the frame its held part begins with
+                    seg_mode, seg_refs = mode, refs
+                    first, last = (str(handoff) if mode == "fl2va" else None), closing
                 else:   # fl2va hand-off from the previous chunk's exact last frame
                     # The references travel WITH the hand-off (2.130.0). They used
                     # to be dropped here, on the assumption that a first_frame
@@ -6055,7 +6162,14 @@ def main() -> None:
                     # 15s. _frame_sources() decides what the graph can use.
                     seg_mode, seg_refs = "fl2va", list(refs) or (
                         [str(anchor)] if anchor and Path(anchor).exists() else [])
-                    first, last = str(handoff), None
+                    first, last = str(handoff), closing
+                if heads:
+                    params["_carry"] = {"hold": heads[i - 1], "clip": str(carry_clip) if i == 1 and carry_clip else "",
+                                        "kept": f"{kept_id}_{oom_tries}_{i - 1}" if i > 1 else "",
+                                        "keep": f"{kept_id}_{oom_tries}_{i}" if i < n else ""}
+                    if base_seed >= 0:           # its own noise: the same one again pulls run 2 back to the opening of run 1
+                        params["seed"] = base_seed + i - 1
+                    params["prompt"] = (_co.later_prompt(words, i == n) if i > 1 else words if i == n else _co.first_prompt(words))
                 if shots:                      # each segment renders its own shot
                     sh = shots[min(i, len(shots)) - 1]
                     params["prompt"] = str(sh.get("prompt") or params["prompt"])
@@ -6083,8 +6197,8 @@ def main() -> None:
                         say("@@CMD " + json.dumps(["comfyui", _comfy_url(cfg), seg_mode]))
                     # 2.352.0: where this chunk starts in the take (H3_Viggle
                     # cuts its motion video from here; the seam frame repeats)
-                    params["_chunk_offset"] = sum(c - 1 for c in chunks[:i - 1])
-                    params["_chunk_frames"] = cframes if n > 1 else 0      # 3.525.0: this run's stretch of the song
+                    params["_chunk_offset"] = (_co.offsets(chunks, heads)[i - 1] if heads else sum(c - 1 for c in chunks[:i - 1]))
+                    params["_chunk_frames"] = cframes if n > 1 or heads else 0      # 3.525.0: this run's stretch of the song
                     comfy_generate(params, cfg, seg_mode, seg_refs, first, last,
                                    cframes, seg_out, free_vram=(i == 1))
                     mst = seg_out.with_suffix(".raw.avi")
@@ -6100,8 +6214,8 @@ def main() -> None:
                         # 2.301.0: the hand-off frame comes from the LOSSLESS
                         # master when there is one (never a compressed frame)
                         handoff = workdir / f"handoff_{i:02d}.png"
-                        extract_last_frame(mst if mst.exists() else seg_out, cframes - 1, handoff)
-                    if i == 1 and i < n and not refs:
+                        extract_last_frame(mst if mst.exists() else seg_out, cframes - (heads[i] if heads else 1), handoff)
+                    if i == 1 and i < n and not refs and not heads:
                         # NO project reference to hold the character: chunk 1's
                         # OPENING frame becomes one (2.130.0). Anchoring every
                         # later chunk on the same picture turns cumulative drift
@@ -6116,7 +6230,10 @@ def main() -> None:
                     if masters and all(masters):
                         # 2.301.0: join the MASTERS losslessly, then encode the
                         # playback preview ONCE from that join
-                        _join_masters(masters, master_join, limit)
+                        if heads:
+                            _join_carried(masters, master_join, p, _rm.ffv1_args() + _rm.pcm_args(), limit)
+                        else:
+                            _join_masters(masters, master_join, limit)
                         rc = run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(master_join),
                                   "-r", str(FPS)] + enc_args(fmt, crf=16) + [str(preview)],
                                  echo_cmd=False)
@@ -6124,7 +6241,10 @@ def main() -> None:
                             fail("could not encode the playback preview from the lossless master")
                     else:
                         master_join.unlink(missing_ok=True)
-                        join_seam_drop(segments, preview, fmt, limit_frames=limit)
+                        if heads:
+                            _join_carried(segments, preview, p, enc_args(fmt), limit)
+                        else:
+                            join_seam_drop(segments, preview, fmt, limit_frames=limit)
                     say("[worker] joined preview updated")
                     continue
                 argv = build_command(params, cfg, seg_mode=seg_mode, refs=seg_refs,
@@ -6253,12 +6373,16 @@ def main() -> None:
             ceiling = new_ceiling
             max_chunk = min(ceiling, max_chunk)
             p = plan_chunks(total, max_chunk, grid=grid, force=True, ceiling=ceiling)
+            p = carry_plan(max_chunk) or p          # 3.541.0
+            if not p.get("heads") and carry_head:
+                say("[worker] too little memory to carry the scene before over - it opens on its last frame instead")
+                carry_clip, carry_head = None, 0
             chunks, n = p["chunks"], len(p["chunks"])
             pipeline = "chunked" if n > 1 else "single"
             say(f"[worker] {oom}")
             say(f"[worker] re-planning under a {ceiling}f VRAM ceiling: {n} chunk(s) "
-                f"{chunks} (unique {p['unique']}, trim {p['trim']}), fl2va hand-off "
-                f"between them. Try {oom_tries}/3.")
+                f"{chunks} (unique {p['unique']}, trim {p['trim']}), "
+                + ("each carrying on from the one before." if p.get("heads") else "fl2va hand-off between them.") + f" Try {oom_tries}/3.")
             # LEARN only from a real memory limit, and only a sane value. 2.99.4:
             # 2.99.1 walked a NON-memory failure down to the 5-frame floor and
             # SAVED it, so Tim's next 5 s clip was planned as THIRTY 5-frame
@@ -6291,7 +6415,7 @@ def main() -> None:
                     "-vsync", "0", str(cdir / "f_%05d.png")], echo_cmd=False) != 0:
                 fail(f"png extraction failed for chunk {i}")
             names = sorted(x.name for x in cdir.iterdir())
-            drop = 1 if i > 1 else 0   # seam duplicate
+            drop = p["heads"][i - 1] if p.get("heads") else 1 if i > 1 else 0   # the held part / the seam duplicate
             kept = 0
             for nm in names[drop:]:
                 if trim_exact and counter >= total:
