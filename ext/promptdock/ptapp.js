@@ -42,6 +42,10 @@
       let r; try { r = await root.PCAgent.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
       return post("/api/agent/answer", Object.assign({ id: a.id }, r));
     }
+    if (/^slides_/.test(String(act.do || ""))) {                       // 3.539.0: 🎞 the Slides docker does it (ext/slidesdock/slidekevin.js)
+      if (!root.H3SlideKevin) return post("/api/agent/answer", { id: a.id, ok: false, why: "the 🎞 Slides docker is not loaded on this page" });
+      return post("/api/agent/answer", Object.assign({ id: a.id }, await root.H3SlideKevin.act(act)));
+    }
     if (/^sketch_/.test(String(act.do || ""))) {                       // 3.201.0: 📏 the Sketcher builds it (ext/pushpulldock/ppaibuild.js)
       if (!root.PPAiBuild) return post("/api/agent/answer", { id: a.id, ok: false, why: "the 📏 Sketcher is not loaded on this page" });
       let r; try { r = await root.PPAiBuild.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }

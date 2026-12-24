@@ -89,6 +89,7 @@
     const T = (turns[n] = turns[n] || []);
     const pf = pending; pending = null;
     const body = Object.assign({ name: n, text: t, turns: T.slice(-12), immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }, pf && pf.from ? { from: pf.from } : {});   // 3.421.0: 🎭
+    try { if (root.H3OpenDocs) body.open = root.H3OpenDocs.now(); } catch (e) { /* the talk goes without it */ }   // 3.539.0: 📂 the document that is open
     // 3.447.0 (Tim: "yes please build the streaming"): o.onText(the words so far) as the model writes them (static/talkstream.js)
     await refsNow();   // 3.490.0: the reference docker as it is now - the character sees it
     const go = () => (o && typeof o.onText === "function" && root.H3TalkStream ? root.H3TalkStream.post("/api/characters/talk", body, o.onText) : api("/api/characters/talk", body));

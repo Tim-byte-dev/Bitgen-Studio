@@ -16,7 +16,7 @@
 /** the talk's arguments from a request body (POST /api/characters/talk and …/talk/stream) - 3.395.0 📍 loc, 3.407.0 🤝 from, 3.421.0 🎭 immersive */
 function talkArgs(b) {
   return { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "",
-    loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive };
+    loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive, open: b.open || null };
 }
 function mount(app) {
   // 3.490.0: what every character sees of the reference docker now (lib/refDocker.js - the looks from the cache only, never a model run here)

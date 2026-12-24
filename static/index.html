@@ -3633,6 +3633,7 @@
 <script src="/static/charpics.js"></script>   <!-- 3.514.0: ✏ a character's pictures - order, take out, where new ones go -->
 <script src="/static/refwant.js"></script>   <!-- 3.499.0: 🖼 "can I have that?" - a character asks for something in the reference pictures -->   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
 <script src="/static/scriptcard.js"></script>   <!-- 3.533.0: 🎬 the scriptwriter's script - its card, onto the StoryBoard (H3ScriptCard) -->
+<script src="/static/opendocs.js"></script>   <!-- 3.539.0: 📂 what is open (image editor, Slides, Music docker) told to the character you talk with (H3OpenDocs) -->
 <script src="/static/songcard.js"></script>   <!-- 3.532.0: 🎵 the songwriter's song - its card, into the Music docker, made there (H3SongCard) -->
 <script src="/static/director.js"></script>   <!-- 3.530.0: 💡 the creative director - his direction card, his list of pieces, his notes (H3Director) -->
 <script src="/static/quickchat.js"></script>   <!-- 3.265.0: ✨ the quick prompt (Ctrl+Space) - chat + generate per docker -->
@@ -10124,18 +10125,21 @@ async function copyText(text, btn) {
 }
 
 /** Run one block through the queue, honouring /br/ and the one-at-a-time rule. */
+let promptTyped = 0; document.addEventListener("input", (e) => { if (e.target && e.target.id === "prompt" && !e.target.dataset.borrowed) promptTyped = Date.now(); else if (e.target && e.target.id === "prompt") e.target.dataset.borrowed = "typed"; }, true);
 async function generateFrom(gm, text, opt) {
   // 3.405.0: opt.queue - into the render queue even while another render runs (🤳 a selfie asked for mid-render waits its turn there)
   if (genBusy && !(opt && opt.queue)) { logLine("[generate] already running — wait for it to finish."); return; }
   const prev = $("genModeSel") ? $("genModeSel").value : null;
-  const keep = $("prompt").value;
+  // 3.539.0: a picture Kevin asks for borrowed the box in the middle of a sentence, and what was typed meanwhile was wiped
+  if (opt && opt.queue) for (let k = 0; k < 60 && Date.now() - promptTyped < 1500; k++) await new Promise((r) => setTimeout(r, 200));
+  const keep = $("prompt").value; $("prompt").dataset.borrowed = "1";
   $("prompt").value = text;
   if ($("genModeSel")) $("genModeSel").value = gm;
   try { await runGenerate(); }
   finally {
     /* The prompt box is borrowed, not taken: whatever was being written there
        comes back. runGenerate() clears nothing, so this is a plain restore. */
-    $("prompt").value = keep;
+    if ($("prompt").dataset.borrowed !== "typed") $("prompt").value = keep; delete $("prompt").dataset.borrowed;
     if (prev !== null && $("genModeSel")) $("genModeSel").value = prev;
   }
 }

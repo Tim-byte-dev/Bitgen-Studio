@@ -43,7 +43,10 @@ function mount(app) {
     return G().start(core(), { goal: String(b.goal || ""), llm_file: String(b.llm_file || ""), files, ue: b.ue === true, web: b.web === true,
       app_state: b.app_state && typeof b.app_state === "object" ? b.app_state : null,
       who: String(b.who || "").slice(0, 80), char: String(b.char || b.who || "").slice(0, 120), self: b.self === true ? true : b.self === false ? false : undefined,   // 3.441.0: 🔍 a character's goal is looked over by him
-      edit: b.edit && typeof b.edit === "object" ? { id: String(b.edit.id || "").slice(0, 60), bgi: String(b.edit.bgi || "").slice(0, 120), title: String(b.edit.title || "").slice(0, 120), changes: String(b.edit.changes || "").slice(0, 3000), print: b.edit.print === true } : null,   // 3.529.0: ✏ a piece made before, changed
+      edit: b.edit && typeof b.edit === "object" ? { id: String(b.edit.id || "").slice(0, 60), bgi: String(b.edit.bgi || "").slice(0, 120), title: String(b.edit.title || "").slice(0, 120), changes: String(b.edit.changes || "").slice(0, 3000), print: b.edit.print === true,
+        // 3.539.0: the document that is open / the slides (lib/openDoc.js)
+        app: b.edit.app === "slides" ? "slides" : "", mode: ["open", "new", "into", "edit"].includes(b.edit.mode) ? b.edit.mode : "", doc: String(b.edit.doc || "").slice(0, 40), idea: String(b.edit.idea || "").slice(0, 900),
+        size: b.edit.size && typeof b.edit.size === "object" ? { w: Math.round(+b.edit.size.w || 0), h: Math.round(+b.edit.size.h || 0), wmm: +b.edit.size.wmm || 0, hmm: +b.edit.size.hmm || 0, dpi: Math.round(+b.edit.size.dpi || 0) } : null } : null,   // 3.529.0: ✏ a piece made before, changed
       council: b.council && b.council.planner && b.council.critic ? { planner: String(b.council.planner), critic: String(b.council.critic), rounds: +b.council.rounds || 2 } : null });   // 3.343.0: 🏛
   }));
   app.get("/api/agent/goals", wrap(() => ({ goals: G().list() })));

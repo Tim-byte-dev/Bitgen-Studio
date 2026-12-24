@@ -307,7 +307,7 @@
     /* ---------------- close ---------------- */
     function drop(d, pdf) {
       const i = docs.indexOf(d); if (i >= 0) docs.splice(i, 1);
-      const w = flo.querySelector(`.pcdwin[data-id="${d.id}"]`); if (w) w.remove();
+      const w = flo.querySelector(`.pcdwin[data-id="${d.id}"]`); if (w) { if (w.contains(stage)) $("pcDHold").appendChild(stage); w.remove(); }   // 3.539.0: closing the last floating document took the canvas (and the "Drop a picture here") away with its window
       if (pdf && E.pdfSession && E.pdfSession.drop) E.pdfSession.drop(pdf);
       if (frontDocked === d.id) frontDocked = (docs.filter((x) => !x.float).pop() || {}).id || null;
     }

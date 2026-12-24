@@ -537,7 +537,7 @@
       if (meta && meta.reset) { st.said = 0; st.last = ""; me.text = root.H3TalkStream.toolLine(meta); me.thinking = false; if (key === convo()) paint(); return; }   // 3.448.0: 🌐
       st.last = v; if (v) { me.text = v; me.thinking = false; if (key === convo()) live(me); }   // 3.527.0: only this bubble - the whole list painted for each word took the keyboard out of a card you were typing in
       if (voicedQ() && root.H3TalkStream) { const sp = root.H3TalkStream.sentences(v, st.said); st.said = sp.next; for (const x of sp.said) { root.H3CharVoice.say(name, x); st.spoke = true; } } };
-    const qbody = { name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) };
+    const qbody = { name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }; try { if (root.H3OpenDocs) qbody.open = root.H3OpenDocs.now(); } catch (e) { /* the talk goes without it */ }   // 3.539.0: 📂 the document that is open
     const go = async () => { try { const K = root.H3RefKeep; if (K && K.save) await Promise.race([Promise.resolve(K.save()).catch(() => {}), new Promise((ok) => root.setTimeout(ok, 2500))]); } catch (e) { /* fine */ }   // 3.490.0: the reference docker as it is now
       if (root.H3TalkStream) return root.H3TalkStream.post("/api/quick/talk", qbody, onText);
       const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(qbody) });   /* 3.421.0: 🎭 */ return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };

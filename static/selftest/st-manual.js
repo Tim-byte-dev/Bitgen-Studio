@@ -4,6 +4,12 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.539.0", "open-vanish", "test-opendoc539 (34) + -ui (14)");
+  M("3.539.0", "open-new", "test-opendoc539 (34) + -ui (14)");
+  M("3.539.0", "open-back", "test-opendoc539 (34) + -ui (14)");
+  M("3.539.0", "slides-make", "test-opendoc539 (34) + -ui (14)");
+  M("3.539.0", "slides-creative", "test-opendoc539 (34) + -ui (14)");
+  M("3.539.0", "open-leslie", "test-opendoc539 (34) + -ui (14)");
   M("3.538.0", "acct-plain", "test-accounts538 (38) + -ui (17)");
   M("3.538.0", "acct-credit", "test-accounts538 (38) + -ui (17)");
   M("3.538.0", "acct-bank", "test-accounts538 (38) + -ui (17)");

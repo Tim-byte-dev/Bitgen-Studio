@@ -211,11 +211,15 @@
   const build = (E, specIn, opts) => alone(() => buildNow(E, specIn, opts));   // 3.529.0: never while the piece before it is being saved page by page (its state came back over the new one)
   async function buildNow(E, specIn, opts) {
     if (!E || !E.openDoc) throw new Error("the image editor is not loaded");
-    const o = opts || {}, s = normSpec(specIn), S = E.S, W = s.w, H = s.h;
+    const o = opts || {}, S = E.S, s = normSpec(o.into && S.w ? Object.assign({}, specIn, { size: [S.w, S.h] }) : specIn), W = s.w, H = s.h;
     if (!s.layers.length && !s.background.prompt && !s.background.src) throw new Error("the design has no layers");
-    E.openDoc(W, H, s.title, (g) => paintBg(g, s.background, W, H));
+    // 3.539.0 (Tim: "work on the open document unless i ask for a new design"): on the empty page that is open - its size, its tab, one undo step
+    const into = o.into && S.w && S.h ? { sx: S.w / W, sy: S.h / H } : null;
+    if (into) { if (Math.abs(into.sx - 1) > 0.001 || Math.abs(into.sy - 1) > 0.001) throw new Error(`the page is ${S.w} × ${S.h} px, the design was laid out for ${W} × ${H}`);
+      const L = S.layers[0], c = E.newCanvas(W, H); paintBg(c.getContext("2d"), s.background, W, H); E.structOp("🎨 " + s.title + " (background)", () => { L.canvas = c; L.ver = (L.ver || 0) + 1; }); if (!S.name || /^(?:untitled|new|document|\d+\s*[x×])/i.test(S.name)) S.name = s.title; s.title = S.name; }
+    else E.openDoc(W, H, s.title, (g) => paintBg(g, s.background, W, H));
     // 3.528.0: the page knows its resolution, so its millimetres (the proof, the print PDF, the Pages panel) are the real ones
-    if (s.dpi && s.dpi !== 150 && E.pages && E.pages.ensure && root.PCPages && root.PCPages.guess) { const pp = E.pages.ensure(); if (pp && pp.list[0]) { const g = root.PCPages.guess(W, H, s.dpi); Object.assign(pp.list[0], { preset: g.preset, wmm: g.wmm, hmm: g.hmm, orient: g.orient, dpi: g.dpi }); } }
+    if (!into && s.dpi && s.dpi !== 150 && E.pages && E.pages.ensure && root.PCPages && root.PCPages.guess) { const pp = E.pages.ensure(); if (pp && pp.list[0]) { const g = root.PCPages.guess(W, H, s.dpi); Object.assign(pp.list[0], { preset: g.preset, wmm: g.wmm, hmm: g.hmm, orient: g.orient, dpi: g.dpi }); } }
     const sides = s.pages.length > 1 && E.pages && E.pages.ensure && E.pages.add ? s.pages : s.pages.slice(0, 1);
     if (s.pages.length > 1 && sides.length === 1) say(E, "🎨 the pages part of the editor is not loaded - only the front was made");
     const all = [], waits = [], out = [], srcs = [], notes = [];
@@ -234,7 +238,7 @@
     const placed = srcs.length ? await placeAll(E, srcs) : [];               // 3.457.0: the real pictures (a site's, gathered) - in place now
     // 3.458.0 (Tim: "when designer creates something save as .bgi file if working in image editor so i can work on it later"): kept as an
     // image editor project in the project's bgi folder (a name of its own - never over an earlier piece); saved again when its AI pictures are in
-    const kept = o.keep === false ? null : await keepNow(E, s.title, true);
+    const kept = o.keep === false ? null : await keepNow(E, s.title, !(into && S.bgiName));
     say(E, `🎨 ${s.title} (${W} × ${H})${sides.length > 1 ? ` - ${sides.map((p) => p.name).join(" + ")} pages` : ""}: ${all.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
     return { did: `designed ${s.title}`, size: [W, H], pages: out.map((p) => p.page), layers: out.length > 1 ? out : out[0].layers, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: w.prompt.slice(0, 160) })),
       placed: placed.map((p) => (p.ok ? p.name : p.name + " (its picture did not load)")), bgi: kept ? kept.name : undefined, notes: notes.length ? notes : undefined };

@@ -16983,6 +16983,26 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 📂 Kevin and Leslie work on the open document · 🎞 Kevin designs slides (3.539.0)
+
+**The document that is open is the one they work on.** Ask Kevin for *vanishing point text and my logo* and it goes on what is open in the image editor, whoever made it. He starts a new document when:
+- nothing is open in the image editor,
+- you say so: *a new poster*, *another one*, *from scratch*,
+- you ask for a whole different piece while a finished one is open (*make a poster for the night market* with the jazz poster open). The finished one stays in its tab. Say *on the open one* to have it there.
+
+An empty page that is open is designed on, at its own size. A docker that is switched off does not count as open.
+
+**Your own documents are not saved for you.** Kevin changes them in front of you. **Ctrl+Z** or *put it back* takes his change back. His own pieces are kept in the project as before.
+
+**🎞 Slides.** With Slides in front, or when you say *slides*, Kevin works there:
+- *Make slides about …* gives a new presentation. Each slide has a look that suits it: a full picture, one huge number, a quote, cards, steps, two sides, a chart, vanishing point words. It uses the facts you give.
+- *Make the slides more creative* designs the open presentation again. Your words, notes, pictures, charts and tables stay.
+- *Put my logo on every slide*, *change … to …*, *delete slide 3*, *make the titles bigger*, *vanishing point text saying …* on the slide you are on.
+- Everything he makes is an ordinary text, shape, picture or chart you can move and change. One change is one Ctrl+Z.
+- AI pictures need an image style picked in the prompt docker. They come in one by one.
+
+**🎵 Leslie** works on the words that are in the Music docker, saved or not. *Write a third verse* adds a verse in its place. When she changes words of your own, **↶ Put my words back** is on the card. *Put the chorus on the poster* puts her words on the document or slide that is open.
+
 ## 📒 The Accounts audit (3.538.0)
 
 The pad in 📒 Accounts is plain now: no ruled lines, no red margin, no red rules beside the figures. Invoices, quotes and credit notes lost the red margin too, on the page and in the PDF.

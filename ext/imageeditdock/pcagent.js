@@ -140,7 +140,7 @@
       }
       if (x.do === "editor_design") {                                          // 3.349.0: 🎨 a whole designed piece from a spec (pcdesign.js)
         const PD = root.PCDesign; if (!PD || !PD.build) return { ok: false, why: "the designer (pcdesign.js) is not loaded" };
-        try { const r = await PD.build(E, x.spec || {}); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
+        try { if (x.into && x.into.doc && root.PCPieceEdit) await PD.alone(() => root.PCPieceEdit.open(E, { doc: x.into.doc })); const r = await PD.build(E, x.spec || {}, x.into ? { into: true } : undefined); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }
       // 3.434.0: 🔍 proof the piece like a designer (words, safe zone, type size, contrast, AI pictures, the press) / 📄 the print PDF (pcproof.js)
@@ -165,12 +165,12 @@
         const PE = root.PCPieceEdit, PD = root.PCDesign; if (!PE) return { ok: false, why: "the piece editor (pcpieceedit.js) is not loaded" };
         try {
           if (x.do === "editor_piece") {
-            const o = await PD.alone(() => PE.open(E, { bgi: x.bgi, fresh: x.fresh }));
+            const o = await PD.alone(() => PE.open(E, { bgi: x.bgi, fresh: x.fresh, doc: x.doc })); if (x.undo) await PD.alone(() => PE.putBack(E));   // 3.539.0
             const v = await PD.alone(() => PE.view(E)), dirty = E.S.undo && E.S.undo.length && E.S.undo[E.S.undo.length - 1] !== E.S.savedTop;
             if (x.keep !== false && !x.fresh && (dirty || !E.S.bgiName)) { const k = await PD.keep(E, null, false); if (k) v.bgi = k.name; }   // what you changed by hand since is part of the version kept
             return { ok: true, result: JSON.stringify(Object.assign(v, { open: !!o.open })) };
           }
-          const r = await PD.alone(() => PE.apply(E, x.ops)), k = await PD.keep(E, null, false); await tick(30);
+          const r = await PD.alone(() => PE.apply(E, x.ops)), k = x.keep === false ? null : await PD.keep(E, null, false);   // 3.539.0: Tim's own document is not saved for him await tick(30);
           return { ok: true, result: JSON.stringify(Object.assign(r, { bgi: k ? k.name : E.S.bgiName, after: await PD.alone(() => PE.view(E)) })) };
         } catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }

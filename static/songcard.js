@@ -19,12 +19,12 @@
       + `<details${s.old ? "" : " open"}><summary class="dim" style="cursor:pointer">The words</summary><div class="songwords" style="white-space:pre-wrap;max-height:320px;overflow:auto;margin:4px 0">${esc(s.lyrics)}</div></details>`
       + `<div style="margin-top:4px"><button type="button" class="ghost" data-song="put" title="The title, the style line, the length and the words into the Music docker's Song tab">🎵 Put it in the Music docker</button> `
       + `<button type="button" class="ghost" data-song="make" title="Into the Music docker and Generate, with the music style picked there">▶ Make it</button> `
-      + `<button type="button" class="ghost" data-song="copy" title="Copy the words">⧉ Copy</button> <span class="songsay dim"></span></div>${s.name ? `<div class="dim" style="font-size:11px">kept in the project's songs as "${esc(s.name)}" (Music docker ▸ Load)</div>` : ""}</div>`;
+      + `<button type="button" class="ghost" data-song="copy" title="Copy the words">⧉ Copy</button> ${s.theirs && !s.old ? '<button type="button" class="ghost" data-song="back" title="Your own words, as they were in the Music docker before">↶ Put my words back</button> ' : ""}<span class="songsay dim"></span></div>${s.name ? `<div class="dim" style="font-size:11px">kept in the project's songs as "${esc(s.name)}" (Music docker ▸ Load)</div>` : ""}</div>`;
   }
   const pure = { html, mayPour, mmss };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
   const $ = (id) => root.document.getElementById(id), LS = { get: (k) => { try { return root.localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set: (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { /* fine */ } } };
-  const KEY = "h3_song_put", IDS = ["muTitle", "muCaption", "muLyrics", "muDur"];
+  const BEFORE = new Map(), KEY = "h3_song_put", IDS = ["muTitle", "muCaption", "muLyrics", "muDur"];
   const now = () => { const o = {}; IDS.forEach((id) => { if ($(id)) o[id] = $(id).value; }); return o; };
   const fill = (v) => { IDS.forEach((id) => { const el = $(id); if (!el || v[id] === undefined) return; el.value = v[id]; el.dispatchEvent(new Event("input", { bubbles: true })); }); if (typeof root.updateMusicBtn === "function") root.updateMusicBtn(); };
   /** into the Music docker (shown, on its Song tab) -> what was there before | null = no Music docker */
@@ -45,14 +45,14 @@
   async function take(s, ui) {
     const say = (ui && ui.say) || (() => {}); if (!s) return ""; let t = "";
     const ly = $("muLyrics"), free = !!ly && mayPour(ly.value, LS.get(KEY), s.was);
-    if (s.fresh || s.make) { if (free || (ly && same(ly.value, s.lyrics))) { put(s); t = "in the Music docker"; } else t = ly ? "your own words are in the Music docker - press 🎵 on the card to put this one there" : "open the Music docker to put it there"; }
+    if (s.fresh || s.make) { if (free || (ly && same(ly.value, s.lyrics))) { const w = put(s); if (s.theirs && w && !same(w.muLyrics, s.lyrics)) BEFORE.set(s.name, w); t = "in the Music docker"; } else t = ly ? "your own words are in the Music docker - press 🎵 on the card to put this one there" : "open the Music docker to put it there"; }
     if (s.make && free) t = await make(); if (t) say("🎵 " + t); return t;
   }
   root.document.addEventListener("click", async (e) => {
     const b = e.target.closest && e.target.closest("[data-song]"); if (!b) return; const c = b.closest(".songcard"); if (!c) return; let s; try { s = JSON.parse(c.dataset.s); } catch (er) { return; }
     const say = (t) => { const o = c.querySelector(".songsay"); if (o) o.textContent = t; }, back = c.querySelector('[data-song="back"]');
     if (b.dataset.song === "copy") { try { await root.navigator.clipboard.writeText(s.lyrics); say("copied"); } catch (er) { say("could not copy: " + er.message); } return; }
-    if (b.dataset.song === "back") { fill(b._was || {}); b.remove(); say("your words are back"); return; }
+    if (b.dataset.song === "back") { const w = b._was || BEFORE.get(s.name); if (!w) { say("they are not here any more - the version before is in the project's songs"); return; } fill(w); b.remove(); say("your words are back"); return; }   // 3.539.0: + her change to Tim's own words
     const last = LS.get(KEY), cur = $("muLyrics") ? $("muLyrics").value : "", was = put(s); if (!was) { say("open the 🎶 Music docker first (View menu)"); return; }
     if (back) back.remove(); if (cur.trim() && !same(cur, s.lyrics) && !same(cur, last)) { const u = root.document.createElement("button"); u.type = "button"; u.className = "ghost"; u.dataset.song = "back"; u.title = "What the Music docker held before"; u.textContent = "↶ Put my words back"; u._was = was; c.querySelector(".songsay").before(u); }
     if (b.dataset.song === "put") { say("in the Music docker"); return; }

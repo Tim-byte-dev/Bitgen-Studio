@@ -20,7 +20,7 @@ function mount(app) {
   // 3.348.0 🎭 talk to a character (its own LLM / memory): {name, text} -> {ok, name, reply, llm} | {ok:false, need:"llm", error}
   // 3.395.0: loc = 📍 the phone's position (this question only, never saved)
   app.post("/api/quick/talk", json, async (req, res) => { const b = req.body || {};
-    const args = (onToken, onEvent) => ({ project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive, onToken, onEvent });
+    const args = (onToken, onEvent) => ({ project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive, open: b.open || null, onToken, onEvent });
     const SS = require("../lib/talkSse");   // 3.447.0: 💬 as it is written (Accept: text/event-stream - static/talkstream.js)
     if (SS.wants(req)) return SS.sse(req, res, (onToken, onEvent) => Q.talkWith(String(b.name || ""), String(b.text || ""), args(onToken, onEvent)));
     try { res.json(await Q.talkWith(String(b.name || ""), String(b.text || ""), args())); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });

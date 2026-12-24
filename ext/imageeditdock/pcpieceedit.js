@@ -6,6 +6,8 @@
  *   apply(E, ops)          the changes (lib/designEdit.js), one undo step a page, nothing else touched -> {did: ["Title: “A” → “B”"], notes, generating, placed}
  *                          new words are fitted to the room there is; a text that grew moves what is right under it down instead of running over it
  *   3.534.0: + the editor's advanced tools on a layer that is there (pccraft.js change), the page's light and planes; what is on a layer is in the view ("craft")
+ *   3.539.0 (Tim: "please make kevin and leslie work on the open document"): open(E, {doc}) = the document standing open, whoever made it (its tab to the front);
+ *   putBack(E)             his last change there taken back (that document's own undo steps)
  * Pure (Node: scripts/test-pieceedit529.js): roomFor, pushDown, said.
  */
 (function (root) {
@@ -51,6 +53,11 @@
   async function open(E, o) {
     const x = o || {}, bgi = String(x.bgi || ""); if (!E || !E.bgi) throw new Error("the image editor is not loaded");
     if (E.smartBusy && E.smartBusy()) throw new Error("a smart object is being edited in the image editor - finish it first (✔ Done)");
+    if (x.doc && E.docs) {                                                      // 3.539.0: the document that is open
+      const d = E.docs.list().find((q) => String(q.id) === String(x.doc)), st = d && E.docs.stateOf(d.id);
+      if (st && st.w) { if (!d.live) E.docs.activate(d.id); return { title: E.S.name, open: true, doc: x.doc }; }
+      if (!bgi) throw new Error("that document was closed meanwhile - open it again and ask me once more");
+    }
     const isIt = () => E.S.w && low(E.S.bgiName) === low(bgi);
     if (!bgi) { if (!E.S.w) throw new Error("no piece is open"); return { title: E.S.name }; }
     const tab = E.docs ? E.docs.list().find((d) => { const st = E.docs.stateOf(d.id); return st && st.w && low(st.bgiName) === low(bgi); }) : null;
@@ -90,10 +97,18 @@
     const dpi = (P && P.dpi) || 150;
     return { title: S.name || S.bgiName, bgi: S.bgiName, w: S.w, h: S.h, wmm: Math.round((S.w / dpi) * 25.4), hmm: Math.round((S.h / dpi) * 25.4), pages: names, layers, planes: Object.keys(planes).length ? planes : undefined };
   }
+  let LAST = null;                                                          // 3.539.0: {doc, marks: [undo steps there were, page by page]} of his last change
+  async function putBack(E) {
+    const S = E.S, doc = E.docs ? E.docs.live() : 0; if (!LAST || LAST.doc !== doc) throw new Error("there is no change of mine on this document to take back");
+    let n = 0, after = false; await pages(E, async (p, i) => { const to = LAST.marks[i] == null ? S.undo.length : LAST.marks[i], new_ = S.undo.slice(to); if (new_.some((e) => !/^🎨/.test(String((e && e.label) || "")))) { after = true; return; } while (S.undo.length > to && n < 80) { E.undo(); n++; } });
+    if (!n) throw new Error(after ? "you changed it by hand since - Ctrl+Z (or the History panel) takes the steps back one by one" : "there is nothing of mine left to take back"); LAST = null; if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); return { undone: n };
+  }
   async function apply(E, opsIn) {
     const S = E.S, D = E.D || root.PCDoc, PD = root.PCDesign, ops = (opsIn || []).filter((o) => o && (o.add || (o.layer == null && (o.lighting !== undefined || o.planes)) || MAP.has(+o.layer))); if (!ops.length) throw new Error("nothing to change");
     const did = [], notes = [], waits = [], srcs = [], step = "🎨 " + (S.name || "the piece") + " changed";
+    const mark = LAST = { doc: E.docs ? E.docs.live() : 0, marks: [] };
     await pages(E, async (p, i) => {
+      mark.marks[i] = S.undo ? S.undo.length : 0;
       const W = S.w, H = S.h, m = Math.round(Math.min(W, H) * 0.05), mine = ops.filter((o) => (o.layer == null ? (o.page ? low(o.page) === low(p ? p.name : "Front") : i === 0) : MAP.get(+o.layer).i === i)); if (!mine.length) return;
       const L_ = (id) => S.layers.find((x) => x.id === id), pageId = p && E.pages.current ? p.id : null, tag = { page: pageId, pageName: p ? p.name : "Front" }, by = p && E.pages.count() > 1 ? ` (${p.name})` : "";
       const g = root.document.createElement("canvas").getContext("2d"), measure = (t) => (str, size) => { g.font = PD.cssFont(D, t, size); if ("letterSpacing" in g) g.letterSpacing = (((t.tracking || 0) / 1000) * size).toFixed(2) + "px"; return g.measureText(str).width; };
@@ -183,5 +198,5 @@
     const placed = srcs.length ? await PD.placeAll(E, srcs) : [];
     return { did, notes, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: String(w.prompt).slice(0, 160) })), placed: placed.map((q) => (q.ok ? q.name : q.name + " (its picture did not load)")) };
   }
-  root.PCPieceEdit = Object.assign({ open, view, apply }, pure);
+  root.PCPieceEdit = Object.assign({ open, view, apply, putBack }, pure);
 })(typeof window !== "undefined" ? window : globalThis);
