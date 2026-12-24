@@ -9862,7 +9862,9 @@ window.H3ShotSlots = async function (character, ovr) {
 async function startImageJob(text) {
   const p = text == null ? finalPrompt() : finalPrompt(text);
   if (!p.trim()) { alert("Write a prompt first."); return null; }
-  const id = $("styleSel").value;
+  // 3.536.0: a ticket can bring its own style (🧭 a picture from shapes - ext/imageeditdock/pclayout.js: MOSS-Image reads the layout)
+  const own = window.H3GenNow && window.H3GenNow.design && window.H3GenNow.style ? String(window.H3GenNow.style) : "";
+  const id = own || $("styleSel").value;
   if (!id) { alert("Create an image style first: Settings → Image"); return null; }
   /* A style rendered by ComfyUI needs ComfyUI up. Ask by the STYLE's engine,
      not the video backend: running video on sd-cli and images through ComfyUI
@@ -9893,6 +9895,7 @@ async function startImageJob(text) {
   // Settings, and your reference pictures stay out of it (the designer places those himself - they were blended into the background)
   const dz = window.H3GenNow && window.H3GenNow.design ? window.H3GenNow : null;
   if (dz) { body.batch = 1; const long = Math.max(body.width || 0, body.height || 0) || 1344, r = Math.max(0.33, Math.min(3, +dz.shape || 1)); body.width = Math.max(256, align16(r >= 1 ? long : long * r)); body.height = Math.max(256, align16(r >= 1 ? long / r : long)); }
+  if (dz && dz.layout) { body.layout = dz.layout; if (own !== $("styleSel").value) delete body.lora_weights; }   // 3.536.0: lib/mossLayout.js makes the prompt of it
   if (window.H3Neg && H3Neg.get()) body.negative = H3Neg.get();          // 2.419.0: ⊖ the negative prompt docker
   if (window.H3GenNow && window.H3GenNow.character) body.character = String(window.H3GenNow.character);   // 3.423.0: 🧬 its LoRAs ride (routes/index.js)
   // 2.316.0: Basic Settings -> ControlNet (first image -> control map -> final)

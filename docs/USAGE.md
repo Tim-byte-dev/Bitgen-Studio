@@ -16984,6 +16984,23 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🧭 Picture from Shapes (3.536.0)
+
+Draw where things go, and MOSS-Image paints the picture that way.
+
+1. Open or make a picture in the image editor. Draw a shape where each thing goes: ▭ Rectangle, ◯ Ellipse, any closed shape. A text layer is for words.
+2. **Layer ▸ 🧭 Picture from Shapes (MOSS-Image)…** (also in the shape's Properties, and on a right-click on the layer).
+3. Say what the whole picture is, and what goes in each shape: "a red vintage car", "a woman in a yellow raincoat". The small map beside each line shows which shape it is.
+4. **🧭 Make the picture.** It comes into a new layer under the shapes, and the shapes hide.
+
+- **Not right yet?** Layer ▸ 👁 Show / Hide the Layout Shapes, move them, and make it again. Your words stay on the shapes, also in the saved project. Each picture is a layer of its own.
+- **Text layers:** *words in the picture* = MOSS-Image paints them. *Keep it clear* = that place is left empty and your live text stays on top.
+- **✨ Write it out:** your LLM turns short words into full descriptions. The places and the words in the picture stay as they are.
+- Several shapes picked = only those are ticked. 24 at most. A shape's box counts, not its outline.
+- It needs the MOSS-Image style (Settings ▸ Add-ons ▸ MOSS-Image) and uses it whatever style is picked in the prompt docker.
+- 🔲 Zones ▸ ▦ Regional prompt uses the same layout when the style is MOSS-Image.
+- The makers of MOSS-Image call layouts experimental: things land near their boxes, not always exactly in them.
+
 ## 🎨 Kevin and your logo · 🖼 MOSS-Image Edit (3.535.0)
 
 **Your logo.** Put it in the reference docker, then ask Kevin: "add this logo to the flyer, make the logo gold". He places **that very picture**. Its plain

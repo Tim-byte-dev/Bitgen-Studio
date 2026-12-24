@@ -182,6 +182,7 @@
     "pcpuzzle.js",
     "pcpzpresets.js",
     "pcboxview.js",
+    "pclayout.js",
     "pccraft.js",
     "pcagent.js",
     "pcdesign.js",

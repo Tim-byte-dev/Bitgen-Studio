@@ -353,7 +353,7 @@
       const mode = doc.getElementById("genModeSel");
       try {
         if (sel && [...sel.options].some((x) => x.value === ar) && sel.value !== ar) { sel.value = ar; sel.dispatchEvent(new Event("change", { bubbles: true })); }
-        p.asked = ar; p.tries = (p.tries || 0) + 1; p.sent = Date.now(); root.H3GenOnce = { design: p.name, shape: p.box.w / Math.max(1, p.box.h) };
+        p.asked = ar; p.tries = (p.tries || 0) + 1; p.sent = Date.now(); root.H3GenOnce = Object.assign({ design: p.name, shape: p.box.w / Math.max(1, p.box.h) }, p.ticket || {});
         await root.generateFrom("image", p.prompt, { queue: true });
       } catch (e) { say(E, "🎨 the picture for " + p.name + " was not made: " + (e.message || e)); drop(p, String((e && e.message) || e)); }
       finally { root.H3GenOnce = null; if (sel && was != null && sel.value !== was) { sel.value = was; sel.dispatchEvent(new Event("change", { bubbles: true })); } void mode; }
@@ -392,6 +392,7 @@
     const i = pending.findIndex((p) => same(p.prompt, info && info.text)); if (i < 0) return false;
     const p = pending[i]; pending.splice(i, 1);
     const ok = landIn(E, p, img, "🎨 " + p.name + " (AI picture)", true);
+    if (ok && (p.hide || []).length && E.structOp) { const H = E.S.layers.filter((l) => p.hide.includes(l.id) && l.visible !== false); if (H.length) { E.structOp("hide the layout shapes", () => { for (const l of H) l.visible = false; }); if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); } }   // 3.536.0
     // 3.458.0: its last AI picture in -> the .bgi saved again, complete (only while that piece is the one in front)
     // a moment later (not in the middle of what comes next - a page shown, a proof), and only while that piece is still the one open
     if (ok && p.doc && !pending.some((q) => q.doc === p.doc)) setTimeout(() => { if (E.S && E.S.name === p.doc && E.S.bgiName && !pending.some((q) => q.doc === p.doc)) keep(E, null, false); }, 1500);

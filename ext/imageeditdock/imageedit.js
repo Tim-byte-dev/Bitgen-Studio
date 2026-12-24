@@ -3257,6 +3257,7 @@
     if (win.PCComps && win.PCComps.install) win.PCComps.install(E);   // 2.434.0: Layer Comps   // 2.427.0: Actions (record / play / edit) + File ▸ Automate ▸ Batch
     if (win.PCBgi && win.PCBgi.install) win.PCBgi.install(E);     // 2.436.0: the project file - File ▸ Save / Open Project (.bgi)
     if (win.PCGenFill && win.PCGenFill.install) win.PCGenFill.install(E);   // 2.437.0: ✨ Generate Fill in Shape / in Mask
+    if (win.PCLayout && win.PCLayout.install) win.PCLayout.install(E);      // 3.536.0: 🧭 Picture from Shapes - where things go in a MOSS-Image picture (pclayout.js)
     if (win.PCPattern && win.PCPattern.install) win.PCPattern.install(E);   // 2.437.0: the pattern library (patterns/<name>.png)
     if (win.PCPanels && win.PCPanels.install) win.PCPanels.install(E);   // 2.438.0: the Layers / Colour groups float; named dockers
     if (win.PCPropBar && win.PCPropBar.install) win.PCPropBar.install(E);   // 2.439.0: the property bar (X Y W H 🔒, corners, outline) + draw modes

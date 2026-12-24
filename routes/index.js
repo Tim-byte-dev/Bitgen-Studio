@@ -2119,6 +2119,7 @@ function mount(app) {
   require("../lib/basicUse").mount(app);                                 // 2.777.0: Basic Settings ▸ Use model / Use temporary LoRAs
   require("./modelSettings").mount(app);                                // 2.680.0: the prompt docker's ⇄ (model_settings.tmp)
   require("./ph3Guard").mount(app);                                     // 2.678.0: P-H3 Image refused on a ComfyUI without its nodes
+  require("./mossLayout").mount(app);                                   // 3.536.0: 🧭 a picture from the image editor's shapes (before the guard: it needs the style too)
   require("./mossGuard").mount(app);                                    // 2.668.0: MOSS-Image refused on a ComfyUI that renders it as noise
   app.post("/api/genimage", (req, res) => {
     const b = req.body || {};

@@ -109,7 +109,7 @@ const offer = [{ role: "user", content: "I want a poster for the open day, title
   fs.rmSync(dir, { recursive: true, force: true });
   /* ---- wiring */
   const IX = rd("static", "index.html");
-  check("a design's AI picture rides the queue with its ticket: one picture, its box's shape, no reference pictures (index.html startImageJob)", /const dz = window\.H3GenNow && window\.H3GenNow\.design/.test(IX) && /if \(!dz && \(\(slots > 0/.test(IX) && /H3GenOnce = \{ design: p\.name/.test(rd("ext", "imageeditdock", "pcdesign.js")));
+  check("a design's AI picture rides the queue with its ticket: one picture, its box's shape, no reference pictures (index.html startImageJob)", /const dz = window\.H3GenNow && window\.H3GenNow\.design/.test(IX) && /if \(!dz && \(\(slots > 0/.test(IX) && /H3GenOnce = (?:Object\.assign\()?\{ design: p\.name/.test(rd("ext", "imageeditdock", "pcdesign.js")));
   check("how it went is kept under his words in the quick prompt (POST /api/designer/done)", /api\/designer\/done/.test(rd("static", "quickchat.js")) && /designed\(/.test(rd("routes", "characterTalk.js")));
   check("a window reloaded while his goal runs goes on with it (only the one that started it)", /sessionStorage\.setItem\(RUNKEY/.test(rd("ext", "promptdock", "ptgoal.js")));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
