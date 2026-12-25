@@ -104,6 +104,8 @@
     if (S.wb && typeof S.wb === "object" && Array.isArray(S.wb.items)) {
       const q = S.wb; S.wb = { items: q.items.slice(0, 14).filter((i) => i && typeof i === "object").map((i) => { const mx = num(i.max, 100, 0, 1e6); return { name: String(i.name || "Place").slice(0, 40), x: num(i.x, 0, -20, big), kg: num(i.kg, 0, 0, mx), max: mx, fuel: !!i.fuel, ...(i.fuel && i.tank && ["body", "wing", "tips"].includes(i.tank.in) ? { tank: tankOk(i.tank) } : {}) }; }), gross: num(q.gross, 0, 0, 1e7), used: num(q.used, 0, 0, 1), kind: q.kind === "battery" ? "battery" : "fuel" };
     } else delete S.wb;
+    // 3.547.0: the instruments and what the hands hold (ppgauges.js), only when they were changed
+    if (S.panel) { const G = typeof module !== "undefined" && module.exports ? require("./ppgauges.js") : root.PPGauges, stick = S.panel.stick, q = G ? G.clean(S.panel) : null; if (q) { S.panel = q; if (stick === "yoke" || stick === "stick") q.stick = stick; } else delete S.panel; }
     // 3.546.0: what it is built of (ppaerobuild.js), only when something on the Build or Engine page was changed
     if (S.build && typeof S.build === "object") { const q = S.build, id = (v, d) => (/^[a-z0-9]{0,14}$/.test(v == null ? "-" : String(v)) ? String(v) : d); S.build = { auto: q.auto !== false, skin: id(q.skin, "al2024"), t: num(q.t, 0.5, 0.01, 20), body: id(q.body, "al2024"), bt: num(q.bt, 0.6, 0.01, 20), ribs: num(q.ribs, 0.4, 0.02, 3), sys: num(q.sys, 0, 0, 1e5), engine: id(q.engine, ""), stall: num(q.stall, 23, 1, 90) }; } else delete S.build;
     const s = S.spar; pick(s, "mat", MATS, "spruce"); pick(s, "shape", SPAR, "solid"); n(s, "at", 0.1, 0.7); n(s, "w", 0.0005, 3); n(s, "wall", 0.0001, 0.2); n(s, "taper", 0.1, 1); n(s, "depth", 0.2, 1);

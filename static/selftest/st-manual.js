@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.547.0", "aero-fly", "test-fly547 (40: trim, stall, take-off, landing, turns of every aircraft against the Tunnel and Engine pages), -ui (51, with keys, mouse and a pretended joystick); how it feels, and a real graphics card and controller, are for a person");
+  M("3.547.0", "aero-cockpit", "test-fly547 (40: trim, stall, take-off, landing, turns of every aircraft against the Tunnel and Engine pages), -ui (51, with keys, mouse and a pretended joystick); how it feels, and a real graphics card and controller, are for a person");
+  M("3.547.0", "aero-stick", "test-fly547 (40: trim, stall, take-off, landing, turns of every aircraft against the Tunnel and Engine pages), -ui (51, with keys, mouse and a pretended joystick); how it feels, and a real graphics card and controller, are for a person");
   M("3.546.0", "aero-build-sheet", "test-build546 (31: against handbook figures of a light four-seater), -ui (24, with the mouse); whether the figures look right to somebody who knows aircraft is for a person");
   M("3.546.0", "aero-engine", "test-build546 (31: against handbook figures of a light four-seater), -ui (24, with the mouse); whether the figures look right to somebody who knows aircraft is for a person");
   M("3.545.0", "aero-loading", "test-loading545 (21: the sheet by hand, the limits, the fuel, a gust), -ui (14, with the mouse); whether it is clear is for a person");

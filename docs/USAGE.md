@@ -16987,6 +16987,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ▶ Fly your aircraft, with your own instruments (3.547.0)
+
+📏 Sketcher ▸ ✈ Aerospace.
+
+- **▶ Fly** takes the aircraft as it is now. It starts on the runway or in the air; a glider starts in the air. Seen from behind, from the cockpit, from the wing or
+  from the ground (keys 1 to 4, or V). Drag to look round, the wheel goes nearer. Nothing in the model is changed by flying.
+- **Take off**: hold W for full throttle, B lets the brake go, A and D steer, ↓ lifts the nose at the speed it tells you. **⌨ Keys** lists all keys and this
+  aircraft's own speeds: lift off, climb, best glide, stall, never above.
+- The flight follows what you designed: weight and balance, stall, flaps, wheels that fold, the engine's power, the fuel it burns, the wind, and the wing breaks when
+  you pull more than its spar holds. **Hold** (H) keeps height, heading and speed by itself.
+- **Real controls** (🎮): a gamepad, a joystick or a yoke, also one you built, such as an ESP32-S3 that announces itself over USB as a joystick. Press **Set**, move
+  the lever; ⇄ turns it round. **🖱 Mouse flies** makes the mouse the stick.
+- **Cockpit** page: the instruments. Five ready-made boards (six pack, glass, glass with a wheel lever, glider, model), four looks, knots or km/h, stick or yoke.
+  **✎ Arrange the instruments** opens the board: drag them, pull a corner, add others, take them out, give one its own unit. The throttle, flap lever, wheel lever,
+  trim wheel, stick and brake on the board move with the mouse in the flight, also in the cockpit view.
+
+Left out: the propeller's twist and most of its wash, real spins, air close to the speed of sound. Trees and houses are only to look at. It is a way to feel a
+design, not a trainer.
+
 ## 🧱 What an aircraft is built of, its engine, its tanks (3.546.0)
 
 📏 Sketcher ▸ ✈ Aerospace.
