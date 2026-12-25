@@ -92,6 +92,8 @@
     "ppaeroscene.js",
     "ppaerofly.js",
     "ppaeropanel.js",
+    "ppaerosim.js",
+    "ppaerosimdlg.js",
     "ppaerodock.js",
     "pprig.js",
     "ppscene.js",

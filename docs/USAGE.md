@@ -16987,6 +16987,22 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ Your aircraft in Microsoft Flight Simulator 2024 (3.548.0)
+
+📏 Sketcher ▸ ✈ Aerospace ▸ Cockpit ▸ **✈ To Flight Simulator 2024…** (also under ⋯).
+
+It saves a project (.zip) that the simulator's own tool builds into an aircraft you can pick: the shape with its moving ailerons, elevators, rudder, flaps and wheels, the
+weights, tanks, lift, drag, stall and engine of your design, and the instruments you arranged, live in the cockpit.
+
+1. Once: in the simulator switch **Developer Mode** on (Options, General, Developers), then Help ▸ **SDK Installer**. The SDK is free.
+2. Unpack the .zip to a short path, like `C:\Aircraft`. Close the simulator.
+3. Double-click **BUILD AND INSTALL.cmd**. The simulator starts by itself for about a minute, then the aircraft is in your Community folder.
+4. Free Flight: pick it, manufacturer **bitGen**.
+
+Not included: sound, lights, an autopilot, switches to click, seats. The levers on the board show where your controls are; the mouse does not move them there. Aircraft
+with a span under 4 m are models and stay in bitGen's own ▶ Fly. **It has not been tried in the simulator yet**, so the first build is its first real test: if something is
+wrong, the lines in the build window say what.
+
 ## ▶ Fly your aircraft, with your own instruments (3.547.0)
 
 📏 Sketcher ▸ ✈ Aerospace.
