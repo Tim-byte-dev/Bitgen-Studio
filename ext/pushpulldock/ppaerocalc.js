@@ -8,6 +8,11 @@
  *   sweep(S)             the curves over the angle, stall angle and speed, where the stall begins, best glide, least sink
  *   trim(S)              the angle and elevator that carry the weight at this speed with nothing left turning the nose
  *   strength(S, A)       the wing's spar as a beam; velocity(S, A) -> f(x, y, z) the air round the aircraft (the smoke)
+ *   3.545.0 (Tim, 25 Dec: "i would also like a weight and balance simulation"):
+ *   wbOf(S)              its loading sheet (S.wb), or one made from the aircraft: places with a weight, a most and an arm; tanks; the most it may weigh
+ *   loading(S, X)        the balance limits (front = what full elevator can still hold up, back = 5 % margin), the way the balance goes while it is loaded and
+ *                        while the fuel is used, time and distance on that fuel, the weight on the nose or tail wheel
+ *   nudge(S, X)          the nose after a gust turned it 2 degrees: [[seconds, degrees] …]
  *   verdicts(S, A, W, B) what is good, what to look at, what does not fly - in plain words
  * Its limits are said in the panel: an estimate for ordinary aircraft at ordinary angles, not a test and not a permission to fly. */
 (function (root) {
@@ -27,7 +32,7 @@
     if (ta) put("tail", S.canard.on && t.type === "none" ? "Canard and fins" : "Tail", m.tail, tx / ta, tzz / ta); else put("tail", "Tail", m.tail, b.len * 0.9, 0);
     if (S.eng.type !== "none") put("eng", "Engine", m.eng, m.engx, 0);
     if (g.type !== "none") { const nz = -b.h / 2 - g.h * 0.6 * (1 - g.up), sh = g.type === "tri" ? 0.75 * g.main + 0.25 * g.nose : 0.85 * g.main + 0.15 * g.nose; put("gear", "Wheels", m.gear, sh, nz); }
-    put("fuel", "Battery or fuel", m.fuel, m.fuelx, 0); put("load", "People and cargo", m.load, m.loadx, 0); put("ballast", "Nose weight", S.ballast, b.len * 0.04, 0);
+    if (S.wb) S.wb.items.forEach((i) => put(i.fuel ? "fuel" : "load", i.name, i.fuel && S.wb.kind === "fuel" ? i.kg * (1 - S.wb.used) : i.kg, i.x, 0)); else { put("fuel", "Battery or fuel", m.fuel, m.fuelx, 0); put("load", "People and cargo", m.load, m.loadx, 0); } put("ballast", "Nose weight", S.ballast, b.len * 0.04, 0);
     const kg = L.reduce((s, q) => s + q.kg, 0) || 1e-6, x = L.reduce((s, q) => s + q.kg * q.x, 0) / kg, z = L.reduce((s, q) => s + q.kg * q.z, 0) / kg;
     return { list: L, kg, N: kg * G0, x, z };
   }
@@ -155,8 +160,51 @@
     }
     return out;
   }
+  /* ---------------- 3.545.0: loading it */
+  // [name, share of the load or fuel, place from the nose (m), the most (kg), fuel?]
+  const SEATS = {
+    trainer: [["Camera or cargo", 1, 0.33, 0.4], ["Battery", 1, 0.25, 0.4, 1]], fwing: [["Camera or cargo", 1, 0.05, 0.3], ["Battery", 1, 0.1, 0.4, 1]],
+    light: [["Front seats", 0.674, 2.2, 220], ["Back seats", 0.261, 2.9, 200], ["Baggage", 0.065, 3.5, 54], ["Wing tanks", 1, 2.4, 155, 1]], glider: [["Pilot", 1, 1, 115]],
+    canard: [["Pilot", 0.5, 1.3, 110], ["Back seat", 0.41, 1.8, 110], ["Baggage", 0.09, 1.8, 30], ["Tanks", 1, 3, 95, 1]], bush: [["Front seats", 0.89, 2.13, 220], ["Cargo", 0.11, 3.2, 180], ["Wing tanks", 1, 2.25, 105, 1]],
+    aero: [["Pilot", 1, 3.1, 120], ["Tank", 1, 1.8, 65, 1]], jet: [["Pilots", 0.28, 2.4, 220], ["Front seats", 0.27, 4, 330], ["Back seats", 0.27, 5.1, 330], ["Baggage", 0.18, 4.8, 250], ["Wing tanks", 1, 6.55, 2300, 1]] };
+  function wbOf(S) {
+    if (S.wb) return S.wb; const m = S.mass, little = S.wing.span < 4, T = SEATS[S.kind] || [["People and cargo", 1, m.loadx, 0], ["Battery or fuel", 1, m.fuelx, 0, 1]], mean = (f) => { const Q = T.filter((t) => !!t[4] === f); return Q.reduce((s, t) => s + t[1] * t[2], 0) / (Q.reduce((s, t) => s + t[1], 0) || 1); }, dl = m.loadx - mean(false), df = m.fuelx - mean(true), r = (v) => (little ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10);
+    const items = T.filter((t) => (t[4] ? m.fuel > 0 : true)).map((t) => { const kg = r((t[4] ? m.fuel : m.load) * t[1]); return { name: t[0], x: Math.round((t[2] + (t[4] ? df : dl)) * 1000) / 1000, kg, max: Math.max(t[3], r(kg * 1.5), little ? 0.1 : 50), fuel: !!t[4] }; });
+    const all = weights(S).kg, step = little ? 0.05 : all < 2000 ? 10 : 50; return { items, gross: Math.round(Math.ceil(all * 1.06 / step) * step * 1000) / 1000, used: 0, kind: little ? "battery" : "fuel" };
+  }
+  const withLoad = (S, q) => { const N = Object.assign({}, S); N.wb = Object.assign({}, wbOf(S), q); return N; };
+  function loading(S, X) {
+    const w = wbOf(S), now = withLoad(S, {}), A = X.air, M = X.mac, W = weights(now), sr = X.sref, big = pitchControl(S), out = { wb: w, w: W, over: w.gross > 0 && W.kg > w.gross + 1e-9 };
+    out.aft = X.np - 0.05 * M; out.margin = (X.np - W.x) / M * 100;
+    // as far forward as nine tenths of the elevator can still hold the nose up in slow flight (1.15 x the stall): there the lift acts just at that place
+    let f = null; if (big) {
+      const lim = big === "canard" ? S.canard.max : big === "elevon" ? S.ail.max : S.tail.max, U = withCtl(now, { tail: { d: -0.9 * lim } }), base = withCtl(now, { tail: { d: 0 } }); let top = -9; for (let a = 8; a <= 20; a += 2) top = Math.max(top, point(base, W, A, { alpha: a }).c.CL); const want = top / 1.32; let a = 10, r = null;
+      for (let i = 0; i < 6; i++) { r = point(U, W, A, { alpha: a }); const e = want - r.c.CL; if (Math.abs(e) < 0.004) break; a = clamp(a + e / Math.max(0.03, X.cla), 0, 24); } if (r && Math.abs(r.c.CZ) > 0.05) f = W.x - r.c.Cm * M / r.c.CZ;
+    }
+    out.fwd = f == null || !Number.isFinite(f) ? X.np - 0.3 * M : Math.min(f, out.aft - 0.02 * M); out.byElevator = f != null;
+    const at = (items, used) => weights(withLoad(S, { items, used })), dry = w.items.filter((i) => !i.fuel), tanks = w.items.filter((i) => i.fuel); out.empty = at([], 0); out.way = [[out.empty.x, out.empty.kg]]; const on = []; dry.concat(tanks).forEach((i) => { if (!(i.kg > 0)) return; on.push(i); const q = at(on, 0); out.way.push([q.x, q.kg, i.name]); });
+    const burns = w.kind === "fuel" && tanks.some((i) => i.kg > 0); out.burn = burns ? Array.from({ length: 11 }, (_, i) => { const q = at(w.items, i / 10); return [q.x, q.kg]; }) : []; const ok = (x) => x >= out.fwd - 1e-9 && x <= out.aft + 1e-9; out.inside = ok(W.x); out.where = W.x < out.fwd ? "front" : W.x > out.aft ? "back" : ""; const bad = out.burn.findIndex((p, i) => i / 10 >= w.used && !ok(p[0])); out.later = out.inside && bad >= 0 ? { used: bad / 10, side: out.burn[bad][0] < out.fwd ? "front" : "back" } : null;
+    const g = S.gear; if (g.type === "tri" && g.main > g.nose) out.nose = (g.main - W.x) / (g.main - g.nose) * 100; else if (g.type === "tail" && g.nose > g.main) out.tail = (W.x - g.main) / (g.nose - g.main) * 100;
+    // time and distance: 0.3 kg of petrol a kWh, 0.08 kg an hour for each newton of jet thrust, 0.16 kWh in a kg of battery; a propeller hands on 75 %, a small electric drive half
+    const kg = tanks.reduce((s, i) => s + i.kg, 0) * (1 - w.used), mid = withLoad(S, { used: w.kind === "fuel" ? w.used + (1 - w.used) / 2 : w.used }), t = kg > 0 && S.eng.type !== "none" ? trimmed(mid, weights(mid), A) : null;
+    if (t && t.solved) { const kw = t.drag * S.speed / 1000, h = w.kind === "battery" ? kg * 0.16 * 0.8 / (kw / 0.5) : S.eng.type === "jets" ? kg / (t.drag * 0.08) : kg / (kw / 0.75 * 0.3); out.hours = h; out.km = h * S.speed * 3.6; out.fuelkg = kg; }
+    return out;
+  }
+  /** the nose after a gust turned it by 2 degrees, hands off: the quick swing only (seconds), not the slow climb and dive that can follow */
+  function nudge(S, X) {
+    const W = X.w, q = X.q, sr = X.sref, c = X.mac, V = S.speed, t = S.tail, b = S.body; let I = S.mass.body * b.len * b.len / 12 * 0.6 + S.mass.wing * c * c / 12; W.list.forEach((p) => { I += p.kg * (sq(p.x - W.x) + sq(p.z - W.z)); });
+    const a = X.cla / RAD, lt = t.type === "none" ? 0 : P.tailZ(S).x + t.root / 4 - W.x, lc = S.canard.on ? S.canard.x + S.canard.root / 4 - W.x : 0, damp = (l, A1) => 2 * 3.6 * A1 * l * l / (sr * c * c), Cq = -(damp(lt, t.type === "none" ? 0 : P.area(t)) + damp(lc, S.canard.on ? P.area(S.canard) : 0) + a / 8 + 2 * a * sq((X.np - W.x) / c)), Ca = -X.margin / 100 * a, Za = q * sr * a / (W.kg * V), Ma = q * sr * c * Ca / I, Mq = q * sr * c * Cq * c / (2 * V) / I;
+    const T = S.wing.span < 4 ? 2.5 : 6, dt = 0.002, out = []; let al = 2 * RAD, th = 2 * RAD, r = 0; for (let i = 0; i * dt <= T; i++) { if (i % 15 === 0) out.push([i * dt, clamp(al / RAD, -45, 45)]); const da = r - Za * al, dr = Ma * al + Mq * r; al += da * dt; r += dr * dt; th += r * dt; if (Math.abs(al) > 1) { al = Math.sign(al); r = 0; } }
+    const end = out[out.length - 1][1], half = out.find((p) => Math.abs(p[1]) < 1 && out.filter((o) => o[0] > p[0]).every((o) => Math.abs(o[1]) < 1.001)); return { line: out, runs: Math.abs(end) > 2, half: half ? half[0] : null, twice: Math.abs(end) > 2 ? (out.find((p) => Math.abs(p[1]) >= 4) || [null])[0] : null };
+  }
   /* ---------------- in words */
   const pct = (v) => Math.round(v) + " %", where = (f) => (f.surf === "canard" ? "on the canard" : f.surf === "tail" ? "on the tail" : f.surf === "fin" ? "on the fin" : f.e < 0.35 ? "near the body" : f.e < 0.7 ? "half way out" : "near the tips");
+  function loadWords(S, Q) {
+    const L = [], put = (k, t) => L.push({ k, t }), little = S.wing.span < 4, kg = (v) => (little ? Math.round(v * 1000) + " g" : Math.round(v) + " kg"), cm = (v) => (little ? Math.round(v * 1000) + " mm" : Math.round(v * 100) + " cm");
+    if (Q.over) put("bad", "Too heavy: " + kg(Q.w.kg - Q.wb.gross) + " over the most it may weigh."); if (Q.where === "front") put("bad", "Nose heavy: the balance is " + cm(Q.fwd - Q.w.x) + " in front of its limit. The elevator cannot hold the nose up for a slow landing. Move weight back."); if (Q.where === "back") put("bad", "Tail heavy: the balance is " + cm(Q.w.x - Q.aft) + " behind its limit. " + (Q.margin < 0 ? "Left alone, the nose wanders off by itself, and a stall may not end." : "It is twitchy, and a little further back it no longer steadies itself.") + " Move weight forward.");
+    if (Q.later) put("bad", "It takes off in balance, but with " + Math.round(Q.later.used * 100) + " % of the fuel used it is too " + (Q.later.side === "front" ? "nose" : "tail") + " heavy. Check the landing, not only the start."); if (Q.nose != null) { if (Q.nose <= 0) put("bad", "On the ground it sits on its tail."); else if (Q.nose < 5) put("warn", "Only " + Math.round(Q.nose) + " % of the weight is on the nose wheel: hard to steer on the ground (8 to 15 % is usual)."); else if (Q.nose > 25) put("warn", Math.round(Q.nose) + " % of the weight is on the nose wheel: it lifts off late (8 to 15 % is usual)."); }
+    if (Q.tail != null && Q.tail <= 0) put("bad", "On the ground it tips onto its nose."); if (!L.length) put("ok", "Loaded within its limits" + (Q.burn.length ? ", and it stays there until the tanks are empty." : ".")); return L;
+  }
   function verdicts(S, X, W, B) {
     const L = [], put = (k, t) => L.push({ k, t });
     const m = X.margin; if (m < 0) put("bad", "It will not fly by itself: the centre of gravity is behind the neutral point by " + pct(-m) + " of the wing's chord. Move weight forward (nose weight, battery) or make the tail bigger."); else if (m < 5) put("warn", "Very twitchy in pitch: the static margin is only " + pct(m) + ". 5 to 25 % is usual."); else if (m > 40) put("warn", "Very nose heavy: the static margin is " + pct(m) + ". It is steady, but it takes a lot of elevator. 5 to 25 % is usual."); else put("ok", "Steady in pitch: static margin " + pct(m) + (m > 25 ? " (on the nose-heavy side)" : "") + ".");
@@ -174,6 +222,6 @@
     return L;
   }
   const spd = (v) => (v == null ? "–" : v.toFixed(v < 20 ? 1 : 0) + " m/s (" + Math.round(v * 3.6) + " km/h)");
-  const api = { air, weights, rest, point, analyse, sweep, trimmed, strength, section, velocity, streamline, verdicts, macLE, pitchControl, withCtl, spd };
+  const api = { air, weights, rest, point, analyse, sweep, trimmed, strength, section, wbOf, loading, nudge, loadWords, withLoad, velocity, streamline, verdicts, macLE, pitchControl, withCtl, spd };
   if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);

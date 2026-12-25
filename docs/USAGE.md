@@ -16987,6 +16987,22 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ⚖ Weight and balance of an aircraft (3.545.0)
+
+📏 Sketcher ▸ ✈ Aerospace ▸ **Loading**. Who and what is on board, where it sits, and whether the aircraft may fly like that.
+
+- **On board**: seats, baggage, tanks or a battery, each with a weight, the most it may hold and its place from the nose. ＋ A place, ＋ A tank, ✕ takes one out.
+- **The chart**: weight against balance. Green is where it may fly. The thin line is the balance while you load it, the thick line while the fuel is used, the
+  dot is now. In the view the loads are boxes in the body, with the green bar of the limits under the aircraft.
+- **The limits**: in front, where nine tenths of the elevator can still hold the nose up in slow flight; behind, 5 % static margin; at the top, the weight you
+  set. They move when you change the wing or the tail.
+- **▶ Use up the fuel** runs the tanks dry while you watch. It warns before the start when the aircraft would be out of balance for the landing.
+- **▶ Gust** turns the nose by 2 degrees, hands off: a balanced aircraft comes back, a tail-heavy one does not. (The movement is drawn four times as large.)
+- **The sheet**: weight, arm and moment of everything, as on a real loading sheet. Also the weight on the nose wheel, the stall speed at this weight, and how
+  long the fuel or battery lasts at the speed on the Tunnel page (level, no wind, no reserve).
+
+Everything on the other pages uses the loading too. The limits are worked out from the shape: for a real aircraft only the ones in its own handbook count.
+
 ## ✈ The Sketcher's Aerospace workspace (3.544.0)
 
 📏 Sketcher ▸ **✈ Aerospace** (beside 🏛 Architecture). Pick one of eight aircraft to start from: a model trainer, a light four-seater, a glider, a canard, a
