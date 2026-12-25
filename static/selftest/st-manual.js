@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.544.0", "aero-build", "test-aero544 (52: the numbers against published ones, every part closed), -ui (41, with the mouse); how it feels, a real card and a real printer are for a person");
+  M("3.544.0", "aero-tunnel", "test-aero544 (52: the numbers against published ones, every part closed), -ui (41, with the mouse); how it feels, a real card and a real printer are for a person");
+  M("3.544.0", "aero-print", "test-aero544 (52: the numbers against published ones, every part closed), -ui (41, with the mouse); how it feels, a real card and a real printer are for a person");
   M("3.543.0", "realita-selfie", "test-realita543 (17), .py (27), -ui (7), -live (15, a real ComfyUI), -parity (5, the makers' own code); how it looks and speaks is for a person");
   M("3.543.0", "realita-recording", "test-realita543 (17), .py (27), -ui (7), -live (15, a real ComfyUI), -parity (5, the makers' own code); how it looks and speaks is for a person");
   M("3.542.0", "calibrate", "test-calibrate542 (6), -ui (18, the mouse and the keyboard)");

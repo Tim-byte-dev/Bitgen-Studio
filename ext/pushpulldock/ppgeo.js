@@ -509,6 +509,7 @@
     }
     // 3.218.0: 🖼 canvases (ppcanvas.js) - reference pictures on planes
     if (Array.isArray(o.canvases)) { const cl = root.PPCanvas && root.PPCanvas.clean ? root.PPCanvas.clean : (x) => (x && typeof x === "object" && typeof x.src === "string" ? JSON.parse(JSON.stringify(x)) : null); const C = o.canvases.map(cl).filter(Boolean); if (C.length) M.canvases = C; }
+    if (o.aero && typeof o.aero === "object") { const A = root.PPAero && root.PPAero.clean ? root.PPAero.clean(o.aero) : JSON.parse(JSON.stringify(o.aero)); if (A) M.aero = A; }   // 3.544.0: ✈ the aircraft (ppaero.js)
     return M;
   }
   /** 3.8.0 (Tim: "add an eye icon button to each object and object group to turn visibility on/off"): a face / line hidden
@@ -523,7 +524,7 @@
     all.forEach((x) => { if (h) x.hid = true; else delete x.hid; });
     return h;
   }
-  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {}, Array.isArray(M.params) && M.params.length ? { params: M.params } : {}, Array.isArray(M.comps) && M.comps.length ? { comps: M.comps } : {}, Array.isArray(M.joints) && M.joints.length ? { joints: M.joints } : {});   // 3.312.0: + ⚙ joints   // 3.309.0: + 🧩 components   // 3.303.0: + ƒx the parameters table   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
+  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {}, Array.isArray(M.params) && M.params.length ? { params: M.params } : {}, Array.isArray(M.comps) && M.comps.length ? { comps: M.comps } : {}, Array.isArray(M.joints) && M.joints.length ? { joints: M.joints } : {}, M.aero ? { aero: M.aero } : {});   // 3.544.0: + ✈ the aircraft   // 3.312.0: + ⚙ joints   // 3.309.0: + 🧩 components   // 3.303.0: + ƒx the parameters table   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
 
   const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
     addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,

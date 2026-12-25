@@ -1,0 +1,118 @@
+/* bitGen Studio — ext/pushpulldock/ppaeroview.js (3.544.0): THE AIRCRAFT IN THE SKETCHER'S VIEW (window.PPAeroView / require()). Tim's words are in ppfoil.js.
+ *
+ *   attach(V) -> {show(S, B), look(mode, X, W, B), wind(on), box(), group}
+ *     the aircraft (ppaerogeo.js), coloured plain / by the air's pressure / by the spar's stress; the markers: centre of gravity, centre of pressure, neutral
+ *     point, the weakest spot; arrows for lift, weight and drag; the wind tunnel's smoke, running while it is open; the propeller turning in it
+ * Pure (tested): shade(part) smooth corners, sharp edges · pressures(X) the pressure at any place of a wing · ramps cpColor / useColor */
+(function (root) {
+  "use strict";
+  const node = typeof module !== "undefined" && module.exports, P = node ? require("./ppaero.js") : root.PPAero, F = node ? require("./ppfoil.js") : root.PPFoil, C = node ? require("./ppaerocalc.js") : root.PPAeroCalc, GE = node ? require("./ppaerogeo.js") : root.PPAeroGeo;
+  const RAD = Math.PI / 180, clamp = F.clamp, mixc = (a, b, k) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * k), hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+  const NEUTRAL = hex("#c9c7c1"), SUCK = hex("#1f5fbf"), PUSH = hex("#c8352b"), CALM = hex("#d9d6cd"), AMBER = hex("#e8a21c"), RED = hex("#c3171c");
+  /** pressure coefficient -> colour: suction blue, still air grey, pressure red */
+  const cpColor = (cp) => (cp < 0 ? mixc(NEUTRAL, SUCK, clamp(-cp / 1.6, 0, 1)) : mixc(NEUTRAL, PUSH, clamp(cp, 0, 1)));
+  /** share of what the spar may carry -> colour: pale, amber at two thirds, red at the limit */
+  const useColor = (u) => (u < 0.66 ? mixc(CALM, AMBER, clamp(u / 0.66, 0, 1)) : mixc(AMBER, RED, clamp((u - 0.66) / 0.34, 0, 1)));
+  /** a part as loose triangles with its normals: smooth where the surface bends gently, sharp at edges */
+  function shade(p, deg) {
+    const n = p.idx.length / 3, FN = new Float32Array(n * 3), by = Array.from({ length: p.pos.length / 3 }, () => []), cos = Math.cos((deg || 42) * RAD), q = p.pos;
+    for (let i = 0; i < n; i++) { const a = p.idx[i * 3] * 3, b = p.idx[i * 3 + 1] * 3, c = p.idx[i * 3 + 2] * 3, ux = q[b] - q[a], uy = q[b + 1] - q[a + 1], uz = q[b + 2] - q[a + 2], vx = q[c] - q[a], vy = q[c + 1] - q[a + 1], vz = q[c + 2] - q[a + 2]; FN[i * 3] = uy * vz - uz * vy; FN[i * 3 + 1] = uz * vx - ux * vz; FN[i * 3 + 2] = ux * vy - uy * vx; for (let k = 0; k < 3; k++) by[p.idx[i * 3 + k]].push(i); }
+    const L = new Float32Array(n); for (let i = 0; i < n; i++) L[i] = Math.hypot(FN[i * 3], FN[i * 3 + 1], FN[i * 3 + 2]) || 1e-30;
+    const pos = new Float32Array(n * 9), nrm = new Float32Array(n * 9), ref = p.ref ? new Array(n * 3) : null;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
+      const v = p.idx[i * 3 + k], o = (i * 3 + k) * 3; let x = 0, y = 0, z = 0; for (const j of by[v]) { if ((FN[i * 3] * FN[j * 3] + FN[i * 3 + 1] * FN[j * 3 + 1] + FN[i * 3 + 2] * FN[j * 3 + 2]) / (L[i] * L[j]) >= cos) { x += FN[j * 3]; y += FN[j * 3 + 1]; z += FN[j * 3 + 2]; } }
+      const l = Math.hypot(x, y, z) || 1; pos[o] = q[v * 3]; pos[o + 1] = q[v * 3 + 1]; pos[o + 2] = q[v * 3 + 2]; nrm[o] = x / l; nrm[o + 1] = y / l; nrm[o + 2] = z / l; if (ref) ref[i * 3 + k] = p.ref[v];
+    }
+    return { pos, nrm, ref };
+  }
+  /** the pressure over every strip: the section's own flow at the lift the strip has there -> cp(surf, side, e, x, up) */
+  function pressures(X) {
+    const by = {}, { L, R } = X.now; L.T.forEach((s, k) => {
+      if (s.hid) return; const c = s.ctl && s.ctl.c ? s.ctl : null, d = c ? c.d * P.effect(c.d) : 0, fl = F.flow(s.foil, d ? { c: c.c, d } : null), cs = Math.max(0.2, Math.cos(s.swp)), st = R.st[k], a = fl.alphaOf(clamp(R.cl[k] / cs, -3.2, 3.2)), cp = fl.cp(a), n = cp.length, U = [], B = [];
+      for (let i = 0; i < n; i++) (i < n / 2 ? B : U).push([c && d && fl.P[i][0] > 1 - c.c ? fl.xm[i] : fl.xm[i], cp[i]]); B.reverse(); const pack = (Q) => ({ x: Q.map((q) => q[0]), c: Q.map((q) => q[1]) });
+      const key = s.surf + "|" + s.side + (s.surf === "fin" ? "" : ""); (by[key] = by[key] || []).push({ e: (s.e0 + s.e1) / 2, up: pack(U), lo: pack(B), st });
+    });
+    Object.values(by).forEach((Q) => Q.sort((a, b) => a.e - b.e));
+    const one = (q, x, up) => { const T = up > 0 ? q.up : q.lo; let v = F.interp(T.x, T.c, x); if (q.st > 1 && up > 0) v = v + (Math.max(-0.7, F.interp(T.x, T.c, 0.5)) - v) * clamp((q.st - 1) / 0.5, 0, 1); return v; };
+    return (surf, side, e, x, up) => { const Q = by[surf + "|" + side]; if (!Q) return 0; let i = 0; while (i < Q.length - 1 && Q[i + 1].e < e) i++; const a = Q[i], b = Q[Math.min(i + 1, Q.length - 1)], k = b === a ? 0 : clamp((e - a.e) / (b.e - a.e), 0, 1); return one(a, x, up) * (1 - k) + one(b, x, up) * k; };
+  }
+  const pure = { shade, pressures, cpColor, useColor };
+  if (node) { module.exports = pure; return; }
+
+  /* ================================ the view ================================ */
+  function attach(V) {
+    const T = V.T, G = new T.Group(), body = new T.Group(), over = new T.Group(), smoke = new T.Group(); G.name = "pp-aero"; [body, over, smoke].forEach((g) => G.add(g)); V.scene.add(G); V.hideOnShot = (V.hideOnShot || []).concat([over, smoke]);
+    const A = { S: null, B: null, on: false, raf: 0, t: 0, mode: "plain", tilt: null };
+    const clear = (g) => { while (g.children.length) { const c = g.children.pop(); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } };
+    const lin = (c) => { const k = new T.Color(); if (k.setRGB.length >= 4 && T.SRGBColorSpace) k.setRGB(c[0], c[1], c[2], T.SRGBColorSpace); else { k.setRGB(c[0], c[1], c[2]); if (k.convertSRGBToLinear) k.convertSRGBToLinear(); } return [k.r, k.g, k.b]; };
+    function add(p, colour, q) {
+      const s = shade(p), g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(s.pos, 3)); g.setAttribute("normal", new T.BufferAttribute(s.nrm, 3));
+      const al = q && q.alpha != null ? q.alpha : p.alpha, m = new T.MeshStandardMaterial({ color: colour ? 0xffffff : p.color, vertexColors: !!colour, roughness: p.k === "eng" ? 0.45 : 0.62, metalness: 0, transparent: al < 1, opacity: al, depthWrite: al >= 1, side: T.DoubleSide });
+      if (colour) { const c = new Float32Array(s.pos.length); for (let i = 0; i < s.pos.length / 3; i++) { const k = lin(colour(s.ref ? s.ref[i] : null, i, s)); c[i * 3] = k[0]; c[i * 3 + 1] = k[1]; c[i * 3 + 2] = k[2]; } g.setAttribute("color", new T.BufferAttribute(c, 3)); }
+      const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.userData.aero = p.name; o.raycast = () => {}; if (p.spin) { const h = new T.Group(); h.position.set(...p.spin.at); g.translate(-p.spin.at[0], -p.spin.at[1], -p.spin.at[2]); h.add(o); h.userData.spin = true; body.add(h); } else body.add(o); return o;
+    }
+    /* ---- markers, always seen through the skin */
+    const cv = (n, f) => { const c = root.document.createElement("canvas"); c.width = n; c.height = n; f(c.getContext("2d"), n); const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; return t; };
+    function sprite(p, size, tex, dx, dy, aspect) { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false })); s.position.set(...p); s.scale.set(size * (aspect || 1), size, 1); if (dx != null) s.center.set(dx, dy); s.renderOrder = 20; s.raycast = () => {}; over.add(s); return s; }
+    const DOT = { cg: (g, n) => { const r = n / 2 - 3, c = n / 2; g.fillStyle = "#fff"; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill(); g.fillStyle = "#111"; [[0, 0.5], [1, 1.5]].forEach(([a, b]) => { g.beginPath(); g.moveTo(c, c); g.arc(c, c, r, a * Math.PI, b * Math.PI); g.fill(); }); g.lineWidth = 4; g.strokeStyle = "#111"; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); },
+      cp: (g, n) => { const c = n / 2; g.fillStyle = "#1f5fbf"; g.strokeStyle = "#fff"; g.lineWidth = 5; g.beginPath(); g.arc(c, c, c - 5, 0, 7); g.fill(); g.stroke(); }, np: (g, n) => { const c = n / 2; g.fillStyle = "#2f8f4e"; g.strokeStyle = "#fff"; g.lineWidth = 5; g.beginPath(); g.moveTo(c, 4); g.lineTo(n - 4, c); g.lineTo(c, n - 4); g.lineTo(4, c); g.closePath(); g.fill(); g.stroke(); },
+      hot: (g, n) => { const c = n / 2; g.strokeStyle = "#fff"; g.lineWidth = 11; g.beginPath(); g.arc(c, c, c - 8, 0, 7); g.stroke(); g.strokeStyle = "#c3171c"; g.lineWidth = 6; g.beginPath(); g.arc(c, c, c - 8, 0, 7); g.stroke(); } };
+    function label(p, text, dx, dy) { const c = root.document.createElement("canvas"), g0 = c.getContext("2d"); g0.font = "600 26px system-ui, sans-serif"; const w = Math.ceil(g0.measureText(text).width) + 20; c.width = w; c.height = 38; const g = c.getContext("2d"); g.font = "600 26px system-ui, sans-serif"; g.fillStyle = "#14120fdd"; g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, 38, 8); else g.rect(0, 0, w, 38); g.fill(); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.fillText(text, 10, 20); const t = new T.CanvasTexture(c); if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; const s = sprite(p, 0.019, t, dx, dy, w / 38); s.userData.text = text; return s; }
+    function arrow(p, d, len, color, r) {
+      const g = new T.Group(), m = () => new T.MeshBasicMaterial({ color, depthTest: false, transparent: true }), L = Math.max(1e-6, Math.abs(len)), head = Math.min(L * 0.4, r * 7), a = new T.Mesh(new T.CylinderGeometry(r, r, L - head, 10), m()), b = new T.Mesh(new T.ConeGeometry(r * 2.8, head, 14), m()); a.position.y = (L - head) / 2; b.position.y = L - head / 2; g.add(a, b); g.position.set(...p); g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...d).multiplyScalar(len < 0 ? -1 : 1).normalize()); [a, b].forEach((o) => { o.renderOrder = 18; o.raycast = () => {}; }); over.add(g); return g;
+    }
+    function show(S, B) { A.S = S; A.B = B || (S ? GE.build(S) : null); }
+    /** mode: plain | pressure | stress;  q = {markers, arrows, smoke, tilt} */
+    function look(mode, X, st, q) {
+      clear(body); clear(over); clear(smoke); G.rotation.set(0, 0, 0); G.position.set(0, 0, 0); A.tilt = null; G.visible = !!(A.S && A.S.show); if (!A.S || !A.S.show) { V.draw(); return; }
+      const S = A.S, B = A.B, W = GE.toWorld(S, B.up), span = S.wing.span, L = Math.max(span, S.body.len);
+      if (mode === "pressure" && X) { const cp = pressures(X), vel = C.velocity(X), o = [0, 0, 0], q0 = { }; B.parts.forEach((p) => { if (p.ref) { const f = p.k === "ctl" && /Spoiler/.test(p.name); add(p, (r) => (f ? PUSH : cpColor(cp(r[0], r[1], r[2], clamp(r[3], 0.004, 0.99), r[4])))); } else if (p.name === "Body") add(p, (r, i, s) => { const x = s.pos[i * 3 + 1] - S.at[1], y = -(s.pos[i * 3] - S.at[0]), z = s.pos[i * 3 + 2] - S.at[2] - B.up, k = Math.round(x * 1e4) + "_" + Math.round(y * 1e4) + "_" + Math.round(z * 1e4); if (!q0[k]) { const u = P.bodyAt(S, x), g = 1.06; vel(x, y * g, u.mid + (z - u.mid) * g, o); const a = Math.hypot(...o); q0[k] = cpColor(clamp(1 - a * a, -1.2, 1) * 0.8); } return q0[k]; }); else add(p); }); }
+      else if (mode === "stress" && st) { const Y = st.st.map((r) => r.e), U = st.st.map((r) => r.use), use = (e) => F.interp(Y, U, e); B.parts.forEach((p) => (p.k === "wing" || ((p.k === "ctl" || p.k === "flap" || p.k === "tab") && p.ref && p.ref[0][0] === "wing") ? add(p, (r) => mixc(CALM, useColor(use(r[2])), 0.75), { alpha: 0.42 }) : add(p, null, { alpha: 0.35 }))); const foil = F.get(S.wing.foil); add(GE.spar(S, C.section, foil.up(S.spar.at) - foil.lo(S.spar.at)), (r) => useColor(use(r[2]))); }
+      else B.parts.forEach((p) => add(p));
+      const at = (x, z) => W([x, 0, z]), wz = P.wingZ(S);
+      if (X && q && q.markers) {
+        const c = at(X.cg, X.w.z); sprite(c, 0.03, cv(64, DOT.cg)); label(c, "Centre of gravity", 0.5, 2.1);
+        const np = at(X.np, X.w.z); sprite(np, 0.026, cv(64, DOT.np)); label(np, "Neutral point", -0.12, -0.35);
+        if (X.cp != null && X.cp > -0.5 * L && X.cp < 1.5 * L) { const p = at(X.cp, wz); sprite(p, 0.026, cv(64, DOT.cp)); label(p, "Centre of pressure", 1.08, -0.6); }
+      }
+      if (X && q && q.arrows) {
+        const r = 0.0045 * L, a = S.alpha * RAD, up = [0, -Math.sin(a), Math.cos(a)], back = [0, Math.cos(a), Math.sin(a)], cpx = X.cp != null && X.cp > -0.5 * L && X.cp < 1.5 * L ? X.cp : X.np, k = 0.3 * L, n = clamp(X.n, -2.2, 2.2); if (Math.abs(n) > 0.02) arrow(at(cpx, wz), up, k * n, "#1f5fbf", r); arrow(at(X.cg, X.w.z), up.map((v) => -v), k, "#111111", r); const d = clamp(X.drag / X.w.N, 0, 1.2); if (d > 0.003) arrow(at(cpx, wz), back, Math.max(k * d * 2, 0.03 * L), "#c8352b", r); }
+      if (st && mode === "stress") { const w = S.wing; [1, -1].forEach((s) => { const p = P.place(w, st.worst.e, wz, w.brk, w.dih, w.dih2, w.twist, w.inc), h = W([p.x + (S.spar.at - 0.25) * p.c, s * p.y, p.z]); sprite(h, 0.04, cv(64, DOT.hot)); if (s > 0) label(h, "Weakest here", 0.5, -1.1); }); }
+      if (X && q && q.smoke) wind3(X, W, L);
+      if (q && q.tilt) { const a = S.alpha * RAD, c = W([X ? X.cg : S.wing.x, 0, 0]), rise = 0.16 * L; G.rotation.x = -a; const s = Math.sin(-a), k = Math.cos(-a); G.position.set(0, c[1] - (c[1] * k - c[2] * s), c[2] - (c[1] * s + c[2] * k) + rise); A.tilt = { rise }; }
+      V.draw();
+    }
+    /* ---- the smoke: ribbons a few pixels wide, running with the air */
+    const VERT = "attribute vec3 tan; attribute float side; attribute float s; attribute float turb; attribute vec3 col; uniform vec2 res; uniform float time; uniform float px; uniform float amp; varying float vs; varying vec3 vc; varying float vside;"
+      + "void main(){ vec3 p = position; float w = turb * amp; if (w > 0.0) { p.x += w * 0.6 * sin(s * 61.0 - time * 7.0 + position.x * 40.0); p.z += w * sin(s * 47.0 - time * 9.0 + position.x * 23.0) + w * 0.5 * sin(s * 113.0 - time * 13.0); }"
+      + "vec4 a = projectionMatrix * modelViewMatrix * vec4(p, 1.0); vec4 b = projectionMatrix * modelViewMatrix * vec4(p + tan, 1.0); vec2 d = (b.xy / b.w - a.xy / a.w) * res; float l = length(d); d = l > 1e-5 ? d / l : vec2(1.0, 0.0); a.xy += vec2(-d.y, d.x) * side * px / res * a.w; gl_Position = a; vs = s; vc = col; vside = side; }";
+    const FRAG = "uniform float time; varying float vs; varying vec3 vc; varying float vside; void main(){ float f = fract(vs * 5.0 - time * 0.55); float d = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.45, 1.0, f)); float e = smoothstep(0.0, 0.05, vs) * (1.0 - smoothstep(0.88, 1.0, vs)); gl_FragColor = vec4(vc, (0.16 + 0.6 * d) * e * (1.0 - 0.5 * abs(vside))); }";
+    function wind3(X, W, L) {
+      const S = A.S, vel = C.velocity(X), h = S.wing.span / 2, x0 = -0.35 * S.body.len - 0.25 * L * 0.5, len = S.body.len * 1.55 + 0.5 * L * 0.6, zw = P.wingZ(S), c = S.wing.root, a = Math.tan(S.alpha * RAD), lines = [], back = S.wing.x - x0;
+      const lift = (y) => (Math.abs(y) / h > 1 ? 1 : Math.abs(y) / h) * h * Math.tan(S.wing.dih * RAD);
+      // the rake: across the span at three heights, and a comb through the middle
+      for (let i = -10; i <= 10; i++) { const y = (i + 0.003) / 10 * h * 1.12; [0.04, 0.34].forEach((z) => lines.push([x0, y, zw + lift(y) + z * c - back * a * 0.94])); }
+      for (let i = -5; i <= 7; i++) lines.push([x0, 0.2 * S.body.w + 1e-3, i * S.body.h * 0.3 - back * a * 0.94]);
+      const strips = X.now.L.T.map((s, k) => ({ s, st: X.now.R.st[k] })).filter((q) => q.st > 1.02 && q.s.surf !== "fin"), P0 = [], TA = [], SI = [], SS = [], TU = [], CO = [], IX = [], N = 84;
+      lines.forEach((p0) => {
+        const Q = C.streamline(X, vel, p0, len, N), b = P0.length / 3, w = Q.map((q) => W(q)); let tu = 0;
+        Q.forEach((q, i) => {
+          if (strips.length) { let g = 0; for (const t of strips) { const m = t.s.mid, dx = q[0] - m[0]; if (dx > -0.1 * t.s.c && Math.abs(q[1] - m[1]) < t.s.len && Math.abs(q[2] - m[2] + dx * 0.15) < 0.55 * t.s.c) g = Math.max(g, clamp((t.st - 1) * 1.6, 0, 1)); } tu = Math.max(tu * 0.995, g); }
+          const n = w[Math.min(i + 1, w.length - 1)], m = w[Math.max(i - 1, 0)], tn = [0, 1, 2].map((k) => (n[k] - m[k]) * 0.5), v = clamp((q[3] - 1) / 0.22, -1, 1), col = lin(v > 0 ? mixc([0.93, 0.94, 0.95], SUCK, v) : mixc([0.93, 0.94, 0.95], PUSH, -v)), grow = clamp(i / N * 1.6, 0.15, 1);
+          for (const sd of [-1, 1]) { P0.push(...w[i]); TA.push(...tn); SI.push(sd); SS.push(i / N); TU.push(tu * grow); CO.push(...col); }
+          if (i) { const e = b + i * 2; IX.push(e - 2, e - 1, e, e - 1, e + 1, e); }
+        });
+      });
+      const g = new T.BufferGeometry(), F32 = (v, n) => new T.BufferAttribute(new Float32Array(v), n); g.setAttribute("position", F32(P0, 3)); g.setAttribute("tan", F32(TA, 3)); g.setAttribute("side", F32(SI, 1)); g.setAttribute("s", F32(SS, 1)); g.setAttribute("turb", F32(TU, 1)); g.setAttribute("col", F32(CO, 3)); g.setIndex(IX);
+      const m = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { time: { value: A.t }, res: { value: new T.Vector2(800, 600) }, px: { value: 1.7 * (root.devicePixelRatio || 1) }, amp: { value: 0.16 * c } } }), o = new T.Mesh(g, m); o.frustumCulled = false; o.raycast = () => {}; o.renderOrder = 6;
+      const v2 = new T.Vector2(); o.onBeforeRender = (R) => { R.getDrawingBufferSize(v2); m.uniforms.res.value.copy(v2); m.uniforms.time.value = A.t; }; smoke.add(o); A.lines = lines.length;
+    }
+    /** the wind running (30 pictures a second, only while the view is on the screen) */
+    function wind(on) {
+      A.on = !!on; if (A.raf || !on) return; let last = 0; const step = (t) => { if (!A.on) { A.raf = 0; return; } A.raf = root.requestAnimationFrame(step); if (t - last < 32 || root.document.hidden || !V.canvas.offsetParent) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; A.t += dt; body.children.forEach((c) => { if (c.userData.spin) c.rotation.y += dt * 14; }); V.draw(); }; A.raf = root.requestAnimationFrame(step);
+    }
+    function box() { if (!A.S || !A.S.show || !A.B) return null; const b = A.B.box, up = A.tilt ? A.tilt.rise : 0; return { min: [b.min[0], b.min[1], b.min[2] + up], max: [b.max[0], b.max[1], b.max[2] + up] }; }
+    return Object.assign(A, { show, look, wind, box, group: G, body, over, smoke });
+  }
+  root.PPAeroView = Object.assign({ attach }, pure);
+})(typeof window !== "undefined" ? window : globalThis);

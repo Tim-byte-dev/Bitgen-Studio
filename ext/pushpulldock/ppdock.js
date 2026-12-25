@@ -160,15 +160,16 @@
   }
 
   /* ---------------- the model out: .glb / .obj / .stl, the project's 3D models, the other dockers */
-  function meshes() { return O().meshes(S.M, (F) => S.V.tri(F)).concat(S.A ? S.A.exportMeshes() : []); }
+  function meshes() { return O().meshes(S.M, (F) => S.V.tri(F)).concat(S.A ? S.A.exportMeshes() : [], aeroOut()); }
+  const aeroOut = () => (root.PPAeroDock ? root.PPAeroDock.exportMeshes() : []);   // 3.544.0: ✈ the aircraft
   const lightsOut = () => (S.A ? S.A.exportLights() : []);
   /** 3.224.0 (Tim: "quads on export - yes"): the model welded + its triangles joined into quads (ppquads.js) -> {obj, mtl, r} */
   function quadsOut(stem) {
     const Q = root.PPQuads; if (!Q) throw new Error("the quads export (ppquads.js) did not load");
-    const r = Q.quadify(Q.collect(S.M, (F) => S.V.tri(F), S.A ? S.A.exportMeshes() : []));
+    const r = Q.quadify(Q.collect(S.M, (F) => S.V.tri(F), (S.A ? S.A.exportMeshes() : []).concat(aeroOut())));
     return Object.assign(Q.objQuads(r, stem), { r });
   }
-  function need() { if (!S.M || (!S.M.f.length && !(S.M.arch && root.PPArch && root.PPArch.has(S.M.arch)))) throw new Error("the model is empty - draw a rectangle (R) and Push/Pull (P) it, or a room (U)"); }
+  function need() { if (!S.M || (!S.M.f.length && !(S.M.arch && root.PPArch && root.PPArch.has(S.M.arch)) && !(root.PPAeroDock && root.PPAeroDock.has()))) throw new Error("the model is empty - draw a rectangle (R) and Push/Pull (P) it, or a room (U)"); }
   function toProject(ext, o) {
     need();
     const stem = "pp_" + nameNow().replace(/[^\w-]+/g, "_"), list = meshes();

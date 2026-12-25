@@ -16987,6 +16987,33 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The Sketcher's Aerospace workspace (3.544.0)
+
+📏 Sketcher ▸ **✈ Aerospace** (beside 🏛 Architecture). Pick one of eight aircraft to start from: a model trainer, a light four-seater, a glider, a canard, a
+flying wing, a business jet, a bush plane, an aerobatic one. It is set to fly level. Then change anything: drag a slider and the aircraft follows, letting go
+is one ↶ step. It is saved and exported with the model.
+
+- **Wing**: twelve aerofoils with what each is good for, any other NACA number (4 or 5 digits), or a `.dat` file of your own. Span, chords, sweep, twist.
+  One press for flat, dihedral, anhedral, tips up, gull or winglets, or your own angles for the inner and outer part. High, middle or low on the body.
+- **Controls**: ailerons (plain, differential, Frise, flaperons, spoilerons, elevons), flaps (plain, split, slotted, Fowler), elevator, rudder, and trim tabs.
+  It says which tab angle makes the elevator hold itself; **Set the tab** does it.
+- **Tail**: low, half way up, T-tail, V-tail or none; all-moving; a canard with elevators; one or two fins, on the tail or the wing tips.
+- **Wheels**: tricycle or tail wheel, fixed or folding away (**Wheels up** / **Wheels down**), covers.
+- **Balance**: every weight and its place, the centre of gravity, the neutral point, the static margin. **⚖ Balance it for me** moves the battery or fuel, and
+  adds nose weight if that is not enough.
+- **Tunnel**: smoke running round it, the pressure as colours, the forces as arrows, the centre of gravity, the centre of pressure and the neutral point marked.
+  Lift, drag and what it is made of, lift : drag, stall speed, power, roll rate, and which way the nose swings with the ailerons. Curves over the angle.
+  **Hold it level** finds the angle and the elevator that carry the weight; move the angle yourself to see it stall.
+- **Strength**: the wing's spar (ten materials, four shapes) at the load you choose: the stress as colours, the weakest place, how far the tip bends, how many
+  g it holds.
+- **Check**: what is right and what is not, in plain words.
+
+⋯ in its title: another aircraft, hide it, **Make it faces** (an ordinary group for the Sketcher's own tools), remove it.
+
+What the numbers are: a vortex-lattice wing calculation with the aerofoils' own drag and stall. In the tests the sections, plain wings and spars agree with
+published values. The highest lift is an estimate. It is made for ordinary aircraft below about Mach 0.45; twisting, flutter, buckling, joints and the spin are
+not in it. **It is no proof that an aircraft may fly.** A real one needs a qualified person's check.
+
 ## 🗣 A character that talks: SenseNova-Realita (3.543.0)
 
 An optional add-on: **Settings ▸ Add-ons ▸ SenseNova-Realita** (21 GB; H3's text encoder and VAEs only when they are missing). It is MiniMax H3 trained to

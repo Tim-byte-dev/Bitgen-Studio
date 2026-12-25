@@ -69,7 +69,7 @@ const T = (a, b, c, o) => Object.assign({ p: [a, b, c], f: 1, g: null, kind: nul
   const DK = src("ext/pushpulldock/ppdock.js"), EJ = JSON.parse(src("ext/pushpulldock/ext.json")).scripts;
   check("ext.json: ppquads.js right after ppweld.js; test-arch620 lists it", EJ.indexOf("ppquads.js") === EJ.indexOf("ppweld.js") + 1 && /\|quads\|/.test(src("scripts/test-arch620.js")));
   check("⤓ Export: '.obj with quads' into the project's 3D models (toProject objq: <model>_quads.obj + .mtl) and to this computer (two downloads, the counts said)",
-    /\.obj with quads \(welded - for subdividing in Blender \/ Unreal\)", run: \(\) => guard\("Export", \(\) => toProject\("objq"\)/.test(DK) && /ext === "objq"/.test(DK) && /\.obj with quads \(\+ \.mtl - welded, for subdividing\)/.test(DK) && /Q\.quadify\(Q\.collect\(S\.M, \(F\) => S\.V\.tri\(F\), S\.A \? S\.A\.exportMeshes\(\) : \[\]\)\)/.test(DK));
+    /\.obj with quads \(welded - for subdividing in Blender \/ Unreal\)", run: \(\) => guard\("Export", \(\) => toProject\("objq"\)/.test(DK) && /ext === "objq"/.test(DK) && /\.obj with quads \(\+ \.mtl - welded, for subdividing\)/.test(DK) && /Q\.quadify\(Q\.collect\(S\.M, \(F\) => S\.V\.tri\(F\), \(S\.A \? S\.A\.exportMeshes\(\) : \[\]\)\.concat\(aeroOut\(\)\)\)\)/.test(DK) /* 3.544.0: + the aircraft */);
   check("the B-rep / ⧉ Plain untouched (ppquads only reads the model)", !/M\.f\s*=|\.push\(\{ id: M\.n/.test(src("ext/pushpulldock/ppquads.js")));
   done();
 })().catch((e) => { console.log("FAIL: crashed " + (e && e.stack || e)); fail++; done(); });
