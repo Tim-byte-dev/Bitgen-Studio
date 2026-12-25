@@ -18,6 +18,7 @@
 (function (root) {
   "use strict";
   const node = typeof module !== "undefined" && module.exports, P = node ? require("./ppaero.js") : root.PPAero, F = node ? require("./ppfoil.js") : root.PPFoil;
+  const BD = () => (node ? require("./ppaerobuild.js") : root.PPAeroBuild);   // asked when needed: it asks this file too
   const { RAD, G0 } = P, clamp = F.clamp, sq = (x) => x * x;
   function air(h) {
     const T = h < 11000 ? 288.15 - 0.0065 * h : 216.65, p = h < 11000 ? 101325 * Math.pow(T / 288.15, 5.25588) : 22632 * Math.exp(-(h - 11000) / 6341.6), rho = p / (287.053 * T), mu = 1.458e-6 * Math.pow(T, 1.5) / (T + 110.4);
@@ -32,7 +33,7 @@
     if (ta) put("tail", S.canard.on && t.type === "none" ? "Canard and fins" : "Tail", m.tail, tx / ta, tzz / ta); else put("tail", "Tail", m.tail, b.len * 0.9, 0);
     if (S.eng.type !== "none") put("eng", "Engine", m.eng, m.engx, 0);
     if (g.type !== "none") { const nz = -b.h / 2 - g.h * 0.6 * (1 - g.up), sh = g.type === "tri" ? 0.75 * g.main + 0.25 * g.nose : 0.85 * g.main + 0.15 * g.nose; put("gear", "Wheels", m.gear, sh, nz); }
-    if (S.wb) S.wb.items.forEach((i) => put(i.fuel ? "fuel" : "load", i.name, i.fuel && S.wb.kind === "fuel" ? i.kg * (1 - S.wb.used) : i.kg, i.x, 0)); else { put("fuel", "Battery or fuel", m.fuel, m.fuelx, 0); put("load", "People and cargo", m.load, m.loadx, 0); } put("ballast", "Nose weight", S.ballast, b.len * 0.04, 0);
+    if (S.wb) S.wb.items.forEach((i) => put(i.fuel ? "fuel" : "load", i.name, i.fuel && S.wb.kind === "fuel" ? i.kg * (1 - S.wb.used) : i.kg, i.x, i.tank && i.tank.in !== "body" ? wz : 0)); else { put("fuel", "Battery or fuel", m.fuel, m.fuelx, 0); put("load", "People and cargo", m.load, m.loadx, 0); } put("ballast", "Nose weight", S.ballast, b.len * 0.04, 0);
     const kg = L.reduce((s, q) => s + q.kg, 0) || 1e-6, x = L.reduce((s, q) => s + q.kg * q.x, 0) / kg, z = L.reduce((s, q) => s + q.kg * q.z, 0) / kg;
     return { list: L, kg, N: kg * G0, x, z };
   }
@@ -53,7 +54,7 @@
     const k = 2 * 0.8 * Q.vol / (sr * L.mac), kb = 2 * 0.7 * Q.vol / (sr * L.span); c.Cm += k * Math.sin(h.alpha * RAD) * Math.cos(h.alpha * RAD); c.Cn += kb * h.beta * RAD;
     // where the wing sits on the body: a high one rights the aircraft in a side wind, a low one does the opposite
     const dw = (S.wing.pos - 0.5) * 2; c.Cl += 1.2 * Math.sqrt(L.span * L.span / sr) * (dw * S.body.h / 2 / L.span) * (2 * S.body.w / L.span) * h.beta * RAD;
-    c.CDb = Q.body / sr; c.CDg = Q.gear / sr; c.CDi = Math.max(0, c.CDi); c.CDx = 0.1 * (c.CDp + c.CDb) + 0.06 * c.CDi; c.CD = c.CDi + c.CDp + c.CDb + c.CDg + c.CDx;
+    c.CDb = (Q.body + podDrag(S)) / sr; c.CDg = Q.gear / sr; c.CDi = Math.max(0, c.CDi); c.CDx = (S.eng.type === "none" ? 0.1 : 0.25) * (c.CDp + c.CDb) + 0.06 * c.CDi; c.CD = c.CDi + c.CDp + c.CDb + c.CDg + c.CDx;
     c.Cm += (Q.gear / sr) * -(S.body.h / 2 + S.gear.h * 0.6 + W.z) / L.mac;
     return { L, R, c, h };
   }
@@ -121,13 +122,15 @@
     else { const tt = Math.min(t, h / 2.01), web = s.shape === "box" ? Math.min(2 * t, w) : Math.min(t, w), hi = h - 2 * tt; I = (w * h ** 3 - (w - web) * hi ** 3) / 12; Aq = w * h - (w - web) * hi; aw = web * h; }
     return { h, w, I, A: Aq, aw, fits: s.shape !== "tube" || w <= H * 1.001 };
   }
+  /** 3.546.0: the fuel in one wing between two shares of its span (kg) - it hangs where the lift pulls up, so the spar carries less */
+  function wingFuel(S) { const L = S.wb && S.wb.kind === "fuel" ? S.wb.items.filter((i) => i.fuel && i.kg > 0 && i.tank && i.tank.in !== "body").map((i) => ({ kg: i.kg * (1 - S.wb.used) / 2, a: i.tank.in === "tips" ? 0.94 : i.tank.from, b: i.tank.in === "tips" ? 1 : i.tank.to })) : []; return (a, b) => L.reduce((s, t) => s + t.kg * Math.max(0, Math.min(b, t.b) - Math.max(a, t.a)) / (t.b - t.a), 0); }
   /** the half wing held at the body: every strip's lift (less its own weight), at the load factor asked for */
   function strength(S, X, load) {
     const n = load == null ? S.load : load, m = P.MATS[S.spar.mat], foil = F.get(S.wing.foil), tc = Math.max(0.005, foil.up(S.spar.at) - foil.lo(S.spar.at)), c = X.c, half = S.wing.span / 2;
     const side = (sg) => c.strips.filter((s) => s.surf === "wing" && s.side === sg).sort((a, b) => a.e - b.e), R = side(1), L = side(-1), sum = (Q) => Q.reduce((s, q) => s + q.n * q.len, 0), Q = Math.abs(sum(R)) >= Math.abs(sum(L)) ? R : L;
     // the shape of the load comes from the tunnel, its size from the load factor: the whole aircraft carries n times its weight
-    const total = c.CL * X.sref, k = Math.abs(total) > 1e-6 * X.sref ? n * X.w.N / total : 0, weight = S.mass.wing * G0 * n / X.sref, T = [], st = [];
-    let V = 0, M = 0; const ys = Q.map((q) => ({ y: q.e * half, len: q.len, e: q.e, f: q.n * k - weight * q.c }));
+    const total = c.CL * X.sref, k = Math.abs(total) > 1e-6 * X.sref ? n * X.w.N / total : 0, weight = S.mass.wing * G0 * n / X.sref, T = [], st = [], WF = wingFuel(S);
+    let V = 0, M = 0; const ys = Q.map((q) => ({ y: q.e * half, len: q.len, e: q.e, f: q.n * k - weight * q.c - WF(q.e - q.len / half / 2, q.e + q.len / half / 2) * G0 * n / q.len }));
     const N = ys.length, V1 = new Array(N + 1).fill(0), M1 = new Array(N + 1).fill(0), Y1 = []; for (let i = 0; i <= N; i++) Y1.push(i < N ? ys[i].y - (i ? (ys[i].y - ys[i - 1].y) / 2 : ys[i].y) : half);
     for (let i = N - 1; i >= 0; i--) { const d = Y1[i + 1] - Y1[i]; V1[i] = V1[i + 1] + ys[i].f * d; M1[i] = M1[i + 1] + V1[i + 1] * d + ys[i].f * d * d / 2; }
     const E = m.E * 1e9; let sl = 0, w = 0, mass = 0, prev = null, worst = null, fits = true;
@@ -172,6 +175,8 @@
     const items = T.filter((t) => (t[4] ? m.fuel > 0 : true)).map((t) => { const kg = r((t[4] ? m.fuel : m.load) * t[1]); return { name: t[0], x: Math.round((t[2] + (t[4] ? df : dl)) * 1000) / 1000, kg, max: Math.max(t[3], r(kg * 1.5), little ? 0.1 : 50), fuel: !!t[4] }; });
     const all = weights(S).kg, step = little ? 0.05 : all < 2000 ? 10 : 50; return { items, gross: Math.round(Math.ceil(all * 1.06 / step) * step * 1000) / 1000, used: 0, kind: little ? "battery" : "fuel" };
   }
+  /** the drag of tanks on the wing tips (m²) */
+  const podDrag = (S) => (S.wb && BD() ? S.wb.items.reduce((s, i) => (i.fuel && i.tank && i.tank.in === "tips" ? s + 2 * 0.09 * Math.PI * sq(BD().tipPod(S, i)[0]) : s), 0) : 0);
   const withLoad = (S, q) => { const N = Object.assign({}, S); N.wb = Object.assign({}, wbOf(S), q); return N; };
   function loading(S, X) {
     const w = wbOf(S), now = withLoad(S, {}), A = X.air, M = X.mac, W = weights(now), sr = X.sref, big = pitchControl(S), out = { wb: w, w: W, over: w.gross > 0 && W.kg > w.gross + 1e-9 };
@@ -187,7 +192,7 @@
     const g = S.gear; if (g.type === "tri" && g.main > g.nose) out.nose = (g.main - W.x) / (g.main - g.nose) * 100; else if (g.type === "tail" && g.nose > g.main) out.tail = (W.x - g.main) / (g.nose - g.main) * 100;
     // time and distance: 0.3 kg of petrol a kWh, 0.08 kg an hour for each newton of jet thrust, 0.16 kWh in a kg of battery; a propeller hands on 75 %, a small electric drive half
     const kg = tanks.reduce((s, i) => s + i.kg, 0) * (1 - w.used), mid = withLoad(S, { used: w.kind === "fuel" ? w.used + (1 - w.used) / 2 : w.used }), t = kg > 0 && S.eng.type !== "none" ? trimmed(mid, weights(mid), A) : null;
-    if (t && t.solved) { const kw = t.drag * S.speed / 1000, h = w.kind === "battery" ? kg * 0.16 * 0.8 / (kw / 0.5) : S.eng.type === "jets" ? kg / (t.drag * 0.08) : kg / (kw / 0.75 * 0.3); out.hours = h; out.km = h * S.speed * 3.6; out.fuelkg = kg; }
+    if (t && t.solved) { const kw = t.drag * S.speed / 1000, bf = BD() && w.kind === "fuel" ? BD().burnFor(mid, t.drag, S.speed, S.height) : null, h = bf ? kg / bf : w.kind === "battery" ? kg * 0.16 * 0.8 / (kw / 0.5) : S.eng.type === "jets" ? kg / (t.drag * 0.08) : kg / (kw / 0.75 * 0.3); out.hours = h; out.km = h * S.speed * 3.6; out.fuelkg = kg; }
     return out;
   }
   /** the nose after a gust turned it by 2 degrees, hands off: the quick swing only (seconds), not the slow climb and dive that can follow */

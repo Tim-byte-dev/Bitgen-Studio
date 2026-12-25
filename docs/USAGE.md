@@ -16987,6 +16987,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🧱 What an aircraft is built of, its engine, its tanks (3.546.0)
+
+📏 Sketcher ▸ ✈ Aerospace.
+
+- **Build**: the spar in ten metals, woods and composites (6061-T6, 2024-T3, 7075-T6, titanium, 4130 steel, spruce, fibreglass, carbon fibre …), skins for the
+  wing and the body (aluminium sheet, carbon fibre, fibreglass, both also on a foam core, plywood, fabric, for models film, balsa, 3D print, foam), the sheet's
+  thickness and the ribs. **⚙ As light as it may be** finds the thinnest spar that holds the load on the Strength page with 1.5 in hand.
+- **What it weighs**: every part, the empty weight and the take-off weight, worked out from the sizes and the materials. The aircraft uses these weights by
+  itself; untick **Weights from this** to type your own on the Balance page.
+- **The most it may weigh**: by the spar, by the stall speed you allow, by the engine's climb - the least of them counts, and it says which. One press makes it
+  the limit on the Loading page.
+- **Engine**: Rotax, Lycoming, Continental, Jabiru, Austro, a turboprop, Williams jets, and electric or petrol motors for models. Take-off run, climb, cruise and top
+  speed, ceiling, fuel an hour. **Which one suits it?** tries them all in your aircraft, each with its own weight; click one to take it, with a propeller to match.
+- **Tanks** (Loading page): in the wings, in the body or on the wing tips. In the wing you set where it begins and ends; it holds what fits there, and it is drawn
+  in the wing. It warns when a tank goes through the spar or into the flaps. Fuel in the wing takes load off the spar.
+
+The engines' power and dry weight are the makers' figures, their fuel use a usual one for the kind. The structure's weight is an estimate, within about a fifth. Only
+the wing spar and the skin's twisting are checked for strength, not the body, the tail, the wheels or the joints.
+
 ## ⚖ Weight and balance of an aircraft (3.545.0)
 
 📏 Sketcher ▸ ✈ Aerospace ▸ **Loading**. Who and what is on board, where it sits, and whether the aircraft may fly like that.

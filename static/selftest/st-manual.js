@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.546.0", "aero-build-sheet", "test-build546 (31: against handbook figures of a light four-seater), -ui (24, with the mouse); whether the figures look right to somebody who knows aircraft is for a person");
+  M("3.546.0", "aero-engine", "test-build546 (31: against handbook figures of a light four-seater), -ui (24, with the mouse); whether the figures look right to somebody who knows aircraft is for a person");
   M("3.545.0", "aero-loading", "test-loading545 (21: the sheet by hand, the limits, the fuel, a gust), -ui (14, with the mouse); whether it is clear is for a person");
   M("3.544.0", "aero-build", "test-aero544 (52: the numbers against published ones, every part closed), -ui (41, with the mouse); how it feels, a real card and a real printer are for a person");
   M("3.544.0", "aero-tunnel", "test-aero544 (52: the numbers against published ones, every part closed), -ui (41, with the mouse); how it feels, a real card and a real printer are for a person");
