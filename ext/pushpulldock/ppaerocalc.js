@@ -27,7 +27,9 @@
   const macLE = (W) => { const t = W.tip / W.root, y = W.span / 6 * (1 + 2 * t) / (1 + t), c = P.macOf(W); return { x: W.x + W.root / 4 + y * Math.tan(W.sweep * RAD) - c / 4, c, y }; };
   function weights(S) {
     const m = S.mass, M = macLE(S.wing), wz = P.wingZ(S), tz = P.tailZ(S), t = S.tail, f = S.fin, b = S.body, g = S.gear, L = [], put = (k, name, kg, x, z) => { if (kg > 0) L.push({ k, name, kg, x, z }); };
-    put("wing", "Wing", m.wing, M.x + 0.42 * M.c, wz + M.y * Math.tan(S.wing.dih * RAD)); put("body", "Body", m.body, b.len * (0.5 - 0.12 * (b.tail - b.nose)), 0);
+    put("wing", "Wing", m.wing, M.x + 0.42 * M.c, wz + M.y * Math.tan(S.wing.dih * RAD)); 
+    // seats, instruments and battery sit where the crew is, not spread along the body - when their place is known (build.sysx)
+    const bx = b.len * (0.5 - 0.12 * (b.tail - b.nose)), sheet = S.build || (BD() ? BD().buildOf(S) : null), eq = sheet && sheet.sysx > 0 ? Math.min(sheet.sys, 0.9 * m.body) : 0; put("body", "Body", m.body - eq, bx, 0); if (eq) put("body", "Seats, instruments", eq, sheet.sysx, 0);
     let ta = 0, tx = 0, tzz = 0; const add = (a, x, z) => { ta += a; tx += a * x; tzz += a * z; };
     if (t.type !== "none") add(P.area(t), tz.x + t.root * 0.45, tz.z); P.finsOf(S).forEach((v) => add(f.h * (f.root + f.tip) / 2, v.x + f.root * 0.45 + f.h * 0.4 * Math.tan(f.sweep * RAD), v.z + f.h * 0.4)); if (S.canard.on) add(P.area(S.canard), S.canard.x + S.canard.root * 0.45, S.canard.z);
     if (ta) put("tail", S.canard.on && t.type === "none" ? "Canard and fins" : "Tail", m.tail, tx / ta, tzz / ta); else put("tail", "Tail", m.tail, b.len * 0.9, 0);
@@ -41,7 +43,7 @@
   function rest(S, A, V) {
     const b = S.body, n = 40, out = {}; let wet = 0, vol = 0, prev = null, xw = 0; for (let i = 0; i <= n; i++) { const x = b.len * i / n, q = P.bodyAt(S, x), per = Math.PI * (q.w + q.h) * 1.02, ar = Math.PI * q.w * q.h; if (prev) { const d = b.len / n; wet += (per + prev.per) / 2 * d; vol += (ar + prev.ar) / 2 * d; xw += (ar + prev.ar) / 2 * d * (x - d / 2); } prev = { per, ar }; }
     const Re = Math.max(1e4, V * b.len / A.nu), lam = clamp(1 - (Math.log10(Re) - 5) / 1.5, 0.05, 0.9), cf = lam * 1.328 / Math.sqrt(Re) + (1 - lam) * 0.455 / Math.pow(Math.log10(Re), 2.58), fr = b.len / Math.sqrt(b.w * b.h), ff = 1 + 60 / (fr * fr * fr) + fr / 400;
-    out.body = wet * cf * clamp(ff, 1, 2.2) * (S.eng.type === "none" ? 1.05 : 1.25) + (b.cabin ? 0.035 * b.w * b.h * 0.4 : 0) + (S.eng.type === "jets" || S.eng.type === "wing" ? 2 * 0.09 * Math.PI * sq(S.eng.dia / 2) : S.eng.type === "nose" ? 0.055 * b.w * b.h : 0);
+    const fin = P.FINISH[S.finish] || P.FINISH.normal; out.body = wet * cf * clamp(ff, 1, 2.2) * (S.eng.type === "none" ? 1.05 : fin.skin) + (b.cabin ? 0.035 * b.w * b.h * 0.4 : 0) + (S.eng.type === "jets" || S.eng.type === "wing" ? 2 * 0.09 * Math.PI * sq(S.eng.dia / 2) : S.eng.type === "nose" ? fin.cool * b.w * b.h : 0);
     const g = S.gear, d = g.wheel, wh = d * d * 0.32, leg = g.h * d * 0.14, one = g.fair ? 0.13 * wh * 1.8 + 0.12 * leg : 0.28 * wh * 1.4 + 0.9 * leg, cnt = g.type === "none" ? 0 : g.type === "tri" ? 2.75 : g.track > 0.01 ? 2.2 : 1.2, open = g.up > 0.02 && g.up < 0.98 ? 1.25 : 1;
     out.gear = cnt * one * (1 - g.up) * open; out.vol = vol; out.xb = xw / (vol || 1); out.wet = wet; return out;
   }
@@ -54,7 +56,9 @@
     const k = 2 * 0.8 * Q.vol / (sr * L.mac), kb = 2 * 0.7 * Q.vol / (sr * L.span); c.Cm += k * Math.sin(h.alpha * RAD) * Math.cos(h.alpha * RAD); c.Cn += kb * h.beta * RAD;
     // where the wing sits on the body: a high one rights the aircraft in a side wind, a low one does the opposite
     const dw = (S.wing.pos - 0.5) * 2; c.Cl += 1.2 * Math.sqrt(L.span * L.span / sr) * (dw * S.body.h / 2 / L.span) * (2 * S.body.w / L.span) * h.beta * RAD;
-    c.CDb = (Q.body + podDrag(S)) / sr; c.CDg = Q.gear / sr; c.CDi = Math.max(0, c.CDi); c.CDx = (S.eng.type === "none" ? 0.1 : 0.25) * (c.CDp + c.CDb) + 0.06 * c.CDi; c.CD = c.CDi + c.CDp + c.CDb + c.CDg + c.CDx;
+    c.CDb = (Q.body + podDrag(S)) / sr; c.CDg = Q.gear / sr; c.CDi = Math.max(0, c.CDi); 
+    // the body and the wheels drag more the harder the wing works (0.38 x their drag x lift²: the usual figure of the design books)
+    c.CDx = (S.eng.type === "none" ? 0.1 : (P.FINISH[S.finish] || P.FINISH.normal).gap) * (c.CDp + c.CDb) + 0.06 * c.CDi + 0.38 * (c.CDb + c.CDg) * c.CL * c.CL; c.CD = c.CDi + c.CDp + c.CDb + c.CDg + c.CDx;
     c.Cm += (Q.gear / sr) * -(S.body.h / 2 + S.gear.h * 0.6 + W.z) / L.mac;
     return { L, R, c, h };
   }
@@ -97,22 +101,29 @@
     if (!(o && o.quick)) X.trim = trimmed(S, W, A);
     return X;
   }
+  /** where the force acts that holds the nose: behind the centre of gravity (+) or in front of it, metres */
+  function trimArm(S, W) { const k = pitchControl(S), t = S.tail; if (k === "elev") return P.tailZ(S).x + t.root / 4 - W.x; if (k === "canard") return S.canard.x + S.canard.root / 4 - W.x; if (k === "elevon") { const e = (S.ail.from + S.ail.to) / 2, p = P.place(S.wing, e, 0, S.wing.brk, 0, 0, 0, 0); return p.x + 0.35 * p.c - W.x; } return 0; }
+  /** the air as the wing meets it at the speed that this lift carries the weight at (Reynolds number for each metre of chord): near the stall it flies slowly, and holds less than at
+   *  cruising speed. Never more than at the speed set */
+  const reFor = (S, W, A, cl) => Math.min(S.speed, Math.sqrt(2 * W.N / (A.rho * P.area(S.wing) * Math.max(0.05, cl)))) / A.nu;
   function sweep(S) {
-    const A = air(S.height), W = weights(S), sr = P.area(S.wing), rows = [], T0 = withCtl(S, { ail: Object.assign({}, S.ail, { stick: 0 }) });
-    let top = -9, first = null, done = false;
+    const A = air(S.height), W = weights(S), sr = P.area(S.wing), rows = [], T0 = withCtl(S, { ail: Object.assign({}, S.ail, { stick: 0 }) }), arm = trimArm(S, W), mac = P.macOf(S.wing);
+    // in flight something holds the nose: a tail behind pushes down for it (less lift is left), a canard lifts. CLt = the lift with the nose held
+    const held = (c) => (Math.abs(arm) > 0.15 * mac ? c.CL + clamp(c.Cm * mac / arm, -0.4, 0.4) : c.CL);
+    let top = -9, first = null, done = false, near = 0.05;
     for (let a = -6; a <= 28; a += a >= 8 && a < 20 ? 1 : 2) {
-      const r = point(T0, W, A, { alpha: a }), c = r.c, wing = c.strips.filter((s) => s.surf === "wing"), lost = wing.filter((s) => s.st > 1.05).reduce((s, q) => s + q.c * q.len, 0) / sr, on = c.strips.filter((s) => s.st > 1.02 && a > 0).sort((x, y) => y.st - x.st)[0];
+      const r = point(T0, W, A, { alpha: a, re: reFor(S, W, A, near) }), c = r.c, wing = c.strips.filter((s) => s.surf === "wing"), lost = wing.filter((s) => s.st > 1.05).reduce((s, q) => s + q.c * q.len, 0) / sr, on = c.strips.filter((s) => s.st > 1.02 && a > 0).sort((x, y) => y.st - x.st)[0];
       if (on && !first) first = { alpha: a, surf: on.surf, e: on.e };
-      rows.push({ a, CL: c.CL, CD: c.CD, Cm: c.Cm, LD: c.CL / c.CD, lost, st: r.R.st }); if (!done && c.CL > top) top = c.CL; else if (a > 4 && c.CL < top - 0.02) done = true;
+      near = Math.max(near, c.CL + 0.12); rows.push({ a, CL: c.CL, CLt: held(c), CD: c.CD, Cm: c.Cm, LD: c.CL / c.CD, lost, st: r.R.st }); if (!done && c.CL > top) top = c.CL; else if (a > 4 && c.CL < top - 0.02) done = true;
     }
     // the stall: where more angle hardly brings more lift, or half of the wing has let go
-    const lin = Math.max(0.02, (rows[3].CL - rows[1].CL) / (rows[3].a - rows[1].a)); let k = rows.findIndex((r, i) => r.a > 0 && (r.lost > 0.5 || (i < rows.length - 1 && r.lost > 0.02 && (rows[i + 1].CL - r.CL) / (rows[i + 1].a - r.a) < 0.35 * lin))); if (k < 0) k = rows.length - 1; let best = rows[0]; rows.slice(0, k + 1).forEach((r) => { if (r.CL > best.CL) best = r; });
-    const v = (cl) => (cl > 0.02 ? Math.sqrt(2 * W.N / (A.rho * sr * cl)) : null), fly = rows.filter((r) => r.CL > 0.05 && r.a <= best.a), ld = fly.reduce((m, r) => (!m || r.LD > m.LD ? r : m), null), sink = fly.reduce((m, r) => { const s = r.CD / Math.pow(r.CL, 1.5); return !m || s < m.s ? { s, r } : m; }, null);
+    const lin = Math.max(0.02, (rows[3].CL - rows[1].CL) / (rows[3].a - rows[1].a)); let k = rows.findIndex((r, i) => r.a > 0 && (r.lost > 0.5 || (i < rows.length - 1 && r.lost > 0.02 && (rows[i + 1].CL - r.CL) / (rows[i + 1].a - r.a) < 0.35 * lin))); if (k < 0) k = rows.length - 1; let best = rows[0]; rows.slice(0, k + 1).forEach((r) => { if (r.CLt > best.CLt) best = r; });
+    const v = (cl) => (cl > 0.02 ? Math.sqrt(2 * W.N / (A.rho * sr * cl)) : null), LDt = (r) => r.CLt / r.CD, fly = rows.filter((r) => r.CLt > 0.05 && r.a <= best.a), ld = fly.reduce((m, r) => (!m || LDt(r) > LDt(m) ? r : m), null), sink = fly.reduce((m, r) => { const s = r.CD / Math.pow(r.CLt, 1.5); return !m || s < m.s ? { s, r } : m; }, null);
     // between the points: a parabola through the best and its neighbours
     const peak = (g, f) => { const i = rows.indexOf(g); if (i < 1 || i > rows.length - 2) return { x: g.a, y: f(g) }; const [p, c, n] = [rows[i - 1], g, rows[i + 1]], x1 = p.a - c.a, x2 = n.a - c.a, y1 = f(p) - f(c), y2 = f(n) - f(c), d = x1 * x2 * (x1 - x2), A2 = (y1 * x2 - y2 * x1) / d, B2 = (y2 * x1 * x1 - y1 * x2 * x2) / d; if (!(A2 < 0)) return { x: c.a, y: f(c) }; const x = clamp(-B2 / (2 * A2), x1, x2); return { x: c.a + x, y: f(c) + B2 * x + A2 * x * x }; };
-    const at = (a) => { let i = 1; while (i < rows.length - 1 && rows[i].a < a) i++; const u = clamp((a - rows[i - 1].a) / (rows[i].a - rows[i - 1].a), 0, 1); return rows[i - 1].CL + (rows[i].CL - rows[i - 1].CL) * u; };
-    const g = ld ? peak(ld, (r) => r.LD) : null;
-    return { rows, clmax: best.CL, astall: best.a, vstall: v(best.CL), first, best: g ? { LD: g.y, a: g.x, v: v(at(g.x)) } : null, sink: sink ? { a: sink.r.a, v: v(sink.r.CL), w: sink.r.CD / sink.r.CL * v(sink.r.CL) } : null };
+    const at = (a) => { let i = 1; while (i < rows.length - 1 && rows[i].a < a) i++; const u = clamp((a - rows[i - 1].a) / (rows[i].a - rows[i - 1].a), 0, 1); return rows[i - 1].CLt + (rows[i].CLt - rows[i - 1].CLt) * u; };
+    const g = ld ? peak(ld, LDt) : null;
+    return { rows, clmax: best.CLt, astall: best.a, vstall: v(best.CLt), first, best: g ? { LD: g.y, a: g.x, v: v(at(g.x)) } : null, sink: sink ? { a: sink.r.a, v: v(sink.r.CLt), w: sink.r.CD / sink.r.CLt * v(sink.r.CLt) } : null };
   }
   /* ---------------- the spar */
   function section(S, e, tc) {
@@ -167,7 +178,7 @@
   // [name, share of the load or fuel, place from the nose (m), the most (kg), fuel?]
   const SEATS = {
     trainer: [["Camera or cargo", 1, 0.33, 0.4], ["Battery", 1, 0.25, 0.4, 1]], fwing: [["Camera or cargo", 1, 0.05, 0.3], ["Battery", 1, 0.1, 0.4, 1]],
-    light: [["Front seats", 0.674, 2.2, 220], ["Back seats", 0.261, 2.9, 200], ["Baggage", 0.065, 3.5, 54], ["Wing tanks", 1, 2.4, 155, 1]], glider: [["Pilot", 1, 1, 115]],
+    light: [["Front seats", 0.674, 2.2, 220], ["Back seats", 0.261, 2.9, 200], ["Baggage", 0.065, 3.5, 54], ["Wing tanks", 1, 2.4, 155, 1]], tb10: [["Front seats", 0.6, 2.415, 220], ["Back seats", 0.32, 3.345, 206], ["Baggage", 0.08, 3.85, 65], ["Wing tanks", 1, 2.325, 147, 1]], glider: [["Pilot", 1, 1, 115]],
     canard: [["Pilot", 0.5, 1.3, 110], ["Back seat", 0.41, 1.8, 110], ["Baggage", 0.09, 1.8, 30], ["Tanks", 1, 3, 95, 1]], bush: [["Front seats", 0.89, 2.13, 220], ["Cargo", 0.11, 3.2, 180], ["Wing tanks", 1, 2.25, 105, 1]],
     aero: [["Pilot", 1, 3.1, 120], ["Tank", 1, 1.8, 65, 1]], jet: [["Pilots", 0.28, 2.4, 220], ["Front seats", 0.27, 4, 330], ["Back seats", 0.27, 5.1, 330], ["Baggage", 0.18, 4.8, 250], ["Wing tanks", 1, 6.55, 2300, 1]] };
   function wbOf(S) {
@@ -227,6 +238,6 @@
     return L;
   }
   const spd = (v) => (v == null ? "–" : v.toFixed(v < 20 ? 1 : 0) + " m/s (" + Math.round(v * 3.6) + " km/h)");
-  const api = { air, weights, rest, point, analyse, sweep, trimmed, strength, section, wbOf, loading, nudge, loadWords, withLoad, velocity, streamline, verdicts, macLE, pitchControl, withCtl, spd };
+  const api = { air, weights, rest, point, analyse, sweep, reFor, trimArm, trimmed, strength, section, wbOf, loading, nudge, loadWords, withLoad, velocity, streamline, verdicts, macLE, pitchControl, withCtl, spd };
   if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroCalc = api;
 })(typeof window !== "undefined" ? window : globalThis);

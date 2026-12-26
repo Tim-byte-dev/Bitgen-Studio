@@ -16987,6 +16987,34 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The Tobago, and how close the numbers are to real aircraft (3.549.0)
+
+📏 Sketcher ▸ ✈ Aerospace has a ninth aircraft to start from: the **🏝 Tobago TB10**, with the sizes, seats, tanks, control angles and balance limits of its type certificate.
+Its own wing section is not published, so it has the NACA section (4416) that is as thick and carries it level.
+
+Five real aircraft were put in by their published sizes only, and the results held against what their makers publish. Nothing was adjusted for one of them:
+
+| | Tobago TB10 | Cessna 172N | RV-7 (200 hp) | Super Cub (150 hp) | ASK 21 glider |
+|---|---|---|---|---|---|
+| Stall, clean | -1 % | +5 % | | | -7 % |
+| Stall, flaps down | -3 % | +7 % | -8 % | +9 % | |
+| Top speed | +1 % | +3 % | -9 % | 0 % | |
+| Cruise at 75 % power | -1 % | +1 % | -8 % | +10 % | |
+| Climb | +4 % | -3 % | -7 % | -6 % | |
+| Take-off run | -7 % | +9 % | +1 % | not compared | |
+| Ceiling | +14 % | +10 % | +2 % | -5 % | |
+| Best glide | | | | | -19 % |
+
+So: a few per cent for ordinary light aircraft, up to ten for others. Known limits: gliders with laminar wing sections glide better than bitGen says (their own .dat section file helps),
+wing struts are not counted, and the Super Cub's 61 m take-off is a brochure figure for a special technique. It is still an estimate: nobody should build an aircraft that carries a
+person from it without an engineer.
+
+What the comparison put right, for every aircraft: the stall is worked out in slow air and with the tail holding the nose (it came out up to 8 % too slow), the body drags more as the wing
+works harder (climb and ceiling were too good), a tail in the wake of the body works a little less, and the take-off uses the flaps on a hard runway.
+
+New to set: **Build ▸ Outside** (smooth, ordinary, rough), **Build ▸ Seats, instruments … ▸ their place**, **Engine ▸ Propeller blades** (fixed or constant speed), and **Body ▸ Cabin**
+(a bubble, or a closed cabin with a windscreen and side windows).
+
 ## ✈ Your aircraft in Microsoft Flight Simulator 2024 (3.548.0)
 
 📏 Sketcher ▸ ✈ Aerospace ▸ Cockpit ▸ **✈ To Flight Simulator 2024…** (also under ⋯).
@@ -17059,7 +17087,7 @@ Everything on the other pages uses the loading too. The limits are worked out fr
 
 ## ✈ The Sketcher's Aerospace workspace (3.544.0)
 
-📏 Sketcher ▸ **✈ Aerospace** (beside 🏛 Architecture). Pick one of eight aircraft to start from: a model trainer, a light four-seater, a glider, a canard, a
+📏 Sketcher ▸ **✈ Aerospace** (beside 🏛 Architecture). Pick one of nine aircraft to start from: a model trainer, a light four-seater, a Tobago TB10, a glider, a canard, a
 flying wing, a business jet, a bush plane, an aerobatic one. It is set to fly level. Then change anything: drag a slider and the aircraft follows, letting go
 is one ↶ step. It is saved and exported with the model.
 

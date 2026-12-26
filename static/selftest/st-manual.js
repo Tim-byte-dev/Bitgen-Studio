@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.549.0", "aero-tobago", "test-real549 (33: five real aircraft against their published figures, a 172's stability, the Tobago against its certificate, the cabin), -ui (9); how it feels and looks is for a person");
+  M("3.549.0", "aero-cabin", "test-real549 (33: five real aircraft against their published figures, a 172's stability, the Tobago against its certificate, the cabin), -ui (9); how it feels and looks is for a person");
   M("3.548.0", "aero-sim", "test-sim548 (27: the files, their numbers, the models and which way their parts turn, the cockpit screen in a pretended simulator), -ui (11); the simulator itself runs only on Windows, so building and flying it is for a person");
   M("3.548.0", "aero-sim-fly", "test-sim548 (27: the files, their numbers, the models and which way their parts turn, the cockpit screen in a pretended simulator), -ui (11); the simulator itself runs only on Windows, so building and flying it is for a person");
   M("3.547.0", "aero-fly", "test-fly547 (40: trim, stall, take-off, landing, turns of every aircraft against the Tunnel and Engine pages), -ui (51, with keys, mouse and a pretended joystick); how it feels, and a real graphics card and controller, are for a person");
