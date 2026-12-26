@@ -43,12 +43,15 @@
   function attach(V) {
     const T = V.T, G = new T.Group(), body = new T.Group(), over = new T.Group(), smoke = new T.Group(); G.name = "pp-aero"; [body, over, smoke].forEach((g) => G.add(g)); V.scene.add(G); V.hideOnShot = (V.hideOnShot || []).concat([over, smoke]);
     const A = { S: null, B: null, on: false, raf: 0, t: 0, mode: "plain", tilt: null };
-    const clear = (g) => { while (g.children.length) { const c = g.children.pop(); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } };
+    const clear = (g) => { while (g.children.length) { const c = g.children.pop(); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.keep) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); } };
     const lin = (c) => { const k = new T.Color(); if (k.setRGB.length >= 4 && T.SRGBColorSpace) k.setRGB(c[0], c[1], c[2], T.SRGBColorSpace); else { k.setRGB(c[0], c[1], c[2]); if (k.convertSRGBToLinear) k.convertSRGBToLinear(); } return [k.r, k.g, k.b]; };
+    /** 3.551.0: the painted aircraft (ppaeropaint.js) */
+    function painted(S, B) { const PT = root.PPAeroPaint, own = PT.own(S, B), was = A.dress; A.dress = PT.dress(T, S, own, { R: V.R, N: 2048, done: () => V.draw() }); if (was) root.setTimeout(() => was.mat.dispose(), 0); B.parts.forEach((p) => { const w = A.dress.of(p); add(p, null, { m: w.m, uv: w.uv }); }); }
     function add(p, colour, q) {
       const s = shade(p), g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(s.pos, 3)); g.setAttribute("normal", new T.BufferAttribute(s.nrm, 3));
-      const al = q && q.alpha != null ? q.alpha : p.alpha, m = new T.MeshStandardMaterial({ color: colour ? 0xffffff : p.color, vertexColors: !!colour, roughness: p.k === "eng" ? 0.45 : 0.62, metalness: 0, transparent: al < 1, opacity: al, depthWrite: al >= 1, side: T.DoubleSide });
+      const al = q && q.alpha != null ? q.alpha : p.alpha, m = q && q.m ? q.m : new T.MeshStandardMaterial({ color: colour ? 0xffffff : p.color, vertexColors: !!colour, roughness: p.k === "eng" ? 0.45 : 0.62, metalness: 0, transparent: al < 1, opacity: al, depthWrite: al >= 1, side: T.DoubleSide });
       if (colour) { const c = new Float32Array(s.pos.length); for (let i = 0; i < s.pos.length / 3; i++) { const k = lin(colour(s.ref ? s.ref[i] : null, i, s)); c[i * 3] = k[0]; c[i * 3 + 1] = k[1]; c[i * 3 + 2] = k[2]; } g.setAttribute("color", new T.BufferAttribute(c, 3)); }
+      if (q && q.uv) g.setAttribute("uv", new T.BufferAttribute(q.uv, 2));
       const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.userData.aero = p.name; o.raycast = () => {}; if (p.spin) { const h = new T.Group(); h.position.set(...p.spin.at); g.translate(-p.spin.at[0], -p.spin.at[1], -p.spin.at[2]); h.add(o); h.userData.spin = true; body.add(h); } else body.add(o); return o;
     }
     /* ---- markers, always seen through the skin */
@@ -68,6 +71,7 @@
       const S = A.S, B = A.B, W = GE.toWorld(S, B.up), span = S.wing.span, L = Math.max(span, S.body.len);
       if (mode === "pressure" && X) { const cp = pressures(X), vel = C.velocity(X), o = [0, 0, 0], q0 = { }; B.parts.forEach((p) => { if (p.ref) { const f = p.k === "ctl" && /Spoiler/.test(p.name); add(p, (r) => (f ? PUSH : cpColor(cp(r[0], r[1], r[2], clamp(r[3], 0.004, 0.99), r[4])))); } else if (p.name === "Body") add(p, (r, i, s) => { const x = s.pos[i * 3 + 1] - S.at[1], y = -(s.pos[i * 3] - S.at[0]), z = s.pos[i * 3 + 2] - S.at[2] - B.up, k = Math.round(x * 1e4) + "_" + Math.round(y * 1e4) + "_" + Math.round(z * 1e4); if (!q0[k]) { const u = P.bodyAt(S, x), g = 1.06; vel(x, y * g, u.mid + (z - u.mid) * g, o); const a = Math.hypot(...o); q0[k] = cpColor(clamp(1 - a * a, -1.2, 1) * 0.8); } return q0[k]; }); else add(p); }); }
       else if (mode === "stress" && st) { const Y = st.st.map((r) => r.e), U = st.st.map((r) => r.use), use = (e) => F.interp(Y, U, e); B.parts.forEach((p) => (p.k === "wing" || ((p.k === "ctl" || p.k === "flap" || p.k === "tab") && p.ref && p.ref[0][0] === "wing") ? add(p, (r) => mixc(CALM, useColor(use(r[2])), 0.75), { alpha: 0.42 }) : add(p, null, { alpha: 0.35 }))); const foil = F.get(S.wing.foil); add(GE.spar(S, C.section, foil.up(S.spar.at) - foil.lo(S.spar.at)), (r) => useColor(use(r[2]))); }
+      else if (S.paint && S.paint.on && root.PPAeroPaint && !(q && q.load)) painted(S, B);
       else B.parts.forEach((p) => add(p, null, q && q.load && (p.k === "body" || p.k === "wing") ? { alpha: 0.32 } : null));
       const at = (x, z) => W([x, 0, z]), wz = P.wingZ(S);
       if (X && q && q.markers) {

@@ -16987,6 +16987,31 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ Paint and liveries for your aircraft (3.551.0)
+
+**✈ Aerospace ▸ Paint.** Every ready-made aircraft now comes painted. The Tobago wears "bitGen Studio" on its sides and **VH-BGP** on its tail and wing. You see the paint in the
+Sketcher and in ▶ Fly, and it goes along to Microsoft Flight Simulator 2024 as real texture files (4096 × 4096: colours, gloss and metal, seams and rivets).
+
+| | |
+|---|---|
+| Stripes | nine schemes, from three stripes to bare metal, in your four colours |
+| Name on the sides, Registration | type your own, or leave them empty |
+| 🖼 Logo or picture… | on the fin, the sides, both, or the wing; a .png with a clear background looks best |
+| Finish | gloss, satin or matt |
+| Seams and rivets | follow the *Build* page: rivets on aluminium, ribs under fabric, smooth fibreglass |
+| Wear and dirt | exhaust and rain marks, from new to well used |
+| ＋ Keep this livery… | up to five, kept with the aircraft; one click puts one back on |
+
+**Paint it yourself.** ⬇ *Paint map (.png)* saves the whole skin as one flat picture, every part named and outlined. Paint over it in the Image Editor or any other program, keep the
+size, and put it on with ⬆ *My painted map…*. Seams, gloss and dirt are added on top. A later change of the aircraft's shape moves the parts on the map, so finish the shape first.
+
+**In Flight Simulator 2024.** *Cockpit ▸ ✈ To Flight Simulator 2024…* packs the paint you see, and each kept livery as one more livery to choose there. Air traffic control calls the
+aircraft by its registration. Keep the project folder and you can paint over the `_ALBD.PNG` picture later and build again. It is not tried in the simulator yet: your first build is
+the test.
+
+VH-BGP is the Australian way to write bravo golf papa. A registration can belong to a real aircraft: that does not matter in a simulator, but it does on a real one. The inside
+of the cabin has no paint yet. An aircraft you drew before keeps its plain colours until you switch *Painted* on.
+
 ## ✈ The blue lever and the oleo struts (3.550.0)
 
 **The constant speed unit.** An aircraft with a piston engine and *Engine ▸ Propeller blades: Constant speed* (the Tobago, the aerobatic one, the bush plane, the canard) has

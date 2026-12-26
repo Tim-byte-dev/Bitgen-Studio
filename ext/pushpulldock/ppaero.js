@@ -93,6 +93,7 @@
       body: { len: 6.2, w: 0.75, h: 0.95, nose: 0.18, tail: 0.55, shape: 0.5 }, eng: { type: "nose", dia: 1.95, blades: 3 }, gear: { type: "tail", nose: 5.9, main: 1.5, track: 1.7, wheel: 0.36, h: 0.65, fair: true }, mass: { wing: 120, body: 120, tail: 22, eng: 205, engx: 0.55, gear: 35, fuel: 50, fuelx: 1.8, load: 95, loadx: 3.1 }, spar: { mat: "carbon", shape: "box", at: 0.3, w: 0.09, wall: 0.008, taper: 0.5 } } },
   ];
   const tankOk = (t) => { const a = num(t.from, 0.12, 0, 0.95), c = num(t.c0, 0.12, 0.02, 0.85); return { in: t.in, from: a, to: Math.max(a + 0.03, num(t.to, 0.45, 0.03, 1)), c0: c, c1: Math.max(c + 0.03, num(t.c1, 0.3, 0.05, 0.9)) }; };
+  const PT = () => (typeof module !== "undefined" && module.exports ? require("./ppaeropaint.js") : root.PPAeroPaint);
   function clean(o) {
     if (!o || typeof o !== "object" || !o.wing) return null;
     o = copy(o); Object.keys(BASE).forEach((k) => { if (k !== "v" && typeof BASE[k] === "object" && (!o[k] || typeof o[k] !== "object")) delete o[k]; }); const S = mix(copy(BASE), o), big = 200, n = (g, k, a, b) => { g[k] = num(g[k], BASEOF(g, k), a, b); };
@@ -121,10 +122,12 @@
     if (S.panel) { const G = typeof module !== "undefined" && module.exports ? require("./ppgauges.js") : root.PPGauges, stick = S.panel.stick, q = G ? G.clean(S.panel) : null; if (q) { S.panel = q; if (stick === "yoke" || stick === "stick") q.stick = stick; } else delete S.panel; }
     // 3.546.0: what it is built of (ppaerobuild.js), only when something on the Build or Engine page was changed
     if (S.build && typeof S.build === "object") { const q = S.build, id = (v, d) => (/^[a-z0-9]{0,14}$/.test(v == null ? "-" : String(v)) ? String(v) : d); S.build = { auto: q.auto !== false, skin: id(q.skin, "al2024"), t: num(q.t, 0.5, 0.01, 20), body: id(q.body, "al2024"), bt: num(q.bt, 0.6, 0.01, 20), ribs: num(q.ribs, 0.4, 0.02, 3), sys: num(q.sys, 0, 0, 1e5), engine: id(q.engine, ""), ...(q.sysx > 0 ? { sysx: num(q.sysx, 1, 0, big) } : {}), stall: num(q.stall, 23, 1, 90) }; } else delete S.build;
+    // 3.551.0: the paint (ppaeropaint.js) and the liveries that were kept
+    { const Q = PT(); if (Q) { S.paint = Q.clean(o.paint, S.kind, !!o.paint); const L = Q.cleanList(o.liveries, S.kind); if (L.length) S.liveries = L; else delete S.liveries; } }
     const s = S.spar; pick(s, "mat", MATS, "spruce"); pick(s, "shape", SPAR, "solid"); n(s, "at", 0.1, 0.7); n(s, "w", 0.0005, 3); n(s, "wall", 0.0001, 0.2); n(s, "taper", 0.1, 1); n(s, "depth", 0.2, 1);
     return S;
   }
-  function start(id) { const p = PLANES.find((x) => x.id === id) || PLANES[0]; const S = mix(copy(BASE), copy(p.o)); S.name = p.name; S.kind = p.id; return clean(S); }
+  function start(id) { const p = PLANES.find((x) => x.id === id) || PLANES[0]; const S = mix(copy(BASE), copy(p.o)); S.name = p.name; S.kind = p.id; if (PT()) S.paint = PT().start(p.id); return clean(S); }
 
   /* ================================ the lifting surfaces ================================ */
   const chordAt = (W0, e) => W0.root + (W0.tip - W0.root) * e;
