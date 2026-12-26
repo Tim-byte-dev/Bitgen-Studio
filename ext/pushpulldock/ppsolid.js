@@ -245,12 +245,12 @@
       let j = byPos.get(k); if (j == null) { M.v.push(w); j = M.v.length - 1; byPos.set(k, j); }
       map.set(i, j); return j;
     };
-    let best = null, ba = 0, n = 0;
+    let best = null, ba = 0, n = 0; const FG = mesh.faceGroups || [], own = new Int32Array(T.length / 3).fill(-1); FG.forEach((q, i) => { for (let t = q[0]; t < q[0] + q[1]; t += 3) own[t / 3] = i; });   // 3.556.0: which face each triangle is of
     const FM = root.PPMaterials ? root.PPMaterials.triMats(so, mesh) : null;   // 3.321.0: ◈ each triangle's material (the solid's or its picked face's)
     for (let t = 0; t + 2 < T.length; t += 3) {
       const L = [vid(T[t]), vid(T[t + 1]), vid(T[t + 2])]; if (L[0] === L[1] || L[1] === L[2] || L[0] === L[2]) continue;
       const P = L.map((i) => M.v[i]), ar = len(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (ar < 1e-14) continue;
-      const F = { id: M.n++, loops: [L], mat: FM ? FM[t / 3] : so.col || null, grp: so.gid, t: t / 3 }; M.f.push(F); n++;
+      const F = { id: M.n++, loops: [L], mat: FM ? FM[t / 3] : so.col || null, grp: so.gid, t: t / 3 }; if (own[t / 3] >= 0) F.s = own[t / 3]; M.f.push(F); n++;
       if (ar > ba) { ba = ar; best = { f: F.id, p: [T[t], T[t + 1], T[t + 2]].map(loc).map((q) => q.map(r6)) }; }
     }
     so.an = best;

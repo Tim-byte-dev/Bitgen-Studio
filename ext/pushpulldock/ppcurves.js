@@ -128,6 +128,15 @@
   }
   /** the samples moved onto the curve */
   function resample(M, c) { const A = M.v[c.a], B = M.v[c.b]; c.mid.forEach((vi, s) => { M.v[vi] = clean(bez(A, c.h[0], c.h[1], B, (s + 1) / N_SEG)); }); }
+  /** 3.556.0: a whole curve that was scaled, turned or mirrored - its points in between moved with its ends, so its handles are read back
+   *  from them (only moved along, a scaled aerofoil kept its big handles and bulged) -> [h1, h2] | null (only an end moved) */
+  function handlesFrom(M, c) {
+    const A = M.v[c.a], B = M.v[c.b], i = 4, j = 10, t = (i + 1) / N_SEG, u = (j + 1) / N_SEG;
+    const co = (s) => [3 * (1 - s) * (1 - s) * s, 3 * (1 - s) * s * s], [p, q] = co(t), [r, w] = co(u), det = p * w - q * r;
+    const rest = (k, s) => sub(M.v[c.mid[k]], add(mul(A, (1 - s) * (1 - s) * (1 - s)), mul(B, s * s * s))), R = rest(i, t), S = rest(j, u);
+    const h = [mul(sub(mul(R, w), mul(S, q)), 1 / det), mul(sub(mul(S, p), mul(R, r)), 1 / det)], tol = 1e-5 + len(sub(B, A)) * 1e-6;
+    return c.mid.every((vi, s) => len(sub(M.v[vi], bez(A, h[0], h[1], B, (s + 1) / N_SEG))) < tol) ? h.map(clean) : null;
+  }
   /** before a rebuild: curves whose run was broken (an erase, a split) are dropped; an end node that moved takes its handle along */
   function sync(M) {
     if (!M || !Array.isArray(M.cv) || !M.cv.length) return 0;
@@ -140,7 +149,10 @@
       if (ch.some((i) => !M.v[i])) return false;
       for (let k = 0; k < ch.length - 1; k++) if (!keys.has(g.edgeKey(ch[k], ch[k + 1]))) return false;
       const da = sub(M.v[c.a], c.pa), db = sub(M.v[c.b], c.pb);
-      if (len(da) > 1e-12 || len(db) > 1e-12) { c.h = [clean(add(c.h[0], da)), clean(add(c.h[1], db))]; c.pa = M.v[c.a].slice(); c.pb = M.v[c.b].slice(); n++; }
+      if (len(da) > 1e-12 || len(db) > 1e-12) {
+        const T = len(sub(da, db)) > 1e-9 ? handlesFrom(M, c) : null; c.h = T || [clean(add(c.h[0], da)), clean(add(c.h[1], db))];
+        if (T && c.n) { const n = cross(sub(T[0], M.v[c.a]), sub(M.v[c.b], M.v[c.a])), m = len(n) > 1e-9 ? n : cross(sub(T[1], M.v[c.a]), sub(M.v[c.b], M.v[c.a])); if (len(m) > 1e-9) c.n = dot(m, c.n) < 0 ? mul(norm(m), -1) : norm(m); }
+        c.pa = M.v[c.a].slice(); c.pb = M.v[c.b].slice(); n++; }
       resample(M, c);
       return true;
     });

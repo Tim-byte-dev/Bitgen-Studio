@@ -90,7 +90,7 @@
   /** the solid shown: the one picked in the view, else the last shown, else the newest */
   function current(st) {
     const L = S().solids(st.M); if (!L.length) return null;
-    const ids = new Set(); (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id), so = F && F.grp ? S().solidByGroup(st.M, F.grp) : null; if (so) ids.add(so.id); });
+    const ids = new Set(); const gs = new Set(); (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); if (F && F.grp) gs.add(F.grp); }); gs.forEach((g) => { const so = S().solidByGroup(st.M, g); if (so) ids.add(so.id); });
     const sess = S().sess && S().sess(); if (sess && sess.sid != null) ids.clear(), ids.add(sess.sid);
     if (ids.size === 1) TL.sid = [...ids][0];
     return S().solidOf(st.M, TL.sid) || L[L.length - 1];

@@ -232,7 +232,8 @@
     const A = arch() || P().empty(), hid = P().hiddenOf(A), sel = selNow(), T0 = tree(A, M0, dazList()), rows = [];
     // 3.470.0: ◫ the browser layout (ppbrowser.js) - the same rows in the CAD order: Origin, Sketches, Bodies, Components, Construction …
     const T = root.PPBrowser && root.PPBrowser.on() ? root.PPBrowser.arrange(T0, M0, { originHidden: root.PPBrowser.originHidden() }) : T0;
-    const shapeOn = (sh) => !!(gsel && !sel && sh.f.concat(sh.e).length && sh.f.every((id) => (gsel.f || []).includes(id)) && sh.e.every((id) => (gsel.e || []).includes(id)) && (gsel.f || []).length === sh.f.length);
+    const onF = new Set(gsel && !sel ? gsel.f || [] : []), onE = new Set(gsel && !sel ? gsel.e || [] : []);   // 3.556.0: every picked shape's row is lit (several picked with Ctrl), and quickly with a big solid
+    const shapeOn = (sh) => !!(gsel && !sel && (sh.f.length || sh.e.length) && sh.f.every((id) => onF.has(id)) && sh.e.every((id) => onE.has(id)));
     nodesByKey = {};
     const walk = (n, depth, parentHidden) => {
       nodesByKey[n.key] = n;
@@ -307,7 +308,7 @@
     if (act === "delcons") { edit("delete", (A) => root.PPCons && root.PPCons.removeCons(A, n.cons.kind, n.cons.id)); if (root.PPCons) { if (n.cons.kind === "line" && root.PPCons.selLine() === n.cons.id) root.PPCons.pickLine(null); root.PPCons.paint(); } return; }
     if (act === "look" || (!act && n.cons && n.cons.kind === "plane")) { const x = consItem(n); if (x && root.PPCons) { root.PPCons.use(x); if (act === "look" && root.PPSketchPlane) root.PPSketchPlane.lookAt(); } paint(); return; }
     if (!act && n.cons && n.cons.kind === "line") { if (root.PPCons) root.PPCons.pickLine(root.PPCons.selLine() === n.cons.id ? null : n.cons.id); paint(); return; }
-    if (!act && n.shape) { pickShape(n.shape); return; }
+    if (!act && n.shape) { pickShape(n.shape, e, row); return; }
     if (act === "newgroup") { askName("New room group", "Group " + ((((arch() || {}).groups) || []).length + 1)).then((nm) => { if (nm) edit("group", (A) => newGroup(A, nm)); }); return; }
     if (act === "rename") { askName("Rename the group", n.label).then((nm) => { if (nm) edit("group", (A) => renameGroup(A, n.group, nm)); }); return; }
     if (act === "delgroup") { edit("group", (A) => removeGroup(A, n.group)); return; }
@@ -346,10 +347,23 @@
     h.menu(at, items);
   }
   /** 2.667.0: a shape picked from the panel - drag one of its faces in the view to push / pull it */
-  function pickShape(sh) {
+  let lastRow = null;
+  function pickShape(sh, ev, row) {
     const h = H(); if (!h || !h.state.T) return;
     h.state.T.use("select"); if (h.state.T.arch) h.state.T.arch.setSel(null);
-    if (h.setSel) h.setSel({ f: sh.f.slice(), e: sh.e.slice() });
+    // 3.556.0: Ctrl+click adds a shape (again: out), Shift+click all of them from the last one clicked - a ⧖ Loft's sections far apart or
+    // inside one another can be picked here (a Ctrl+click only picked the new one)
+    const more = ev && (ev.ctrlKey || ev.metaKey), upTo = ev && ev.shiftKey, s = h.state.sel || {};
+    let f = sh.f.slice(), ed = sh.e.slice();
+    if (upTo && row && lastRow && nodesByKey[lastRow]) {
+      const L = [...row.parentElement.querySelectorAll(".orow")].filter((r) => (nodesByKey[r.dataset.key] || {}).shape), i = L.findIndex((r) => r.dataset.key === lastRow), j = L.indexOf(row);
+      if (i >= 0 && j >= 0) L.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((r) => { const q = nodesByKey[r.dataset.key].shape; f = f.concat(q.f); ed = ed.concat(q.e); });
+    } else if (row) lastRow = row.dataset.key;
+    if (more && !upTo) {
+      const has = f.concat(ed).length && f.every((x) => (s.f || []).includes(x)) && ed.every((x) => (s.e || []).includes(x));
+      f = has ? (s.f || []).filter((x) => !f.includes(x)) : (s.f || []).concat(f); ed = has ? (s.e || []).filter((x) => !ed.includes(x)) : (s.e || []).concat(ed);
+    }
+    if (h.setSel) h.setSel({ f: [...new Set(f)], e: [...new Set(ed)] });
     h.msg((sh.kind === "group" ? "▣ " : "⬛ ") + "picked - drag one of its faces to push / pull it" + (sh.kind === "group" ? " · double-click it to edit inside" : ""));
     paint();
   }

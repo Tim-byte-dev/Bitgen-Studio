@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.556.0", "sketch-a310", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");
+  M("3.556.0", "sketch-whole", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");
+  M("3.556.0", "sketch-upright", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");
+  M("3.556.0", "sketch-copy", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");
   M("3.555.0", "aero-cabin", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");
   M("3.555.0", "aero-fuelsel", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");
   M("3.555.0", "aero-trims", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");

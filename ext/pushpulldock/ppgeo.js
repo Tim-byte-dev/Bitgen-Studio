@@ -48,11 +48,28 @@
     const q = clean(p), k = vkey(q);
     if (!M._vx) Object.defineProperty(M, "_vx", { value: new Map(), writable: true, enumerable: false, configurable: true });
     const hit = M._vx.get(k); if (hit != null && near(M.v[hit], q)) return hit;
-    if (M.v.length < 4000) for (let i = 0; i < M.v.length; i++) if (near(M.v[i], q)) { M._vx.set(k, i); return i; }
+    if (M.v.length < 4000) { for (let i = 0; i < M.v.length; i++) if (near(M.v[i], q)) { M._vx.set(k, i); return i; } }
+    else {
+      // 3.556.0: past 4000 corners only the table was asked, and gc() empties it after every step - so in a big model a line's end never
+      // joined the next line's start (the outline stayed loose lines). The table is filled again first, and the next cells are asked too
+      if (!M._vx.full) { M._vx = new Map(); for (let i = M.v.length - 1; i >= 0; i--) M._vx.set(vkey(M.v[i]), i); M._vx.full = true; }
+      const at = [0, 1, 2].map((d) => [...new Set([Math.round((q[d] - PEPS) * 1e4), Math.round((q[d] + PEPS) * 1e4)])]);
+      for (const a of at[0]) for (const b of at[1]) for (const c of at[2]) { const i = M._vx.get(a + "," + b + "," + c); if (i != null && near(M.v[i], q)) { M._vx.set(k, i); return i; } }
+    }
     M.v.push(q); M._vx.set(k, M.v.length - 1); return M.v.length - 1;
   }
   function vNew(M, p) { M.v.push(clean(p)); return M.v.length - 1; }
-  const face = (M, id) => M.f.find((x) => x.id === id) || null;
+  /** a face by its number. 3.556.0: a model past 64 faces has an index (a big solid picked = 30 000 looks through 30 000 faces: 25 s) -
+   *  each hit is checked, so a list changed since is only looked through again */
+  const FIX = new WeakMap();
+  function face(M, id) {
+    const L = M.f; if (L.length <= 64) return L.find((x) => x.id === id) || null;
+    let X = FIX.get(M), i = X && X.L === L ? X.at.get(id) : undefined;
+    if (i !== undefined && L[i] && L[i].id === id) return L[i];
+    if (X && X.L === L && X.n === L.length && X.last === L[L.length - 1] && i === undefined) return M.n !== X.nx && id >= X.nx ? L.find((x) => x.id === id) || null : null;   // numbers only go up: one older than the index that is not in it is gone
+    X = { L, n: L.length, last: L[L.length - 1], nx: +M.n || 0, at: new Map() }; for (let k = L.length - 1; k >= 0; k--) X.at.set(L[k].id, k); FIX.set(M, X);
+    i = X.at.get(id); return i === undefined ? null : L[i];
+  }
   const loopPts = (M, loop) => loop.map((i) => M.v[i]);
   /** Newell's normal of points (not normalized - its length is twice the area) */
   function newell(P) {
@@ -61,6 +78,23 @@
     return [x, y, z];
   }
   function faceNormal(M, F) { return norm(newell(loopPts(M, F.loops[0]))); }
+  /** 3.556.0: a needle of a triangle (a solid's round face has a few) turns any way at all with a hair's difference in its corners - black
+   *  ticks were drawn along it. What it really faces = the triangle beyond its longest side (not across `k`, the edge that is asked about);
+   *  null = no needle, or its own normal agrees with that neighbour (a thin real face). by: edge key -> its faces; c = the crease's cosine */
+  function trueNormal(M, by, F, k, c) {
+    let n0 = null; const went = new Set();
+    for (let step = 0; step < 4; step++) {
+      if (F.loops.length !== 1 || F.loops[0].length !== 3) return step ? faceNormal(M, F) : null;
+      const L = F.loops[0], E = [0, 1, 2].map((i) => { const a = L[i], b = L[(i + 1) % 3]; return { k: edgeKey(a, b), l: len(sub(M.v[a], M.v[b])) }; }).sort((a, b) => b.l - a.l), n = faceNormal(M, F);
+      if (step && dot(n, n0) >= c) return step === 1 ? null : n;
+      const wide = len(cross(sub(M.v[L[1]], M.v[L[0]]), sub(M.v[L[2]], M.v[L[0]]))) / (E[0].l || 1);
+      if (wide >= 0.05 * E[0].l) return step ? n : null;
+      n0 = n; went.add(F); const e = E.find((x) => x.k !== k), nb = (by.get(e.k) || []).filter((x) => x !== F && !went.has(x) && x.grp === F.grp);
+      if (nb.length !== 1) return step ? n : null;
+      k = e.k; F = nb[0];
+    }
+    return null;
+  }
   function facePlane(M, F) { const n = faceNormal(M, F), p = M.v[F.loops[0][0]]; return { n, d: dot(n, p), p }; }
   function loopArea(P) { return len(newell(P)) / 2; }
   function faceArea(M, F) { let a = loopArea(loopPts(M, F.loops[0])); for (let k = 1; k < F.loops.length; k++) a -= loopArea(loopPts(M, F.loops[k])); return a; }
@@ -324,11 +358,34 @@
   }
   function scale(M, vids, c, k) { vids.forEach((i) => { M.v[i] = clean(add(c, mul(sub(M.v[i], c), k))); }); }
   /** a copy of the selection (new vertices, the same groups) -> the copy's selection */
-  function copyOf(M, sel) {
+  /** open = the group being edited inside (its parts stay in it) */
+  function copyOf(M, sel, open) {
+    // 3.556.0: a whole group / 🧊 solid copied is a group / a solid of its own (its triangles went into the first one's group - they were
+    // gone at its next change); a part of one stays in it
+    const all = new Map(), got = new Map(), up = (m, k) => m.set(k, (m.get(k) || 0) + 1), own = new Map(), nid = new Map();
+    const fset = new Set(sel.f || []), eset = new Set(sel.e || []);
+    M.f.forEach((F) => { if (F.grp && F.grp !== open) { up(all, F.grp); if (fset.has(F.id)) up(got, F.grp); } });
+    M.e.forEach((E) => { if (E.grp && E.grp !== open) { up(all, E.grp); if (eset.has(E.id)) up(got, E.grp); } });
+    got.forEach((n, gid) => {
+      const rec = M.g.find((x) => x.id === gid); if (n !== all.get(gid) || !rec) return;
+      const base = String(rec.name || "Group").replace(/ \d+$/, ""), names = new Set(M.g.map((x) => x.name)); let k = 2; while (names.has(base + " " + k)) k++;
+      const g2 = Object.assign(JSON.parse(JSON.stringify(rec)), { id: nextId(M), name: (base + " " + k).slice(0, 60) }), so = rec.solid ? (M.solids || []).find((s) => s.id === rec.solid) : null;
+      if (rec.solid && !so) delete g2.solid;
+      if (so) { const s2 = Object.assign(JSON.parse(JSON.stringify(so)), { id: nextId(M), gid: g2.id, name: g2.name }); delete s2.link; delete s2.linkSig; g2.solid = s2.id; M.solids.push(s2); own.set(gid, { g: g2, so: s2 }); } else own.set(gid, { g: g2 });
+      M.g.push(g2);
+    });
     const map = new Map(), nv = (i) => { if (!map.has(i)) map.set(i, vNew(M, M.v[i])); return map.get(i); };
     const out = { f: [], e: [] };
-    (sel.f || []).forEach((id) => { const F = face(M, id); if (!F) return; const G = { id: nextId(M), loops: F.loops.map((l) => l.map(nv)), mat: F.mat, grp: F.grp }; M.f.push(G); out.f.push(G.id); });
-    (sel.e || []).forEach((id) => { const E = M.e.find((x) => x.id === id); if (!E) return; const N = { id: nextId(M), a: nv(E.a), b: nv(E.b), grp: E.grp }; M.e.push(N); out.e.push(N.id); });
+    (sel.f || []).forEach((id) => { const F = face(M, id); if (!F) return; const G = { id: nextId(M), loops: F.loops.map((l) => l.map(nv)), mat: F.mat, grp: own.has(F.grp) ? own.get(F.grp).g.id : F.grp }; if (F.circ) G.circ = F.circ; if (Number.isInteger(F.t)) G.t = F.t; if (Number.isInteger(F.s)) G.s = F.s; nid.set(F.id, G.id); M.f.push(G); out.f.push(G.id); });   // 3.556.0: a copied circle is a circle (its Segments, a true round solid)
+    const made = [];
+    (sel.e || []).forEach((id) => { const E = M.e.find((x) => x.id === id); if (!E) return; const N = { id: nextId(M), a: nv(E.a), b: nv(E.b), grp: own.has(E.grp) ? own.get(E.grp).g.id : E.grp }; M.e.push(N); made.push([N, E.cv]); out.e.push(N.id); });
+    // 3.556.0: the ⌒ curves in it are copied as curves (the copy's outline was 16 straight pieces each - a loft of the two was refused or crooked)
+    (M.cv || []).slice().forEach((c) => {
+      const a = map.get(c.a), b = map.get(c.b), mid = c.mid.map((i) => map.get(i)); if (a == null || b == null || mid.some((i) => i == null)) return;
+      const N = Object.assign({}, c, { id: nextId(M), a, b, mid, h: c.h.map((q) => q.slice()), pa: c.pa.slice(), pb: c.pb.slice() }, c.n ? { n: c.n.slice() } : {}, c.sm ? { sm: c.sm.slice() } : {});
+      M.cv.push(N); made.forEach(([E, cv]) => { if (cv === c.id) E.cv = N.id; });
+    });
+    own.forEach((o) => { if (o.so && o.so.an && nid.has(o.so.an.f)) o.so.an.f = nid.get(o.so.an.f); });   // the copy's own anchor triangle: it follows its Move / Scale
     return out;
   }
   function remove(M, sel) {
@@ -484,7 +541,7 @@
     const ok = (i) => Number.isInteger(i) && i >= 0 && i < M.v.length;
     M.f = (Array.isArray(o.f) ? o.f : []).filter((F) => F && Array.isArray(F.loops) && F.loops.length && F.loops.every((l) => Array.isArray(l) && l.length >= 3 && l.every(ok)))
       .map((F) => Object.assign({ id: +F.id || 0, loops: F.loops.map((l) => l.slice()), mat: typeof F.mat === "string" && (/^#[0-9a-f]{6}$/i.test(F.mat) || /^(mat:[a-z_]{2,24}|tex:[a-z0-9_]{1,24}|mat:pm-[a-z0-9-]{1,24}(\|#[0-9a-f]{6})?)$/i.test(F.mat)) ? F.mat : null, grp: +F.grp || null },
-        typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}, Number.isInteger(F.t) && F.t >= 0 ? { t: F.t } : {}, F.circ === "circle" || F.circ === "polygon" ? { circ: F.circ } : {}, Array.isArray(F.cr) && root.PPCorner && root.PPCorner.clean(F.cr) ? { cr: root.PPCorner.clean(F.cr) } : {}));   // 3.379.0: ◎ live corners (ppcorner.js)   // 3.180.0: drawn by ◯ / ⬠ (its Segments in ⚙ Properties)   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
+        typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}, Number.isInteger(F.t) && F.t >= 0 ? { t: F.t } : {}, Number.isInteger(F.s) && F.s >= 0 ? { s: F.s } : {}, F.circ === "circle" || F.circ === "polygon" ? { circ: F.circ } : {}, Array.isArray(F.cr) && root.PPCorner && root.PPCorner.clean(F.cr) ? { cr: root.PPCorner.clean(F.cr) } : {}));   // 3.379.0: ◎ live corners (ppcorner.js)   // 3.180.0: drawn by ◯ / ⬠ (its Segments in ⚙ Properties)   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
     M.e = (Array.isArray(o.e) ? o.e : []).filter((E) => E && ok(E.a) && ok(E.b) && E.a !== E.b).map((E) => Object.assign({ id: +E.id || 0, a: E.a, b: E.b, grp: +E.grp || null }, E.hid ? { hid: true } : {}, +E.cv ? { cv: +E.cv } : {}));   // 3.211.0: cv = a ⌒ curve's piece
     M.g = (Array.isArray(o.g) ? o.g : []).filter((g) => g && +g.id).map((g) => Object.assign({ id: +g.id, name: String(g.name || "Group").slice(0, 60) }, g.soft ? { soft: true } : {}, g.hidden ? { hidden: true } : {},
       +g.crease > 0 ? { crease: Math.min(89, +g.crease) } : {}, +g.solid ? { solid: +g.solid } : {}));   // 3.136.0: a 🧊 solid's triangles (ppsolid.js) - lines hidden under crease degrees
@@ -526,7 +583,7 @@
   }
   const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {}, Array.isArray(M.params) && M.params.length ? { params: M.params } : {}, Array.isArray(M.comps) && M.comps.length ? { comps: M.comps } : {}, Array.isArray(M.joints) && M.joints.length ? { joints: M.joints } : {}, M.aero ? { aero: M.aero } : {});   // 3.544.0: + ✈ the aircraft   // 3.312.0: + ⚙ joints   // 3.309.0: + 🧩 components   // 3.303.0: + ƒx the parameters table   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
 
-  const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
+  const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, trueNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
     addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,
     closestOnLine, linesClosest, hiddenGroups, isHidden, setHidden, rectPts, circlePts, circleOf, recircle, parseVcb, fmtLen, fromJson, toJson, edgeKey, faceEdgeKeys, loopEdges,
     v3: { sub, add, mul, dot, cross, len, norm } };

@@ -138,6 +138,7 @@
     function selVerts() {
       const s = ctx.sel(), vs = new Set(g.selVerts(M(), s));
       (s.k || []).forEach((k) => k.split("_").forEach((i) => vs.add(+i)));
+      (s.p || []).forEach((i) => { if (M().v[i]) vs.add(+i); });          // 3.556.0: picked corners too - a typed x,y,z stopped with an error
       return [...vs];
     }
 
@@ -174,7 +175,7 @@
       }
       if (tool === "rect" || tool === "circle" || tool === "polygon") {
         const s = snapAt(ev, st.a ? { from: st.a, plane: st.plane } : {});
-        if (!st.a) { const sp = SP(); st.a = s.p; st.plane = sp ? { n: sp.n, p: sp.p } : { n: s.n && s.kind === "On Face" ? s.n : faceUnder(ev, s.p) || [0, 0, 1], p: s.p }; st.face = sp ? null : s.face || null; return; }
+        if (!st.a) { const sp = SP(); st.a = s.p; st.plane = sp ? { n: sp.n, p: sp.p } : { n: s.n && s.kind === "On Face" ? s.n : faceUnder(ev, s.p) || levelN(ev) || [0, 0, 1], p: s.p }; st.face = sp ? null : s.face || null; return; }
         finishShape(onPlane(s.p)); return;
       }
       if (tool === "pushpull") {
@@ -484,6 +485,8 @@
       const h = V.pick(ev, { group: ctx.group() }); if (!h || !h.face || !h.n || !h.point) return null;
       const n = g.v3.norm(h.n), d = v3.dot(v3.sub(p, h.point), n); return Math.abs(d) < 1e-4 * (1 + v3.len(p)) ? n : null;
     }
+    /** 3.556.0: seen level from the front / the side a shape stands upright, facing you (it lay on the ground, edge-on - a line) */
+    function levelN(ev) { const L = V.levelPlane && V.levelPlane(); if (!L) return null; return V.isOrtho || Math.abs(V.ray(ev).d[2]) < 1e-3 || V.ray(ev).d[2] > 0 ? L.n : null; }
     /** 3.180.0: the second corner on the first one's plane (a snap to a point off it - a far edge - made a zero-size shape) */
     function onPlane(p) {
       if (!st.plane || !p) return p; const n = g.v3.norm(st.plane.n), d = v3.dot(v3.sub(p, st.plane.p), n);
@@ -573,9 +576,11 @@
       if (st.live) liveBack();
       const before = ctx.snapshot(), m = M();
       let sel = ctx.sel(); const sel0 = JSON.parse(JSON.stringify(sel || {}));
-      if (st.copy) { sel = g.copyOf(m, sel); ctx.setSel(Object.assign({ k: [] }, sel)); }
+      if (st.copy) { sel = g.copyOf(m, sel, ctx.group()); ctx.setSel(Object.assign({ k: [] }, sel)); }
       const vs = st.copy ? g.selVerts(m, sel) : selVerts();
+      if (!vs.length) { st = {}; V.preview({}); ctx.setSel(sel0); ctx.status(sel0 && (sel0.p || []).length ? "✥ a corner alone cannot be copied - pick a face, a line or an object" : "✥ nothing is picked - click what to move first (➤ Select)"); return; }
       g.move(m, vs, t); fold(vs); commit(st.copy ? "copy" : "move", before);
+      if (!st.copy && (sel0.p || []).length) ctx.setSel(sel0);
       lastMv = { kind: "move", before, vs: vs.slice(), sel0, copy: !!st.copy, t: t.slice(), at: v3.add(g.bbox(M(), vs).center, [0, 0, 0]), n: undoN(), M: M() };
       ctx.status("✥ " + (st.copy ? "copied " : "moved ") + g.fmtLen(v3.len(t)));
       st = {}; V.preview({});
@@ -631,7 +636,7 @@
       ctx.restore(L.before);
       const m = M();
       let vs = L.vs;
-      if (L.copy) { const sel = g.copyOf(m, L.sel0); ctx.setSel(Object.assign({ k: [] }, sel)); vs = g.selVerts(m, sel); }
+      if (L.copy) { const sel = g.copyOf(m, L.sel0, ctx.group()); ctx.setSel(Object.assign({ k: [] }, sel)); vs = g.selVerts(m, sel); }
       if (L.kind === "rotate") { g.rotateZ(m, vs, L.c, o.deg); fold(vs); commit("rotate", L.before); ctx.status("⟳ changed to " + (+o.deg.toFixed(2)) + "°"); }
       else { g.move(m, vs, o.t); fold(vs); commit(L.copy ? "copy" : "move", L.before); ctx.status("✥ changed to " + g.fmtLen(v3.len(o.t))); }
       lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: g.bbox(M(), vs).center }, { vs, n: undoN(), M: M() });
@@ -754,10 +759,12 @@
       if (k === "Delete" || k === "Backspace") {                       // 2.985.0: + a picked DAZ character (ppdaztools.js) goes too
         let did = false;
         if ((tool === "select" || !Object.keys(st).length) && root.H3DazTools && root.H3DazTools.deleteSel && root.H3DazTools.deleteSel()) did = true;
-        if (hasSel() && tool === "select") { ctx.erase(); did = true; }
+        // 3.556.0: a pick turns ✥ Move on by itself (3.199.0) - Delete must still delete what was picked (it did nothing)
+        if (hasSel() && (tool === "select" || ((tool === "move" || tool === "rotate") && !st.base && !st.c))) { ctx.erase(); if (tool !== "select" && !hasSel()) use("select"); did = true; }
         return did;
       }
-      if (k === "Control" && tool === "move") { st.copy = !st.copy; ctx.status(st.copy ? "✥ Move - a COPY (Ctrl again: move)" : HINT.move); return true; }
+      if (k === "Control" && tool === "move" && st.base) {            // 3.556.0: only while something is being moved - Ctrl+Z / Ctrl+A made the next typed move a copy
+        st.copy = !st.copy; ctx.status(st.copy ? "✥ Move - a COPY (Ctrl again: move)" : HINT.move); return true; }
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         const t = ALL.find((x) => x[3] === k.toLowerCase());
         if (k === " " && (tool === "move" || tool === "rotate") && !st.base && !st.c && freshLast() && root.PPDims && root.PPDims.open()) return true;   // 3.217.0 (L2): Space after a move = its dimensions

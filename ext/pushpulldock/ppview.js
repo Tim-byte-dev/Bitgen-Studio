@@ -173,11 +173,18 @@
       diag("the camera was not a number (a bad size somewhere in the model) - put back to Iso");
       return fin(cam.position);
     }
+    /** 3.556.0: how near the perspective starts - 1 cm always left 2 cm of depth at 60 m: windows and a fin's far side came through in
+     *  spots. Outside of the model it starts a third of the way to it (1 % of the way to what you look at, at most); inside, 1 cm as before */
+    let whole = null;
+    function setNear() {
+      if (cam !== persp) return; if (!whole) whole = fitBox(); const p = persp.position, d = Math.hypot(p.x - whole.c[0], p.y - whole.c[1], p.z - whole.c[2]) - whole.r;
+      const n = d > 0 ? Math.max(0.01, Math.min(d * 0.3, p.distanceTo(controls.target) * 0.01, 1)) : 0.01; if (Math.abs(n - persp.near) > persp.near * 0.05) { persp.near = n; persp.updateProjectionMatrix(); }
+    }
     function draw() {
       if (raf) return;
       raf = root.requestAnimationFrame(() => {
         raf = 0;
-        try { safeCam(); R.render(scene, cam); }
+        try { safeCam(); setNear(); R.render(scene, cam); }
         catch (e) { diag("could not draw - " + String((e && e.message) || e).slice(0, 200)); }
       });
     }
@@ -190,6 +197,7 @@
     function clear(g) { while (g.children.length) { const c = g.children.pop(); if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.userData.cached) m.dispose(); }); } }   // 3.371.0: cached materials stay
     /** a face as triangles (positions) - its plane's 2D outline through three.js's triangulator (holes too) */
     function tri(F) {
+      if (F.loops.length === 1 && F.loops[0].length === 3) { const l = F.loops[0]; return [[V.M.v[l[0]], V.M.v[l[1]], V.M.v[l[2]]]]; }   // 3.556.0: a triangle is one (a solid is made of them)
       const M = V.M, g = G(), P = g.facePlane(M, F), B = g.basis(P.n), o = P.p;
       const to = (l) => l.map((i) => { const q = g.to2(M.v[i], o, B); return new T.Vector2(q[0], q[1]); });
       const outer = to(F.loops[0]), holes = F.loops.slice(1).map(to);
@@ -202,7 +210,20 @@
         return g.v3.dot(n, P.n) >= 0 ? [a, b, c] : [a, c, b];
       });
     }
-    function rebuild() {
+    /** 3.556.0: a 🧊 solid's round faces are shaded round (they were flat triangles - a fuselage looked crumpled): each corner of a
+     *  triangle takes the mean of the faces round it that turn less than the crease, by the angle they have there -> Map face id -> 3 normals */
+    function smoothNormals(M, crease) {
+      const g = G(), v = g.v3, at = new Map(), out = new Map(); if (!crease.size) return out;
+      M.f.forEach((F) => {
+        if (!crease.has(F.grp) || F.loops.length !== 1 || F.loops[0].length !== 3) return;
+        const L = F.loops[0], P = L.map((i) => M.v[i]), c = v.cross(v.sub(P[1], P[0]), v.sub(P[2], P[0])), l = v.len(c); if (!(l > 0)) return; const n = v.mul(c, 1 / l), wide = Math.min(1, l * 4 / Math.max(...P.map((p, k) => { const q = v.sub(P[(k + 1) % 3], p); return v.dot(q, q); })));
+        L.forEach((i, k) => { const a = v.norm(v.sub(P[(k + 1) % 3], P[k])), b = v.norm(v.sub(P[(k + 2) % 3], P[k])), w = Math.acos(Math.max(-1, Math.min(1, v.dot(a, b)))) * wide; (at.get(i) || at.set(i, []).get(i)).push({ g: F.grp, n, w }); });
+        out.set(F.id, { n, L, c: crease.get(F.grp), g: F.grp });
+      });
+      out.forEach((x, id) => { out.set(id, x.L.map((i) => { let s = [0, 0, 0]; at.get(i).forEach((q) => { if (q.g === x.g && v.dot(q.n, x.n) >= x.c) s = v.add(s, v.mul(q.n, q.w)); }); return v.len(s) > 1e-9 ? v.norm(s) : x.n; })); });
+      return out;
+    }
+    function rebuild() { whole = null;
       clear(model); faceMeshes = []; edges = []; regs = null;
       const M = V.M; if (!M) { draw(); return; }
       if (root.PPFurn && root.PPFurn.setTex && M.arch) root.PPFurn.setTex(M.arch.tex);   // 2.651.0: a face painted with a picture
@@ -212,24 +233,27 @@
       const soft = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id)), byKey = new Map();
       if (soft.size) M.f.forEach((F) => { if (soft.has(F.grp)) F.loops.forEach((l) => g.loopEdges(l).forEach(([a, c]) => { const k = g.edgeKey(a, c); (byKey.get(k) || byKey.set(k, []).get(k)).push(F); })); });
       // 3.136.0: a 🧊 solid's group (crease = degrees) also hides the lines across its curved faces - only its real edges show
+      // 3.556.0: F.s = which face of the solid the triangle belongs to (ppsolid.js placeMesh): inside one there is no edge, however its triangles sit
       const crease = new Map((M.g || []).filter((x) => x.soft && x.crease > 0).map((x) => [x.id, Math.cos(x.crease * Math.PI / 180)]));
-      const hidden = (k) => { const L = byKey.get(k); if (!L || L.length !== 2) return false; const c = L[0].grp === L[1].grp && crease.has(L[0].grp) ? crease.get(L[0].grp) : 0.9995; return g.v3.dot(g.faceNormal(M, L[0]), g.faceNormal(M, L[1])) > c; };
+      const hidden = (k) => { const L = byKey.get(k); if (!L || L.length !== 2) return false; const c = L[0].grp === L[1].grp && crease.has(L[0].grp) ? crease.get(L[0].grp) : 0.9995; const d = g.v3.dot(g.faceNormal(M, L[0]), g.faceNormal(M, L[1])); if (d > c) return true; if (d > 0.5 && L[0].s != null && L[0].s === L[1].s && L[0].grp === L[1].grp) return true; const a = g.trueNormal(M, byKey, L[0], k, c), b = g.trueNormal(M, byKey, L[1], k, c); return !!(a || b) && g.v3.dot(a || g.faceNormal(M, L[0]), b || g.faceNormal(M, L[1])) > c; };
       const hg = g.hiddenGroups ? g.hiddenGroups(M, V.group) : new Set(), gone = (x) => (g.isHidden ? g.isHidden(M, x, hg) : false);   // 3.8.0: 👁 hidden in the outline
       // 3.167.0: V.only (a Set of group ids) = 👁 isolate - nothing else is drawn; V.ghost = groups drawn see-through (✎ Path)
       const out = (x) => !!(V.only && !V.only.has(x.grp));
+      const smooth = sty === "wire" ? new Map() : smoothNormals(M, crease);
       M.f.forEach((F) => {
         if (gone(F) || out(F)) return;
         const col = sty === "mono" ? "#f4f4f4" : (F.mat || "#d8d2c4");
         const dim = V.group && F.grp !== V.group, ghost = !!(V.ghost && V.ghost.has(F.grp));
         const key = col + (dim ? "_d" : "") + (ghost ? "_g" : "");
-        if (!by.has(key)) by.set(key, { col, dim, ghost, pos: [], tri2f: [] });
-        const b = by.get(key);
-        tri(F).forEach((t) => { t.forEach((p) => b.pos.push(p[0], p[1], p[2])); b.tri2f.push(F.id); });
+        if (!by.has(key)) by.set(key, { col, dim, ghost, pos: [], tri2f: [], nor: [] });
+        const b = by.get(key), sn = smooth.get(F.id), Lv = sn ? F.loops[0].map((i) => M.v[i]) : null;
+        tri(F).forEach((t) => { t.forEach((p) => b.pos.push(p[0], p[1], p[2])); if (sn) t.forEach((p, k) => { const i = Lv.indexOf(p); b.nor.push([b.pos.length / 3 - 3 + k, sn[i < 0 ? k : i]]); }); b.tri2f.push(F.id); });
         F.loops.forEach((l) => g.loopEdges(l).forEach(([a, c]) => { const k = g.edgeKey(a, c); if (seen.has(k)) return; seen.add(k); if (soft.has(F.grp) && hidden(k)) return; edges.push({ a, b: c, key: k, face: F.id, grp: F.grp }); }));
       });
       M.e.forEach((E) => { if (gone(E) || out(E)) return; const k = g.edgeKey(E.a, E.b); if (seen.has(k)) return; seen.add(k); edges.push({ a: E.a, b: E.b, key: k, line: E.id, grp: E.grp }); });
       by.forEach((b) => {
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); geo.computeVertexNormals();
+        if (b.nor.length) { const na = geo.getAttribute("normal"); b.nor.forEach(([i, n]) => na.setXYZ(i, n[0], n[1], n[2])); na.needsUpdate = true; }
         const lk = root.PPFurn ? root.PPFurn.look(T, b.col) : { color: b.col, map: null, rough: 0.9 };      // 2.629.0: "mat:<key>" = the House builder's material
         if (lk.map) geo.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2));
         const see = lk.opacity != null && lk.opacity < 1;   // 3.321.0: ◈ materials - metal (+ a studio reflection), see-through
@@ -250,7 +274,7 @@
       if (V.after) try { V.after(); } catch (e) { console.warn("PushPull architecture:", e); }   // 2.620.0: pparchview.js
       if (root.PPProject && root.PPProject.paint) try { root.PPProject.paint(V); } catch (e) { console.warn("Sketcher projections:", e); }   // 3.6.0: 📽 the pictures thrown on the model (ppproject.js)
       clipMats(model); V.hooks.forEach((fn) => { try { fn(V); } catch (e) { console.warn("Sketcher view hook:", e); } });   // 3.164.0
-      paintSel(); draw();
+      fitSun(); paintSel(); draw();
     }
     /** 3.196.0: the whole face a face belongs to - a solid's / an import's triangles between its drawn lines; any other face = itself */
     function region(fid) {
@@ -345,6 +369,13 @@
       return null;
     }
     function planeHit(r, n, p) { const g = G(), den = g.v3.dot(n, r.d); if (Math.abs(den) < 1e-9) return null; const t = g.v3.dot(g.v3.sub(p, r.o), n) / den; return t > 0 ? g.v3.add(r.o, g.v3.mul(r.d, t)) : null; }
+    /** 3.556.0: looking straight from the front or the side (level) the ground is only a line: what is drawn there goes on the
+     *  upright plane that faces you (through the last point, else through the origin), not edge-on onto the ground */
+    function levelPlane(from) {
+      const d = cam.getWorldDirection(new T.Vector3()); if (Math.abs(d.z) > 0.005) return null;
+      const side = Math.abs(d.x) > Math.abs(d.y); if (Math.max(Math.abs(d.x), Math.abs(d.y)) < 0.9999) { const n = G().v3.norm([-d.x, -d.y, 0]); return { n, p: from || [0, 0, 0], name: "Upright plane" }; }
+      return { n: side ? [d.x > 0 ? -1 : 1, 0, 0] : [0, d.y > 0 ? -1 : 1, 0], p: from || [0, 0, 0], name: side ? "Side plane" : "Front plane" };
+    }
     function snap(ev, o) {
       const opt = o || {}, M = V.M, g = G(), m = mouse(ev), r = ray(ev);
       const found = (p, kind, extra) => Object.assign({ p, kind, label: kind, color: SNAP[kind] || "#444" }, extra || {});
@@ -390,6 +421,7 @@
       }
       if (opt.plane) { const p = planeHit(r, opt.plane.n, opt.plane.p); if (p) return found(p, "On Plane", { n: opt.plane.n }); }
       if (hf) return found(hf.point, "On Face", { face: hf.face, n: hf.n });
+      const LP = levelPlane(opt.from), q = LP && planeHit(r, LP.n, LP.p); if (q && (V.isOrtho || !planeHit(r, [0, 0, 1], [0, 0, 0]))) return found(q, "On " + LP.name, { n: LP.n });
       const p = planeHit(r, [0, 0, 1], [0, 0, 0]) || g.v3.add(r.o, g.v3.mul(r.d, 10));
       return found(p, "On Ground", { n: [0, 0, 1] });
     }
@@ -515,7 +547,14 @@
       cam = to; controls.object = cam; size(); controls.update(); draw();
     }
     function setStyle(s) { V.styleName = ["edges", "shaded", "wire", "xray", "mono"].includes(s) ? s : "edges"; rebuild(); }
-    function shadows(on) { R.shadowMap.enabled = !!on; sun.castShadow = !!on; ground.visible = !!on; faceMeshes.forEach((m) => { m.material.needsUpdate = true; }); rebuild(); }
+    /** 3.556.0: the shadows reach a model that is bigger than a house (the sun stood 17 m up and lit 60 m round the middle: a 46 m
+     *  airliner had half a shadow) - the same direction, further away, its light as wide as the model */
+    function fitSun() {
+      if (!R.shadowMap.enabled) return; const { c, r } = fitBox(), big = Math.hypot(c[0], c[1], c[2]) + r > 25, w = big ? r * 1.15 + 2 : 30, D = big ? r * 2 + 20 : 1, o = big ? c : [0, 0, 0], q = big ? G().v3.norm([8, -6, 14]) : [8, -6, 14], cam0 = sun.shadow.camera;
+      sun.position.set(o[0] + q[0] * D, o[1] + q[1] * D, o[2] + q[2] * D); sun.target.position.set(o[0], o[1], o[2]); sun.target.updateMatrixWorld();
+      cam0.left = cam0.bottom = -w; cam0.right = cam0.top = w; cam0.far = big ? D + r * 3 + 50 : 200; cam0.updateProjectionMatrix(); sun.shadow.normalBias = big ? Math.max(0.03, w / 1024) : 0.03;
+    }
+    function shadows(on) { R.shadowMap.enabled = !!on; sun.castShadow = !!on; ground.visible = !!on; fitSun(); faceMeshes.forEach((m) => { m.material.needsUpdate = true; }); rebuild(); }
     function shot(w, h, o) {
       o = o || {};
       const keep = new T.Vector2(); R.getSize(keep);
@@ -533,7 +572,7 @@
       const fill0 = o.fill != null ? { bg: scene.background, gr: ground.visible } : null;   // 2.990.0: a flat colour round the model (no sky / backdrop / ground)
       // 2.627.0: a PHOTO source (no lines, shadows, a daylight sky) / a DEPTH map (near = white, far = black) for the edit model
       // 2.629.0: + a NORMAL map; o.camera's depth is linear (0.3 m .. the model's size) - the House builder's shader
-      const lines = [], hadSh = R.shadowMap.enabled, fit = { near: persp.near, far: persp.far };
+      setNear(); const lines = [], hadSh = R.shadowMap.enabled, fit = { near: persp.near, far: persp.far };
       // 2.652.0: the model's backdrop / 360° sky (ppmatpick.js) - in the photo (fitted to the shot's shape), never in a depth / normal map
       const bg0 = scene.background; if (o.depth || o.normal || o.mask) scene.background = null; else if (bg0 && V.bgFit) V.bgFit(w / h);
       if (o.photo && bg0 && bg0 === gradTex) scene.background = null;   // 3.194.0: a ✨ photo keeps its own sky, not the view's gradient
@@ -615,7 +654,7 @@
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
-      ray, screen, pick, snap, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
+      ray, screen, pick, snap, levelPlane, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });
     size(); view("iso");
     return V;

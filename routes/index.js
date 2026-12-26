@@ -338,6 +338,7 @@ function mount(app) {
   require("./brushes").mount(app);     // 2.484.0: the image editor's brush presets - brushes/<name>.json (lib/brushStore.js)
   require("./imgconvert").mount(app);
   require("./subject").mount(app);
+  require("./ppExamples").mount(app);  // 3.556.0: the 📏 Sketcher's ready-made models (lib/ppExamples.js)
   require("./pushPull").mount(app);    // 2.619.0: the 📏 PushPull docker's models (lib/pushPull.js)
   require("./ppProfiles").mount(app);  // 2.640.0: the Sketcher's own profiles - skirting, cornice, frames, sills (lib/ppProfiles.js)
   require("./ppJoinery").mount(app);   // 2.689.0: the Sketcher's cupboard / shelving templates (lib/ppJoinery.js)

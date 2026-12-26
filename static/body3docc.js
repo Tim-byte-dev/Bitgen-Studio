@@ -685,6 +685,63 @@
     for (const [t, d] of pr) body = d > 0 ? body.fuse(t) : body.cut(t);
     return body;
   }
+  /* 3.556.0: A CUT / INTERSECT THAT IS CHECKED. OpenCascade misses where a flat face meets a lofted / swept surface exactly along one of
+     its own lines (every upright side of a window bar across a lofted fuselage) - and answers "nothing in common" as if that were so:
+     26 of 49 cabin windows were left out. So each separate piece of the body is done by itself, an answer of "nothing" is held against
+     a few dozen points that lie in both, and when they disagree it is done again with the tool turned a hair about that piece (0.003° ..
+     0.05° - a hundredth of a millimetre to a millimetre), until it is right. */
+  const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vcrs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], vdt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /** 3.556.0: the triangles OpenCascade keeps inside a shape it has meshed are never given back by themselves (4 MB a build of a big solid: an
+   *  hour of modelling took gigabytes) - taken out once they are read */
+  const unmesh = (R, s) => { try { R.getOC().BRepTools.Clean(s.wrapped, true); } catch (e) { /* they stay */ } return s; };
+  /** a shape's rough mesh -> is a point inside it (a ray through it crosses its skin an odd number of times) */
+  function insideOf(R, shape, span) {
+    const m = shape.mesh({ tolerance: Math.max(0.02, span / 800), angularTolerance: 0.35 }), V = m.vertices, T = m.triangles, _ = unmesh(R, shape), D = [0.5257311, 0.8506508, 0.0123457];
+    return (q) => {
+      let n = 0;
+      for (let t = 0; t + 2 < T.length; t += 3) {
+        const a = 3 * T[t], b = 3 * T[t + 1], c = 3 * T[t + 2], A = [V[a], V[a + 1], V[a + 2]], e1 = vsub([V[b], V[b + 1], V[b + 2]], A), e2 = vsub([V[c], V[c + 1], V[c + 2]], A), h = vcrs(D, e2), k = vdt(e1, h);
+        if (Math.abs(k) < 1e-12) continue; const s = vsub(q, A), u = vdt(s, h) / k; if (u < 0 || u > 1) continue; const z = vcrs(s, e1), v = vdt(D, z) / k; if (v < 0 || u + v > 1) continue; if (vdt(e2, z) / k > 1e-9) n++;
+      }
+      return n % 2 === 1;
+    };
+  }
+  /** how much of piece lies in tool, 0 .. 1, by points spread evenly in the piece (a fixed list: the same answer every time) */
+  function shareIn(R, piece, inTool) {
+    const b = piece.boundingBox.bounds, sp = Math.hypot(...vsub(b[1], b[0])), inP = insideOf(R, piece, sp), hal = (i, r) => { let f = 1, x = 0; while (i > 0) { f /= r; x += f * (i % r); i = Math.floor(i / r); } return x; };
+    let n = 0, k = 0; for (let i = 1; i < 600 && n < 40; i++) { const q = [0, 1, 2].map((d) => b[0][d] + (b[1][d] - b[0][d]) * hal(i, [2, 3, 5][d])); if (!inP(q)) continue; n++; if (inTool(q)) k++; }
+    return n ? k / n : 0;
+  }
+  const lumpsOf = (s) => (s.constructor && s.constructor.name === "Solid" ? [s] : s.solids && s.solids.length ? s.solids : [s]);
+  const volA = (R, s) => { try { return s ? Math.abs(R.measureVolume(s)) : 0; } catch (e) { return 0; } };
+  function sureBool(R, body, tool, mode) {
+    const op1 = (p, t) => (mode === "cut" ? p.clone().cut(t.clone()) : p.clone().intersect(t.clone()));
+    const L = lumpsOf(body), tb = tool.boundingBox.bounds; let inT = null, fixed = 0, hint = null; const out = [];   // hint: the turn that helped the piece before (49 bars: tried first, half the time)
+    for (const p of L) {
+      const pb = p.boundingBox.bounds, apart = [0, 1, 2].some((k) => pb[1][k] < tb[0][k] - 1e-6 || pb[0][k] > tb[1][k] + 1e-6);
+      if (apart) { if (mode === "cut") out.push(p); continue; }
+      const v0 = volA(R, p), turned = (h) => op1(p, tool.clone().rotate(h[0], [0, 1, 2].map((k) => (pb[0][k] + pb[1][k]) / 2), h[1])), empty = (x) => (mode === "cut" ? x >= v0 * (1 - 1e-6) : x <= v0 * 1e-6);
+      if (hint) { let q = null; try { q = turned(hint); } catch (e) { q = null; } const x = volA(R, q); if (q && !empty(x)) { if (x > v0 * 1e-9) out.push(q); fixed++; continue; } }
+      let r = null, err = null; try { r = op1(p, tool); } catch (e) { err = e; }
+      const v = volA(R, r), none = empty(v);
+      if (err || none) {                                              // nothing taken off / nothing in common - is that so?
+        inT = inT || insideOf(R, tool, Math.hypot(...vsub(tb[1], tb[0]))); const s = shareIn(R, p, inT), want = mode === "cut" ? 1 - s : s;
+        if (s > 0.02) {
+          let best = r, off = Math.abs((v0 ? v / v0 : 0) - want);
+          for (const [deg, ax] of [[0.003, [0.36, 0.48, 0.8]], [0.01, [0.6, -0.48, 0.64]], [0.05, [0, 0, 1]], [0.05, [0.36, 0.48, 0.8]], [0.05, [0, 1, 0]], [0.05, [1, 0, 0]]]) {
+            let q = null; try { q = turned([deg, ax]); } catch (e) { continue; }
+            const d = Math.abs(volA(R, q) / (v0 || 1) - want); if (d < off) { best = q; off = d; hint = [deg, ax]; }
+            if (d < 0.2) break;
+          }
+          if (best !== r) { r = best; fixed++; err = null; }
+        } else if (err) { r = mode === "cut" ? p : null; err = null; }
+        if (err) throw err;
+      }
+      if (r && volA(R, r) > v0 * 1e-9) out.push(r);
+    }
+    if (!out.length) return L.length === 1 ? op1(body, tool) : R.makeCompound([]);
+    return Object.assign(out.length === 1 ? out[0] : R.makeCompound(out), fixed ? { fixedBool: fixed } : {});
+  }
   const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
   /** 3.163.0: a step that failed, in words - OpenCascade's own errors arrive as "[object WebAssembly.Exception]" */
   const WHYNOT = {
@@ -1535,7 +1592,7 @@
             try { t = parts.map((x) => R.makeOffset(x.clone(), +op.grow, 1e-5)).reduce((a, b) => (a ? a.fuse(b) : b), null); } catch (e) { throw new Error("the other body could not be grown by the gap " + (+op.grow) + " mm - try a smaller gap"); }
           }
           tools[op.id] = { t: t.clone(), mode: op.mode === "cut" ? "cut" : op.mode === "intersect" ? "intersect" : "join" };
-          body = op.mode === "cut" ? body.cut(t) : op.mode === "intersect" ? body.intersect(t) : body.fuse(t);
+          body = op.mode === "cut" || op.mode === "intersect" ? sureBool(R, body, t, op.mode) : body.fuse(t);
         }
         else if (op.op === "pushface") {                 // 3.139.0: a picked face pushed / pulled along its normal
           const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
@@ -1643,17 +1700,24 @@
       // 3.291.0: an every-pixel face (a 128² B-spline) is drawn at about half a pixel and a looser angle - BRepMesh made 280 000+
       // triangles of a smooth map at the usual 1 / 1000 (the solid itself stays exact)
       if ((job.ops || []).some((o) => o.op === "displace" && o.detail === "pixel")) { const b = body.boundingBox.bounds, sp = Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]); tol = Math.max(tol, sp / 256); at = Math.max(at, 0.35); }
+      // 3.556.0: a big solid (a 46 m fuselage) is not drawn to its small profile's 5 mm - 1 / 2000 of its own size is as fine as the eye
+      // sees; the angle still keeps every round part round (it took seconds longer and three times the triangles)
+      let big = 0; if (job.atol > 0) try { const b = body.boundingBox.bounds; big = Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]); tol = Math.max(tol, big / 2000); } catch (e) { /* as it was */ }
+      // ... and how many pieces go round its bends is chosen by a quick rough mesh first: eight filleted tyres made 133 000 triangles
+      // (a rough one 11 000) - the shading is smooth now, so half or a third of them look the same
+      if (job.atol > 0 && at < 0.2 && big > 0) try { const n = body.mesh({ tolerance: Math.max(tol, big / 1000), angularTolerance: 0.35 }).triangles.length / 3; if (n > 6000) { at = n > 9000 ? 0.28 : 0.2; tol = Math.max(tol, big / 1000); } } catch (e) { /* as it was */ }
       let m = meshOf(body, tol, at, solidVol);
       while (job.maxTris && m.triangles.length / 3 > job.maxTris && k < 4) { tol *= 2; at = Math.min(0.5, (at > 0 ? at : 0.1) * 1.5); m = meshOf(body, tol, at, solidVol); k++; }
       // 3.176.0: each ✏ surface sketch's curves as lines (the body's space) - {id, lines, kind (what it was laid on), note}
       const sk = Object.keys(sketches || {}).map((id) => { const x = sketches[id]; let lines = new Float32Array(0); try { lines = Float32Array.from(x.edges.meshEdges({ tolerance: tol, angularTolerance: at > 0 ? at : 0.1 }).lines); } catch (e) { /* none */ } return { id, lines, kind: x.kind, note: x.note }; });
       // 3.176.0: each face's surface (id = the mesh's faceId) - the Sketcher's live Wrap preview lays a sketch the same way
       let fk = []; try { fk = body.faces.map((f) => { let x = { kind: "other" }; try { x = faceKind(R, f); } catch (e) { /* other */ } return [f.hashCode, x.kind, x.prm || null]; }); } catch (e) { fk = []; }
+      unmesh(R, body); Object.keys(sketches || {}).forEach((id) => { if (sketches[id].edges) unmesh(R, sketches[id].edges); });
       return Object.assign(m, { warnings, coarse: k, sketches: sk, faceKinds: fk });
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { sureBool, unmesh, flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

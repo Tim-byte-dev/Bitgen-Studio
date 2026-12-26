@@ -73,6 +73,7 @@
     S.M = M; if (!keepSel) S.sel = { f: [], e: [], k: [] };
     S.sel.f = S.sel.f.filter((id) => G().face(M, id)); S.sel.e = S.sel.e.filter((id) => M.e.some((E) => E.id === id)); S.sel.k = []; S.sel.p = [];
     if (S.group && !M.g.some((g) => g.id === S.group)) enterGroup(null, true);
+    if (root.PPCurves && root.PPCurves.sync) try { root.PPCurves.sync(M); } catch (e) { console.warn("Sketcher curves:", e); }   // 3.556.0: a moved / copied / scaled ⌒ curve's handles go with it (they stayed behind: a solid made of it was crooked)
     if (S.V) { S.V.setModel(M); S.V.setSel(S.sel); }
     info();
   }
@@ -359,7 +360,7 @@
     const one = ([id, icon, label, key], hint, cls, run) => {   // 3.136.0: run = a button that does a thing (the 🧊 Solid section), not a tool
       const b = doc.createElement("button"); b.type = "button"; b.className = "ghost" + (cls ? " " + cls : ""); b.id = "ppT_" + id; b.textContent = icon;
       if (id === "select" && root.H3PointerIcon) root.H3PointerIcon.apply(b, { size: 17 });   // 2.648.0 (Tim: "change the selection icon to a pointer")
-      b.title = label + (key ? " (" + (key === " " ? "Space" : key.length > 1 ? key : key.toUpperCase()) + ")" : "") + " - " + hint;   // 2.657.0: a tool without a key b.setAttribute("aria-label", label);
+      b.title = label + (key ? " (" + (key === " " ? "Space" : key.length > 1 ? key : key.toUpperCase()) + ")" : "") + " - " + hint; b.setAttribute("aria-label", label);   // 2.657.0: a tool without a key
       b.onclick = () => { if (run) { run(id); return; } S.T.use(id); S.V.canvas.focus({ preventScroll: true }); };
       box.appendChild(b);
     };
@@ -473,6 +474,7 @@
     cv.addEventListener("pointerdown", (e) => { cv.focus({ preventScroll: true }); if (e.button === 0) { try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } S.T.down(e); } });
     cv.addEventListener("pointermove", (e) => S.T.move(e));
     cv.addEventListener("pointerup", (e) => S.T.up(e));
+    cv.addEventListener("pointerleave", () => { const q = S.T.state(); if (!q || !Object.keys(q).length) S.V.preview({}); });   // 3.556.0: a tool's tip ("On Ground") stayed in the picture after the pointer left
     cv.addEventListener("dblclick", (e) => S.T.dbl(e));
     cv.addEventListener("contextmenu", (e) => e.preventDefault());
     // 2.648.0 (Tim: "shift + drag foward = zoom in, shift + drag back = zoom out"): Shift + right-drag (the plain right
@@ -503,6 +505,7 @@
     // 2.631.0 (Tim: "in sketcher view add camera n to the dropdown when a camera is added. show the view from the camera")
     $("ppViewSel").onchange = (e) => {
       const v = e.target.value; if (!v || !S.V) return;
+      S.V.canvas.focus({ preventScroll: true });                               // 3.556.0: the keys go back to the drawing (a letter / a typed size went into this list)
       if (v.startsWith("layout:")) { e.target.value = ""; if (root.PPBrowser) root.PPBrowser.set(v.slice(7)); return; }   // 3.470.0: ◫ (ppbrowser.js)
       if (v === "plan") { e.target.value = ""; setPlan(true); return; }      // 2.647.0
       if (S.P && S.P.on()) setPlan(false, true);                             // another view / a camera's: the floorplan ends
@@ -515,8 +518,8 @@
     $("ppOrtho").onclick = () => { if (!S.V) return; S.V.ortho(!S.V.isOrtho); $("ppOrtho").textContent = S.V.isOrtho ? "⬛ Parallel" : "⬛ Persp"; };
     $("ppExt").onclick = () => S.V && S.V.extents();
     $("ppZoomSel").onclick = () => zoomSel();                                    // 2.648.0
-    $("ppStyle").onchange = (e) => S.V && S.V.style(e.target.value);
-    $("ppShadow").onchange = (e) => S.V && S.V.shadows(e.target.checked);
+    $("ppStyle").onchange = (e) => { if (!S.V) return; S.V.style(e.target.value); S.V.canvas.focus({ preventScroll: true }); };
+    $("ppShadow").onchange = (e) => { if (!S.V) return; S.V.shadows(e.target.checked); S.V.canvas.focus({ preventScroll: true }); };
     $("ppGroup").onclick = () => S.M && groupBtn();
     $("ppSend").onclick = () => sendMenu(); $("ppExport").onclick = () => exportMenu(); $("ppImport").onclick = () => S.V && importMenu();
     if ($("ppDazLib")) $("ppDazLib").onclick = () => (root.H3DazTools ? root.H3DazTools.toggle() : msg("📚 the Daz tools did not load (ppdaztools.js)"));   // 2.983.0: shows / hides the DAZ dockers (was the 📚 dialog)
@@ -537,6 +540,7 @@
     doc.addEventListener("keydown", (e) => {
       if (!S.T || !S.booted) return;
       const a = doc.activeElement, inDock = a && a.closest && a.closest("#pushpulldock");
+      { const m = e.key === "Escape" ? doc.querySelector(".ppmenu") : null; if (m) { m.remove(); e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return; } }   // 3.556.0: Esc closes an open menu (it stayed open and the tool changed)
       // 2.648.0: maximized, Esc is always the Sketcher's (never the app's "restore the maximized docker")
       if (e.key === "Escape" && $("pushpulldock").classList.contains("maxed") && !doc.querySelector("dialog[open]")) {
         if (a && inDock && a !== S.V.canvas && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // its box has it (stopped at the docker)

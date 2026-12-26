@@ -16987,6 +16987,32 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ An airliner drawn by hand in the Sketcher (3.556.0)
+
+*File ▸ ✈ An example: the A310 airliner* puts a copy of it into your project. It was drawn with the Sketcher's own tools only, with clicks, drags and typed numbers, in the
+maximized docker. Every part is a 🧊 solid with its steps, so you can change it.
+
+**How it was made, if you want to try one:**
+
+1. *🖼 Canvas* twice: a side view on Front, a plan view on Top. *📏 Calibrate* both with the real length.
+2. *◯ Circle* in the Right view, twenty times, each moved into place by typing *x, y, z*. Pick them in the Outline (Ctrl+click adds, Shift+click takes a row of them) and *⧖ Loft*: the body.
+3. The wing: four points with *╱ Line*, *◠ Smooth* on three of them, *✥ Move* with Ctrl for a copy, *⤡ Scale*, *⧖ Loft* with Ruled, *⇋ Mirror* across Y at 0.
+4. The engines: half a section, *Revolve*. The fan: one blade, *⊞ Pattern* round an axis.
+5. The windows: one bar through the cabin, *⊞ Pattern*, then *Combine ▸ Intersect* with a copy of the body that is 0.5 % bigger.
+
+**What works better since then:**
+
+- *File ▸ ⛶ Maximize - the whole window* fills the window from a docked Sketcher too (also Shift+click on ⛶). *⇲ Dock* puts it back.
+- In Front, Right, Left or Back view you draw upright, facing you. Before, the drawing landed edge-on on the ground.
+- Round solids are shaded round, and shadows reach models bigger than a house.
+- *⇋ Mirror* and *⊞ Pattern* count in the model's own X, Y and Z: *At* 0 is the model's middle, and a new mirror starts there.
+- *✥ Move* with Ctrl copies a solid as a solid of its own, and a curved shape with its curves. A circle stays a circle.
+- *Combine ▸ Cut* and *Intersect* check their own result, piece by piece.
+- Thin things on a big model (windows on a hull) no longer flicker in the perspective view, and round solids lost their black ticks.
+- A long session no longer keeps the memory of every build.
+
+It is a drawing for show, read off two pictures. It is not a flying model and not a plan to build from.
+
 ## ✈ The Tobago's cabin, fuel selector and trims (3.555.0)
 
 **The cabin.** The windows are open now: from outside you see the seats, the panel and the yokes, and from the pilot's seat you see the lining, the doors' windows and the wing. Two front

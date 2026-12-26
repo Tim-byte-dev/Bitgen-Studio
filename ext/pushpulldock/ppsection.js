@@ -147,6 +147,8 @@
     if (SEC.axis === "face") return SEC.face ? [{ key: "face", dir: SEC.face.n }] : [];
     return [{ key: SEC.axis, dir: AXES[SEC.axis] }];
   }
+  /** 3.556.0: nothing is cut (as nearly always) - then the model need not be measured at every step (a big one: 1 s each) */
+  const uncut = () => (SEC.mode === "box" ? ["x", "y", "z"].every((k) => SEC.box[k][0] == null && SEC.box[k][1] == null) : SEC.one.lo == null && SEC.one.hi == null);
   function cuts() {
     const c = model(); if (!c) return [];
     return dirs().map((d) => {
@@ -154,16 +156,16 @@
       return { axis: d.key, dir: d.dir, ext, lo: r[0], hi: r[1], levels: levelsAlong(c.info, d.dir, ext) };
     });
   }
-  const active = () => planesFor(cuts()).length > 0;
+  const active = () => !uncut() && planesFor(cuts()).length > 0;
 
   /* ---------------- the cut in the view: clip planes, filled cut faces, outlines */
   function apply() {
     const V = SEC.V; if (!V) return;
-    const T = V.T, list = planesFor(cuts());
+    const T = V.T, list = uncut() ? [] : planesFor(cuts());
     const planes = list.map((q) => new T.Plane(new T.Vector3(q.n[0], q.n[1], q.n[2]), q.c));
-    V.setClip(planes);
+    if (planes.length || V.clip) V.setClip(planes);
     if (SEC.group) { SEC.group.traverse((o) => { if (o.geometry && o.userData.own) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.scene.remove(SEC.group); SEC.group = null; }
-    const c = model();
+    const c = planes.length ? model() : null;
     if (planes.length && c) {
       const g = new T.Group(); g.name = "pp-section"; SEC.group = g;
       const accent = new T.Color(V.theme && V.theme.accent ? V.theme.accent : "#f59e2c");

@@ -29,7 +29,7 @@ const mine = new Set();
       check(what + " + " + key + " before letting go: as it was, the steps before it kept", s1 === s0 && u1 === u0, { same: s1 === s0, u0, u1 });
     }
     await ev(() => { H3PushPull.setSel({}); H3PushPull.tool("rect"); }); await p.mouse.move(...await at([0, 0, 2])); await wait(60); await p.mouse.down(); await p.mouse.up(); await p.mouse.move(...await at([1.5, 1.4, 2])); await p.keyboard.type("2,2"); await p.keyboard.press("Enter"); await wait(300);
-    await ev(() => H3PushPull.tool("pushpull")); await p.mouse.move(...await at([1, 1, 2])); await p.mouse.down(); await p.mouse.up(); await p.mouse.move(...await at([1, 1, 1.4])); await p.keyboard.type("1"); await p.keyboard.press("Enter"); await wait(300);
+    await ev(() => H3PushPull.tool("pushpull")); await p.mouse.move(...await at([1, 1, 2])); await p.mouse.down(); await p.mouse.up(); await p.mouse.move(...await at([1, 1, 0.6])); await p.keyboard.type("1"); await p.keyboard.press("Enter"); await wait(300);
     check("a corner cut with the mouse: ▭ from the corner, ⇧ 1 m in = 28 m³, 9 faces", (await ev(() => window.__vol())) === 28 && (await ev(() => H3PushPull.state.M.f.length)) === 9, await ev(() => [window.__vol(), H3PushPull.state.M.f.length]));
     // names
     await ev(() => H3PushPull.save(true)); const n2 = await fresh(); await ev(() => H3PushPull.save(true));

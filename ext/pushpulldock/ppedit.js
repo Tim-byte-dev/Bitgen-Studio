@@ -38,6 +38,7 @@
       const m = M(), used = new Set(), [mx, my] = mouse(ev);
       m.f.forEach((F) => { if (mine(F.grp)) F.loops.forEach((l) => l.forEach((i) => used.add(i))); });
       m.e.forEach((E) => { if (mine(E.grp)) { used.add(E.a); used.add(E.b); } });
+      (m.cv || []).forEach((c) => c.mid.forEach((i) => used.delete(i)));   // 3.556.0: the points in between of a ⌒ curve are not corners - a click there is the curve's (its handles)
       let best = null;
       used.forEach((i) => { const q = V.screen(m.v[i]); if (q[2] > 1) return; const d = Math.hypot(q[0] - mx, q[1] - my); if (d < 8 && (!best || d < best.d)) best = { d, i }; });
       if (!best) return null;
@@ -85,7 +86,7 @@
       if (BR) BR.clearAuto();
       const vi = vertexAt(ev), add = ev.shiftKey;
       if (vi != null) {
-        const s = add ? sel() : { f: [], e: [], k: [], p: [] };
+        const s = add || ev.ctrlKey || ev.metaKey ? sel() : { f: [], e: [], k: [], p: [] };
         const was = s.p.includes(vi); if (!was) s.p.push(vi);
         ctx.setSel(s); begin(ev, "verts", { p0: M().v[vi].slice(), untoggle: was && add ? ["p", vi] : null });   // Shift+click a picked one: out (on a click, not a drag)
         ctx.status("• a corner - drag it to move it (Shift: along one axis) · X / Y / Z in the panel"); return true;
@@ -118,7 +119,7 @@
         return true;
       }
       if (p.face) {
-        const s = add ? sel() : { f: [], e: [], k: [], p: [] };
+        const s = add || ev.ctrlKey || ev.metaKey ? sel() : { f: [], e: [], k: [], p: [] };   // 3.556.0: Ctrl+click adds a drawn face, as the hint (and ⧖ Loft's) says - it picked only the new one
         const SF = root.PPSolFace, h = SF && !ev.ctrlKey && !ev.metaKey ? SF.begin(p) : null, ids = h ? h.ids : [p.face];   // 3.196.0: inside a solid / an import: its whole face
         const i = s.f.indexOf(p.face); if (i >= 0 && add) s.f = s.f.filter((x) => !ids.includes(x)); else ids.forEach((x) => { if (!s.f.includes(x)) s.f.push(x); });
         ctx.setSel(s);

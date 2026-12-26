@@ -89,8 +89,8 @@
   }
   const maxed = () => dock.classList.contains("maxed");
   // 2.624.0: the title bar's ⛶ / ✕ - ⛶ is "⇲ Dock" while maximized; a docker the app cannot maximize (not a .bdock) does it itself
-  function toggleMaxed(force) {
-    const on = force != null ? !!force : !maxed();
+  function toggleMaxed(force, whole) {
+    const on = force != null ? !!force : !maxed(); if (on && whole) { dock.dataset.dmWant = "full"; if (maxed() && dock.dataset.dmMode === "push" && typeof root.toggleMax === "function") { root.toggleMax("pushpulldock", false); dock.dataset.dmWant = "full"; } }   // 3.556.0: docked, the menu said "the whole window" and filled only its column
     if (dock.classList.contains("bdock") && typeof root.toggleMax === "function") root.toggleMax("pushpulldock", on);
     else dock.classList.toggle("maxed", on);
     paintMax();
@@ -99,10 +99,14 @@
     const b = $("ppMaxBtn"); if (!b) return;
     const m = maxed(), push = m && dock.dataset.dmMode === "push", t = push ? "🗗" : m ? "⇲ Dock" : "⛶";
     if (b.textContent !== t) b.textContent = t;
-    b.title = push ? "Restore - its height in the column again (Esc)" : m ? "Dock - put it back in its place (Esc)" : "Maximize - docked: the column's whole height (the dockers below pushed down); floating: the whole window, the others closed";
+    b.title = push ? "Restore - its height in the column again (Esc)" : m ? "Dock - put it back in its place (Esc)" : "Maximize - docked: the column's whole height (the dockers below pushed down); floating: the whole window, the others closed. Shift+click: the whole window from here too";
     b.setAttribute("aria-label", push ? "Restore" : m ? "Dock" : "Maximize");
   }
   function close() { if (maxed()) toggleMaxed(false); if (typeof root.toggleDockGone === "function") root.toggleDockGone("pushpulldock", "tX_pushpulldock"); }
+  async function example(id) {
+    const r = await fetch("/api/ppexamples/" + id, { method: "POST" }), j = await r.json(); if (!r.ok) throw new Error(j.error || "not opened");
+    await H().open(j.name);
+  }
   function fileMenu() {
     const h = H(), at = $("ppFile"); if (!h) return;
     const g = (what, fn) => () => h.guard(what, fn);
@@ -110,6 +114,7 @@
       { head: "The model - \"" + h.nameNow() + "\"" },
       { label: "＋ New", run: () => h.newModel() },
       { label: "📂 Open…", run: () => h.openMenu(at) },
+      { label: "✈ An example: the A310 airliner", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
       { label: "💾 Save   (Ctrl+S)", run: () => h.save(false) },
       { label: "💾 Save as…", run: g("Save as", saveAs) },
       { label: "✎ Rename…", run: g("Rename", rename) },
@@ -124,7 +129,7 @@
       { label: "🎞 → the timeline (a 3D layer)", run: g("→ Timeline", h.toTimeline) },
       { label: "➜ Send to… (image editor · timeline · Blender · Unreal)", run: () => h.sendMenu(at) },
       { head: "" },
-      { label: maxed() ? "⇲ Dock - back in its place" : "⛶ Maximize - the whole window", run: () => toggleMaxed() },
+      ...(!maxed() || dock.dataset.dmMode === "push" ? [{ label: "⛶ Maximize - the whole window", run: () => toggleMaxed(true, true) }] : []), ...(maxed() ? [{ label: "⇲ Dock - back in its place", run: () => toggleMaxed(false) }] : []),
       { label: "🗑 Delete this model…", run: g("Delete", del) },
       { label: "✕ Close the docker", run: close },
     ]);
@@ -164,7 +169,7 @@
   root.addEventListener("resize", () => { if (maxed()) fit(); });
 
   const fb = $("ppFile"); if (fb) fb.onclick = fileMenu;
-  const mb = $("ppMaxBtn"); if (mb) mb.onclick = (e) => { e.stopPropagation(); toggleMaxed(); };
+  const mb = $("ppMaxBtn"); if (mb) mb.onclick = (e) => { e.stopPropagation(); if (e.shiftKey && (!maxed() || dock.dataset.dmMode === "push")) toggleMaxed(true, true); else toggleMaxed(); };
   const cb = $("ppCloseBtn"); if (cb) cb.onclick = (e) => { e.stopPropagation(); close(); };
   // 2.648.0 (Tim: "do not dock the maximized docker when esc is pressed"): Esc never docks the maximized Sketcher - its
   // own Esc (no tool / Orbit / Select, ppdock.js) has it; ⇲ Dock / ⛶ do. An Esc in one of its boxes stops at the docker

@@ -65,7 +65,7 @@
       if (el && IDS.indexOf(id) !== -1 && !off()) {
         var on = force != null ? !!force : !el.classList.contains("maxed");
         if (on) {
-          el.dataset.dmMode = modeFor(inColumn(el));
+          el.dataset.dmMode = el.dataset.dmWant === "full" ? "full" : modeFor(inColumn(el)); delete el.dataset.dmWant;   // 3.556.0: the whole window, asked for from the column
           // the elastic StoryBoard keeps the height it shows now (the page would fix it at its --vh while another is maximized)
           var vd = $("videodock"), col0 = $("maincol");
           if (el.dataset.dmMode === "push" && vd && col0 && vd !== el) col0.style.setProperty("--dm-vh", Math.max(30, Math.round(vd.getBoundingClientRect().height)) + "px");
