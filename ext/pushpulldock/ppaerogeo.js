@@ -78,7 +78,10 @@
     const flip = (q) => { const r = new_(q.k, q.name, q.color, { alpha: q.alpha }); r.pos = q.pos.map((v, i) => (i % 3 === 1 ? -v : v)); r.idx = q.idx.slice(); return r; }, both = (q) => { out.push(q, flip(q)); }, d = 0.035 * b.h, sill = (x) => Math.min(angle(x, K.sill), up - 0.02);
     const L = K.xr - K.xb, T = K.xt - K.xe; both(pane(K.xb + 0.1 * L, K.xr - 0.07 * L, () => 57 * RAD, () => 88.6 * RAD)); both(pane(K.xb + 0.22 * L, K.xm - d, sill, () => up)); both(pane(K.xm + d, K.xe + 0.42 * T, sill, () => up)); out.push(pane(K.xe + 0.12 * T, K.xe + 0.72 * T, () => 60 * RAD, () => 120 * RAD));
   }
+  /** 3.552.0: a body after a drawing, with its cowling (ppaeroform.js) */
+  const FM = node ? require("./ppaeroform.js") : root.PPAeroForm, TOOLS = { make: new_, COL, loft, ringCap, rod: (p, a, b, r0, r1) => rod(p, a, b, r0, r1), egg: (...q) => egg(...q) };
   function body(out, S) {
+    if (FM.on(S)) { FM.body(out, S, TOOLS); const v = S.fin.at === "body" ? P.finsOf(S)[0] : null; FM.details(out, S, TOOLS, v && v.y === 0 ? { x: v.x + S.fin.root / 4 + S.fin.h * Math.tan(S.fin.sweep * RAD), z: v.z + S.fin.h } : null); return; }
     const K = P.cabinOf(S); if (K) return cabin(out, S, K);
     const b = S.body, p = new_("body", "Body", COL.body), xs = []; for (let i = 0; i <= 40; i++) xs.push(i / 40); const sq = lerp(2, 3.2, b.shape);
     const R = [[0, 0.02], ...xs.slice(1).map((u) => [u, 1])].map(([u, k]) => { const q = P.bodyAt(S, u * b.len), w = Math.max(q.w, b.w * 0.012) * (k < 1 ? 0.02 : 1), h = Math.max(q.h, b.h * 0.012) * (k < 1 ? 0.02 : 1); return ring(28, (t) => { const c = Math.cos(t), s = Math.sin(t), f = Math.pow(Math.pow(Math.abs(c), sq) + Math.pow(Math.abs(s), sq), -1 / sq); return [u * b.len, -w * c * f, q.mid + h * s * f]; }); });
@@ -88,14 +91,15 @@
       out.push(egg(new_("body", "Window", COL.glass, { alpha: 0.75 }), [cx - L * 0.12, 0, q.mid + q.h * 0.62], L / 2, q.w * 0.86, high ? q.h * 0.5 : q.h * 0.72, 1.25));
     }
   }
-  function prop(out, S, x, y, z, dir) {
+  function prop(out, S, x, y, z, dir, sp) {
     const e = S.eng, r = e.dia / 2, hub = r * 0.13, spin = { at: [x, y, z], dir: [1, 0, 0] }, a = new_("eng", "Propeller", COL.dark, { spin }), c = new_("eng", "Spinner", COL.ctl, { spin });
-    lathe(c, [x, y, z], [-dir, 0, 0], [[-hub * 0.7, hub], [hub * 0.4, hub], [hub * 1.2, hub * 0.7], [hub * 1.8, hub * 0.05]], 18);
+    lathe(c, [x, y, z], [-dir, 0, 0], sp ? [[-sp.back, sp.r], [0, sp.r * 0.99], [0.22, 0.92], [0.42, 0.78], [0.62, 0.58], [0.8, 0.35], [0.93, 0.15], [1, 0.03]].map((v, i) => (i < 2 ? v : [v[0] * sp.tip, v[1] * sp.r])) : [[-hub * 0.7, hub], [hub * 0.4, hub], [hub * 1.2, hub * 0.7], [hub * 1.8, hub * 0.05]], 18);
     for (let i = 0; i < e.blades; i++) { const t = 2 * Math.PI * i / e.blades, R = [0.1, 0.25, 0.45, 0.7, 0.9, 1].map((k) => { const ch = r * 0.17 * Math.sin(Math.PI * clamp(0.18 + 0.72 * k, 0, 1)) * (k > 0.95 ? 0.5 : 1), tw = lerp(62, 18, k) * RAD, th = ch * 0.13; return [[-ch / 2, 0], [0, th], [ch / 2, 0], [0, -th]].map(([u, v]) => { const px = (u * Math.sin(tw) + v * Math.cos(tw)) * dir, q = u * Math.cos(tw) - v * Math.sin(tw), ry = k * r; return [x + px, y + ry * Math.cos(t) - q * Math.sin(t), z + ry * Math.sin(t) + q * Math.cos(t)]; }); }); loft(a, dir > 0 ? R : R.map((g) => g.slice().reverse())); }
     out.push(c, a);
   }
   function engines(out, S) {
     const e = S.eng, b = S.body; if (e.type === "none") return;
+    if (e.type === "nose" && FM.on(S)) { const s = FM.spin(S); FM.cowl(out, S, TOOLS); return prop(out, S, s.x, 0, s.z, 1, s); }
     if (e.type === "nose") return prop(out, S, -0.004 * b.len, 0, P.bodyAt(S, 0).mid, 1);
     if (e.type === "rear") { const q = P.bodyAt(S, b.len); return prop(out, S, b.len * 1.004, 0, q.mid, -1); }
     const r = e.dia / 2, pod = (x, y, z, L) => { const p = new_("eng", "Engine", COL.metal); lathe(p, [x, y, z], [1, 0, 0], [[0.12 * L, r * 0.62], [0.02 * L, r * 0.78], [0, r * 0.86], [0.03 * L, r * 0.95], [0.3 * L, r], [0.7 * L, r * 0.9], [L, r * 0.6], [0.94 * L, r * 0.5]], 26); out.push(p); };
@@ -109,7 +113,7 @@
     const one = (x, y, top, rad, axis, name, zw, n) => {
       const w = rad * 0.62, oleo = n != null && LG().has(S) ? LG().parts({ name, x, y: y || 0, top, c: [x, y, zg + rad], rad, w, leg: leg * 0.62, stroke: LG().strokeOf(S) * (n ? 1 : 0.9), ext: g.ext ? g.ext[n] : 0, trail: n > 0 && g.link === "trail" && Math.abs(y) > 1e-9, nose: !n, under: axis === "x", col: COL, tools: { rod, make: new_ } }) : null, by = oleo ? oleo.by : [0, 0, 0];
       const c = [x + by[0], y, (zw == null ? zg + rad : zw) + by[2]], A = oleo ? oleo.parts.concat(new_("gear", name, COL.tyre)) : [new_("gear", name + " leg", COL.metal), new_("gear", name, COL.tyre)]; if (oleo) { const T = A[A.length - 1]; wheel(T, c, rad, w); } else { rod(A[0], [x, axis === "x" || Math.abs(y) < 1e-9 ? y : Math.sign(y) * Math.min(Math.abs(y) * 0.5, P.bodyAt(S, x).w * 0.6), top], [x, y + (y ? Math.sign(y) * -w * 0.75 : 0), c[2]], leg * 1.25, leg); if (y) rod(A[0], [x, y - Math.sign(y) * w * 0.85, c[2]], [x, y + Math.sign(y) * w * 0.3, c[2]], leg * 0.8); else rod(A[0], [x, -w * 0.62, c[2]], [x, w * 0.62, c[2]], leg * 0.8); wheel(A[1], c, rad, w); }
-      if (g.fair) { const q = new_("gear", name + " cover", COL.wing); egg(q, [c[0] + rad * 0.15, c[1], c[2] + rad * 0.32], rad * 1.75, w * 0.85, rad * 0.88, 1.35); A.push(q); }
+      if (g.fair) { const q = new_("gear", name + " cover", COL.wing); if (FM.on(S)) FM.spat(q, c, rad, w, loft); else egg(q, [c[0] + rad * 0.15, c[1], c[2] + rad * 0.32], rad * 1.75, w * 0.85, rad * 0.88, 1.35); A.push(q); }
       if (g.up > 0) { const a = g.up * (axis === "x" ? 90 : 92) * RAD, C = Math.cos(a), Q = Math.sin(a), s = y > 0 ? 1 : -1; A.forEach((p) => { for (let i = 0; i < p.pos.length; i += 3) { const dz = p.pos[i + 2] - top; if (axis === "x") { const dy = p.pos[i + 1] - y; p.pos[i + 1] = y + dy * C + s * dz * Q; p.pos[i + 2] = top - s * dy * Q + dz * C; } else { const dx = p.pos[i] - x; p.pos[i] = x + dx * C - dz * Q; p.pos[i + 2] = top + dx * Q + dz * C; } } }); }
       out.push(...A);
     };

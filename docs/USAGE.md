@@ -16987,6 +16987,22 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The Tobago after its drawing, with its cowling (3.552.0)
+
+**✈ Aerospace ▸ 🏝 Tobago TB10** is now shaped after a three-view drawing of the real one: the low hood, the wraparound windscreen, the gull-wing doors, the slim tail and the swept
+fin lie on its lines to about 3 cm. Length and height come to the published 7.63 m and about 3 m.
+
+**The cowling.** An air inlet on each side of the spinner, set back into the nose, with the engine's cylinders behind it; a scoop under the chin; the exhaust and the cooling air's way
+out underneath; the line between its two halves with their fasteners. The wheel covers are long and drawn out to a point, with the wheel looking out below.
+
+**The paint.** *Two tones and fine lines*: white over blue, with a grey and a red line, a polished spinner and blue wing tips. "bitGen Studio" and VH-BGP are on it as before. The orange
+one is kept beside it: *Paint ▸ Orange stripes*.
+
+**For your own aircraft:** *Body ▸ Shape ▸ Touring aircraft with an engine cowling*. Length, width and height stretch it. It suits an engine in front and a low wing.
+
+All of it is seen in ▶ Fly and goes along to Flight Simulator 2024. The flying figures were checked again and stay where they were against the real one's. The tailplane keeps its
+published span of 3.20 m; on the drawing it is about 45 cm wider. A Tobago you saved before keeps its old shape: click 🏝 again for the new one.
+
 ## ✈ Paint and liveries for your aircraft (3.551.0)
 
 **✈ Aerospace ▸ Paint.** Every ready-made aircraft now comes painted. The Tobago wears "bitGen Studio" on its sides and **VH-BGP** on its tail and wing. You see the paint in the
