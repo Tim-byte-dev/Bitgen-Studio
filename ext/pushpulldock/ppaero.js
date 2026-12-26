@@ -30,6 +30,7 @@
     fowler: { name: "Fowler", up: 1.5, cd: 0.75, eta: 1.35, hint: "Slides back as it goes down, so the wing gets bigger too. The most lift." },
   };
   const TAIL = { conv: "Tail low", t: "T-tail", cross: "Half way up the fin", v: "V-tail", none: "None" };
+  const SHOCK = { spring: "Springy legs", oleo: "Oleo struts (gas and oil)" }, LINK = { straight: "Straight", trail: "Trailing link" };   // 3.550.0
   const GEAR = { tri: "Tricycle (nose wheel)", tail: "Tail wheel", none: "None" };
   // strength = the stress the spar may carry (bending), MPa; E = stiffness, GPa; rho = kg/m³
   const MATS = {
@@ -51,7 +52,7 @@
     tail: { type: "conv", foil: "naca0009", span: 0.55, root: 0.16, tip: 0.13, sweep: 5, dih: 0, inc: 0, x: 1.0, all: false, c: 0.35, max: 25, d: 0, tab: true, tabc: 0.25, tabd: 0 },
     fin: { n: 1, foil: "naca0009", h: 0.2, root: 0.2, tip: 0.12, sweep: 25, x: 0.98, at: "body", c: 0.35, max: 25, d: 0, tab: false, tabc: 0.25, tabd: 0 },
     body: { len: 1.15, w: 0.1, h: 0.13, nose: 0.25, tail: 0.5, shape: 0.6, cabin: true, style: "bubble" },
-    eng: { type: "nose", dia: 0.25, blades: 2, prop: "cs" }, finish: "normal", gear: { type: "tri", retract: false, up: 0, fair: false, nose: 0.12, main: 0.42, track: 0.3, wheel: 0.06, h: 0.09 },
+    eng: { type: "nose", dia: 0.25, blades: 2, prop: "cs" }, finish: "normal", gear: { type: "tri", retract: false, up: 0, fair: false, nose: 0.12, main: 0.42, track: 0.3, wheel: 0.06, h: 0.09, shock: "spring", link: "straight", stroke: 0 },
     mass: { wing: 0.35, body: 0.3, tail: 0.08, eng: 0.25, engx: 0.03, gear: 0.1, fuel: 0.2, fuelx: 0.25, load: 0.1, loadx: 0.33 },
     spar: { mat: "spruce", shape: "solid", at: 0.3, w: 0.01, wall: 0.002, taper: 1, depth: 0.9 } };
   const mix = (a, b) => { const o = Array.isArray(a) ? a.slice() : Object.assign({}, a); Object.keys(b || {}).forEach((k) => { o[k] = b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && o[k] && typeof o[k] === "object" ? mix(o[k], b[k]) : b[k]; }); return o; };
@@ -67,7 +68,7 @@
     { id: "tb10", icon: "🏝", name: "Tobago TB10", hint: "Low wing, 180 hp, four or five seats, the whole tail moves", gross: 1150, o: { speed: 63, alpha: 1, height: 1000,
       wing: { foil: "naca4416", span: 9.76, root: 1.22, tip: 1.22, sweep: 0, dih: 4.5, dih2: 4.5, brk: 0.5, twist: 0, inc: 0, x: 2.02, pos: 0 }, ail: { type: "plain", from: 0.72, to: 0.97, c: 0.3, max: 15 }, flap: { on: true, type: "slotted", from: 0.12, to: 0.71, c: 0.34, max: 25.5 },
       tail: { foil: "naca0010", span: 3.2, root: 0.8, tip: 0.8, sweep: 0, x: 6.82, inc: 0, all: true, max: 17 }, fin: { foil: "naca0009", h: 1.35, root: 1.5, tip: 0.74, sweep: 38, x: 5.5, c: 0.42 }, body: { len: 7.63, w: 1.28, h: 1.3, nose: 0.2, tail: 0.55, shape: 0.75, style: "cabin" }, eng: { type: "nose", dia: 1.88, blades: 2, prop: "cs" },
-      gear: { type: "tri", nose: 0.85, main: 2.81, track: 2.33, wheel: 0.42, h: 0.55, fair: true }, mass: { wing: 190, body: 240, tail: 45, eng: 200, engx: 0.72, gear: 65, fuel: 110, fuelx: 2.325, load: 260, loadx: 2.8274 }, spar: { mat: "al2024", shape: "ibeam", at: 0.4, w: 0.13, wall: 0.0085, taper: 0.5 } } },
+      gear: { type: "tri", nose: 0.85, main: 2.81, track: 2.33, wheel: 0.42, h: 0.55, fair: true, shock: "oleo", link: "trail", stroke: 0.17 }, mass: { wing: 190, body: 240, tail: 45, eng: 200, engx: 0.72, gear: 65, fuel: 110, fuelx: 2.325, load: 260, loadx: 2.8274 }, spar: { mat: "al2024", shape: "ibeam", at: 0.4, w: 0.13, wall: 0.0085, taper: 0.5 } } },
     { id: "glider", icon: "🕊", name: "Glider, 15 m", hint: "Long thin wing, T-tail, the wheel goes in", o: { speed: 27, alpha: 1, height: 1000,
       wing: { foil: "naca23012", span: 15, root: 0.95, tip: 0.42, sweep: 0, dih: 2, dih2: 4, brk: 0.6, twist: -1.5, inc: 3, x: 2.05, pos: 0.4 }, ail: { type: "diff", from: 0.58, to: 0.98, c: 0.2, max: 20, ratio: 2 }, flap: { on: true, type: "plain", from: 0.05, to: 0.56, c: 0.17, max: 15 },
       tail: { type: "t", foil: "naca0009", span: 2.7, root: 0.58, tip: 0.4, sweep: 3, x: 6.15, inc: -1, c: 0.3 }, fin: { h: 1.25, root: 0.95, tip: 0.65, sweep: 12, x: 5.85, c: 0.35 }, body: { len: 6.8, w: 0.62, h: 0.82, nose: 0.28, tail: 0.55, shape: 0.3 }, eng: { type: "none" },
@@ -82,7 +83,7 @@
     { id: "jet", icon: "✈", name: "Business jet", hint: "Low swept wing, Fowler flaps, T-tail, wheels that go in", o: { finish: "smooth", speed: 125, alpha: 3, height: 3000,
       wing: { foil: "naca23012", span: 14, root: 2.9, tip: 1.05, sweep: 22, dih: 3, dih2: 3, brk: 0.4, twist: -3, inc: 1.5, x: 5.1, pos: 0 }, ail: { type: "diff", from: 0.68, to: 0.95, c: 0.24, max: 20, ratio: 1.5 }, flap: { on: true, type: "fowler", from: 0.12, to: 0.66, c: 0.26, max: 35 },
       tail: { type: "t", foil: "naca0009", span: 5, root: 1.45, tip: 0.8, sweep: 25, x: 13.3, inc: 0, c: 0.32 }, fin: { h: 2.1, root: 2.9, tip: 1.75, sweep: 40, x: 11.1, c: 0.3 }, body: { len: 14, w: 1.75, h: 1.9, nose: 0.22, tail: 0.4, shape: 0.5 }, eng: { type: "jets", dia: 0.8 },
-      gear: { type: "tri", retract: true, up: 0, nose: 1.9, main: 7.7, track: 3, wheel: 0.6, h: 0.75 }, mass: { wing: 790, body: 1260, tail: 190, eng: 608, engx: 10, gear: 280, fuel: 1300, fuelx: 6.7, load: 500, loadx: 4.4 }, spar: { mat: "al2024", shape: "box", at: 0.35, w: 0.5, wall: 0.009, taper: 0.4 } } },
+      gear: { type: "tri", retract: true, up: 0, nose: 1.9, main: 7.7, track: 3, wheel: 0.6, h: 0.75, shock: "oleo", stroke: 0.25 }, mass: { wing: 790, body: 1260, tail: 190, eng: 608, engx: 10, gear: 280, fuel: 1300, fuelx: 6.7, load: 500, loadx: 4.4 }, spar: { mat: "al2024", shape: "box", at: 0.35, w: 0.5, wall: 0.009, taper: 0.4 } } },
     { id: "bush", icon: "🏔", name: "Bush plane", hint: "Thick wing, big flaps, tail wheel: off the ground at walking pace", o: { finish: "rough", speed: 40, alpha: 3,
       wing: { foil: "naca4415", span: 10.8, root: 1.6, tip: 1.6, sweep: 0, dih: 1, dih2: 1, brk: 0.5, twist: -2, inc: 1, x: 1.75, pos: 1 }, ail: { type: "flaperon", from: 0.55, to: 0.98, c: 0.25, max: 20 }, flap: { on: true, type: "slotted", from: 0.08, to: 0.54, c: 0.3, max: 45 },
       tail: { foil: "naca0009", span: 3.3, root: 1.1, tip: 0.8, sweep: 8, x: 5.6, inc: -2, c: 0.45 }, fin: { h: 1.35, root: 1.2, tip: 0.6, sweep: 25, x: 5.5, c: 0.45 }, body: { len: 6.8, w: 0.85, h: 1.15, nose: 0.18, tail: 0.6, shape: 0.8, style: "cabin" }, eng: { type: "nose", dia: 2.1 },
@@ -108,7 +109,9 @@
     const v = S.fin; v.n = [0, 1, 2].includes(+v.n) ? +v.n : 1; foil(v, "naca0009"); n(v, "h", 0.01, 40); n(v, "root", 0.005, 30); n(v, "tip", 0.005, 30); n(v, "sweep", -30, 65); n(v, "x", -5, big); if (!["body", "tips", "tail"].includes(v.at)) v.at = "body"; n(v, "c", 0.08, 0.6); n(v, "max", 1, 45); n(v, "d", -45, 45); v.d = clamp(v.d, -v.max, v.max); bool(v, "tab"); n(v, "tabc", 0.08, 0.6); n(v, "tabd", -25, 25);
     const b = S.body; n(b, "len", 0.02, big); n(b, "w", 0.005, 20); n(b, "h", 0.005, 20); n(b, "nose", 0.02, 0.6); n(b, "tail", 0.05, 0.75); if (b.nose + b.tail > 0.95) b.tail = 0.95 - b.nose; n(b, "shape", 0, 1); bool(b, "cabin"); pick(b, "style", CABIN, "bubble");
     const e = S.eng; if (!["nose", "rear", "jets", "wing", "none"].includes(e.type)) e.type = "none"; n(e, "dia", 0.01, 10); e.blades = Math.round(num(e.blades, 2, 2, 6)); pick(e, "prop", PROP, "cs"); pick(S, "finish", FINISH, "normal");
-    const g = S.gear; pick(g, "type", GEAR, "none"); bool(g, "retract"); n(g, "up", 0, 1); if (!g.retract) g.up = 0; bool(g, "fair"); n(g, "nose", -5, big); n(g, "main", -5, big); n(g, "track", 0, 40); n(g, "wheel", 0.005, 4); n(g, "h", 0.005, 10);
+    const g = S.gear; pick(g, "type", GEAR, "none"); bool(g, "retract"); n(g, "up", 0, 1); if (!g.retract) g.up = 0; delete g.ext; bool(g, "fair"); n(g, "nose", -5, big); n(g, "main", -5, big); n(g, "track", 0, 40); n(g, "wheel", 0.005, 4); n(g, "h", 0.005, 10);
+    // 3.550.0: what springs the wheels. An aircraft drawn before that keeps its springy legs, a Tobago gets what the real one has
+    if (!Object.prototype.hasOwnProperty.call(SHOCK, (o.gear || {}).shock)) { const t = S.kind === "tb10"; g.shock = t ? "oleo" : "spring"; g.link = t ? "trail" : "straight"; } pick(g, "link", LINK, "straight"); g.stroke = num(g.stroke, 0, 0, 3); if (g.shock === "oleo") { if (!(g.stroke > 0)) g.stroke = +(0.3 * g.h).toFixed(4); g.stroke = clamp(g.stroke, 0.08 * g.h, 0.6 * g.h); }
     const m = S.mass; Object.keys(BASE.mass).forEach((k) => n(m, k, /x$/.test(k) ? -20 : 0, /x$/.test(k) ? big : 1e6));
     // 3.545.0: the loading sheet - who and what is on board, the tanks, the most it may weigh, how much of the fuel is used
     if (S.wb && typeof S.wb === "object" && Array.isArray(S.wb.items)) {
@@ -305,7 +308,7 @@
     const a = R.h.alpha * RAD, lift = Z * Math.cos(a) - X * Math.sin(a);
     return { CL: lift / sref, CZ: Z / sref, CY: Y / sref, CDi: Di / sref, CDp: Dp / sref, Cl: l / sref / L.span, Cm: M / sref / L.mac, Cn: N / sref / L.span, strips, hinge, W1 };
   }
-  const api = { PLANES, AIL, FLAP, TAIL, GEAR, MATS, SPAR, FINISH, PROP, CABIN, cabinOf, topAt, BASE, start, clean, mix, copy, RAD, G0, num, shoe, run, loads, lattice, surfaces, place, bodyAt, finsOf, tailZ, finTop, wingZ, deflections, area, macOf, chordAt, effect };
+  const api = { PLANES, AIL, FLAP, TAIL, GEAR, SHOCK, LINK, MATS, SPAR, FINISH, PROP, CABIN, cabinOf, topAt, BASE, start, clean, mix, copy, RAD, G0, num, shoe, run, loads, lattice, surfaces, place, bodyAt, finsOf, tailZ, finTop, wingZ, deflections, area, macOf, chordAt, effect };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPAero = api;
 })(typeof window !== "undefined" ? window : globalThis);

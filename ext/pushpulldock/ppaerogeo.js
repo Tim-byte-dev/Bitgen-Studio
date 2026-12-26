@@ -10,7 +10,7 @@
   "use strict";
   const node = typeof module !== "undefined" && module.exports, P = node ? require("./ppaero.js") : root.PPAero, F = node ? require("./ppfoil.js") : root.PPFoil;
   const RAD = Math.PI / 180, lerp = (a, b, k) => a + (b - a) * k, clamp = F.clamp;
-  const COL = { wing: "#e8e4da", ctl: "#f59e2c", flap: "#c96f1b", tab: "#d64545", tail: "#e8e4da", body: "#d8d2c4", glass: "#7fb2d9", dark: "#2f3338", metal: "#9aa3ab", tyre: "#23262a", canard: "#e8e4da" };
+  const COL = { wing: "#e8e4da", ctl: "#f59e2c", flap: "#c96f1b", tab: "#d64545", tail: "#e8e4da", body: "#d8d2c4", glass: "#7fb2d9", dark: "#2f3338", metal: "#9aa3ab", chrome: "#dfe5ea", tyre: "#23262a", canard: "#e8e4da" };
   const new_ = (k, name, color, q) => Object.assign({ k, name, color, alpha: 1, pos: [], idx: [], ref: null }, q);
   /** rings of the same number of points -> a closed body; caps = pairs [i, j, k] of the ring's own points (or a fan) */
   function loft(part, rings, refs, cap) {
@@ -106,15 +106,16 @@
   function gear(out, S) {
     const g = S.gear, b = S.body, r = g.wheel / 2; if (g.type === "none") return; const zg = ground(S), leg = Math.max(0.045 * g.wheel, 0.05 * g.h), low = S.wing.pos < 0.3;
     /** one leg: from where it is fixed to its axle, turned about its pivot as it folds (axis "y" = back, "x" = inwards) */
-    const one = (x, y, top, rad, axis, name, zw) => {
-      const c = [x, y, zw == null ? zg + rad : zw], A = [new_("gear", name + " leg", COL.metal), new_("gear", name, COL.tyre)], w = rad * 0.62; rod(A[0], [x, axis === "x" || Math.abs(y) < 1e-9 ? y : Math.sign(y) * Math.min(Math.abs(y) * 0.5, P.bodyAt(S, x).w * 0.6), top], [x, y + (y ? Math.sign(y) * -w * 0.75 : 0), c[2]], leg * 1.25, leg); if (y) rod(A[0], [x, y - Math.sign(y) * w * 0.85, c[2]], [x, y + Math.sign(y) * w * 0.3, c[2]], leg * 0.8); else rod(A[0], [x, -w * 0.62, c[2]], [x, w * 0.62, c[2]], leg * 0.8); wheel(A[1], c, rad, w);
+    const one = (x, y, top, rad, axis, name, zw, n) => {
+      const w = rad * 0.62, oleo = n != null && LG().has(S) ? LG().parts({ name, x, y: y || 0, top, c: [x, y, zg + rad], rad, w, leg: leg * 0.62, stroke: LG().strokeOf(S) * (n ? 1 : 0.9), ext: g.ext ? g.ext[n] : 0, trail: n > 0 && g.link === "trail" && Math.abs(y) > 1e-9, nose: !n, under: axis === "x", col: COL, tools: { rod, make: new_ } }) : null, by = oleo ? oleo.by : [0, 0, 0];
+      const c = [x + by[0], y, (zw == null ? zg + rad : zw) + by[2]], A = oleo ? oleo.parts.concat(new_("gear", name, COL.tyre)) : [new_("gear", name + " leg", COL.metal), new_("gear", name, COL.tyre)]; if (oleo) { const T = A[A.length - 1]; wheel(T, c, rad, w); } else { rod(A[0], [x, axis === "x" || Math.abs(y) < 1e-9 ? y : Math.sign(y) * Math.min(Math.abs(y) * 0.5, P.bodyAt(S, x).w * 0.6), top], [x, y + (y ? Math.sign(y) * -w * 0.75 : 0), c[2]], leg * 1.25, leg); if (y) rod(A[0], [x, y - Math.sign(y) * w * 0.85, c[2]], [x, y + Math.sign(y) * w * 0.3, c[2]], leg * 0.8); else rod(A[0], [x, -w * 0.62, c[2]], [x, w * 0.62, c[2]], leg * 0.8); wheel(A[1], c, rad, w); }
       if (g.fair) { const q = new_("gear", name + " cover", COL.wing); egg(q, [c[0] + rad * 0.15, c[1], c[2] + rad * 0.32], rad * 1.75, w * 0.85, rad * 0.88, 1.35); A.push(q); }
       if (g.up > 0) { const a = g.up * (axis === "x" ? 90 : 92) * RAD, C = Math.cos(a), Q = Math.sin(a), s = y > 0 ? 1 : -1; A.forEach((p) => { for (let i = 0; i < p.pos.length; i += 3) { const dz = p.pos[i + 2] - top; if (axis === "x") { const dy = p.pos[i + 1] - y; p.pos[i + 1] = y + dy * C + s * dz * Q; p.pos[i + 2] = top - s * dy * Q + dz * C; } else { const dx = p.pos[i] - x; p.pos[i] = x + dx * C - dz * Q; p.pos[i + 2] = top + dx * Q + dz * C; } } }); }
       out.push(...A);
     };
     const bq = P.bodyAt(S, g.main), y = g.track / 2;
-    if (y < 0.01 * b.w) one(g.main, 0, bq.mid - bq.h * 0.35, r, "y", "Main wheel"); else { const W = S.wing, e = clamp(y / (W.span / 2), 0, 1), p = P.place(W, e, P.wingZ(S), W.brk, W.dih, W.dih2, 0, 0), under = low && g.main > p.x - p.c * 0.25 && g.main < p.x + p.c * 0.75, top = under ? p.z : bq.mid - bq.h * 0.55; [1, -1].forEach((s) => one(g.main, s * y, top, r, under ? "x" : "y", "Main wheel")); }
-    const nq = P.bodyAt(S, g.nose); if (g.type === "tri") one(g.nose, 0, nq.mid - nq.h * 0.5, r * 0.82, "y", "Nose wheel"); else { const q = r * 0.36, zt = nq.mid - nq.h - q * 1.6; one(g.nose, 0, nq.mid - nq.h * 0.3, q, "y", "Tail wheel", zt); }
+    if (y < 0.01 * b.w) one(g.main, 0, bq.mid - bq.h * 0.35, r, "y", "Main wheel", null, 1); else { const W = S.wing, e = clamp(y / (W.span / 2), 0, 1), p = P.place(W, e, P.wingZ(S), W.brk, W.dih, W.dih2, 0, 0), under = low && g.main > p.x - p.c * 0.25 && g.main < p.x + p.c * 0.75, top = under ? p.z : bq.mid - bq.h * 0.55; [1, -1].forEach((s) => one(g.main, s * y, top, r, under ? "x" : "y", "Main wheel", null, s > 0 ? 2 : 1)); }
+    const nq = P.bodyAt(S, g.nose); if (g.type === "tri") one(g.nose, 0, nq.mid - nq.h * 0.5, r * 0.82, "y", "Nose wheel", null, 0); else { const q = r * 0.36, zt = nq.mid - nq.h - q * 1.6; one(g.nose, 0, nq.mid - nq.h * 0.3, q, "y", "Tail wheel", zt); }
   }
   function build(S) {
     const out = [], w = S.wing, zw = P.wingZ(S), D = P.deflections(S), a = S.ail, f = S.flap, B = [0, w.brk, 1]; if (a.on) B.push(a.from, a.to); if (f.on) B.push(f.from, f.to);
@@ -146,6 +147,7 @@
   function tank(S, t, fill) {
     const w = S.wing, zw = P.wingZ(S), f = F.get(w.foil), at = lay((e) => P.place(w, e, zw, w.brk, w.dih, w.dih2, w.twist, w.inc)), W = toWorld(S, -ground(S)), out = [], xs = Array.from({ length: 9 }, (_, i) => lerp(t.c0, t.c1, i / 8)), k = clamp(fill == null ? 1 : fill, 0.04, 1); [1, -1].forEach((s) => { const p = new_("tank", "Tank", "#3f7fd0"), R = []; for (let i = 0; i <= 8; i++) { const e = s * lerp(t.from, t.to, (s > 0 ? i : 8 - i) / 8), q = at(e), lo = (x) => lerp(f.lo(x), f.up(x), 0.05), up = (x) => lerp(lo(x), lerp(f.lo(x), f.up(x), 0.95), k); R.push(xs.map((x) => at3(q, x, up(x))).concat(xs.slice().reverse().map((x) => at3(q, x, lo(x))))); } loft(p, R, null, ringCap(9)); for (let i = 0; i < p.pos.length; i += 3) { const q = W([p.pos[i], p.pos[i + 1], p.pos[i + 2]]); p.pos[i] = q[0]; p.pos[i + 1] = q[1]; p.pos[i + 2] = q[2]; } out.push(p); }); return out;
   }
+  const LG = () => (node ? require("./ppaeroleg.js") : root.PPAeroLeg);
   const BD = () => (node ? require("./ppaerobuild.js") : root.PPAeroBuild);
   const api = { tank, build, toWorld, ground, volume, open, spar, COL };
   if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroGeo = api;

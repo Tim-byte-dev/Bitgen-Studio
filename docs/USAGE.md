@@ -16987,6 +16987,34 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The blue lever and the oleo struts (3.550.0)
+
+**The constant speed unit.** An aircraft with a piston engine and *Engine ▸ Propeller blades: Constant speed* (the Tobago, the aerobatic one, the bush plane, the canard) has
+two levers in ▶ Fly: the throttle sets the **manifold pressure** (inches of mercury), the **blue lever** sets the **rpm**. A governor turns the blades to hold that rpm.
+
+| | |
+|---|---|
+| E / Q | blue lever forward / back (or pull it on the board, or give it an axis in 🎮) |
+| Take-off | both forward: about 29 in, 2700 rpm in the Tobago |
+| Climb | about 25 in, 2400 to 2500 rpm |
+| Cruise | about 23 in, 2200 to 2300 rpm |
+| More power | blue lever first, then the throttle |
+| Less power | throttle first, then the blue lever |
+
+The Engine page and ⌨ Keys say what to set for your aircraft and height. With the throttle closed the blades lie on their fine stop, the rpm falls, and the propeller brakes; the
+blue lever back makes it glide further. Much pressure at low rpm gives a warning. The manifold pressure gauge and the lever are on the ready-made boards. On a board you arranged
+yourself, add them with *Cockpit ▸ ✎ Arrange ▸ ＋ Add an instrument*.
+
+**Oleo struts.** *Wheels ▸ Legs: Oleo struts*, straight or with a **trailing link**. The Tobago has them as the real one does: a straight oleo with torque links and a shimmy damper
+at the nose, trailing links with a shock absorber at the main wheels. The page shows a strut cut open (gas, oil, the hole the oil is pressed through) beside its force. Set a sink
+rate and press **▶ Drop it**: how much of the travel it takes, how hard it pushes, whether it jumps up again.
+
+In ▶ Fly the struts carry the aircraft: they hang out in the air, take the landing, and the nose goes down when you brake or give full power. Key **5** is a new view beside the
+wheels. After a landing it says how much of their travel they took.
+
+Not in it: the mixture lever, carburettor heat, each blade setting's own efficiency, the time a cold governor needs. The pressures are estimates for an ordinary strut. Never fill or
+service a real one by them. In a flight test of a TB 10, 23 in and 2300 rpm at 4000 ft were 73 % power by its handbook; here it is 69 %. An aircraft you drew before keeps its springy legs.
+
 ## ✈ The Tobago, and how close the numbers are to real aircraft (3.549.0)
 
 📏 Sketcher ▸ ✈ Aerospace has a ninth aircraft to start from: the **🏝 Tobago TB10**, with the sizes, seats, tanks, control angles and balance limits of its type certificate.
