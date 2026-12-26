@@ -77,7 +77,7 @@
   /** what is not painted, when the aircraft is: {color, metal, rough, alpha} */
   function stuff(p) {
     if (p.k === "light") return /glass/.test(p.name) ? { color: "#b9c4cb", metal: 0.85, rough: 0.1 } : { color: p.color, metal: 0, rough: 0.12 };
-    if (p.alpha < 1) return { color: "#1c2830", metal: 0, rough: 0.04, alpha: 0.62 }; if (/^(Nose|Main|Tail) wheel$/.test(p.name)) return { color: "#1b1c1e", metal: 0, rough: 0.92 }; if (/piston/.test(p.name)) return { color: "#e6ebef", metal: 1, rough: 0.12 }; if (p.name === "Propeller") return { color: "#1f2225", metal: 0.1, rough: 0.42 }; if (p.k === "gear") return { color: /torque|absorber/.test(p.name) ? "#3c4147" : "#d5d8da", metal: 0.15, rough: 0.4 }; return { color: p.color, metal: 0, rough: 0.5 };
+    if (p.alpha < 1) return { color: "#1c2830", metal: 0, rough: 0.04, alpha: p.clear ? 0.3 : 0.62 }; if (/^(Nose|Main|Tail) wheel$/.test(p.name)) return { color: "#1b1c1e", metal: 0, rough: 0.92 }; if (/piston/.test(p.name)) return { color: "#e6ebef", metal: 1, rough: 0.12 }; if (p.name === "Propeller") return { color: "#1f2225", metal: 0.1, rough: 0.42 }; if (p.k === "gear") return { color: /torque|absorber/.test(p.name) ? "#3c4147" : "#d5d8da", metal: 0.15, rough: 0.4 }; return { color: p.color, metal: 0, rough: 0.5 };
   }
   /** the paint's colour of a part, for what cannot carry a picture */
   const flat = (S, p) => (!S.paint || !S.paint.on ? p.color : chartOf(p) ? S.paint.base : stuff(p).color);

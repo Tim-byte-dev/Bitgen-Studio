@@ -105,6 +105,8 @@
     S.speed = num(S.speed, 12, 1, 400); S.height = num(S.height, 0, 0, 20000); S.alpha = num(S.alpha, 2, -20, 35); S.load = num(S.load, 3.8, -10, 15); S.ballast = num(S.ballast, 0, 0, 1e5);
     const w = S.wing; foil(w, "naca2412"); n(w, "span", 0.05, big); n(w, "root", 0.01, 40); n(w, "tip", 0.005, 40); n(w, "sweep", -45, 65); n(w, "dih", -30, 45); n(w, "dih2", -45, 80); n(w, "brk", 0.1, 0.95); n(w, "twist", -12, 12); n(w, "inc", -10, 15); n(w, "x", -5, big); n(w, "pos", 0, 1);
     const a = S.ail; bool(a, "on"); pick(a, "type", AIL, "plain"); n(a, "from", 0.05, 0.95); n(a, "to", 0.1, 1); if (a.to < a.from + 0.03) a.to = Math.min(1, a.from + 0.03); n(a, "c", 0.08, 0.5); n(a, "max", 1, 45); n(a, "ratio", 1, 5); n(a, "stick", -1, 1); n(a, "tab", -20, 20);
+    // 3.555.0: tabs a mechanic bends on the ground, the tab along an all-moving tail, the seats. A Tobago from before gets them
+    { const tb = S.kind === "tb10", o0 = (k) => o[k] || {}; [["ail", a], ["fin", S.fin]].forEach(([k, q]) => { if (o0(k).bend == null && !tb) delete q.bend; else q.bend = num(o0(k).bend, 0, -20, 20); }); S.tail.anti = num(o0("tail").anti, tb ? 0.13 : 0, 0, 0.35); const CB = typeof module !== "undefined" && module.exports ? require("./ppaerocabin.js") : root.PPAeroCabin; if (S.body.form) S.body.trim = CB && CB.LEATHER[o0("body").trim] ? o0("body").trim : "beige"; else delete S.body.trim; }
     const f = S.flap; bool(f, "on"); pick(f, "type", FLAP, "plain"); n(f, "from", 0, 0.9); n(f, "to", 0.05, 1); if (S.ail.on && f.to > a.from) f.to = a.from; if (f.from > f.to - 0.03) f.from = Math.max(0, f.to - 0.03); n(f, "c", 0.08, 0.5); n(f, "max", 1, 60); n(f, "d", 0, 60); f.d = Math.min(f.d, f.max);
     const c = S.canard; bool(c, "on"); foil(c, "naca0012"); n(c, "span", 0.02, big); n(c, "root", 0.005, 20); n(c, "tip", 0.005, 20); n(c, "sweep", -45, 65); n(c, "dih", -30, 45); n(c, "inc", -10, 15); n(c, "x", -5, big); n(c, "z", -20, 20); bool(c, "elev"); n(c, "c", 0.08, 1); n(c, "max", 1, 45);
     const t = S.tail; pick(t, "type", TAIL, "conv"); foil(t, "naca0009"); n(t, "span", 0.02, big); n(t, "root", 0.005, 20); n(t, "tip", 0.005, 20); n(t, "sweep", -45, 65); n(t, "dih", -30, 60); n(t, "inc", -10, 10); n(t, "x", -5, big); bool(t, "all"); n(t, "c", 0.08, 0.6); n(t, "max", 1, 45); n(t, "d", -45, 45); t.d = clamp(t.d, -t.max, t.max); bool(t, "tab"); n(t, "tabc", 0.08, 0.6); n(t, "tabd", -25, 25);
@@ -144,6 +146,8 @@
     const y = e * h, z = z0 + (e <= b ? e * h * da : b * h * da + (e - b) * h * db), x = W0.x + W0.root / 4 + y * Math.tan(W0.sweep * RAD);
     return { x, y, z, c, tw: (inc || 0) + (twist || 0) * e, g: (e <= b ? dihA : dihB == null ? dihA : dihB) * RAD };
   }
+  /** 3.555.0: the tab along an all-moving tail goes the same way as the tail, about half as far (type certificate A51EU: 0 to 15 degrees up with the tail all the way over) */
+  const antiOf = (S) => (S.tail.all && S.tail.anti > 0 ? 0.47 * S.tail.d : 0);
   function deflections(S) {
     const a = S.ail, u = a.stick, m = a.max, big = Math.abs(u) * m, small = a.type === "diff" ? big / a.ratio : a.type === "frise" ? big / 1.3 : big, f = S.flap.on ? S.flap.d : 0;
     // stick to the right (+): the right aileron goes up (-), the left one down (+)
@@ -317,7 +321,7 @@
   }
   /** how many points a ring of the drawn body has */
   const ringOf = (S) => (FM.on(S) || cabinOf(S) ? 56 : 28);
-  const api = { FORMS: FM.FORMS, ringOf, PLANES, AIL, FLAP, TAIL, GEAR, SHOCK, LINK, MATS, SPAR, FINISH, PROP, CABIN, cabinOf, topAt, BASE, start, clean, mix, copy, RAD, G0, num, shoe, run, loads, lattice, surfaces, place, bodyAt, finsOf, tailZ, finTop, wingZ, deflections, area, macOf, chordAt, effect };
+  const api = { antiOf, FORMS: FM.FORMS, ringOf, PLANES, AIL, FLAP, TAIL, GEAR, SHOCK, LINK, MATS, SPAR, FINISH, PROP, CABIN, cabinOf, topAt, BASE, start, clean, mix, copy, RAD, G0, num, shoe, run, loads, lattice, surfaces, place, bodyAt, finsOf, tailZ, finTop, wingZ, deflections, area, macOf, chordAt, effect };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPAero = api;
 })(typeof window !== "undefined" ? window : globalThis);

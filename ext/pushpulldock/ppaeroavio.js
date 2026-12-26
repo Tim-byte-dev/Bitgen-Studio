@@ -18,6 +18,11 @@
     F.dead = R().live(a, "flaps") ? null : { flap: true };
     d.reg = (Z.S.paint && Z.S.paint.on && Z.S.paint.reg) || ""; d.av = a; d.nv = R().nav(a, F.pos, d.hdg); d.oil = q; d.hold = !!Z.hold; d.carb = c.carb || 0; d.mix = c.mix == null ? 1 : c.mix; return d;
   }
+  /** 3.555.0: the fuel selector: turned; and what it says when an engine stops for want of fuel */
+  const SIDE = { l: "LEFT", r: "RIGHT", off: "OFF" }; function turn(Z, to) { if (Z.F.ctl.sel === to) return ""; Z.F.ctl.sel = to; const t = Z.F.tank; return "Fuel " + SIDE[to] + (to === "off" ? ": the engine stops when the pipes are empty" : t ? ", " + Math.round(t[to === "r" ? 1 : 0] * 100) + " % in that tank" : ""); }
+  function thirst(Z) { const s = Z.F.ctl.sel, t = Z.F.tank; if (!s || !t) return ""; if (s === "off") return "The fuel selector is on OFF"; const o = t[s === "r" ? 0 : 1]; return "The " + SIDE[s].toLowerCase() + " tank is empty" + (o > 0.01 ? ": fuel selector to " + SIDE[s === "r" ? "l" : "r"] : ", and so is the other one"); }
+  /** the wing one does not take from gets heavy: told once each time */
+  function uneven(Z) { const s = Z.F.ctl.sel, t = Z.F.tank; if (!t || !s || s === "off") return ""; const kg = (t[0] - t[1]) * Z.M.fuel / 2; if (Math.abs(kg) < 11 || (s === "l") === (kg > 0)) { if (Math.abs(kg) < 8) Z.uneven = false; return ""; } if (Z.uneven) return ""; Z.uneven = true; return "The " + (kg > 0 ? "left" : "right") + " wing is " + Math.round(Math.abs(kg)) + " kg heavier: time to change the tank"; }
   const NAME = { com: "COM ", nv: "NAV " }, CB = (n) => (R().CB.find((q) => q[0] === n) || [n, n])[1];
   const who = (of, f) => { const S = R().STATIONS, L = of === "adf" ? [S.ndb] : of === "nv" ? [S.ils, S.vor] : [], s = L.find((q) => Math.abs(q.f - f) < 0.004); return s ? " · " + s.name : ""; };
   function press(Z, r, q) {
@@ -37,5 +42,5 @@
     p.append(el("b", "t", "Stations round the field")); row(S.ils.name, MHZ(S.ils.f), ["on NAV 1", () => { a.nv[0][0] = S.ils.f; up("NAV 1 " + MHZ(S.ils.f) + ": keep both needles in the middle"); }], "tune-ils"); row(S.vor.name, MHZ(S.vor.f), ["on NAV 2", () => { a.nv[1][0] = S.vor.f; up("NAV 2 " + MHZ(S.vor.f)); }], "tune-vor"); row(S.ndb.name, String(S.ndb.f), ["on the ADF", () => { a.adf[0] = S.ndb.f; up("ADF " + S.ndb.f + ": the green needle points at it"); }], "tune-ndb");
     p.append(el("div", "", "In the cockpit: turn the mouse wheel over a radio's knob (Shift = the big steps), click ↔ to swap. DME shows the distance to what NAV 1 is on. Nobody answers on COM: there is no radio traffic."));
   }
-  const api = { begin, tick, lit, press, tip, card, radios, has, LIT }; if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroAvio = api;
+  const api = { turn, thirst, uneven, SIDE, begin, tick, lit, press, tip, card, radios, has, LIT }; if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroAvio = api;
 })(typeof window !== "undefined" ? window : globalThis);

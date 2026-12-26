@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.555.0", "aero-cabin", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");
+  M("3.555.0", "aero-fuelsel", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");
+  M("3.555.0", "aero-trims", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");
+  M("3.555.0", "aero-cabin-sim", "test-cabin555 (39: the open windows, nothing through the skin, the selector and its two tanks, the tabs, the simulator's files), -ui (15, real clicks and the picture measured); how it looks and feels is for a person");
   M("3.554.0", "aero-pit", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");
   M("3.554.0", "aero-radios", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");
   M("3.554.0", "aero-breakers", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");

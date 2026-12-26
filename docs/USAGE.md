@@ -16987,6 +16987,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The Tobago's cabin, fuel selector and trims (3.555.0)
+
+**The cabin.** The windows are open now: from outside you see the seats, the panel and the yokes, and from the pilot's seat you see the lining, the doors' windows and the wing. Two front
+seats with headrests, a bench with an armrest behind, belts, a tunnel between the seats, carpet and roof lining. *Body ▸ Seats* chooses the leather. In ▶ Fly, *Cabin* on the bar looks
+back. It belongs to *Body ▸ Shape ▸ Touring aircraft with an engine cowling*; exports for printing still get a closed body.
+
+**The fuel selector** is under the pilot's yoke: LEFT, OFF, RIGHT. There is no "both". Press *Fuel* on the bar in ▶ Fly (the yokes move out of the way) and click it, or press **T** for the
+other tank.
+
+- Only the chosen tank goes down. The strips LEFT and RIGHT in the middle show both.
+- The fuller wing gets heavier and pulls down. bitGen tells you when it is time to change.
+- An empty tank or OFF stops the engine after some seconds. Turn to the other tank and it runs again.
+
+**The trims a TB10 has.** Only one is set in flight: the trim wheel, for the nose. It works on a tab along the whole back edge of the tail, which moves with the tail and gives the yoke
+its weight. The rudder and the right aileron each have a small tab that a mechanic bends on the ground: *Controls ▸ Bent tab* and *Tab on the right aileron*, in degrees. How strongly
+those two act is an estimate, and the tail tab's own lift is not in the sums.
+
+**In Flight Simulator 2024** the seats, the lining and the open windows go along, and the selector shows the simulator's. Not tried in the simulator yet. The doors do not open.
+
 ## ✈ The Tobago's cockpit: radios, breakers, yokes and pedals (3.554.0)
 
 The Tobago has its own cockpit now, after photos of the real one: two padded panels, the radios between them, a pedestal with switches and levers, a breaker panel by the left knee,
