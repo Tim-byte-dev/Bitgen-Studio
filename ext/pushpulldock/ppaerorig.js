@@ -33,7 +33,7 @@
   const ID = { q: [1, 0, 0, 0], t: [0, 0, 0] };
   /** x' = q·x + t for a turn by ang about the line (p, a) */
   const about = (h, u) => { const q = L.axis(h.a[0], h.a[1], h.a[2], h.ang * u), r = L.rot(q, h.p); return { q, t: [h.p[0] - r[0], h.p[1] - r[1], h.p[2] - r[2]] }; }, then = (A, B) => { const r = L.rot(B.q, A.t); return { q: L.mul(B.q, A.q), t: [r[0] + B.t[0], r[1] + B.t[1], r[2] + B.t[2]] }; };
-  const share = (act) => ({ flap: act.flap || 0, gear: act.gear == null ? 0 : 1 - act.gear, rollR: Math.max(0, act.roll || 0), rollL: Math.max(0, -(act.roll || 0)), pull: Math.max(0, act.pitch || 0), push: Math.max(0, -(act.pitch || 0)), yawR: Math.max(0, act.yaw || 0), yawL: Math.max(0, -(act.yaw || 0)), throttle: act.thr || 0, prop: act.prop == null ? 1 : act.prop, ...(act.legs ? { legIn0: Math.max(0, act.legs[0]), legIn1: Math.max(0, act.legs[1]), legIn2: Math.max(0, act.legs[2]), legOut0: Math.max(0, -act.legs[0]), legOut1: Math.max(0, -act.legs[1]), legOut2: Math.max(0, -act.legs[2]) } : null) });
+  const share = (act) => ({ flap: act.flap || 0, gear: act.gear == null ? 0 : 1 - act.gear, rollR: Math.max(0, act.roll || 0), rollL: Math.max(0, -(act.roll || 0)), pull: Math.max(0, act.pitch || 0), push: Math.max(0, -(act.pitch || 0)), yawR: Math.max(0, act.yaw || 0), yawL: Math.max(0, -(act.yaw || 0)), throttle: act.thr || 0, cold: 1 - (act.carb || 0), mix: act.mix == null ? 1 : act.mix, prop: act.prop == null ? 1 : act.prop, ...(act.legs ? { legIn0: Math.max(0, act.legs[0]), legIn1: Math.max(0, act.legs[1]), legIn2: Math.max(0, act.legs[2]), legOut0: Math.max(0, -act.legs[0]), legOut1: Math.max(0, -act.legs[1]), legOut2: Math.max(0, -act.legs[2]) } : null) });
   function pose(part, act) { const u = share(act); let T = null; for (const k in part.moves) { if (!(u[k] > 1e-4)) continue; const h = part.moves[k], n = Array.isArray(h) ? h : [h]; for (const x of n) { const A = x.slide ? { q: ID.q, t: x.slide.map((v) => v * u[k]) } : about(x, u[k]); T = T ? then(T, A) : A; } } return T || ID; }
 
   /* ---------------- the cockpit */
@@ -45,7 +45,13 @@
   /** where the pilot's eyes are, in the aircraft's own axes: on the first seat, high enough to see over the nose */
   function eyeOf(S) { const w = C.wbOf(S), it = w.items.find((i) => !i.fuel && /pilot/i.test(i.name)) || w.items.find((i) => !i.fuel), b = S.body, x = clamp(it ? it.x : S.mass.loadx || b.len * 0.35, b.len * 0.12, b.len * 0.8), q = P.bodyAt(S, x); let z = q.mid + q.h * 0.62; for (let u = 0; u <= 1; u += 0.05) { const g = x * u, t = P.bodyAt(S, g); if (x - g > 0.04 * b.len) z = Math.max(z, t.mid + t.h + 0.05 * (x - g)); } const K = P.cabinOf(S); if (K) return [x, 0, Math.max(K.cowl + 0.16 * b.h, Math.min(q.mid + q.h * 0.78, 0.8 * K.H))]; return [x, 0, Math.min(z, q.mid + q.h * 1.35)]; }
   const yokeFor = (S, p) => (p && p.stick ? p.stick : S.wing.span >= 4 && ["light", "tb10"].includes(S.kind) ? "yoke" : "stick");
+  /** 3.554.0: where the drawing of the instruments is: one board, or the surfaces of a cockpit after photos (ppaeropit.js) -> parts with uv (v = 0 at the top) */
+  function screens(K, panel) {
+    const H = panel.h || 440, L = K.faces || [{ id: "board", x: 0, y: 0, w: 1200, h: H, c: K.board.c, right: K.board.right, up: K.board.up, W: K.board.w, H: K.board.h }];
+    return L.map((f) => { const pos = [], uv = [], u0 = f.x / 1200, u1 = (f.x + f.w) / 1200, v0 = f.y / H, v1 = (f.y + f.h) / H; [[-1, -1, u0, v1], [1, -1, u1, v1], [1, 1, u1, v0], [-1, 1, u0, v0]].forEach(([u, v, s, t]) => { for (let k = 0; k < 3; k++) pos.push(f.c[k] + f.right[k] * u * f.W / 2 + f.up[k] * v * f.H / 2); uv.push(s, t); }); return { k: "cockpit", id: f.id, name: f.id === "board" ? "Instrument_board" : "Screen_" + f.id, pos, uv, idx: [0, 1, 2, 0, 2, 3], n: cross(f.right, f.up), moves: f.moves || {} }; });
+  }
   function cockpit(S, panel, unit) {
+    if (panel && panel.pit) { const X = node ? require("./ppaeropit.js") : root.PPAeroPit, e = eyeOf(S), n = unit || (S.wing.span < 4 ? S.body.w / 1.0 : clamp(S.body.w / 1.05, 0.66, 1)); if (X) return X.build(S, panel, e[0], e[2], n, { tube, box3 }); }
     const p = panel || {}, eye = eyeOf(S), k = unit || (S.wing.span < 4 ? S.body.w / 1.0 : clamp(S.body.w / 1.05, 0.66, 1)), hh = (p.h || 440) / 1200, W = 1.12 * Math.min(1, 0.52 / hh) * k, H = W * hh, ex = eye[0], ez = eye[2], bx = ex - 0.74 * k, top = ez - 0.13 * k, tilt = 0.14, D = { dark: "#3a3f43", soft: "#26292c", grey: "#7d8387", light: "#c9c4b6" };
     // the board leans away at its top, so that it looks at the pilot
     const up = [-Math.sin(tilt), 0, Math.cos(tilt)], c = [bx + up[0] * 0.5 * H, 0, top - H / 2 * Math.cos(tilt)], at = (u, v, out) => [c[0] + up[0] * v + (out || 0) * Math.cos(tilt), u, c[2] + up[2] * v + (out || 0) * Math.sin(tilt)], board = { c, right: [0, 1, 0], up, w: W, h: H }, parts = [], m = 0.05 * k;
@@ -63,6 +69,6 @@
       if (cs) { const y2 = y0 + 0.022 * k, m2 = { prop: { a: [0, 1, 0], p: [x0, y2, z0], ang: -0.95 } }; parts.push(tube("Propeller lever", D.light, [[x0, y2, z0], [x0 + 0.075 * k, y2, z0 + 0.12 * k]], 0.007 * k, { moves: m2 }), tube("Propeller knob", "#2563c9", [[x0 + 0.075 * k, y2 - 0.017 * k, z0 + 0.12 * k], [x0 + 0.075 * k, y2 + 0.017 * k, z0 + 0.12 * k]], 0.018 * k, { moves: m2 })); }   /* 3.550.0: blue, as everywhere */ }
     return { eye, k, board, parts, sort };
   }
-  const api = { hinge, rig, pose, about, then, share, eyeOf, cockpit, yokeFor };
+  const api = { hinge, rig, pose, about, then, share, eyeOf, cockpit, screens, yokeFor };
   if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroRig = api;
 })(typeof window !== "undefined" ? window : globalThis);

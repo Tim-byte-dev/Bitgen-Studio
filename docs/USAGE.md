@@ -16987,6 +16987,35 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The Tobago's cockpit: radios, breakers, yokes and pedals (3.554.0)
+
+The Tobago has its own cockpit now, after photos of the real one: two padded panels, the radios between them, a pedestal with switches and levers, a breaker panel by the left knee,
+two ram's-horn yokes (a clock on the left one) and ribbed pedals. You sit on the left. A Tobago you made before gets it by itself, unless you arranged its board: then choose *Cockpit ▸
+Layout ▸ Tobago cockpit*. Any other aircraft can have it the same way.
+
+**Look round.** *Ahead, Radios, Levers, Breakers, Pedals* on the bar in ▶ Fly, or **C** for the next one. **Y** takes the yokes away to see what is behind them.
+
+| What | How |
+|---|---|
+| Tune COM, NAV, ADF, or set a course | mouse wheel over the knob, or drag it up and down. **Shift** = the big steps |
+| Swap standby and active | click ↔ |
+| Transponder | click a digit; the knob at its left is off, standby, on |
+| Switches, master, alternator | click. The switches for the lights are the same as 💡 and **L** |
+| Breakers | click: it comes out and what hangs on it stops. Click again: back in |
+| Throttle, blue lever, mixture, carburettor heat | take the knob and push or pull |
+| Yoke | take it and move the mouse |
+
+**What it does.** Without the master there are no radios, lights or flaps; the engine runs on. The mixture pulled all the way back stops the engine; pushed in, it runs again.
+Carburettor heat takes about a tenth of the power.
+
+**Something to tune in.** 📻 lists three stations round the field: a landing system for runway 36 (110.30), a VOR (113.30) and a beacon (380). Put the landing system on NAV 1, fly from
+the south and keep both needles in the middle: that brings you to the runway. DME shows the distance. Nobody answers on COM.
+
+*Cockpit ▸ ✎ Arrange the instruments* works here too; each lighter field in the picture is one surface in the cockpit.
+
+**In Flight Simulator 2024** the whole cockpit goes along: yokes, pedals and levers move, and the radios show what the simulator has tuned. There the mouse does not turn or click them:
+use the simulator's own radio window or keys. Breakers are only drawn. Not tried in the simulator yet.
+
 ## ✈ Lights, flying at night, and the front of the Tobago (3.553.0)
 
 **Lights.** Every aircraft of 4 m span or more with an engine has them now: red on the left wing tip, green on the right, white at the back, white strobes, a red beacon, and

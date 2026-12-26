@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.554.0", "aero-pit", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");
+  M("3.554.0", "aero-radios", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");
+  M("3.554.0", "aero-breakers", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");
+  M("3.554.0", "aero-pit-sim", "test-pit554 (60: the drawing and its surfaces, tuning, needles, breakers and what they stop, mixture, yokes, pedals, the simulator's files), -ui (27, real clicks, wheel and drags on the 3D panels); how it looks and feels is for a person");
   M("3.553.0", "aero-night", "test-lights553 (22: which light is where and from where it is seen, when it flashes, the simulator's lines), -ui (15, the picture measured by day and night), test-form552 (27: the openings of the nose); how it looks is for a person");
   M("3.553.0", "aero-lights-sim", "test-lights553 (22: which light is where and from where it is seen, when it flashes, the simulator's lines), -ui (15, the picture measured by day and night), test-form552 (27: the openings of the nose); how it looks is for a person");
   M("3.553.0", "aero-front", "test-lights553 (22: which light is where and from where it is seen, when it flashes, the simulator's lines), -ui (15, the picture measured by day and night), test-form552 (27: the openings of the nose); how it looks is for a person");
