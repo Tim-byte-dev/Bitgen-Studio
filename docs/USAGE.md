@@ -16987,6 +16987,28 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ Lights, flying at night, and the front of the Tobago (3.553.0)
+
+**Lights.** Every aircraft of 4 m span or more with an engine has them now: red on the left wing tip, green on the right, white at the back, white strobes, a red beacon, and
+landing lights behind glass in the front edge of both wings. *Cockpit ▸ Lights* takes them off. Each position light is seen only from its own side, as on a real aircraft.
+
+**In ▶ Fly:**
+
+| | |
+|---|---|
+| **N** or the ☀ button | day, dusk, night |
+| **L** | landing lights; they light the runway and the fields in front of you |
+| 💡 | a box each for position lights, strobes, beacon and landing lights |
+
+At night the runway has white edge lights, green ones where it begins and red ones where it ends, rows of lights leading to it, and four lights beside it for the glide: two white and
+two red means you come in right, more red means too low, more white too high. Windows are lit and there are stars. The last choice is kept for the next flight.
+
+**In Flight Simulator 2024** the lights go along and work with the simulator's own keys and controls for lights. Not tried in the simulator yet.
+
+**The front.** The Tobago's cowling has two separate air inlets, one on each side of the spinner, with the cylinders' cooling fins behind them, a collar round the spinner, a chin
+intake with bars, and the small round air hole. The stripes run round the front. It belongs to *Body ▸ Shape ▸ Touring aircraft with an engine cowling*. A Tobago with that shape gets
+it by itself.
+
 ## ✈ The Tobago after its drawing, with its cowling (3.552.0)
 
 **✈ Aerospace ▸ 🏝 Tobago TB10** is now shaped after a three-view drawing of the real one: the low hood, the wraparound windscreen, the gull-wing doors, the slim tail and the swept

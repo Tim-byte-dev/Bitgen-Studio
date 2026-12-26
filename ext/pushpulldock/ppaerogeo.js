@@ -79,9 +79,9 @@
     const L = K.xr - K.xb, T = K.xt - K.xe; both(pane(K.xb + 0.1 * L, K.xr - 0.07 * L, () => 57 * RAD, () => 88.6 * RAD)); both(pane(K.xb + 0.22 * L, K.xm - d, sill, () => up)); both(pane(K.xm + d, K.xe + 0.42 * T, sill, () => up)); out.push(pane(K.xe + 0.12 * T, K.xe + 0.72 * T, () => 60 * RAD, () => 120 * RAD));
   }
   /** 3.552.0: a body after a drawing, with its cowling (ppaeroform.js) */
-  const FM = node ? require("./ppaeroform.js") : root.PPAeroForm, TOOLS = { make: new_, COL, loft, ringCap, rod: (p, a, b, r0, r1) => rod(p, a, b, r0, r1), egg: (...q) => egg(...q) };
+  const FM = node ? require("./ppaeroform.js") : root.PPAeroForm, TOOLS = { make: new_, COL, loft, ringCap, rod: (p, a, b, r0, r1) => rod(p, a, b, r0, r1), egg: (...q) => egg(...q), at3 }, LI = () => (node ? require("./ppaerolight.js") : root.PPAeroLight);
   function body(out, S) {
-    if (FM.on(S)) { FM.body(out, S, TOOLS); const v = S.fin.at === "body" ? P.finsOf(S)[0] : null; FM.details(out, S, TOOLS, v && v.y === 0 ? { x: v.x + S.fin.root / 4 + S.fin.h * Math.tan(S.fin.sweep * RAD), z: v.z + S.fin.h } : null); return; }
+    if (FM.on(S)) { FM.body(out, S, TOOLS); FM.details(out, S, TOOLS); return; }
     const K = P.cabinOf(S); if (K) return cabin(out, S, K);
     const b = S.body, p = new_("body", "Body", COL.body), xs = []; for (let i = 0; i <= 40; i++) xs.push(i / 40); const sq = lerp(2, 3.2, b.shape);
     const R = [[0, 0.02], ...xs.slice(1).map((u) => [u, 1])].map(([u, k]) => { const q = P.bodyAt(S, u * b.len), w = Math.max(q.w, b.w * 0.012) * (k < 1 ? 0.02 : 1), h = Math.max(q.h, b.h * 0.012) * (k < 1 ? 0.02 : 1); return ring(28, (t) => { const c = Math.cos(t), s = Math.sin(t), f = Math.pow(Math.pow(Math.abs(c), sq) + Math.pow(Math.abs(s), sq), -1 / sq); return [u * b.len, -w * c * f, q.mid + h * s * f]; }); });
@@ -93,8 +93,8 @@
   }
   function prop(out, S, x, y, z, dir, sp) {
     const e = S.eng, r = e.dia / 2, hub = r * 0.13, spin = { at: [x, y, z], dir: [1, 0, 0] }, a = new_("eng", "Propeller", COL.dark, { spin }), c = new_("eng", "Spinner", COL.ctl, { spin });
-    lathe(c, [x, y, z], [-dir, 0, 0], sp ? [[-sp.back, sp.r], [0, sp.r * 0.99], [0.22, 0.92], [0.42, 0.78], [0.62, 0.58], [0.8, 0.35], [0.93, 0.15], [1, 0.03]].map((v, i) => (i < 2 ? v : [v[0] * sp.tip, v[1] * sp.r])) : [[-hub * 0.7, hub], [hub * 0.4, hub], [hub * 1.2, hub * 0.7], [hub * 1.8, hub * 0.05]], 18);
-    for (let i = 0; i < e.blades; i++) { const t = 2 * Math.PI * i / e.blades, R = [0.1, 0.25, 0.45, 0.7, 0.9, 1].map((k) => { const ch = r * 0.17 * Math.sin(Math.PI * clamp(0.18 + 0.72 * k, 0, 1)) * (k > 0.95 ? 0.5 : 1), tw = lerp(62, 18, k) * RAD, th = ch * 0.13; return [[-ch / 2, 0], [0, th], [ch / 2, 0], [0, -th]].map(([u, v]) => { const px = (u * Math.sin(tw) + v * Math.cos(tw)) * dir, q = u * Math.cos(tw) - v * Math.sin(tw), ry = k * r; return [x + px, y + ry * Math.cos(t) - q * Math.sin(t), z + ry * Math.sin(t) + q * Math.cos(t)]; }); }); loft(a, dir > 0 ? R : R.map((g) => g.slice().reverse())); }
+    lathe(c, [x, y, z], [-dir, 0, 0], sp ? [[-sp.back, sp.r], [0, sp.r * 0.99], [0.22, 0.92], [0.42, 0.78], [0.62, 0.58], [0.8, 0.35], [0.93, 0.15], [1, 0.03]].map((v, i) => (i < 2 ? v : [v[0] * sp.tip, v[1] * sp.r])) : [[-hub * 0.7, hub], [hub * 0.4, hub], [hub * 1.2, hub * 0.7], [hub * 1.8, hub * 0.05]], sp ? 36 : 18);
+    for (let i = 0; i < e.blades; i++) { const t = 2 * Math.PI * i / e.blades + (sp ? 1.22 : 0), R = [0.1, 0.25, 0.45, 0.7, 0.9, 1].map((k) => { const ch = r * 0.17 * Math.sin(Math.PI * clamp(0.18 + 0.72 * k, 0, 1)) * (k > 0.95 ? 0.5 : 1), tw = lerp(62, 18, k) * RAD, th = ch * 0.13; return [[-ch / 2, 0], [0, th], [ch / 2, 0], [0, -th]].map(([u, v]) => { const px = (u * Math.sin(tw) + v * Math.cos(tw)) * dir, q = u * Math.cos(tw) - v * Math.sin(tw), ry = k * r; return [x + px, y + ry * Math.cos(t) - q * Math.sin(t), z + ry * Math.sin(t) + q * Math.cos(t)]; }); }); loft(a, dir > 0 ? R : R.map((g) => g.slice().reverse())); }
     out.push(c, a);
   }
   function engines(out, S) {
@@ -133,7 +133,7 @@
     }
     P.finsOf(S).forEach((v, i) => { const q = S.fin; surface(out, { k: "fin", name: "Fin", color: COL.tail, foil: q.foil, fin: i, cuts: [0, 0.06, 0.95, 1], at: lay((e) => ({ fin: true, x: v.x + q.root / 4 + e * q.h * Math.tan(q.sweep * RAD), y: v.y, z: v.z + e * q.h, c: P.chordAt(q, e), tw: 0, g: Math.PI / 2 })), ctl: (e) => (e > 0.06 && e < 0.95 ? { id: "r", name: "Rudder", color: COL.ctl, c: q.c, d: D.rud, max: q.max, type: "rud", tab: q.tab ? { c: q.tabc, d: q.tabd, from: 0.15, to: 0.5, name: "Rudder trim tab" } : null } : null) }); });
     if (S.wb) S.wb.items.forEach((i) => { if (!i.fuel || !i.tank || i.tank.in !== "tips") return; const d = BD().tipPod(S, i), p = P.place(w, 1, zw, w.brk, w.dih, w.dih2, 0, 0); [1, -1].forEach((s) => out.push(egg(new_("tank", "Tip tank", COL.wing), [p.x + 0.2 * p.c, s * (p.y + d[0] * 0.8), p.z], d[1], d[0], d[0], 1.1))); });   // 3.546.0
-    body(out, S); engines(out, S); gear(out, S);
+    body(out, S); engines(out, S); gear(out, S); if (S.lights && LI()) LI().parts(out, S, TOOLS);
     const up = -ground(S), W = toWorld(S, up), box = { min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] };
     const parts = out.filter((p) => p.idx.length); parts.forEach((p) => { if (volume(p) < 0) for (let i = 0; i < p.idx.length; i += 3) { const q = p.idx[i + 1]; p.idx[i + 1] = p.idx[i + 2]; p.idx[i + 2] = q; } for (let i = 0; i < p.pos.length; i += 3) { const q = W([p.pos[i], p.pos[i + 1], p.pos[i + 2]]); for (let k = 0; k < 3; k++) { p.pos[i + k] = q[k]; box.min[k] = Math.min(box.min[k], q[k]); box.max[k] = Math.max(box.max[k], q[k]); } } if (p.spin) p.spin = { at: W(p.spin.at), dir: [0, 1, 0] }; });
     return { parts, up, box };

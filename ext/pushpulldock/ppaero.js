@@ -123,6 +123,7 @@
     if (S.panel) { const G = typeof module !== "undefined" && module.exports ? require("./ppgauges.js") : root.PPGauges, stick = S.panel.stick, q = G ? G.clean(S.panel) : null; if (q) { S.panel = q; if (stick === "yoke" || stick === "stick") q.stick = stick; } else delete S.panel; }
     // 3.546.0: what it is built of (ppaerobuild.js), only when something on the Build or Engine page was changed
     if (S.build && typeof S.build === "object") { const q = S.build, id = (v, d) => (/^[a-z0-9]{0,14}$/.test(v == null ? "-" : String(v)) ? String(v) : d); S.build = { auto: q.auto !== false, skin: id(q.skin, "al2024"), t: num(q.t, 0.5, 0.01, 20), body: id(q.body, "al2024"), bt: num(q.bt, 0.6, 0.01, 20), ribs: num(q.ribs, 0.4, 0.02, 3), sys: num(q.sys, 0, 0, 1e5), engine: id(q.engine, ""), ...(q.sysx > 0 ? { sysx: num(q.sysx, 1, 0, big) } : {}), stall: num(q.stall, 23, 1, 90) }; } else delete S.build;
+    S.lights = o.lights == null ? w.span >= 4 && S.eng.type !== "none" : !!o.lights;   // 3.553.0 (ppaerolight.js)
     // 3.551.0: the paint (ppaeropaint.js) and the liveries that were kept
     { const Q = PT(); if (Q) { S.paint = Q.clean(o.paint, S.kind, !!o.paint); const L = Q.cleanList(o.liveries, S.kind); if (L.length) S.liveries = L; else delete S.liveries; } }
     const s = S.spar; pick(s, "mat", MATS, "spruce"); pick(s, "shape", SPAR, "solid"); n(s, "at", 0.1, 0.7); n(s, "w", 0.0005, 3); n(s, "wall", 0.0001, 0.2); n(s, "taper", 0.1, 1); n(s, "depth", 0.2, 1);

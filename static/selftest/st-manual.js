@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.553.0", "aero-night", "test-lights553 (22: which light is where and from where it is seen, when it flashes, the simulator's lines), -ui (15, the picture measured by day and night), test-form552 (27: the openings of the nose); how it looks is for a person");
+  M("3.553.0", "aero-lights-sim", "test-lights553 (22: which light is where and from where it is seen, when it flashes, the simulator's lines), -ui (15, the picture measured by day and night), test-form552 (27: the openings of the nose); how it looks is for a person");
+  M("3.553.0", "aero-front", "test-lights553 (22: which light is where and from where it is seen, when it flashes, the simulator's lines), -ui (15, the picture measured by day and night), test-form552 (27: the openings of the nose); how it looks is for a person");
   M("3.552.0", "aero-tobago-shape", "test-form552 (25: the shape against figures read off the drawing, the cowling's parts, what the sums and the paint make of it), -ui (7); whether it looks like the real one is for a person");
   M("3.552.0", "aero-form", "test-form552 (25: the shape against figures read off the drawing, the cowling's parts, what the sums and the paint make of it), -ui (7); whether it looks like the real one is for a person");
   M("3.551.0", "aero-paint", "test-paint551 (26: the flat map, each corner on it, the schemes, what is kept, the simulator's files), -ui (20, the files read back in as a 3D model); the look in the simulator is for a person");
