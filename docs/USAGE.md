@@ -16987,6 +16987,27 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎨 Paint a livery in the image editor (3.561.0)
+
+**Paint any part of a 📏 Sketcher model with the image editor's own tools**: pen shapes, type, gradients, layer styles, your logo.
+
+1. Pick the solids: *🗂 Outline*, *Ctrl+click* for several. For an aircraft: hull, belly, fin and doors.
+2. Look at them straight on: *View ▾ ▸ Front* (or Back, Left, Right, Top) with *Persp* off.
+3. *📽 ▸ 🎨 Paint this view* (or *✈ Aerospace ▸ This drawing ▸ 🎨 Paint a livery…*). Choose 2048, 4096 or 8192 pixels along the longer side. The image editor opens, in a tab of its own, with the picked parts as a *📏 Guide* and an empty *Paint* layer under it.
+4. Paint under the guide, on as many layers as you like. The guide shows windows and shading through the paint; it never becomes part of it.
+5. *File ▸ 📏 Put the Paint on the Model*. You are back in the Sketcher, with the paint on. One *↶* step.
+
+Paint a little more and put it on again: the same coat is replaced. For the other side, look from the other side and do the same.
+
+- Where you paint nothing, the solid keeps its own colour. The inside stays unpainted.
+- The paint moves with its solids: a joint, a move, the landing gear slider.
+- *⤓ Export .glb* carries it, as textures. A 3D print or an .stl has no colours.
+- *📽* lists every coat, with a tick to hide it and 👁 to look from where it was painted.
+- It is thrown on straight from the side. Surfaces that run away from the view (the top of the hull) get it stretched: for something to read there, paint another coat from *Top*.
+- The paint belongs to the model by its name: rename the model, and an open painting no longer finds it. Start a new one.
+
+**The A310 comes painted** (*☰ File ▸ 🎁 Examples*): bitGen Studio's colours, the butterfly on the fin and the engines, registration VH-BGA. Its four pictures are copied into your project's images.
+
 ## 🎚 Landing gear, cockpit seats, and instances (3.560.0)
 
 **An ✈ Aerospace aircraft:** the *Wheels* page has a ☑ *Fixed gear* tick and, when it is off, a *Landing gear* slider from *Down and locked* to *Up and locked*. The wheels follow while you drag; the drag of the aircraft changes with them.

@@ -346,7 +346,8 @@
       fitSun(); paintSel(); draw();
     }
     /** 3.560.0: solids shown somewhere else for the moment, the model untouched (🎚 a slider being dragged): Map(group id -> {R, t}) | null = as they are */
-    function pose(m) { model.children.forEach((o) => { const g = o.userData.gid; if (g == null) return; const d = m && m.get(g); if (d) { o.matrixAutoUpdate = false; o.matrix.set(d.R[0][0], d.R[0][1], d.R[0][2], d.t[0], d.R[1][0], d.R[1][1], d.R[1][2], d.t[1], d.R[2][0], d.R[2][1], d.R[2][2], d.t[2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; } else if (!o.matrixAutoUpdate) { o.matrixAutoUpdate = true; o.updateMatrix(); } }); draw(); }
+    function pose(m) { const pj = root.PPProject && root.PPProject.state ? root.PPProject.state().group : null; model.children.concat(pj ? pj.children : []).forEach((o) => {   // (+ the paint on them, ppproject.js)
+       const g = o.userData.gid; if (g == null) return; const d = m && m.get(g); if (d) { o.matrixAutoUpdate = false; o.matrix.set(d.R[0][0], d.R[0][1], d.R[0][2], d.t[0], d.R[1][0], d.R[1][1], d.R[1][2], d.t[1], d.R[2][0], d.R[2][1], d.R[2][2], d.t[2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; } else if (!o.matrixAutoUpdate) { o.matrixAutoUpdate = true; o.updateMatrix(); } }); draw(); }
     /** 3.196.0: the whole face a face belongs to - a solid's / an import's triangles between its drawn lines; any other face = itself */
     function region(fid) {
       const M = V.M, PS = root.PPSolFace; if (!M || !PS) return [fid];
