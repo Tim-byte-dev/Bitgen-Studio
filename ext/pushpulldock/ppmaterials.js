@@ -54,6 +54,7 @@
     M_("marble", "Marble", "Other", "#e9e6e0", 0, 0.2, 2.7, "white marble", { hg: "marble" }),
     M_("carbon", "Carbon fibre", "Other", "#1e1f21", 0.2, 0.3, 1.6, "carbon fibre"),
     M_("leather", "Leather", "Other", "#6e4630", 0, 0.7, 0.86, "leather", { hg: "leather" }),
+    M_("light", "Light (it glows)", "Other", "#fff4d6", 0, 0.4, 1.2, "lit lamps", { glow: 1 }),   // 3.559.0: a lamp - the colour box tints it (Tim: "add the nav lights and landing lights")
     M_("stone", "Stone", "Other", "#8f8a80", 0, 0.9, 2.6, "stone", { hg: "stone" }),
   ];
   const BY = new Map(LIB.map((m) => [m.id, m]));
@@ -84,7 +85,7 @@
     const p = parse(v); if (!p) return null;
     const b = p.m.hg && base ? base(T, "mat:" + p.m.hg) : null;
     return { color: p.tint || p.m.color, map: b ? b.map : null,   // 3.322.0: the building textures are grey grain TINTED by the colour (white left them grey)
-      rough: p.m.rough, metal: p.m.metal, opacity: p.m.opacity, env: p.m.metal > 0 || p.m.rough < 0.3 };
+      rough: p.m.rough, metal: p.m.metal, opacity: p.m.opacity, env: p.m.metal > 0 || p.m.rough < 0.3, glow: p.m.glow || 0 };
   }
   // the face of a mesh's faceGroups [start, count, faceId] (OpenCascade's: in INDEX units - 3 per triangle, as ppbrep reads them) a reference {p, n} (the solid's mm) belongs to: the nearest triangle whose
   // normal points along n -> the faceGroups index | -1

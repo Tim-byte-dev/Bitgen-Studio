@@ -46,8 +46,9 @@
       if (closed) { nb++; out.push({ key: "shape:" + c.min, kind: "solid", def: "Solid " + nb, f: c.f, e: c.e, grp: null, min: c.min }); }
       else { ns++; out.push({ key: "shape:" + c.min, kind: "shape", def: "Shape " + ns, f: c.f, e: c.e, grp: null, min: c.min }); }
     });
+    const fOf = new Map(), eOf = new Map(), put = (m, x) => { const L = m.get(x.grp); if (L) L.push(x.id); else m.set(x.grp, [x.id]); }; M.f.forEach((F) => { if (F.grp) put(fOf, F); }); (M.e || []).forEach((E) => { if (E.grp) put(eOf, E); });   // 3.559.0: read once, not once a group (175 of them: 1.7 s a click)
     (M.g || []).forEach((g) => {
-      const f = M.f.filter((F) => F.grp === g.id).map((F) => F.id), e = (M.e || []).filter((E) => E.grp === g.id).map((E) => E.id);
+      const f = fOf.get(g.id) || [], e = eOf.get(g.id) || [];
       if (f.length || e.length) out.push({ key: "geogroup:" + g.id, kind: "group", def: g.name || "Group", f, e, grp: g.id, min: g.id });
     });
     return out;

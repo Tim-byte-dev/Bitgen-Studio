@@ -122,15 +122,19 @@
       { head: "The model - \"" + h.nameNow() + "\"" },
       { label: "＋ New", run: () => h.newModel() },
       { label: "📂 Open…", run: () => h.openMenu(at) },
-      { label: "✈ An example: the A310 airliner", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
-      { label: "✈ An example: the A310 cockpit", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
-      { label: "🏝 An example: the Tobago TB10 (✈ Aerospace - it flies)", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
+      // 3.559.0 (Tim, 27 Dec: "add new menu item in file->examples and move examples to that menu flyout")
+      { label: "🎁 Examples", title: "Ready-made models to look into: each opens as a copy in your project", sub: [
+        { label: "✈ The A310 airliner", title: "46.66 m long, drawn with the Sketcher's own tools: cockpit, fuel tanks, wheel bays and lights in it", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
+        { label: "✈ The A310 cockpit", title: "The cockpit by itself, in real size", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
+        { label: "🏝 The Tobago TB10 (✈ Aerospace - it flies)", title: "Calculated, with sliders: ▶ Fly flies it", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
+      ] },
       { label: "💾 Save   (Ctrl+S)", run: () => h.save(false) },
       { label: "💾 Save as…", run: g("Save as", saveAs) },
       { label: "✎ Rename…", run: g("Rename", rename) },
       { head: "Bring in" },
       { label: "⤒ A 3D model of the project…", run: () => h.state.V && h.importMenu(at) },
       { label: "⤒ From this computer… (.pp3d · .glb · .gltf · .obj · .step)", run: fromComputer },
+      { label: "🧩 Another Sketcher model of the project… (as a component)", run: g("Bring in", () => root.PPBring && root.PPBring.menu(at)) },   // 3.559.0 (ppbring.js)
       { label: "🧊 A STEP solid… (.step · .stp - faces to push / fillet)", run: () => root.PPStep && root.PPStep.menu(at) },   // 3.307.0 (ppstep.js)
       { label: "🏠 A house from the House builder…", run: () => houseMenu(at) },
       { head: "Out" },

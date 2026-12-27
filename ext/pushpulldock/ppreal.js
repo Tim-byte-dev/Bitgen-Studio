@@ -40,6 +40,21 @@
      "mat:<key>" paints by name; glass only with windows / glass doors), and "add nothing that is not in the render". */
   const n = (k, one, many) => (k === 1 ? (/^[aeiou]/i.test(one) ? "an " : "a ") + one : k + " " + (many || one + "s"));
   const listOf = (a) => (a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+  /* 3.559.0 (Tim: "only h3 image edit generated a good image of the aircraft, flux3, klen 2, qwen 2.1 did not"): the words never said it was an
+     aircraft. A drawing of solids was "the modelled 3D shapes" in "real, natural materials", and an ✈ Aerospace aircraft was not in the words at all -
+     so they fell back on "a photograph of a building: real brick, timber, glass and concrete". H3 went by the picture; the others did as told. */
+  /** what the solids are (pure): the model's name and the names of its parts that are to be seen (seen = V.inView()), the biggest first -> "A310 - the real thing … its parts: fuselage, wings …" | "" when
+   *  nobody named anything. M = the model, name = the model's (a "model 3" is no name) */
+  function thingOf(M, name, seen) {
+    if (!M || !(M.solids || []).length) return "";
+    const own = String(name || "").replace(/\s+\d+$/, "").trim(), nm = /^(model|sketch|untitled|new|test|copy|solid|shape)\b/i.test(own) ? "" : own;
+    const off = new Set((M.g || []).filter((g) => g.hidden).map((g) => g.id)), box = new Map();
+    (M.f || []).forEach((F) => { if (F.grp == null || F.hid || off.has(F.grp)) return; const b = box.get(F.grp) || box.set(F.grp, [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]).get(F.grp); F.loops[0].forEach((i) => { const v = M.v[i]; for (let k = 0; k < 3; k++) { if (v[k] < b[k]) b[k] = v[k]; if (v[k] > b[3 + k]) b[3 + k] = v[k]; } }); });
+    const size = (s) => { const b = box.get(s.gid); if (seen && !(seen.get(s.gid) >= 8)) return 0; return b ? Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) : 0; }, had = new Set(), L = M.solids.map((s) => [s, size(s)]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]), big = L.length ? L[0][1] : 0, parts = [];
+    L.forEach(([s, z]) => { const t = String(s.name || "").replace(/[ _]*\d+$/, "").replace(/\s*\(.*\)$/, "").trim().toLowerCase(); if (z < big * 0.02 || parts.length >= 12 || t.length < 3 || had.has(t) || /^(extrude|revolve|loft|sweep|solid|shape|box|block|cylinder|cone|sphere|torus|tube|wedge|pipe|coil|step|body|part|group|component|copy|lettering)\b/.test(t)) return; had.add(t); parts.push(t); });
+    if (!nm && !parts.length) return "";
+    return (nm ? nm + ", the real thing in full size" : "one real object") + (parts.length ? " - its parts: " + listOf(parts) : "");
+  }
   /** what is in the model, in words (pure) -> {parts: [...], materials: [...], building: bool, any: bool}
    *  deps = {furn(type) -> label, mat(key) -> label} (the page: PPFurn / H3HouseGeo; tests pass their own) */
   function sceneWords(A0, faces, deps) {
@@ -71,21 +86,23 @@
     if ((A.roads || []).length) parts.push(n(A.roads.length, "road"));
     if (A.terrain) parts.push("the ground it stands on");
     const shapes = (faces || []).length;
-    if (shapes && !rooms.length) parts.push("the modelled 3D shapes");
+    if (d.aero) parts.push("a real aircraft" + (d.aero.name ? ", the " + d.aero.name : ""));   // 3.559.0
+    const thing = shapes && !rooms.length ? d.thing || "" : "";
+    if (thing) parts.push(thing); else if (shapes && !rooms.length) parts.push("the modelled 3D shapes");
     // the materials it really uses
     const vals = (o) => (Array.isArray(o) ? o : o && typeof o === "object" ? Object.values(o) : []);   // wcol / wext: {wall index: colour}
     mat(A.ext); rooms.forEach((R) => { mat(R.wall); mat(R.floor); mat(R.ceilCol); vals(R.wcol).forEach(mat); vals(R.wext).forEach(mat); mat(R.skirtCol); mat(R.cornCol); });
     ops.forEach((o) => { mat(o.col); mat(o.trimCol); }); roofs.forEach((r) => mat(r.col)); (A.stairs || []).forEach((x) => mat(x.col)); (A.slabs || []).forEach((x) => mat(x.col));
     (faces || []).forEach((F) => mat(F && F.mat));
     if (win.length || door.some((o) => /glass|slid/i.test(String(o.style || "")))) mats.add("glass");
-    return { parts, materials: [...mats], building: rooms.length > 0, any: parts.length > 0, people: +d.daz || 0 };
+    return { parts, materials: [...mats], building: rooms.length > 0, any: parts.length > 0, made: !!(thing || d.aero), people: +d.daz || 0 };
   }
   /** the lead written from the model (pure) */
   function leadFor(w) {
     if (!w || !w.any) return LEAD;
     const what = w.building ? "a building with " + listOf(w.parts) : listOf(w.parts);
     return "Convert {img1}: Turn this 3D render into a photorealistic photograph of " + what + "."
-      + (w.materials.length ? " Real materials: " + listOf(w.materials) + "." : " Real, natural materials.")
+      + (w.materials.length ? " Real materials: " + listOf(w.materials) + "." : w.made ? " Everything in the materials the real thing is made of: paint, metal, glass, rubber, fabric where they belong." : " Real, natural materials.")
       + (w.people ? " Each person is a real person in exactly the same pose, body shape, hair and clothes, with real skin." : "")   // 2.985.0
       + " Show only what is in the render and add nothing else. Natural daylight, soft shadows, no outlines, DSLR photo.";   // naming what NOT to add would prompt it
   }
@@ -368,7 +385,7 @@
     });
     return c;
   }
-  const api = { unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
+  const api = { thingOf, unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   const doc = root.document; if (!doc) return;
   const $ = (id) => doc.getElementById(id);
@@ -567,7 +584,7 @@
     } finally { V.setSel(P.state.sel); }
     const md = model.getContext("2d").getImageData(0, 0, w, h).data, alpha = new Uint8Array(w * h);
     for (let i = 0; i < alpha.length; i++) alpha[i] = md[i * 4 + 3];
-    const scene = sceneWords(P.state.M.arch, P.state.M.f, { furn: (t) => { try { const pc = root.PPFurn && root.PPFurn.pieces().find((x) => x.type === t); return pc ? pc.label : t; } catch (e) { return t; } },
+    const M0 = P.state.M, sees = V.inView && (M0.solids || []).length ? V.inView() : null, scene = sceneWords(M0.arch, sees ? M0.f.filter((F) => F.grp == null || sees.get(F.grp) >= 8) : M0.f, { thing: thingOf(M0, P.nameNow ? P.nameNow() : "", sees), aero: M0.aero && M0.aero.show !== false ? { name: M0.aero.name } : null, furn: (t) => { try { const pc = root.PPFurn && root.PPFurn.pieces().find((x) => x.type === t); return pc ? pc.label : t; } catch (e) { return t; } },
       mat: (k) => { try { const m = root.H3HouseGeo && root.H3HouseGeo.MATERIALS[k]; return m ? m.label || k : k; } catch (e) { return k; } },
       daz: (() => { try { const D = root.H3DazScene; return D ? D.list().filter((id) => { const r = D.rig(id); return r && r.outer.visible; }).length : 0; } catch (e) { return 0; } })() });
     const name = realName(P.nameNow ? P.nameNow() : (($("ppName") || {}).value || "model"));

@@ -77,6 +77,6 @@ check("a box you type in stays yours while previews come back", /const act = doc
 check("a solid's frame follows a Move / Rotate at every redraw; each solid's drawing is kept until it changes", /setModel\(M\) \{ V\.M = M; refitAll\(\); rebuild\(\); \}/.test(VW) && /const drawn = new Map\(\)/.test(VW) && /if \(was && was\.sig === sig\) return was;/.test(VW) && /!c\.geometry\.userData\.kept/.test(VW));
 check("📍 Where I click and 🧊 Own solid are in the ✏ Draw on it bar", /ppSurfPin/.test(SU) && /ppSurfOwn/.test(SU));
 check("◿ Tilt is a tool of its own: an edge or two points for the hinge, + goes up, the angle can be typed", /\["tilt", "◿", "Tilt"/.test(TL) && /function setHinge\(a, b\)/.test(TL) && /cross\(n, d\)\[2\] < -1e-9\) n = v3\.mul\(n, -1\)/.test(TL) && /L\.c, o\.deg, L\.ax\)/.test(TL));
-check("File ▸ An example: the A310, its cockpit and the Tobago (Tim: \"i can't find the tb10\")", ["a310", "a310cockpit"].every((id) => read("ppframe.js").includes(`example("${id}")`)) && /D\.start\("tb10"\)/.test(read("ppframe.js")));
+check("File ▸ Examples: the A310, its cockpit and the Tobago (Tim: \"i can't find the tb10\")", ["a310", "a310cockpit"].every((id) => read("ppframe.js").includes(`example("${id}")`)) && /D\.start\("tb10"\)/.test(read("ppframe.js")));
 check("⟳ on a component takes an axis too", typeof C.turnBy === "function" && C.turnBy.length >= 3);
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

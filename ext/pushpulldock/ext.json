@@ -10,6 +10,7 @@
     "ppglb.js",
     "ppproject.js",
     "ppmatcache.js",
+    "ppnormals.js",
     "ppview.js",
     "ppfurn.js",
     "ppjoinery.js",
@@ -130,6 +131,7 @@
     "ppsplit.js",
     "ppscale.js",
     "pppanel.js",
+    "ppbring.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

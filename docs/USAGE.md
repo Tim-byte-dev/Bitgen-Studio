@@ -16987,6 +16987,28 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The A310 with its inside, and one model put into another (3.559.0)
+
+*☰ File ▸ 🎁 Examples* opens the ready-made models from one flyout: the A310 airliner, its cockpit, and the Tobago TB10.
+
+**The A310 airliner now has an inside:** 175 solids in eight 🧩 components (*🗂 Outline ▸ Components*; the 👁 hides one).
+
+- *Cockpit*: the whole cockpit, in its place. The hull is a hollow skin with real openings, so you can look in through the windscreen and out of the windows.
+- *Fuel tanks*: two in each wing, one between them, one in the tailplane. Hide *Wings* or use *✂ Section* to see them. They hold about 62,400 litres; the published figure for the A310-300 is 61,070. Their outline is worked out from the wing, not taken from a maker's drawing.
+- *Wheel bays*: a nose bay and two main bays with their doors open, and slots in the wings for the legs. The wheels do not fold: whether they would fit in has not been worked out.
+- *Lights*: red on the left wing tip, green on the right, white at the tail, white strobes, red beacons above and below, landing lights behind glass in the wing roots, taxi lights on the nose leg. *🌙 Night* shows them.
+
+**One model into another:** *☰ File ▸ Bring in ▸ 🧩 Another Sketcher model of the project…* That is how the cockpit went into the airliner. Its solids come with all their steps, as one component: *✥* moves it, *⟳* turns it, *↶* takes it out again. It comes in where it was drawn. Walls and rooms, an ✈ Aerospace aircraft and reference pictures stay behind; the message says so.
+
+**✨ Photo knows what it is looking at.** It told the image model "the modelled 3D shapes", and for an ✈ Aerospace aircraft even "a building: real brick, timber, glass". Now it says the model's name and the parts that can be seen from where you stand. So give your model and its solids real names. It also starts from a cleaner picture. The aircraft photos on the website were made with the **H3 Image Edit** style.
+
+- **◈ Material ▸ Light (it glows)**, in the *Other* group: for lamps. The colour box tints it.
+- **Light drawing** in a solid's panel draws its round faces with fewer triangles. The solid stays exact. Use it on wheels and small round parts in a big model.
+- Round solids are drawn with the direction of their real surface. A hull with windows cut in it looked creased above every window.
+- A solid that takes minutes to build is no longer built because you clicked it. Its panel says how long it takes, with a button to read its faces and edges when you need them.
+- A hollow body cut into pieces for the 3D printer stays hollow. Printing the airliner at a small scale? Hide *Cockpit*, *Cabin* and *Fuel tanks* first: they are too fine to print.
+- A model may be 96 MB now (it was 32).
+
 ## 📐 Scale models and panels to make (3.558.0)
 
 **Scale 1 : n** stands on the Sketcher's bar, beside 💾. Type `72` (or `1:72`) and Enter. The drawing stays in real size; what you *make* from it comes out that many times smaller, and the finished size stands beside the box. `0.5` is twice as big. Each model keeps its own scale.
@@ -17007,7 +17029,7 @@ Measure your real switches, encoders and screens first and give their rows those
 
 ## 🛫 The A310's cockpit, drawn by hand (3.557.0)
 
-*File ▸ ✈ An example: the A310 cockpit* puts a copy of it into your project: overhead panel, main panel, glareshield, flight computers, pedestal, control columns, seats and
+*File ▸ 🎁 Examples ▸ ✈ The A310 cockpit* puts a copy of it into your project: overhead panel, main panel, glareshield, flight computers, pedestal, control columns, seats and
 window frames, in real size, 123 solids. Like the airliner, it was drawn with the Sketcher's own tools only. It is for show: the switches do not work and the readings are painted on.
 
 **How a panel is made, if you want to try one:**
@@ -17030,7 +17052,7 @@ window frames, in real size, 123 solids. Like the airliner, it was drawn with th
 - *✏ Draw on it* and *◇ Pick* work where a solid is now, after a Move or a Rotate.
 - Typing a size while the preview is being worked out no longer loses keys.
 - A big model stays quick: only what changed is drawn again (15 times faster here), and the undo steps take a tenth of the memory, so you can go back further.
-- *File ▸ 🏝 An example: the Tobago TB10* opens a new model with the Tobago in it and the *✈ Aerospace* panel beside it. It is one of that panel's aircraft, so it can be changed and flown with *▶ Fly*. In a model of your own: *✈ Aerospace* ▸ *🏝 Tobago TB10*.
+- *File ▸ 🎁 Examples ▸ 🏝 The Tobago TB10* opens a new model with the Tobago in it and the *✈ Aerospace* panel beside it. It is one of that panel's aircraft, so it can be changed and flown with *▶ Fly*. In a model of your own: *✈ Aerospace* ▸ *🏝 Tobago TB10*.
 - The same picture put on a canvas again no longer leaves another copy of it in *Assets*.
 - Lettering and thin markings have no black outline any more, and thin things no longer show through each other in the parallel view.
 
@@ -17038,7 +17060,7 @@ window frames, in real size, 123 solids. Like the airliner, it was drawn with th
 
 ## ✈ An airliner drawn by hand in the Sketcher (3.556.0)
 
-*File ▸ ✈ An example: the A310 airliner* puts a copy of it into your project. It was drawn with the Sketcher's own tools only, with clicks, drags and typed numbers, in the
+*File ▸ 🎁 Examples ▸ ✈ The A310 airliner* puts a copy of it into your project. It was drawn with the Sketcher's own tools only, with clicks, drags and typed numbers, in the
 maximized docker. Every part is a 🧊 solid with its steps, so you can change it.
 
 **How it was made, if you want to try one:**

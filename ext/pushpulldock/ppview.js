@@ -237,7 +237,7 @@
     /** 3.557.0: each 🧊 solid's drawing (its triangles, smooth normals, edge lines) is kept and used again until ITS faces change - with 50 000
      *  triangles in the model every line you drew waited most of a second for all the others to be worked out again */
     const drawn = new Map(), NUM = new Float64Array(1), BITS = new Int32Array(NUM.buffer);
-    function sigOf(M, L) {
+    function sigOf(M, L) {   // (its so.vn goes with its faces: a rebuilt solid has new face ids)
       let h = 17, q = L.length, mat0 = null, mh = 0;
       const put = (x) => { h = Math.imul(h, 31) + x | 0; q = Math.imul(q, 16777619) ^ x; };
       for (const F of L) { put(F.id); put(F.s == null ? -1 : F.s | 0); if (F.mat !== mat0) { mat0 = F.mat; mh = 7; for (const ch of String(mat0 || "")) mh = Math.imul(mh, 31) + ch.charCodeAt(0) | 0; } put(mh); for (const l of F.loops) { put(l.length); for (const i of l) { put(i); for (const x of M.v[i]) { NUM[0] = x; put(BITS[0]); put(BITS[1]); } } } }
@@ -248,7 +248,7 @@
       const g = G(), sig = sigOf(M, L) + (sty === "wire" ? "w" : sty === "mono" ? "m" : ""), gid = L[0].grp, was = drawn.get(gid);
       if (was && was.sig === sig) return was;
       if (was) freeDrawn(was);
-      const cr = new Map([[gid, c]]), mine = { v: M.v, f: L }, smooth = sty === "wire" ? new Map() : smoothNormals(mine, cr), by = new Map(), byKey = new Map(), seen = new Set(), lines = [], pts = [];
+      const cr = new Map([[gid, c]]), mine = { v: M.v, f: L }, so = root.PPNormals && (M.solids || []).find((x) => x.gid === gid), smooth = sty === "wire" ? new Map() : (so && root.PPNormals.turned(M, L, so)) || smoothNormals(mine, cr), by = new Map(), byKey = new Map(), seen = new Set(), lines = [], pts = [];
       L.forEach((F) => F.loops.forEach((l) => g.loopEdges(l).forEach(([a, b]) => { const k = g.edgeKey(a, b); (byKey.get(k) || byKey.set(k, []).get(k)).push(F); })));
       L.forEach((F) => {
         const col = sty === "mono" ? "#f4f4f4" : (F.mat || "#d8d2c4"); if (!by.has(col)) by.set(col, { col, pos: [], nor: [], tri2f: [] });
@@ -301,8 +301,9 @@
         const see = lk.opacity != null && lk.opacity < 1;   // 3.321.0: ◈ materials - metal (+ a studio reflection), see-through
         const env = lk.env && root.PPMaterials ? root.PPMaterials.envMap(T, R) : null;
         const fm = mat("MeshStandardMaterial", Object.assign({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: lk.metal || 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-          transparent: sty === "xray" || b.dim || b.ghost || see, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : see ? lk.opacity : 1, depthWrite: !(sty === "xray" || b.ghost || see) }, env ? { envMap: env, envMapIntensity: 1 } : {}));
-        const mesh = new T.Mesh(geo, fm); mesh.userData.tri2f = b.tri2f; mesh.castShadow = true; mesh.receiveShadow = true;
+          transparent: sty === "xray" || b.dim || b.ghost || see, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : see ? lk.opacity : 1, depthWrite: !(sty === "xray" || b.ghost || see) }, lk.glow && sty !== "mono" ? { emissive: lk.color, emissiveIntensity: lk.glow } : {}, env ? { envMap: env, envMapIntensity: 1 } : {}));
+        const mesh = new T.Mesh(geo, fm); mesh.userData.tri2f = b.tri2f; mesh.castShadow = !see && !lk.glow;   // 3.559.0: glass lets the sun in
+        mesh.receiveShadow = true;
         mesh.visible = sty !== "wire";
         model.add(mesh); faceMeshes.push(mesh);
       };
@@ -381,7 +382,9 @@
     const rc = new T.Raycaster();
     function ndc(ev) { const r = R.domElement.getBoundingClientRect(); return new T.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); }
     function ray(ev) { cam.updateMatrixWorld(); rc.setFromCamera(ndc(ev), cam); const o = rc.ray.origin, d = rc.ray.direction; return { o: [o.x, o.y, o.z], d: [d.x, d.y, d.z] }; }
-    function screen(p) { cam.updateMatrixWorld(); const r = R.domElement.getBoundingClientRect(), v = new T.Vector3(p[0], p[1], p[2]).project(cam); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height, v.z]; }
+    // 3.559.0: the canvas's place is asked for once in 30 ms, not for every edge of the model (0.7 s a click on an airliner)
+    let box0 = null, boxT = 0; const boxNow = () => { const t = performance.now(); if (!box0 || t - boxT > 30) { box0 = R.domElement.getBoundingClientRect(); boxT = t; cam.updateMatrixWorld(); } return box0; };
+    function screen(p) { const r = boxNow(), v = new T.Vector3(p[0], p[1], p[2]).project(cam); return [(v.x + 1) / 2 * r.width, (1 - v.y) / 2 * r.height, v.z]; }
     function mouse(ev) { const r = R.domElement.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
     function hitFace(ev, grp) {
       cam.updateMatrixWorld(); rc.setFromCamera(ndc(ev), cam);      // 2.624.0: a camera moved since the last frame (not drawn yet) is picked where it is now
@@ -626,6 +629,23 @@
       cam0.left = cam0.bottom = -w; cam0.right = cam0.top = w; cam0.far = big ? D + r * 3 + 50 : 200; cam0.updateProjectionMatrix(); sun.shadow.normalBias = big ? Math.max(0.03, w / 1024) : 0.03;
     }
     function shadows(on) { R.shadowMap.enabled = !!on; sun.castShadow = !!on; ground.visible = !!on; fitSun(); faceMeshes.forEach((m) => { m.material.needsUpdate = true; }); rebuild(); }
+    /** 3.559.0: which groups / 🧊 solids are to be seen from here: Map(group id -> how many of a 256-wide picture's pixels are it) - ✨ Photo names only
+     *  those (an airliner's fuel tanks and cabin floor are in the model and not in the picture) */
+    function inView() {
+      const out = new Map(), M = V.M; if (!M || !faceMeshes.length) return out;
+      const grp = new Map(M.f.map((F) => [F.id, F.grp || 0])), ids = [], ix = new Map(), S2 = new T.Scene(), W = 256, H = Math.max(16, Math.round(W * (R.domElement.height || 9) / (R.domElement.width || 16)));
+      const mt = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: "attribute vec3 who; varying vec3 vW; void main(){ vW = who; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec3 vW; void main(){ gl_FragColor = vec4(vW, 1.0); }" }), geos = [];
+      faceMeshes.forEach((m) => {
+        if (!m.visible || !m.userData.tri2f) return;
+        const who = new Float32Array(m.userData.tri2f.length * 9);
+        m.userData.tri2f.forEach((f, t) => { const g = grp.get(f) || 0; if (!ix.has(g)) { ids.push(g); ix.set(g, ids.length); } const n = ix.get(g), a = (n & 255) / 255, b = (n >> 8) / 255; for (let k = 0; k < 9; k += 3) { who[9 * t + k] = a; who[9 * t + k + 1] = b; } });
+        const g2 = new T.BufferGeometry(); g2.setAttribute("position", m.geometry.getAttribute("position")); g2.setAttribute("who", new T.BufferAttribute(who, 3)); const x = new T.Mesh(g2, mt); x.frustumCulled = false; x.applyMatrix4(m.matrixWorld); S2.add(x); geos.push(g2);
+      });
+      const rt = new T.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), was = R.getRenderTarget(), cc = R.getClearColor(new T.Color()), ca = R.getClearAlpha();
+      try { setNear(); R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(S2, cam); R.readRenderTargetPixels(rt, 0, 0, W, H, px); } finally { R.setRenderTarget(was); R.setClearColor(cc, ca); rt.dispose(); mt.dispose(); geos.forEach((g) => { g.deleteAttribute("position"); g.dispose(); }); draw(); }
+      for (let i = 0; i < px.length; i += 4) { const n = px[i] + 256 * px[i + 1]; if (px[i + 3] && n) { const g = ids[n - 1]; out.set(g, (out.get(g) || 0) + 1); } }
+      return out;
+    }
     function shot(w, h, o) {
       o = o || {};
       const keep = new T.Vector2(); R.getSize(keep);
@@ -723,7 +743,7 @@
 
     Object.assign(V, {
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
-      setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, setHover(h) { V.hover = h; paintSel(); draw(); },
+      setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
       ray, screen, pick, snap, levelPlane, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });

@@ -49,13 +49,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const t1 = await ev(() => ({ comps: H3PushPull.state.M.comps, rows: [...document.querySelectorAll("#ppOutline .orow")].map((r) => [r.dataset.key, parseInt(r.style.paddingLeft)]).filter((x) => /^comp:|^cb:/.test(x[0])) }));
     const pad = (k) => (t1.rows.find((x) => x[0] === k) || [0, -1])[1];
     check("＋ on the Car's row with the 2nd box picked = 'Wheel' INSIDE the Car; the Outline shows it one level in", t1.comps.length === 2 && t1.comps[1].name === "Wheel" && t1.comps[1].parent === 1 && pad("comp:2") > pad("comp:1"), t1);
-    // the Car's row picks both; ✥ Move (classic: two clicks) moves them in the view
+    // the Car's row picks both; ✥ Move moves them in the view (3.559.0: by dragging what is picked, as it has worked since 3.199.0 - this test still clicked twice beside it)
     await clickIn("comp:1"); await p.waitForTimeout(300);
     const n0 = await ev(() => H3PushPull.state.sel.f.length), a0 = await box(0), b0 = await box(1);
     await ev(() => { const V = H3PushPull.state.V; V.view("top"); V.extents(); H3PushPull.state.T.use("move"); }); await p.waitForTimeout(500);
     const scr = (w) => ev((w) => { const V = H3PushPull.state.V, r = V.canvas.getBoundingClientRect(), s = V.screen(w); return [r.left + s[0], r.top + s[1]]; }, w);
-    const s1 = await scr([a0.max[0] + 0.4, a0.max[1] + 0.4, 0]), s2 = await scr([a0.max[0] + 0.4, a0.max[1] + 0.9, 0]);
-    await p.mouse.click(s1[0], s1[1]); await p.waitForTimeout(300); await p.mouse.move(s2[0], s2[1], { steps: 6 }); await p.mouse.click(s2[0], s2[1]); await p.waitForTimeout(500);
+    const cx = (a0.min[0] + a0.max[0]) / 2, cy = (a0.min[1] + a0.max[1]) / 2, s1 = await scr([cx, cy, a0.max[2]]), s2 = await scr([cx, cy + 0.5, a0.max[2]]);
+    await p.mouse.move(s1[0], s1[1]); await p.mouse.down(); await p.mouse.move(s2[0], s2[1], { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(500);
     const a1 = await box(0), b1 = await box(1), dy = [a1.min[1] - a0.min[1], b1.min[1] - b0.min[1]];
     check("the Car's row picks the Car AND the Wheel inside it; ✥ Move in the view moves both the same way", n0 >= 12 && Math.abs(dy[0]) > 0.1 && Math.abs(dy[0] - dy[1]) < 1e-6, { n0, dy });
     await ev(() => H3PushPull.state.T.use("select"));

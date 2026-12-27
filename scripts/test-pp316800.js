@@ -43,7 +43,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   // stability: a Sketcher model past 100 KB was refused by the global parser before routes/pushPull.js's own 33 MB one
   const BB = require(path.join(ROOT, "routes", "bigBodies.js"));
   check("routes/bigBodies.js parses 📏 Sketcher saves (/api/pushpull, 33 MB) BEFORE the global 100 KB parser (nothing in server.js)",
-    BB.OWN.some(([p, l]) => p === "/api/pushpull" && l === "33mb") && !/pushpull/i.test(read("misc/server.js")));
+    BB.OWN.some(([p, l]) => p === "/api/pushpull" && l === "97mb") && !/pushpull/i.test(read("misc/server.js")));
   try {
     const express = require("express"), app = express(); BB.mount(app); app.use(express.json());
     app.post("/api/pushpull/:n", (q, r) => r.json({ n: (q.body.pad || "").length }));

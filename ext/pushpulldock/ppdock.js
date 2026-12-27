@@ -145,12 +145,31 @@
   /* ---------------- menus */
   function menu(anchor, items) {
     doc.querySelectorAll(".ppmenu").forEach((x) => x.remove());
-    const m = doc.createElement("div"); m.className = "ppmenu";
-    items.forEach((it) => { const d = doc.createElement("div"); if (it.head) { d.className = "h"; d.textContent = it.head; } else { d.textContent = it.label; d.onclick = () => { m.remove(); it.run(); }; if (it.title) d.title = it.title; } m.appendChild(d); });
+    const m = doc.createElement("div"); m.className = "ppmenu"; fill(m, items, () => m.remove());
     doc.body.appendChild(m);
     const r = anchor.getBoundingClientRect(); m.style.left = Math.min(r.left, root.innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(r.bottom + 2, root.innerHeight - m.offsetHeight - 8) + "px";
-    setTimeout(() => doc.addEventListener("pointerdown", function off(e) { if (!m.contains(e.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }, true), 0);
+    setTimeout(() => doc.addEventListener("pointerdown", function off(e) { if (!m.contains(e.target) && !(m.ppFly && m.ppFly.contains(e.target))) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }, true), 0);
     return m;
+  }
+  /** 3.559.0: a menu's lines. {label, sub: [items]} = a flyout beside it (Tim: "add new menu item in file->examples and move examples to that menu
+   *  flyout"): the mouse over it or a click opens it, another line closes it; it goes with its menu */
+  function fill(m, items, shut) {
+    const gone = m.remove.bind(m), unfly = () => { clearTimeout(m.ppOff); if (m.ppFly) { m.ppFly.remove(); m.ppFly = null; } m.querySelectorAll(".sub.on").forEach((x) => x.classList.remove("on")); };
+    m.remove = () => { unfly(); gone(); };
+    const fly = (d, it) => {
+      if (d.classList.contains("on")) { clearTimeout(m.ppOff); return; } unfly();
+      const s = doc.createElement("div"); s.className = "ppmenu ppfly"; fill(s, it.sub, shut); s.onpointerenter = () => clearTimeout(m.ppOff); doc.body.appendChild(s); m.ppFly = s; d.classList.add("on");
+      const a = d.getBoundingClientRect(), b = m.getBoundingClientRect(), right = b.right - 2 + s.offsetWidth <= root.innerWidth - 4;
+      s.style.left = (right ? b.right - 2 : Math.max(4, b.left - s.offsetWidth + 2)) + "px"; s.style.top = Math.max(4, Math.min(a.top - 5, root.innerHeight - s.offsetHeight - 8)) + "px";
+    };
+    items.forEach((it) => {
+      const d = doc.createElement("div"); m.appendChild(d);
+      if (it.head != null) { d.className = "h"; d.textContent = it.head; return; }
+      d.textContent = it.label; if (it.title) d.title = it.title;
+      if (it.sub) { d.className = "sub"; d.onpointerenter = (e) => { if (e.pointerType !== "touch") fly(d, it); }; d.onclick = () => fly(d, it); return; }
+      d.onpointerenter = () => { if (!m.ppFly) return; clearTimeout(m.ppOff); m.ppOff = setTimeout(unfly, 350); };   // on the way to the flyout the mouse crosses the lines under it
+      d.onclick = () => { shut(); it.run(); };
+    });
   }
   const anc = (a, id) => (a && a.getBoundingClientRect ? a : $(id) || $("ppFile"));
   function openMenu(at) {

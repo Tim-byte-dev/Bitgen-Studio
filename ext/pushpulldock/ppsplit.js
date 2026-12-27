@@ -22,8 +22,13 @@
       const id = (p) => { const s = Math.round(p[0] * 1e6) + "," + Math.round(p[1] * 1e6) + "," + Math.round(p[2] * 1e6); let i = key.get(s); if (i == null) { i = v.length; key.set(s, i); v.push([p[0] * k, p[1] * k, p[2] * k]); up.push(i); } return i; };
       const find = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
       it.tris.forEach((q) => { const a = id(q[0]), b = id(q[1]), c = id(q[2]); if (a === b || b === c || a === c) return; t.push([a, b, c]); up[find(a)] = find(b); up[find(b)] = find(c); });
-      const by = new Map(); t.forEach((q) => { const r = find(q[0]); if (!by.has(r)) by.set(r, []); by.get(r).push(q); });
-      by.forEach((L) => { const m = new Map(), vv = [], tt = L.map((q) => q.map((i) => { let j = m.get(i); if (j == null) { j = vv.length; m.set(i, j); vv.push(v[i]); } return j; })); const b = { name: it.name || "", col: it.col || null, v: vv, t: tt, gid: it.gid }; b.open = leaks(b) > 0; out.push(b); });
+      const mine = [], by = new Map(); t.forEach((q) => { const r = find(q[0]); if (!by.has(r)) by.set(r, []); by.get(r).push(q); });
+      by.forEach((L) => { const m = new Map(), vv = [], tt = L.map((q) => q.map((i) => { let j = m.get(i); if (j == null) { j = vv.length; m.set(i, j); vv.push(v[i]); } return j; })); const b = { name: it.name || "", col: it.col || null, v: vv, t: tt, gid: it.gid }; b.open = leaks(b) > 0; mine.push(b); });
+      // 3.559.0: a closed room inside a body (a hollow hull, a tank in a wing) is a surface of its own, turned inwards: it belongs to the body round it.
+      // Cut by itself it was closed the wrong way round - the pieces of a hollow thing came out solid there
+      const hole = mine.filter((b) => !b.open && volume(b) < 0), full = mine.filter((b) => !hole.includes(b)).map((b) => ({ b, x: boxOf([b]), s: Math.abs(volume(b)) })).sort((p, q) => p.s - q.s);
+      hole.forEach((h) => { const x = boxOf([h]), f = full.find((q) => q.x.min.every((a, k) => a <= x.min[k] + 1e-6) && q.x.max.every((a, k) => a >= x.max[k] - 1e-6)); if (!f) return; h.in = 1; const n = f.b.v.length; h.v.forEach((p) => f.b.v.push(p)); h.t.forEach((q) => f.b.t.push(q.map((i) => i + n))); });
+      mine.forEach((b) => { if (b.in) delete b.in; else out.push(b); });
     });
     return out;
   }
@@ -64,6 +69,21 @@
       out.push([a, b, c]);
     }
     return todo.length ? raw : out;                                    // points a hair apart sent it round in circles: as the triangulator gave it
+  }
+  /** 3.559.0: the triangulator leaves a triangle out now and then (the A310's hull cut along its middle: 48 windows, a room in the nose): the sides
+   *  that have no neighbour are walked round and closed */
+  function whole(T, loops) {
+    const E = new Map(), key = (a, b) => a + "_" + b, n = (a, b) => E.get(key(a, b)) || 0, need = new Map(), P = [].concat(...loops); let o = 0, left = 0;
+    T.forEach((q) => { for (let i = 0; i < 3; i++) { const s = key(q[i], q[(i + 1) % 3]); E.set(s, (E.get(s) || 0) + 1); } });
+    loops.forEach((l) => { l.forEach((_, i) => { const s = key(o + (i + 1) % l.length, o + i); E.set(s, (E.get(s) || 0) + 1); }); o += l.length; });   // the wall behind the outline
+    E.forEach((c, s) => { const [a, b] = s.split("_").map(Number), m = c - n(b, a); for (let i = 0; i < m; i++) { if (!need.has(b)) need.set(b, []); need.get(b).push(a); left++; } });
+    if (!left || left > 60) return T;
+    const out = T.slice();
+    for (const [a, L] of need) while (L.length) {
+      const l = [a]; let k = L.shift(), g = 0; while (k !== a && g++ < 100) { l.push(k); const N = need.get(k); if (!N || !N.length) return T; k = N.shift(); } if (k !== a) return T; if (l.length < 3) continue;
+      const Q = l.map((i) => P[i]); (l.length === 3 || area2(Q) <= 1e-9 ? l.slice(2).map((_, i) => [0, i + 1, i + 2]) : rawTri(Q, []).map((q) => { const [p, r, s] = q.map((i) => Q[i]); return (r[0] - p[0]) * (s[1] - p[1]) - (r[1] - p[1]) * (s[0] - p[0]) >= 0 ? q : [q[0], q[2], q[1]]; })).forEach((q) => out.push(q.map((i) => l[i])));
+    }
+    return out;
   }
   /** is a point inside a closed body (a ray in an odd direction) */
   const RAY = [0.5773, 0.2113, 0.7888];
@@ -111,7 +131,8 @@
     });
     const [ax, bx] = AX[k], loops = []; let bad = 0;
     for (const [id, L] of segs) { if (id[0] === "p") continue; while (L.length) { const st = segs.get("p" + id), l = [st]; let n = L.shift(), g = 0; while (n && n.id !== id && g++ < 1e6) { l.push(n); const N = segs.get(n.id); n = N && N.length ? N.shift() : null; } if (!n) { bad++; continue; } if (l.length > 2) loops.push(l); } }
-    const flat = loops.map((l) => ({ l, P: l.map((e) => [e.p[ax], e.p[bx]]) })).map((x) => Object.assign(x, { a: area2(x.P) })).filter((x) => Math.abs(x.a) > 1e-9);
+    const flat = loops.map((l) => ({ l, P: l.map((e) => [e.p[ax], e.p[bx]]) })).map((x) => Object.assign(x, { a: area2(x.P) })).filter((x) => { if (Math.abs(x.a) > 1e-9) return true;
+      for (let i = 1; i + 1 < x.l.length; i++) { const e = [x.l[0], x.l[i], x.l[i + 1]]; A.t.push(e.map((w) => put(A, w.id, w.p))); B.t.push([e[0], e[2], e[1]].map((w) => put(B, w.id, w.p))); } return false; });   // 3.559.0: a sliver with no area is closed too (it stayed an open crack)
     const outs = flat.filter((x) => x.a > 0).map((x) => Object.assign(x, { h: [] })), hs = flat.filter((x) => x.a < 0);
     hs.forEach((h) => { const p = h.P[0], q = outs.filter((x) => inPoly(p, x.P) || inPoly(h.P[Math.floor(h.P.length / 2)], x.P)).sort((x, y) => x.a - y.a)[0]; if (q) q.h.push(h); else bad++; });
     let pins = 0; const r = (opt.pin || 0) / 2, dp = opt.deep || 6;
@@ -121,7 +142,7 @@
         const l = []; for (let i = 0; i < PINN; i++) { const a = -i / PINN * 2 * Math.PI, q = [0, 0, 0]; q[k] = c; q[ax] = p[0] + r * Math.cos(a); q[bx] = p[1] + r * Math.sin(a); l.push({ id: "c" + (S.n = (S.n || 0) + 1), p: q }); }
         cir.push(l); holes.push(l.map((e) => [e.p[ax], e.p[bx]])); ids.push(...l); pins++;
       });
-      const T = fill(x.P, holes);
+      const T = whole(fill(x.P, holes), [x.P].concat(holes));
       T.forEach((q) => { const e = q.map((i) => ids[i]); A.t.push(e.map((w) => put(A, w.id, w.p))); B.t.push([e[0], e[2], e[1]].map((w) => put(B, w.id, w.p))); });
       cir.forEach((l) => [[A, -1], [B, 1]].forEach(([X, s]) => {
         const up = l.slice().reverse(), top = up.map((e) => put(X, e.id, e.p)), bot = up.map((e) => { const q = e.p.slice(); q[k] = c + s * dp; return put(X, e.id + "b", q); }), add = (a, d, e) => X.t.push(s < 0 ? [a, d, e] : [a, e, d]);

@@ -109,6 +109,7 @@
   /** the solid's mesh - the cached one, or built (async; picking waits) */
   function meshOf(so) {
     const m = S().meshCached(so); if (m) return m;
+    if (S().heavy && S().heavy(so)) return null;                        // 3.559.0: minutes to build - only when asked for
     if (!PB.waiting) { PB.waiting = true; S().buildMesh(so).then((r) => { S().cacheMesh(so, r.mesh); }).catch(() => {}).finally(() => { PB.waiting = false; draw(); if (S()) S().paint(); }); }
     return null;
   }
@@ -119,7 +120,7 @@
   }
   function start(sid, kind, then) {
     PB.on = true; PB.sid = sid; PB.kind = kind; PB.picks = []; PB.hover = null; PB.then = then || null;
-    const so = solid(); if (so) meshOf(so);
+    const so = solid(); if (so) { if (S().read) S().read(so); meshOf(so); }
     say("◇ " + KIND[kind] + ": click one on the solid - Shift / Ctrl+click adds more, Esc ends");
     draw(); if (S()) S().paint();
   }
@@ -224,7 +225,7 @@
     const r2 = el("div", "sb"); r2.appendChild(el("span", "", "▤ Edges:"));                    // 3.201.0: named picks
     [["vertical", "Vertical", "every upright straight edge"], ["top", "Top rim", "every edge at its top"], ["bottom", "Bottom rim", "every edge at its bottom"], ["all", "All", "every edge"]].forEach(([k, t, why]) => {
       const x = el("button", "ghost", t); x.type = "button"; x.dataset.named = k; x.title = "Pick " + why + " - then ◜ Fillet / ◺ Chamfer picked, or ✥ drag them";
-      x.onclick = () => { const m = meshOf(so); if (!m) return; const es = namedEdges(edgePolys(m), (q) => S().toWorld(so.fr, q), k); if (!es.length) { if (P() && P().msg) P().msg("▤ " + so.name + " has no " + t.toLowerCase() + " edges"); return; } es.forEach((e, i) => pickAuto(so, { kind: "edge", sid: so.id, g: e.id, ref: edgeRef(e.pts), pts: e.pts }, i > 0)); if (P() && P().msg) P().msg("▤ " + es.length + " " + t.toLowerCase() + " edge" + (es.length === 1 ? "" : "s") + " of " + so.name + " picked"); };
+      x.onclick = () => { if (S().read) S().read(so); const m = meshOf(so); if (!m) return; const es = namedEdges(edgePolys(m), (q) => S().toWorld(so.fr, q), k); if (!es.length) { if (P() && P().msg) P().msg("▤ " + so.name + " has no " + t.toLowerCase() + " edges"); return; } es.forEach((e, i) => pickAuto(so, { kind: "edge", sid: so.id, g: e.id, ref: edgeRef(e.pts), pts: e.pts }, i > 0)); if (P() && P().msg) P().msg("▤ " + es.length + " " + t.toLowerCase() + " edge" + (es.length === 1 ? "" : "s") + " of " + so.name + " picked"); };
       r2.appendChild(x);
     });
     b.appendChild(r2);
@@ -293,5 +294,5 @@
   }
   const picked = () => { const st = ST(); return (PB.auto || PB.on) && PB.picks.length && st && st.M && S() && S().solidOf(st.M, PB.sid) ? PB.picks.slice() : []; };   // 3.199.0: never picks of a solid that is gone (another model opened, the solid erased)
 
-  root.PPBrep = Object.assign({}, pure, { state: PB, start, stop, panel, under, click, draw, at, pickAuto, clearAuto, hoverAt, picked });
+  root.PPBrep = Object.assign({}, pure, { state: PB, meshOf, start, stop, panel, under, click, draw, at, pickAuto, clearAuto, hoverAt, picked });
 })(typeof window !== "undefined" ? window : globalThis);

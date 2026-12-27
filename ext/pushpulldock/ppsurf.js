@@ -161,6 +161,7 @@
   function meshNow(so) {
     const m = S().meshCached(so); if (m) return m;
     const key = so.id + "|" + JSON.stringify(so.body);
+    if (S().read) S().read(so);
     if (!pend.has(key)) { pend.add(key); S().buildMesh(so).then((r) => { const st = ST(), x = st && st.M && S().solidOf(st.M, so.id); if (x && JSON.stringify(x.body) === JSON.stringify(so.body)) S().cacheMesh(x, r.mesh); }).catch(() => {}).finally(() => { pend.delete(key); overlay(); }); }
     return null;
   }

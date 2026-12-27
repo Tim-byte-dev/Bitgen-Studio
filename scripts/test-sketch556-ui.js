@@ -36,7 +36,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { if (window.Body3D.setEngine) window.Body3D.setEngine("occ"); }); await p.waitForTimeout(1500);
     const rect = () => ev(() => { const r = document.getElementById("pushpulldock").getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; });
     const menuItem = (t) => p.evaluateHandle((t) => [...document.querySelectorAll(".ppmenu div")].find((x) => x.textContent.startsWith(t)) || null, t).then((h) => h.asElement());
-    const file = async (t) => { await p.click("#ppFile"); await p.waitForTimeout(200); const m = await menuItem(t); if (!m) return false; await m.click(); await p.waitForTimeout(700); return true; };
+    const file = async (t, sub) => { await p.click("#ppFile"); await p.waitForTimeout(200); if (sub) { const s = await menuItem(sub); if (!s) return false; await s.click(); await p.waitForTimeout(200); } const m = await menuItem(t); if (!m) return false; await m.click(); await p.waitForTimeout(700); return true; };
     const at = (q) => ev((q) => { const V = H3PushPull.state.V, r = V.canvas.getBoundingClientRect(), s = V.screen(q); return [r.left + s[0], r.top + s[1]]; }, q);
     const clk = async (q, o) => { const a = await at(q); await p.mouse.move(a[0], a[1], { steps: 2 }); if (o && o.ctrl) await p.keyboard.down("Control"); await p.mouse.click(a[0], a[1], { button: o && o.right ? "right" : "left" }); if (o && o.ctrl) await p.keyboard.up("Control"); await p.waitForTimeout(180); };
     const type = async (t) => { await p.keyboard.type(t, { delay: 10 }); await p.keyboard.press("Enter"); await p.waitForTimeout(250); };
@@ -82,8 +82,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await row("Solid 1"); await p.keyboard.press("m"); await clk([1.5, 0, 1.3], { ctrl: true }); await type("0,0,2"); S = await solids(); check("a 🧊 solid copied with Ctrl is a second solid (its triangles went into the first)", S.length === 2 && near(S[1].min[2] - S[0].min[2], 2, 1e-3), S);
     const steps = await ev(() => PPSolid.solids(H3PushPull.state.M).map((s) => s.body.features.length)); check("... with the same steps", steps.join() === "2,2", steps);
     await p.screenshot({ path: path.join(process.env.SHOTS || "/tmp", "sketch556.png") });
-    const exm = await file("✈ An example"); await p.waitForFunction(() => PPSolid.solids(H3PushPull.state.M).length > 20, null, { timeout: 60000 }).catch(() => {}); S = await solids(); const nm = await p.inputValue("#ppName");
-    check("File ▸ ✈ An example: the A310 opens as a model of the project, 27 solids", exm && S.length === 27 && /^A310/.test(nm) && Math.max(...S.map((x) => x.max[1])) > 21.9, { n: S.length, nm });
+    const exm = await file("✈ The A310 airliner", "🎁 Examples"); await p.waitForFunction(() => PPSolid.solids(H3PushPull.state.M).length > 20, null, { timeout: 60000 }).catch(() => {}); S = await solids(); const nm = await p.inputValue("#ppName");
+    check("File ▸ Examples ▸ ✈ The A310 airliner opens as a model of the project, 175 solids (3.559.0: with its cockpit, tanks, bays and lights)", exm && S.length === 175 && /^A310/.test(nm) && Math.max(...S.map((x) => x.max[1])) > 21.9, { n: S.length, nm });
     await p.waitForTimeout(1500); const near1 = await ev(() => H3PushPull.state.V.cam().near); check("a big model seen from outside: the view starts further than 1 cm away (thin things on it do not flicker)", near1 > 0.05, near1); await p.screenshot({ path: path.join(process.env.SHOTS || "/tmp", "sketch556-a310.png") });
     const file2 = await file("⇲ Dock"), r2 = await rect(); check("File ▸ ⇲ Dock: back in its column", file2 && r2[2] < 1700, r2);
     check("no page errors", errs.length === 0, errs);

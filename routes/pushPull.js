@@ -8,7 +8,7 @@ const pp = require("../lib/pushPull");
 
 function mount(app) {
   const express = require("express");
-  const J = express.json({ limit: "33mb" });
+  const J = express.json({ limit: "97mb" });
   const fail = (res, e) => res.status(e.status || 500).json({ error: String((e && e.message) || e) });
   app.get("/api/pushpull", (_req, res) => { try { res.json({ models: pp.list(), project: require("../lib/core").getProject() }); } catch (e) { fail(res, e); } });
   app.get("/api/pushpull/:name", (req, res) => { try { res.json(pp.read(req.params.name)); } catch (e) { fail(res, e); } });

@@ -83,7 +83,10 @@
           #ppMsg { flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
           .ppmenu { position: fixed; z-index: 10070; background: var(--panel, #1f1c17); border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px 0; min-width: 220px; max-height: 60vh; overflow: auto; box-shadow: 0 8px 28px #0008; font-size: 12px; }
           .ppmenu div { padding: 4px 12px; cursor: pointer; white-space: nowrap; }
-          .ppmenu div:hover { background: var(--tiger, #f59e2c); color: #14120f; }
+          .ppmenu div:hover, .ppmenu .sub.on { background: var(--tiger, #f59e2c); color: #14120f; }
+          .ppmenu .sub { position: relative; padding-right: 30px; }
+          .ppmenu .sub::after { content: "▸"; position: absolute; right: 10px; }
+          .ppmenu.ppfly { z-index: 10071; }
           .ppmenu .h { color: var(--dim, #999); cursor: default; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
           .ppmenu .h:hover { background: none; color: var(--dim, #999); }
         </style>

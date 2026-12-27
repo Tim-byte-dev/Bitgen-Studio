@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.559.0", "sketch-examples", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");
+  M("3.559.0", "sketch-a310-inside", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");
+  M("3.559.0", "sketch-bringin", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");
+  M("3.559.0", "sketch-photo-named", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");
   M("3.558.0", "sketch-scale", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
   M("3.558.0", "sketch-print", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
   M("3.558.0", "sketch-panel", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");

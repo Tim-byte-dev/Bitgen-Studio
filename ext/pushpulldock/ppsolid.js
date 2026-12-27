@@ -254,6 +254,7 @@
       if (ar > ba) { ba = ar; best = { f: F.id, p: [T[t], T[t + 1], T[t + 2]].map(loc).map((q) => q.map(r6)) }; }
     }
     so.an = best;
+    const vn = root.PPNormals && !isFine(so) ? root.PPNormals.encode(mesh) : null; if (vn) so.vn = vn; else delete so.vn;   // 3.559.0: the real surface's directions (ppnormals.js)
     return n;
   }
   /** a solid touching a plane (fr) inside a box (mm) - for "Into: Join" picked by itself */
@@ -347,6 +348,7 @@
   /** 3.557.0: many small pieces in one solid (20 knobs, a keypad) are drawn with ~45 sides a circle: 500 triangles a knob add up fast -> radians */
   function atolOf(so, job) {
     if (so.atol > 0) return Math.min(1, so.atol);
+    if (so.lite) return 0.35;                                         // 3.559.0: "Light drawing" - ~18 sides a full circle
     const n = ((job && job.ops) || []).reduce((s, o) => (o.op === "pattern" ? Math.max(s, 1) * ((o.xforms || []).length + 1) : s + (Array.isArray(o.profiles) ? o.profiles.length : 0)), 0);
     return n >= 6 ? 0.28 : ATOL;
   }
@@ -355,9 +357,13 @@
   function buildMesh(so) {
     const pl = planOf(so);
     if (!pl.job.ops.length) return Promise.reject(new Error(pl.errors.map((e) => e.msg).join("; ") || "nothing to build"));
-    pl.job.tol = tolOf(so); pl.job.atol = atolOf(so, pl.job); pl.job.maxTris = MAXTRI;   // 3.171.0: past it the drawing is made coarser, not refused
-    return B3().build(pl.job).then((m) => ({ mesh: m, errors: pl.errors, warnings: m.warnings || [] }));
+    pl.job.tol = tolOf(so) * (so.lite ? 3 : 1); pl.job.atol = atolOf(so, pl.job); pl.job.maxTris = MAXTRI;   // 3.171.0: past it the drawing is made coarser, not refused
+    const t0 = Date.now(); return B3().build(pl.job).then((m) => { const ms = Date.now() - t0; if (ms > 2500) so.took = ms; else delete so.took; return { mesh: m, errors: pl.errors, warnings: m.warnings || [] }; });
   }
+  /* 3.559.0: a solid that is long to build (the A310's hull: a skin with 48 windows cut in it - minutes, and the app waits with it) is not built only
+   * because the mouse is over it or it was clicked: its faces and edges are read when they are asked for (◇ Pick, ✏ Draw on it, "Read them") */
+  const HEAVY = 4000, READ = new Set(), heavy = (so) => !!so && so.took > HEAVY && !meshCached(so) && !READ.has(so.id), long = (so) => { const s = Math.round(so.took / 1000); return s < 100 ? "about " + Math.max(5, Math.round(s / 5) * 5) + " s" : "about " + Math.round(s / 60) + " min"; };
+  const read = (so) => { if (so) READ.add(so.id); };
 
   /** 3.163.0: OpenCascade's errors come as "[object WebAssembly.Exception]" - say what went wrong in words */
   const WHY = {
@@ -791,6 +797,8 @@
     h.appendChild(nm); h.appendChild(col); b.appendChild(h);
     if (root.PPSheet) root.PPSheet.panelRow(b, so, { now });   // 3.325.0: ▤ Sheet metal - its rules
     if (root.PPMaterials) root.PPMaterials.panelRow(b, so, { now, picked: root.PPBrep && root.PPBrep.picked ? root.PPBrep.picked() : [] });   // 3.321.0: ◈ Material - the solid, or its ◇ picked faces
+    if (so.took > HEAVY) { const w = el("div", "sw ppslow", "⏳ Long to build: " + long(so) + " - each change to its steps waits that long. "); if (heavy(so)) { const x = el("button", "ghost", "◇ Read its faces and edges"); x.type = "button"; x.title = "To pick single faces, edges and corners of it. Until then a click takes the whole solid"; x.onclick = () => { say("◇ reading " + so.name + " - " + long(so) + ", bitGen waits with it…"); read(so); setTimeout(() => { if (root.PPBrep && root.PPBrep.meshOf) root.PPBrep.meshOf(so); }, 80); }; w.appendChild(x); } b.appendChild(w); }
+    { const n = st.M.f.reduce((a, F) => a + (F.grp === so.gid ? 1 : 0), 0), r = el("label", "sr pplite"), c = el("input"); c.type = "checkbox"; c.checked = !!so.lite; c.style.width = "auto"; r.title = "Its round faces drawn with fewer triangles - a big model turns, saves and opens faster. The solid itself stays exact: ⤓ STEP and every later step use the true shape"; c.onchange = () => now(so.id, (x) => { if (c.checked) x.lite = true; else delete x.lite; }, "solid light", true); r.appendChild(c); r.appendChild(el("span", "", "Light drawing · " + n.toLocaleString("en") + " triangles now")); if (n > 1500 || so.lite) b.appendChild(r); }   // 3.559.0
     const roll = B3().rollOf ? B3().rollOf(so.body) : so.body.features.length;
     so.body.features.forEach((f, i) => {
       const r = el("div", "sf" + (i >= roll ? " past" : "")), t = el("span", f.off ? "off" : "", labelOf(B3().normFeature(f) || f)); t.title = t.textContent + (i >= roll ? " - after the timeline's marker (not built)" : ""); r.appendChild(t);
@@ -1171,7 +1179,7 @@
   /** 3.206.0 (ppfacemenu.js - ⧖ Loft to…): a tool's session made elsewhere ({mode "new", type, sk, fr, faces, d, feat}) - the usual panel */
   function startSess(sess) { if (U.sess) cancel(true); start(sess); }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, curveEdges, addFeat, combineNow, cover, coverTargets, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { heavy, read, long, TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, curveEdges, addFeat, combineNow, cover, coverTargets, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf, createMany });   // 3.307.0: + createMany (ppstep.js)
 })(typeof window !== "undefined" ? window : globalThis);
