@@ -50,9 +50,9 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     const click = async (w, o) => { await hover(w); const [x, y] = await scr(w); await p.mouse.click(x, y, o); await p.waitForTimeout(120); };
     const vcb = async (t) => { await p.keyboard.type(t); await p.keyboard.press("Enter"); await p.waitForTimeout(250); };
     await fit();
-    const ui = await ev(() => ({ tools: [...document.querySelectorAll("#ppTools button")].map((b) => b.id.replace("ppT_", "")).slice(0, 15), sw: document.querySelectorAll("#ppSw button").length, ready: !!document.querySelector("#ppView canvas") }));
-    check("the 📏 PushPull docker (its status-bar button too): 15 tools, a colour palette, the 3D view",
-      ui.ready && ui.tools.join() === "select,line,rect,circle,polygon,pushpull,move,rotate,scale,offset,tape,paint,eraser,orbit,pan" && ui.sw === 16, ui);
+    const ui = await ev(() => ({ tools: [...document.querySelectorAll("#ppTools button")].map((b) => b.id.replace("ppT_", "")).slice(0, 16), sw: document.querySelectorAll("#ppSw button").length, ready: !!document.querySelector("#ppView canvas") }));
+    check("the 📏 PushPull docker (its status-bar button too): its tools, a colour palette, the 3D view",
+      ui.ready && ui.tools.join() === "select,line,rect,circle,polygon,pushpull,move,rotate,tilt,scale,offset,tape,paint,eraser,orbit,pan" && ui.sw === 16, ui);
 
     /* a box */
     await hover([0, 0, 0]); await p.keyboard.press("r");

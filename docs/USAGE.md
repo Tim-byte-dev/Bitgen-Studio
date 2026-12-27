@@ -16987,6 +16987,37 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🛫 The A310's cockpit, drawn by hand (3.557.0)
+
+*File ▸ ✈ An example: the A310 cockpit* puts a copy of it into your project: overhead panel, main panel, glareshield, flight computers, pedestal, control columns, seats and
+window frames, in real size, 123 solids. Like the airliner, it was drawn with the Sketcher's own tools only. It is for show: the switches do not work and the readings are painted on.
+
+**How a panel is made, if you want to try one:**
+
+1. *🖼 Canvas* on Top with a picture of the panel, *📏 Calibrate*, *╱ Line* round it, *⬆ Extrude*. Hide the canvas.
+2. Click the panel's face, then draw on it: *▭ Rectangle* for a button, type its size. **Hold Alt** and nothing snaps, so buttons can sit 2 mm apart.
+3. In the Outline click the first shape, Shift+click the last one, *⬆ Extrude* once: all the buttons are one solid. A row of equal keys is one key and *⊞ Pattern*.
+4. *✏ Draw on it* ▸ *T Text…* ▸ *📍 Where I click*: type a word, Enter, click where it goes, type the next one. *🧊 Own solid* makes them a solid of their own, in the colour of the bar.
+5. Pick the panel's solids in the Outline, *⟳ Rotate*, click the middle of the turn, type `75x`: it leans back. *✥ Move*, type *x, y, z*.
+
+**What is new or works better since then:**
+
+- **Alt** held while you draw or move: no snapping.
+- *⟳ Rotate* turns round any axis: type `30x`, `-90y` or `15z`, or press → (red), ← (green) or ↑ (blue). In a Front or Right view it turns the way you see it.
+- *◿ Tilt* (beside ⟳ in the tools): pick something, click its hinge (an edge, or two points), then move and click or type the angle. + goes up, - goes down. A solid's picked face tilts too. Another angle typed right after changes the same tilt.
+- *📍 Where I click* and *🧊 Own solid* for lettering.
+- *⚙ ▸ 🔦 Light from you*: a soft light from where you look, for the inside of a cabin or a room. 0 is off, as before.
+- A shape drawn on a solid's face is extruded out of it, whichever corner you started at.
+- Shift+click in the Outline picks everything from the last row you clicked.
+- *✏ Draw on it* and *◇ Pick* work where a solid is now, after a Move or a Rotate.
+- Typing a size while the preview is being worked out no longer loses keys.
+- A big model stays quick: only what changed is drawn again (15 times faster here), and the undo steps take a tenth of the memory, so you can go back further.
+- *File ▸ 🏝 An example: the Tobago TB10* opens a new model with the Tobago in it and the *✈ Aerospace* panel beside it. It is one of that panel's aircraft, so it can be changed and flown with *▶ Fly*. In a model of your own: *✈ Aerospace* ▸ *🏝 Tobago TB10*.
+- The same picture put on a canvas again no longer leaves another copy of it in *Assets*.
+- Lettering and thin markings have no black outline any more, and thin things no longer show through each other in the parallel view.
+
+**▶ Start ComfyUI** is in the icon row at the top now, beside ⚙ (it was in the prompt docker). Orange: not running, click to start it. Pulsing: starting. Green: running.
+
 ## ✈ An airliner drawn by hand in the Sketcher (3.556.0)
 
 *File ▸ ✈ An example: the A310 airliner* puts a copy of it into your project. It was drawn with the Sketcher's own tools only, with clicks, drags and typed numbers, in the

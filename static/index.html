@@ -1053,6 +1053,11 @@
              background: var(--panel); border-bottom: 1px solid var(--line); }
   #menubar .projbtns { gap: 6px; }
   #menubar .projbtns button { padding: 4px 10px; font-size: .76rem; }
+  #goComfyStart { color: var(--tiger); }
+  #goComfyStart[data-state="running"] { color: var(--ok, #4cc35a); }
+  #goComfyStart[data-state="starting"] { animation: gocomfy 1s ease-in-out infinite alternate; }
+  @keyframes gocomfy { from { opacity: .35; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { #goComfyStart[data-state="starting"] { animation: none; opacity: .6; } }
   /* 2.392.0: ⊞ Docker configs (static/dockcfg.js) on the menu bar's right */
   #dockCfgBtn { padding: 2px 8px; font-size: 1rem; line-height: 1; min-width: 30px; }   /* 2.394.0: icon only */
   #dockCfgBtn.on { border-color: var(--tiger); color: var(--tiger); }
@@ -1243,6 +1248,9 @@
     <button class="ghost" id="projLoad" title="Load project">📂</button>
     <button class="ghost" id="projSave" title="Save project">💾</button>
     <button class="ghost" id="openSettings" title="Settings">⚙</button>
+    <!-- 3.557.0 (Tim: "move the start comfyui button from prompt docker to the top main icon only menu"): the icon says how it is -
+         orange = not running (click: start it), pulsing = starting, green = running (comfyPaint) -->
+    <button class="ghost" id="goComfyStart" type="button" data-state="down" aria-label="Start ComfyUI" title="Start ComfyUI">▶</button>
     <!-- 2.259.0 (by instruction): EJECT EVERYTHING — stop the chat LLM
          and vision model (RAM frees with the processes), wait for each
          card's VRAM to drain, and have ComfyUI unload its models and
@@ -5737,6 +5745,12 @@ function comfyPaint(j) {
         : "Click to launch ComfyUI from the folder set in Settings → ComfyUI";
     }
   }
+  const gb = $("goComfyStart");
+  if (gb) {
+    gb.style.display = j.backend === "comfy" ? "" : "none";          // sd-cli: ComfyUI is not in play
+    gb.dataset.state = j.reachable ? "running" : j.starting ? "starting" : "down";
+    gb.title = j.reachable ? `ComfyUI is running at ${j.url}` : j.starting ? "ComfyUI is starting…" : "Start ComfyUI";
+  }
   /* The status-bar "free VRAM" link (2.98.0): only offered while ComfyUI is
      up — there is nothing to free otherwise — and never mid-free. */
   const sf = $("sbfree");
@@ -5804,6 +5818,12 @@ $("sbcomfy") && ($("sbcomfy").onclick = () => {
   if (!comfyBusy && $("sbcomfy").dataset.state === "down") comfyStart(false);      // 2.705.0: by state (the words may be translated)
 });
 $("s_cstart") && ($("s_cstart").onclick = () => comfyStart(true));
+// 3.557.0: ▶ in the menu bar - the same start as the status bar's; running already = it says so, and looks again
+$("goComfyStart") && ($("goComfyStart").onclick = () => {
+  const b = $("goComfyStart"); if (comfyBusy || b.dataset.state === "starting") return;
+  if (b.dataset.state === "running") { refreshComfy(); return; }
+  b.dataset.state = "starting"; comfyStart(false);
+});
 /* Free VRAM now (2.98.0): POST /api/comfy/free -> ComfyUI unloads every model
    and empties its cache; the reply's before -> after line is kept on the
    Settings status until the next press, and the status-bar link shows the
@@ -9063,13 +9083,6 @@ async function refreshMusicStyles(selectId) {
 }
 
 function updateMusicBtn() {
-  // 2.184.0 (by instruction): an icon-only Start-ComfyUI button beside
-  // Generate Music — the SAME comfyStart() the status bar and Settings use
-  const cb = $("goComfyStart");
-  if (cb && !cb.dataset.wired) {
-    cb.dataset.wired = "1";   // updateMusicBtn repaints — bind ONCE
-    cb.addEventListener("click", function () { comfyStart(); });
-  }
   // 2.259.0: 🧠 starts the LLM picked in the dropdown beside it
   const lb = $("goLlmStart");
   if (lb && !lb.dataset.wired) {

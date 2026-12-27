@@ -350,14 +350,16 @@
   let lastRow = null;
   function pickShape(sh, ev, row) {
     const h = H(); if (!h || !h.state.T) return;
+    // 3.557.0: the rows are read first - picking the Select tool draws the list again and this row is no longer in it (Shift+click did nothing)
+    const keys = row && row.parentElement ? [...row.parentElement.querySelectorAll(".orow")].map((r) => r.dataset.key) : [];
     h.state.T.use("select"); if (h.state.T.arch) h.state.T.arch.setSel(null);
     // 3.556.0: Ctrl+click adds a shape (again: out), Shift+click all of them from the last one clicked - a ⧖ Loft's sections far apart or
     // inside one another can be picked here (a Ctrl+click only picked the new one)
     const more = ev && (ev.ctrlKey || ev.metaKey), upTo = ev && ev.shiftKey, s = h.state.sel || {};
     let f = sh.f.slice(), ed = sh.e.slice();
     if (upTo && row && lastRow && nodesByKey[lastRow]) {
-      const L = [...row.parentElement.querySelectorAll(".orow")].filter((r) => (nodesByKey[r.dataset.key] || {}).shape), i = L.findIndex((r) => r.dataset.key === lastRow), j = L.indexOf(row);
-      if (i >= 0 && j >= 0) L.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((r) => { const q = nodesByKey[r.dataset.key].shape; f = f.concat(q.f); ed = ed.concat(q.e); });
+      const L = keys.filter((k) => (nodesByKey[k] || {}).shape), i = L.indexOf(lastRow), j = L.indexOf(row.dataset.key);
+      if (i >= 0 && j >= 0) L.slice(Math.min(i, j), Math.max(i, j) + 1).forEach((k) => { const q = nodesByKey[k].shape; f = f.concat(q.f); ed = ed.concat(q.e); });
     } else if (row) lastRow = row.dataset.key;
     if (more && !upTo) {
       const has = f.concat(ed).length && f.every((x) => (s.f || []).includes(x)) && ed.every((x) => (s.e || []).includes(x));

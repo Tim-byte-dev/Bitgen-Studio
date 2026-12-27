@@ -7,6 +7,7 @@
  *     Look         🟦 Blender (default) - the Sketcher in Blender's greys with its blue for what is on; or bitGen's theme
  *     Background   Theme (the app theme's, as before) · One colour · Gradient (top + bottom)
  *     Grid         its colour (☐ = the theme's)
+ *     🔦 Light from you   0 - 100 % (3.557.0): a soft light that goes with the view - a cockpit seen from its seats was dark
  *     Axes         X / Y / Z colours (the lines and the "On Red / Green / Blue Axis" tips)
  *     Presets      Blender · bitGen · Light · Reset
  *   kept in localStorage h3.ppview.look; applied through ppview.js V.look(cfg) (on start, on a change, after a theme change)
@@ -31,7 +32,7 @@
     const ax = Array.isArray(x.axes) ? x.axes : [];
     return { ui: x.ui === "theme" ? "theme" : "blender", bg: ["theme", "color", "gradient"].includes(x.bg) ? x.bg : d.bg,
       color: hx(x.color, d.color), top: hx(x.top, d.top), bottom: hx(x.bottom, d.bottom), grid: x.grid === "" ? "" : hx(x.grid, d.grid),
-      axes: [0, 1, 2].map((i) => hx(ax[i], d.axes[i])) };
+      axes: [0, 1, 2].map((i) => hx(ax[i], d.axes[i])), lamp: Math.max(0, Math.min(100, Math.round(+x.lamp) || 0)) };   // 3.557.0: lamp = 🔦 % light from where you look
   }
   /** the gizmo: each axis end (+ and -) on screen from the camera's rotation (a quaternion {x,y,z,w}) - [{k, x, y, z}],
       x / y in -1..1 (y up), z = towards the viewer (bigger = in front), sorted back to front */
@@ -59,7 +60,7 @@
   function save() { try { root.localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* fine */ } }
   function apply() {
     const d = $("pushpulldock"); if (d) d.classList.toggle("ppblend", cfg.ui === "blender");
-    const v = V(); if (v && v.look) v.look({ bg: cfg.bg, color: cfg.color, top: cfg.top, bottom: cfg.bottom, grid: cfg.grid, axes: cfg.axes });
+    const v = V(); if (v && v.look) v.look({ bg: cfg.bg, color: cfg.color, top: cfg.top, bottom: cfg.bottom, grid: cfg.grid, axes: cfg.axes, lamp: cfg.lamp });
     paintGizmo(true);
   }
   function set(patch) { cfg = clean(Object.assign({}, cfg, patch)); save(); apply(); }
@@ -76,6 +77,7 @@
       <div class="pplr" id="ppLookBgC" ${cfg.bg === "color" ? "" : "hidden"}><span>Colour</span>${col("ppLookColor", cfg.color, "The background")}</div>
       <div class="pplr" id="ppLookBgG" ${cfg.bg === "gradient" ? "" : "hidden"}><span>Top / bottom</span>${col("ppLookTop", cfg.top, "The top of the view")}${col("ppLookBottom", cfg.bottom, "The bottom of the view")}</div>
       <div class="pplr"><span>Grid</span><label title="Off = the theme's grid colours"><input type="checkbox" id="ppLookGridOn" ${cfg.grid ? "checked" : ""}></label>${col("ppLookGrid", cfg.grid || "#5c5c5c", "The ground grid")}</div>
+      <div class="pplr" title="A soft light that comes from where you look - the inside of a room, a cabin or a cockpit is dark without it"><span>🔦 Light from you</span><input type="range" id="ppLookLamp" min="0" max="100" step="5" value="${cfg.lamp}" style="flex:1;min-width:0"><span id="ppLookLampN" style="min-width:32px;text-align:right">${cfg.lamp}%</span></div>
       <div class="pplr"><span>Axes X Y Z</span>${col("ppLookAx0", cfg.axes[0], "X (red) axis")}${col("ppLookAx1", cfg.axes[1], "Y (green) axis")}${col("ppLookAx2", cfg.axes[2], "Z (blue) axis")}</div>
       <div class="pplr ppbtns"><button type="button" class="ghost" data-pre="blender">Blender</button><button type="button" class="ghost" data-pre="bitgen">bitGen</button><button type="button" class="ghost" data-pre="light">Light</button></div>`;
     (doc.getElementById("pushpulldock") || doc.body).appendChild(p);
@@ -89,6 +91,7 @@
     g("ppLookColor").oninput = (e) => set({ color: e.target.value });
     g("ppLookTop").oninput = (e) => set({ top: e.target.value });
     g("ppLookBottom").oninput = (e) => set({ bottom: e.target.value });
+    g("ppLookLamp").oninput = (e) => { g("ppLookLampN").textContent = e.target.value + "%"; set({ lamp: +e.target.value }); };
     g("ppLookGridOn").onchange = (e) => set({ grid: e.target.checked ? g("ppLookGrid").value : "" });
     g("ppLookGrid").oninput = (e) => { g("ppLookGridOn").checked = true; set({ grid: e.target.value }); };
     [0, 1, 2].forEach((i) => { g("ppLookAx" + i).oninput = (e) => { const a = cfg.axes.slice(); a[i] = e.target.value; set({ axes: a }); }; });

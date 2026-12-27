@@ -95,7 +95,7 @@
   /** ✥ the whole component (and those inside it, and those joined to it) moved by t (metres) -> false when held in place / empty */
   function moveBy(M, id, t) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = carried(M, id); if (!vs.length) return false; G().move(M, vs, t.map((x) => +x || 0)); (root.PPJoints && M.joints ? M.joints : []).forEach((j) => { if (j.a === +id || (root.PPJoints.followers(M, +id) || []).includes(j.a)) j.o = j.o.map((x, q) => x + (+t[q] || 0)); }); return true; }
   /** ⟳ turned deg round the blue (up) axis through its middle */
-  function turnBy(M, id, deg) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = vertsOf(M, id); if (!vs.length) return false; const b = G().bbox(M, vs), all = carried(M, id); G().rotateZ(M, all, b.center, +deg || 0);
+  function turnBy(M, id, deg, k) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = vertsOf(M, id); if (!vs.length) return false; const b = G().bbox(M, vs), all = carried(M, id); G().rotate(M, all, b.center, k == null ? 2 : k, +deg || 0);
     // 3.312.0: the joints on what turned turn with it (their origin round the same middle, their axis)
     const J = root.PPJoints, moved = J ? [+id].concat(J.followers(M, +id)) : [], r = (+deg || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), c0 = b.center;
     (J && M.joints ? M.joints : []).forEach((j) => { if (!moved.includes(j.a)) return; const x = j.o[0] - c0[0], y = j.o[1] - c0[1]; j.o = [c0[0] + x * cs - y * sn, c0[1] + x * sn + y * cs, j.o[2]]; j.axis = [j.axis[0] * cs - j.axis[1] * sn, j.axis[0] * sn + j.axis[1] * cs, j.axis[2]]; });
@@ -191,9 +191,9 @@
   }
   function turnComp(id) {
     const c = byId(P().state.M, id); if (!c) return; if (fixedBy(P().state.M, id)) { heldSay(c, id); return; }
-    ask("⟳ Turn " + c.name + " round its middle (degrees, round blue - up)", "90").then((t) => {
-      const a = parseFloat(t); if (!Number.isFinite(a) || !a) return;
-      if (step("turn component", (M) => turnBy(M, id, a))) say("⟳ " + c.name + " turned " + a + "°");
+    ask("⟳ Turn " + c.name + " round its middle (degrees, round blue - up; 30x = round red, 30y = round green)", "90").then((t) => {
+      const a = parseFloat(t), ax = /([xyz])\s*$/i.exec(String(t || "")), k = ax ? "xyz".indexOf(ax[1].toLowerCase()) : 2; if (!Number.isFinite(a) || !a) return;
+      if (step("turn component", (M) => turnBy(M, id, a, k))) say("⟳ " + c.name + " turned " + a + "°");
     });
   }
   /** ⊂ put it inside another component (or back at the top) */

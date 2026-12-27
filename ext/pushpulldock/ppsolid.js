@@ -322,15 +322,40 @@
     walk(so.sk); (so.body.features || []).forEach((f) => { if (f.tool) walk(f.tool.snap); if (f.dist) { x1 = Math.max(x1, Math.abs(+f.dist) || 0); } if (f.type === "stepbase" && +f.span > 0) { x0 = Math.min(x0, 0); x1 = Math.max(x1, +f.span); } });   // 3.307.0: + a STEP solid's size
     return Number.isFinite(x1 - x0) ? Math.max(1, x1 - x0) : 100;
   }
+  /** 3.557.0: the size a new ◜ / ◺ starts with (mm): 5 % of the solid, but no more than an eighth of its thinnest piece - 19 knobs 22 mm wide spread over
+   *  a panel started at 5 cm, "too big". last = the size used last time, when it can fit */
+  function edgeSize(so, last) {
+    const a = ((so.body || {}).features || []).find((f) => !f.off), P = a && a.type === "extrude" ? ((so.sk || {})[a.sketch] || {}).shapeProfiles || [] : [];
+    let small = a && a.type === "extrude" && Math.abs(+a.dist) > 0 ? Math.abs(+a.dist) + (a.dir === "two" ? Math.abs(+a.dist2) || 0 : 0) : Infinity;
+    P.forEach((p) => { const x = [], y = []; (p.outer || []).forEach((s) => { if (s.k === "C") { x.push(s.c[0] - s.r, s.c[0] + s.r); y.push(s.c[1] - s.r, s.c[1] + s.r); } else ["a", "b", "p", "q"].forEach((k) => { if (Array.isArray(s[k]) && s[k].length === 2) { x.push(s[k][0]); y.push(s[k][1]); } }); }); if (x.length > 1) small = Math.min(small, Math.max(...x) - Math.min(...x) || Infinity, Math.max(...y) - Math.min(...y) || Infinity); });
+    if (+last > 0 && +last < small * 0.45) return String(last);
+    return String(nice(Math.min(spanOf(so) * 0.05, small * 0.125)));
+  }
   const tolOf = (so) => Math.max(0.02, Math.min(10, spanOf(so) / 1000));
   const MAXTRI = 60000;                                               // 3.171.0: a solid's triangles at most (body3docc draws it coarser first)
   const ATOL = 0.1;                                                   // radians: ~63 sides a full circle (smooth enough flat-shaded)
+  /** 3.557.0: thin markings - lettering, the lines on a screen, a dial's ticks, buttons' words: four or more pieces, 1.5 mm thick at most - are
+   *  drawn without the black outline (from a step away they were only outline). A sheet of card or metal is one piece: it keeps its own */
+  function isFine(so) {
+    if (so.atol > 0) return true;
+    const F = ((so.body || {}).features || []).filter((f) => !f.off), a = F[0]; if (!a || a.type !== "extrude" || (so.body || {}).sheet) return false;
+    if (!(Math.abs(+a.dist) <= 1.5) || (a.dir === "two" && !(Math.abs(+a.dist2) <= 1.5)) || F.some((f, i) => i && f.type !== "pattern" && f.type !== "mirror")) return false;
+    const P = ((so.sk || {})[a.sketch] || {}).shapeProfiles || []; let n = P.length;
+    F.slice(1).forEach((f) => { n *= f.type === "mirror" ? 2 : Math.max(1, +f.count || 1) * (f.kind === "circ" ? 1 : Math.max(1, +f.count2 || 1)); });
+    return n >= 4;
+  }
+  /** 3.557.0: many small pieces in one solid (20 knobs, a keypad) are drawn with ~45 sides a circle: 500 triangles a knob add up fast -> radians */
+  function atolOf(so, job) {
+    if (so.atol > 0) return Math.min(1, so.atol);
+    const n = ((job && job.ops) || []).reduce((s, o) => (o.op === "pattern" ? Math.max(s, 1) * ((o.xforms || []).length + 1) : s + (Array.isArray(o.profiles) ? o.profiles.length : 0)), 0);
+    return n >= 6 ? 0.28 : ATOL;
+  }
   function planOf(so) { const sk = so.sk || {}; return B3().plan(root.PPParams ? root.PPParams.bodyNow(so) : so.body, (id) => sk[id] || null); }   // 3.303.0: + the model's ƒx table (ppparams.js)
   /** -> Promise {mesh, errors, warnings} */
   function buildMesh(so) {
     const pl = planOf(so);
     if (!pl.job.ops.length) return Promise.reject(new Error(pl.errors.map((e) => e.msg).join("; ") || "nothing to build"));
-    pl.job.tol = tolOf(so); pl.job.atol = ATOL; pl.job.maxTris = MAXTRI;   // 3.171.0: past it the drawing is made coarser, not refused
+    pl.job.tol = tolOf(so); pl.job.atol = atolOf(so, pl.job); pl.job.maxTris = MAXTRI;   // 3.171.0: past it the drawing is made coarser, not refused
     return B3().build(pl.job).then((m) => ({ mesh: m, errors: pl.errors, warnings: m.warnings || [] }));
   }
 
@@ -365,7 +390,7 @@
   }
   const meshCached = (so) => { const c = MESH.get(so.id); return c && c.key === JSON.stringify(so.body) ? c.mesh : null; };
   const cacheMesh = (so, mesh) => { MESH.set(so.id, { key: JSON.stringify(so.body), mesh }); };
-  const pure = { pipeFrom, pipeRound, movesOf, meshCached, cacheMesh, warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
+  const pure = { edgeSize, atolOf, isFine, pipeFrom, pipeRound, movesOf, meshCached, cacheMesh, warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -450,7 +475,7 @@
         insertFeat(so, cf);
       }
       if (final && !d.keep) {                                         // the profile used up: drawn faces that border nothing else
-        const ids = (s.faces || []).filter((id) => { const F = G().face(M, id); return F && G().neighbours(M, F).every((N) => s.faces.includes(N.id)); });
+        const ids = (s.faces || []).filter((id) => { const F = G().face(M, id); return F && G().neighbours(M, F).every((N) => s.faces.includes(N.id) || (N.grp && !F.grp && solidByGroup(M, N.grp))); });   // 3.557.0: one ending right on a solid's edge is used up too (it stayed behind and went into the next Extrude)
         if (ids.length) G().remove(M, { f: ids });
       }
       return { M, so };
@@ -579,7 +604,7 @@
     }
     if (ps.length !== 1) { say("🧊 " + { fillet: "◜ Fillet", chamfer: "◺ Chamfer", shell: "▢ Shell" }[t] + ": pick one solid first (click it with Select)"); return; }
     const so = solidOf(st.M, ps[0]), span = spanOf(so);
-    const d = t === "fillet" ? { radius: U.last.radius || String(nice(span * 0.05)), edges: "all" } : t === "chamfer" ? { dist: U.last.chamfer || String(nice(span * 0.05)), edges: "all" } : { thick: String(nice(span * 0.04)), face: "top" };
+    const d = t === "fillet" ? { radius: edgeSize(so, U.last.radius), edges: "all" } : t === "chamfer" ? { dist: edgeSize(so, U.last.chamfer), edges: "all" } : { thick: String(nice(span * 0.04)), face: "top" };
     return start({ mode: "add", type: t, sid: so.id, d });
   }
   /** ✎ a feature of a solid */
@@ -697,9 +722,11 @@
     const before = snap(), M = fresh(before), sid = M.n++, gid = M.n++;
     const f = B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36) }, spec.feat, { name: featName(null, spec.feat.type) }));
     const so = { id: sid, gid, name: nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk)), fr: JSON.parse(JSON.stringify(spec.fr)) };
+    if (spec.atol > 0) so.atol = spec.atol;                                                // 3.557.0: how coarse its curves may be drawn (small lettering)
     if (spec.prim) so.prim = JSON.parse(JSON.stringify(spec.prim));
     if (spec.boxgen) so.boxgen = JSON.parse(JSON.stringify(spec.boxgen));                 // 3.358.0: 📐 a generated box (ppboxgen.js)
     if (spec.sheet) so.body.sheet = JSON.parse(JSON.stringify(spec.sheet));               // 3.358.0: born sheet metal (its stock)
+    if (Array.isArray(spec.gone) && spec.gone.length) G().remove(M, { f: spec.gone.filter((id) => G().face(M, id)) });   // 3.557.0: the drawn shapes it was made of
     (M.solids = M.solids || []).push(so); groupRec(M, so);
     U.busy = true; paint();
     return buildMesh(so).then((r) => {
@@ -743,9 +770,17 @@
     if (U.sess && st.M !== U.sess.M) { U.sess = null; U.seq++; U.busy = false; }   // undone / opened another model meanwhile
     // a solid whose triangles were erased / separated / exploded: its record goes too
     if (solids(st.M).length) st.M.solids = st.M.solids.filter((so) => st.M.f.some((F) => F.grp === so.gid) || (U.sess && U.sess.sid0 === so.id));
+    // 3.557.0: a box you are typing in stays yours - the panel drawn again when a preview came back (typing 1.5mm, the first "1" = 1 m, too
+    // big: an error, drawn again) threw the rest of the keys away and left 1 m
+    const act = doc.activeElement, hold = U.sess && act && b.contains(act) && act.tagName === "INPUT" && act.dataset.k && act.type !== "checkbox" ? { k: act.dataset.k, sess: U.sess, v: act.value, a: null, z: null } : null;
+    if (hold) { try { hold.a = act.selectionStart; hold.z = act.selectionEnd; } catch (e) { /* a number box */ } act.onchange = act.oninput = null; }
     b.innerHTML = "";
     const s = U.sess;
-    if (s) return paintSess(b, s, st);
+    if (s) {
+      const r = paintSess(b, s, st), n = hold && hold.sess === s ? [...b.querySelectorAll("input[data-k]")].find((x) => x.dataset.k === hold.k) : null;
+      if (n) { const was = n.value; n.focus({ preventScroll: true }); n.value = hold.v; if (hold.a != null) try { n.setSelectionRange(hold.a, hold.z); } catch (e) { /* a number box */ } n.addEventListener("blur", () => { if (n.isConnected && n.value === hold.v && hold.v !== was && n.onchange) n.onchange(); }, { once: true }); }
+      return r;
+    }
     const ps = pickedSolids(st);
     if (ps.length !== 1 || (st.sel.f || []).some((id) => { const F = G().face(st.M, id); return !F || !F.grp || !solidByGroup(st.M, F.grp); })) { b.style.display = "none"; return; }
     const so = solidOf(st.M, ps[0]); b.style.display = "block";

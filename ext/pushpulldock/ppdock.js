@@ -78,18 +78,17 @@
     info();
   }
   function commit(label, before) {
-    if (before != null) { S.undo.push(before); if (S.undo.length > 200) S.undo.shift(); S.redo = []; trim(S.undo); }
+    if (before != null) { UN().push(S.undo, before); if (S.undo.length > 200) S.undo.shift(); S.redo = []; UN().trim(S.undo, UNDO_MB * 1048576, 5); }
     G().gc(S.M); setModel(S.M, true);
     changed();
     test("pp_" + String(label || "edit").split(" ")[0].replace(/\//g, ""), String(S.M.f.length));
   }
   /** 3.516.0: 200 steps of a big model were many GB: the oldest go when they are over UNDO_MB together (5 stay whatever their size) */
-  const UNDO_MB = 400;
-  function trim(L) { let n = 0; for (let i = L.length - 1; i >= 0; i--) { n += L[i].length; if (n > UNDO_MB * 1048576 && L.length - i > 5) { L.splice(0, i + 1); return; } } }
+  const UNDO_MB = 400, UN = () => root.PPUndo;                        // 3.557.0: ppundo.js - a step is kept as what differs from the next one
   function changed() { S.dirty = true; S.rev++; soon(); }
   function restore(json) { setModel(G().fromJson(JSON.parse(json)), true); }
-  function undo() { if (S.T && S.T.dropStep && S.T.dropStep()) return; if (!S.undo.length) { msg("↶ nothing to undo"); return; } S.redo.push(snapshot()); restore(S.undo.pop()); changed(); msg("↶ undone"); }
-  function redo() { if (S.T && S.T.dropStep) S.T.dropStep(); if (!S.redo.length) { msg("↷ nothing to redo"); return; } S.undo.push(snapshot()); restore(S.redo.pop()); changed(); msg("↷ redone"); }
+  function undo() { if (S.T && S.T.dropStep && S.T.dropStep()) return; if (!S.undo.length) { msg("↶ nothing to undo"); return; } UN().push(S.redo, snapshot()); restore(UN().pop(S.undo)); changed(); msg("↶ undone"); }
+  function redo() { if (S.T && S.T.dropStep) S.T.dropStep(); if (!S.redo.length) { msg("↷ nothing to redo"); return; } UN().push(S.undo, snapshot()); restore(UN().pop(S.redo)); changed(); msg("↷ redone"); }
   function test(k, v) { try { if (root.H3TestEvent) root.H3TestEvent(k, v); } catch (e) { /* the 🧪 list */ } }
 
   /* ---------------- files */

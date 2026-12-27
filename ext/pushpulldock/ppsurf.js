@@ -21,6 +21,8 @@
  *   3.235.0 (Tim: "could we add references to a face … a cutout for a clock … when the shape is irregular"): 🖼 Picture… in the bar
  *   puts a reference picture on the plane touching the face here (a 🖼 canvas - ppcanvas.js: 📏 Calibrate / move / turn it), and
  *   ✂ Trace (its chip) lays the picture's outline on the surface like a text - ✓ Finish ▸ ⌧ Cut through / ⬇ Pocket / ▣ Deboss.
+ *   3.557.0: 📍 each text where you click (all of them landed on the one spot first clicked) and 🧊 Own solid - the lettering / shapes raised as
+ *   a solid of their own, in the bar's colour (letters raised on a panel had the panel's colour: nobody could read them).
  * Pure (Node: scripts/test-pp317600.js): subsToProfiles, worldFrame, localFrame, faceProfiles, drawnFaces, kindAt, previewLines,
  *   (the step's words: ppsolid labelOf).
  */
@@ -141,7 +143,9 @@
     }
     return lines;
   }
-  const pure = { subsToProfiles, centred, worldFrame, localFrame, drawnFaces, drawnPaths, faceProfiles, kindAt, previewLines, inPoly, area2s };
+  /** 3.557.0: where a ray (world) meets the sketch's plane, in its millimetres (null: beside it) */
+  function planeAt(W, r) { const den = dot(W.n, r.d); if (Math.abs(den) < 1e-9) return null; const t = dot(sub(W.o, r.o), W.n) / den; if (!(t > 0)) return null; const d = sub(add(r.o, mul(r.d, t)), W.o); return [r6(dot(d, W.X) * MM), r6(dot(d, W.Y) * MM)]; }
+  const pure = { planeAt, subsToProfiles, centred, worldFrame, localFrame, drawnFaces, drawnPaths, faceProfiles, kindAt, previewLines, inPoly, area2s };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -261,6 +265,7 @@
     if (!pl || pl.label !== SS.label) btn("⊥ Back on the surface", "The sketch plane was ended - set it again (and look straight at it)", () => plane());
     btn("✓ Finish", "Make it a ✏ Surface sketch step of the solid (the drawn shapes are used up)", () => finish(), false, !n || SS.busy).id = "ppSurfOk";
     btn("✕", "Stop drawing on the surface (the shapes you drew stay - Ctrl+Z takes them back)", () => end(true));
+    btn("🧊 Own solid", "What is drawn here, raised as a solid of its OWN in the bar's colour (white letters on a grey panel) - ✓ Finish makes it part of this solid", () => ownSolid(), false, !cur.profiles.length || SS.busy).id = "ppSurfOwn";
     if (SS.note) { const r = el("div", "row"); r.appendChild(el("span", "d", SS.note)); b.appendChild(r); }
     if (SS.texts.length) { const r = el("div", "row"); SS.texts.forEach((t, i) => { const c = el("span", "chip", (t.pic != null ? "🖼 " : "T ") + t.text + " "); btn("✕", "Take this text out", () => { SS.texts.splice(i, 1); overlay(); }, false, false, c); r.appendChild(c); }); b.appendChild(r); }
     // 3.235.0: 🖼 the canvases lying on this face (✂ Trace each into the sketch) + the picture form
@@ -278,8 +283,32 @@
       const hs = el("input"); hs.type = "text"; hs.id = "ppSurfSize"; hs.title = "the letters' height (metres - or 10mm, 1cm …)"; hs.value = SS.tsize ? G().fmtLen(SS.tsize / MM) : ""; hs.placeholder = "Height"; hs.style.width = "64px";
       const add2 = el("button", "ghost", "＋ Add"); add2.type = "button"; add2.id = "ppSurfAddText"; add2.onclick = () => addText(tx.value, fs.value, hs.value);
       tx.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add2.click(); } };
-      r.appendChild(tx); r.appendChild(fs); r.appendChild(hs); r.appendChild(add2); b.appendChild(r);
+      r.appendChild(tx); r.appendChild(fs); r.appendChild(hs); r.appendChild(add2);
+      btn("📍 Where I click", "On: type a text, Enter, then click where its middle goes - and the next one (off: in the middle, where you clicked the solid)", () => { SS.pin = !SS.pin; if (!SS.pin) SS.arm = null; bar(); }, !!SS.pin, false, r).id = "ppSurfPin"; b.appendChild(r);
+      if (SS.refocus) { SS.refocus = false; tx.focus({ preventScroll: true }); tx.select(); }
     }
+  }
+  /** 3.557.0: 📍 a text waiting for its place - the next click on the view is it (the drawing tool does not get that click) */
+  function onPlace(e) {
+    const st = ST(), V = st && st.V; if (!SS.on || !SS.arm || !V || e.target !== V.canvas || e.button) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (e.type !== "pointerdown") { if (e.type === "pointerup") SS.eat = false; return; }
+    const q = planeAt(SS.W, V.ray(e)); if (!q) return;
+    const a = SS.arm; SS.arm = null; SS.eat = true; a.profiles = centred(a.profiles, q[0], q[1]).profiles; SS.texts.push(a); SS.tform = true; SS.refocus = true;
+    if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
+    say("T \"" + a.text + "\" is there · type the next one, or ✓ Finish / 🧊 Own solid"); overlay();
+  }
+  const eatUp = (e) => { const V = ST() && ST().V; if (SS.eat && V && e.target === V.canvas) { e.stopImmediatePropagation(); if (e.type === "click" || e.type === "pointerup") SS.eat = false; } };
+  if (root.addEventListener) { root.addEventListener("pointerdown", onPlace, true); root.addEventListener("pointerup", eatUp, true);
+    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && SS.on && SS.arm) { SS.arm = null; e.preventDefault(); e.stopImmediatePropagation(); say("📍 that text was not placed"); } }, true); }
+  /** 3.557.0: 🧊 what is drawn here as a solid of its own: raised by embossHeight, in the bar's colour, standing on the surface's plane */
+  function ownSolid() {
+    const st = ST(), so = solid(); if (!so || SS.busy || !S().create) return Promise.resolve(null);
+    const cur = current(); if (!cur.profiles.length) { say("🧊 draw a closed shape or add T Text… first"); return Promise.resolve(null); }
+    const W = SS.W, k = "k" + Date.now().toString(36) + "w", ids = cur.ids.slice(), n = SS.texts.length, name = n === 1 && !ids.length ? "Text " + SS.texts[0].text : n ? "Lettering" : "Shapes";
+    const spec = { name: name.slice(0, 40), col: st.color && /^#/.test(st.color) ? st.color : null, fr: { o: W.o.slice(), R: [W.X.slice(), W.Y.slice(), W.n.slice()], s: 1 / MM }, sk: { [k]: { shapeProfiles: JSON.parse(JSON.stringify(cur.profiles)) } },
+      feat: { type: "extrude", sketch: k, profiles: "all", dist: String(Math.min(embossHeight(cur.profiles), SS.tsize && n ? Math.max(0.2, SS.tsize * 0.1) : Infinity)), dir: "one", dist2: "1", z: "0", mode: "new" }, gone: ids };
+    if (n) spec.atol = 0.45;                                             // letters: 430 triangles each with a solid's fineness
+    end(); return S().create(spec);
   }
   function setHow(h) { SS.how = h === "wrap" ? "wrap" : "project"; overlay(); }
   /** T a text's outlines (the image editor's OpenType engine, pcotype.js) centred on the touch point */
@@ -297,6 +326,7 @@
     const cap = (F.capHeight || (F.unitsPerEm || 1000) * 0.7) / (F.unitsPerEm || 1000) * em;
     const pr = subsToProfiles(o.subs, h / cap, 0, 0), c = centred(pr, 0, 0);
     if (!c.profiles.length) { say("T \"" + t + "\" has no outlines in " + SS.font); return; }
+    if (SS.pin) { SS.arm = { text: t, font: SS.font, size: h, profiles: c.profiles }; say("📍 \"" + t + "\" - click where its middle goes (Esc: not this one)"); return; }
     SS.texts.push({ text: t, font: SS.font, size: h, profiles: c.profiles }); SS.tform = false;
     say("T \"" + t + "\" - " + G().fmtLen(h / MM) + " high, laid on the surface · ✓ Finish (✎ the step later: turn / size / move)");
     overlay();
@@ -327,7 +357,7 @@
   }
   function end(say2) {
     if (!SS.on) return;
-    SS.on = false; SS.texts = []; SS.tform = false;
+    SS.on = false; SS.texts = []; SS.tform = false; SS.arm = null;
     if (root.PPSketchPlane && root.PPSketchPlane.get() && root.PPSketchPlane.get().label === SS.label) root.PPSketchPlane.clear();
     if (P().tool) P().tool("select");
     overlay(); bar();
@@ -419,5 +449,5 @@
   }
   if (!boot()) { let k = 0; const t = setInterval(() => { if (boot() || ++k > 240) clearInterval(t); }, 500); }
 
-  root.PPSurf = Object.assign({}, pure, { state: SS, start, finish, end, panel, fields, overlay, addText, setHow, current, bar, embossHeight });
+  root.PPSurf = Object.assign({}, pure, { state: SS, start, finish, ownSolid, end, panel, fields, overlay, addText, setHow, current, bar, embossHeight });
 })(typeof window !== "undefined" ? window : globalThis);

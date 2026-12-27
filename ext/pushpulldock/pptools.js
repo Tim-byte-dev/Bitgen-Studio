@@ -26,18 +26,19 @@
   const G = () => root.PPGeo;
   const TOOLS = [
     ["select", "⬚", "Select", " "], ["line", "╱", "Line", "l"], ["rect", "▭", "Rectangle", "r"], ["circle", "◯", "Circle", "c"], ["polygon", "⬠", "Polygon", "n"],
-    ["pushpull", "⇧", "Push/Pull", "p"], ["move", "✥", "Move", "m"], ["rotate", "⟳", "Rotate", "q"], ["scale", "⤡", "Scale", "s"], ["offset", "⧈", "Offset", "f"],
+    ["pushpull", "⇧", "Push/Pull", "p"], ["move", "✥", "Move", "m"], ["rotate", "⟳", "Rotate", "q"], ["tilt", "◿", "Tilt", ""], ["scale", "⤡", "Scale", "s"], ["offset", "⧈", "Offset", "f"],
     ["tape", "📏", "Tape measure", "t"], ["paint", "🪣", "Paint", "b"], ["eraser", "⌫", "Eraser", "e"], ["orbit", "🔄", "Orbit", "o"], ["pan", "✋", "Pan", "h"], ["zoom", "🔍", "Zoom", ""], ["separate", "✂", "Separate into parts", ""],   // 2.985.0: 🔍 Zoom (Z is 📷 Camera)
   ];
   const HINT = {
     select: "➤ Click one thing to pick it · Ctrl+click adds more (Shift+click: in / out) · drag a face: along its normal · Alt+drag a face: turn it on its normal · Ctrl+drag a face: scale it · double-click a group to edit inside it · Delete erases",
-    line: "Click where the line starts, click where it ends … close the loop for a face · Esc ends · type a length",
-    rect: "Click a corner, click the opposite corner · type  width,depth  (e.g. 3,2)",
-    circle: "Click the centre, click the radius · type the radius, or  36s  for 36 sides",
-    polygon: "Click the centre, click the radius · type the radius, or  8s  for 8 sides",
+    line: "Click where the line starts, click where it ends … close the loop for a face · Esc ends · type a length · Alt held: no snapping",
+    rect: "Click a corner, click the opposite corner · type  width,depth  (e.g. 3,2) · Alt held: no snapping",
+    circle: "Click the centre, click the radius · type the radius, or  36s  for 36 sides · Alt held: no snapping",
+    polygon: "Click the centre, click the radius · type the radius, or  8s  for 8 sides · Alt held: no snapping",
     pushpull: "Click a face, move, click · type the distance · double-click a face = the last distance again",
-    move: "Click a base point, click where it goes (Ctrl = a copy) · type the distance, or  x,y,z",
-    rotate: "Click the centre, click the start, click the end (round the blue axis) · type the angle",
+    move: "Click a base point, click where it goes (Ctrl = a copy) · type the distance, or  x,y,z · Alt held: no snapping",
+    rotate: "Click the centre, the start, the end · round blue (up); in a Front / Right view round the way you look; after the centre → red, ← green, ↑ blue · type the angle, or 30x / 30y / 30z",
+    tilt: "Click the hinge: an edge, or two points one after the other · then move and click, or type the angle (+ = up, - = down)",
     scale: "Click a point and move away from / toward the middle, click · type the factor",
     offset: "Click a face, move inside it, click · type the distance",
     tape: "Click a point, click another - their distance · hold Ctrl on the second click: a construction line through both (in the objects panel's Construction)",
@@ -47,7 +48,7 @@
     separate: "Click a group (an imported model, a group you made) - it becomes a group per part: its meshes by name, else its loose pieces · with a group picked, ✂ does it at once",
     zoom: "Drag up to zoom in, down to zoom out · a click zooms in there (Shift+click: out) · the wheel and ↑ ↓ zoom in any tool",
   };
-  const VCB = { line: "Length", rect: "Dimensions", circle: "Radius", polygon: "Radius", pushpull: "Distance", move: "Distance", rotate: "Angle", scale: "Scale", offset: "Distance", tape: "Length" };
+  const VCB = { line: "Length", rect: "Dimensions", circle: "Radius", polygon: "Radius", pushpull: "Distance", move: "Distance", rotate: "Angle", tilt: "Angle", scale: "Scale", offset: "Distance", tape: "Length" };
 
   /* 2.632.0 (Tim: "when in orbit mode use orbit icon not a hand"): two arrows round a dot - its middle is the hot spot */
   const ORBIT_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
@@ -75,7 +76,7 @@
     const freshLast = () => !!(lastMv && lastMv.n === undoN() && lastMv.M === M());
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
-    function reset() { FW = null; if (FD && root.PPFaceDrag) { root.PPFaceDrag.cancel(FD); FD = null; } if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (((st.erasing && st.n) || (st.node != null && st.moved)) && st.before) ctx.restore(st.before); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
+    function reset() { FW = null; rAx = null; if (FD && root.PPFaceDrag) { root.PPFaceDrag.cancel(FD); FD = null; } if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (((st.erasing && st.n) || (st.node != null && st.moved)) && st.before) ctx.restore(st.before); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
     function use(name) {
       if (TT && TT.owns(name)) {                                         // 2.653.0
         reset(); tool = name; if (AT) AT.use(null); V.leftDrag(""); V.canvas.style.cursor = "crosshair";
@@ -94,7 +95,7 @@
       V.canvas.style.cursor = name === "orbit" ? ORBIT_CURSOR : name === "pan" ? "grab" : name === "zoom" ? "zoom-in" : name === "select" ? "default" : "crosshair";   // 2.632.0: Orbit = an orbit cursor, not the hand
       ctx.status(HINT[name]); ctx.vcbLabel(VCB[name] || "");
       ctx.toolChanged(name);
-      if ((name === "move" || name === "rotate" || name === "scale") && !hasSel()) ctx.status(HINT[name] + " - nothing is picked: press on what to " + name);
+      if ((name === "move" || name === "rotate" || name === "tilt" || name === "scale") && !hasSel()) ctx.status(HINT[name] + " - nothing is picked: press on what to " + name);
       if (name === "separate" && hasSel() && ctx.separate) { const s0 = ctx.sel(); if ((s0.f || []).length && ctx.separate(s0.f)) sepDone(); }   // 2.986.0: ✂ on what is picked
     }
     const hasSel = () => { const s = ctx.sel(); return !!((s.f && s.f.length) || (s.e && s.e.length) || (s.k && s.k.length) || (s.p && s.p.length)); };
@@ -102,8 +103,15 @@
     const SP = () => (root.PPSketchPlane && root.PPSketchPlane.get && /^(line|rect|circle|polygon)$/.test(tool) ? root.PPSketchPlane.get() : null);
     /** 3.222.0 (🔗 ppweld.js): a welded boss / pocket's drag follows its face's plane through the press (it slides in it) */
     const wSnap = (ev, o) => { const W = st.PM && st.PM.weld, q = W && root.PPWeld ? root.PPWeld.planePt(W, V.ray(ev)) : null; return q ? { p: q, label: "🔗 on its " + W.f.weld.face, kind: "On Face", color: "#2563eb" } : snapAt(ev, o); };
+    /** 3.557.0: what ⟳ Rotate turns round: an arrow's axis (→ red, ← green, ↑ blue), else the one you look along (Front / Back = green, Left /
+     *  Right = red), else blue. It was always blue: nothing could be tilted */
+    let rAx = null; const AXN = ["the red axis (X)", "the green axis (Y)", "the blue axis (Z)"];
+    const axNow = () => { if (rAx != null) return rAx; const L = V.levelPlane && V.levelPlane(); return L && Math.abs(L.n[0]) > 0.999 ? 0 : L && Math.abs(L.n[1]) > 0.999 ? 1 : 2; };
+    const axN = (k) => (Array.isArray(k) ? k : [0, 1, 2].map((i) => (i === k ? 1 : 0))), axW = (k) => (Array.isArray(k) ? "the hinge" : AXN[k]);
+    const axA = (p, c, k) => { if (!Array.isArray(k)) return axB(p, c, k); const B = g.basis(k), d = v3.sub(p, c); return Math.atan2(v3.dot(d, B.w), v3.dot(d, B.u)); };
+    const axB = (p, c, k) => Math.atan2(p[(k + 2) % 3] - c[(k + 2) % 3], p[(k + 1) % 3] - c[(k + 1) % 3]);
     function snapAt(ev, o) {
-      const sp = o && o.noPlane ? null : SP(), oo = Object.assign({ group: ctx.group(), lock }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p };   // 3.198.0: noPlane - a solid's parts move in 3D
+      const sp = o && o.noPlane ? null : SP(), oo = Object.assign({ group: ctx.group(), lock, free: !!(ev && ev.altKey) }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p };   // 3.198.0: noPlane - a solid's parts move in 3D
       if (!oo.skip && (st.PM || st.live)) oo.skip = new Set(st.PM ? [].concat(...st.PM.vs) : st.live.vs);   // 3.198.0: never onto what moves
       const s = V.snap(ev, oo);
       // 3.176.0: with a sketch plane a snap OFF it (an endpoint / edge of the solid behind it) is brought onto the plane along its
@@ -164,11 +172,12 @@
       if (tool === "orbit" || tool === "pan") return;
       if (tool === "zoom") { zd = [ev.clientX, ev.clientY]; return; }
       if (tool === "separate") { const p = V.pick(ev, { group: ctx.group() }); if (p && p.face != null && ctx.separate) { if (ctx.separate([p.face])) sepDone(); } else ctx.status("✂ click a group's face - or pick some loose faces first, then ✂"); return; }
+      if (tool === "tilt") { tiltDown(ev); return; }
       if (tool === "line") {
         const s = snapAt(ev, { from: st.pts && st.pts[st.pts.length - 1] }); const p = s.p;
         // 3.208.0 (Tim: "... click on the node selects it, click and drag moves it" - ppnodes.js): a press on a node you drew
         if (!st.pts && root.PPNodes) { const vi = root.PPNodes.nodeAt(m, p, ctx.group()); if (vi >= 0) { st = { node: vi, p0: m.v[vi].slice(), pl: root.PPNodes.planeOf(m, vi, ctx.group()), before: ctx.snapshot(), x0: ev.clientX, y0: ev.clientY }; ctx.setSel({ f: [], e: [], k: [], p: [vi] }); return; } }
-        if (!st.pts) { st.pts = [p]; return; }
+        if (!st.pts) { const sp = SP(); st.pts = [p]; st.fn = sp ? sp.n : (s.n && s.kind === "On Face" ? s.n : faceUnder(ev, p)) || levelN(ev); return; }
         const last = st.pts[st.pts.length - 1]; if (v3.len(v3.sub(p, last)) < 1e-6) return;
         lineTo(p);
         return;
@@ -209,7 +218,7 @@
           if (tool === "move") { st.PM = ps; st.live = ps ? null : liveBegin(); const s0 = wSnap(ev, { noPlane: !!ps }); st.base = s0.p; }
           else {
             st.PM = ps; st.live = ps ? null : liveBegin(); st.c = ps ? root.PPMoveParts.centre(ps) : g.bbox(m, selVerts()).center;
-            const q = V.snap(ev, { plane: { n: [0, 0, 1], p: st.c }, skip: new Set(ps ? [].concat(...ps.vs) : selVerts()) }).p; st.a0 = Math.atan2(q[1] - st.c[1], q[0] - st.c[0]); st.r = Math.hypot(q[0] - st.c[0], q[1] - st.c[1]);
+            st.ax = axNow(); const q = V.snap(ev, { plane: { n: axN(st.ax), p: st.c }, skip: new Set(ps ? [].concat(...ps.vs) : selVerts()) }).p; st.a0 = axA(q, st.c, st.ax); st.r = v3.len(v3.sub(q, st.c));
           }
           st.press = [ev.clientX, ev.clientY]; st.pressed = true; st.onSel = true; return;
         }
@@ -225,8 +234,8 @@
           finishMove(v3.sub(s.p, st.base)); return;
         }
         if (tool === "rotate") {
-          if (!st.c) { st.c = s.p; if (PM) { st.PM = PM.begin(); if (!st.PM) { st = {}; ctx.status("⟳ the picked part has no corners to turn"); return; } } else st.live = liveBegin(); return; }
-          if (!st.a0) { st.a0 = Math.atan2(s.p[1] - st.c[1], s.p[0] - st.c[0]); st.r = Math.hypot(s.p[0] - st.c[0], s.p[1] - st.c[1]); return; }
+          if (!st.c) { st.c = s.p; st.ax = axNow(); if (PM) { st.PM = PM.begin(); if (!st.PM) { st = {}; ctx.status("⟳ the picked part has no corners to turn"); return; } } else st.live = liveBegin(); return; }
+          if (st.a0 == null) { st.a0 = axA(s.p, st.c, st.ax); st.r = v3.len(v3.sub(s.p, st.c)); return; }
           finishRotate(angleTo(s.p)); return;
         }
         if (!st.h) { const b = g.bbox(m, selVerts()); st.c = b.center; st.h = s.p; st.r0 = v3.len(v3.sub(s.p, b.center)) || 1; return; }
@@ -320,6 +329,7 @@
         }
         st.d = d; previewPP(d, label); return;
       }
+      if (tool === "tilt") { tiltMove(ev); return; }
       if (tool === "move" || tool === "rotate" || tool === "scale") {
         if (tool === "move") {
           const s = (st.base && st.PM && st.PM.weld ? wSnap : snapAt)(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
@@ -330,13 +340,13 @@
           ctx.vcbValue(g.fmtLen(v3.len(t))); return;
         }
         if (tool === "rotate") {
-          const s = snapAt(ev, st.c ? { plane: { n: [0, 0, 1], p: st.c }, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
+          const s = snapAt(ev, st.c ? { plane: { n: axN(st.ax == null ? 2 : st.ax), p: st.c }, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
           if (!st.c) { show(s); return; }
-          if (st.a0 == null) { show(s, { dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: "the start" }); return; }
+          if (st.a0 == null) { show(s, { dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: "the start · round " + AXN[st.ax] }); return; }
           const a = angleTo(s.p); st.ang = a;
-          if (st.PM) { root.PPMoveParts.showTurn(st.PM, st.c, a); show(s, { dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°"); return; }   // 3.198.0
-          const vs = selVerts(), copy = JSON.parse(JSON.stringify(m.v)), tmp = { v: copy }; g.rotateZ(tmp, vs, st.c, a);
-          if (st.live) liveSet((q) => root.PPMoveParts.turnZ(q, st.c, a));      // 3.198.0: live (turned from where they were)
+          if (st.PM) { root.PPMoveParts.showTurn(st.PM, st.c, a, st.ax); show(s, { dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°"); return; }   // 3.198.0
+          const vs = selVerts(), copy = JSON.parse(JSON.stringify(m.v)), tmp = { v: copy }; g.rotate(tmp, vs, st.c, st.ax, a);
+          if (st.live) liveSet((q) => g.turnPt(q, st.c, st.ax, a));      // 3.198.0: live (turned from where they were)
           show(s, { lines: st.live ? [] : ghostWith(tmp.v), dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°"); return;
         }
         const s = snapAt(ev, {});
@@ -459,7 +469,7 @@
     function lineTo(p) {
       const m = M(), before = ctx.snapshot(), from = st.pts[st.pts.length - 1];
       if (st.pts.length >= 3 && v3.len(v3.sub(p, st.pts[0])) < 1e-6) {
-        const F = g.addFace(m, st.pts, grpOpt());
+        const F = g.addFace(m, st.pts, Object.assign({ face: st.fn || null }, grpOpt()));
         if (F) { commit("face", before); ctx.status("a face (" + g.fmtLen(Math.sqrt(g.faceArea(m, F))) + "²-ish) - Push/Pull (P) it"); st = {}; V.preview({}); return; }
         g.addEdge(m, from, p, grpOpt()); commit("line", before); st = {}; V.preview({}); ctx.status("the loop is not flat - lines only"); return;
       }
@@ -494,7 +504,7 @@
     }
     function finishShape(b) {
       const P = shapePts(st.a, b); if (!P) { ctx.status((tool === "rect" ? "▭ that rectangle has no width on its plane" : "that shape has no size") + " - click the opposite corner somewhere else (Esc: start again)"); return; }
-      const before = ctx.snapshot(), F = g.addFace(M(), P, grpOpt());
+      const before = ctx.snapshot(), F = g.addFace(M(), P, Object.assign({ face: st.plane ? st.plane.n : null }, grpOpt()));
       if (!F) { ctx.status("that shape is too small"); return; }
       if (tool !== "rect") F.circ = tool;                                // 3.180.0: its Segments in ⚙ Properties (ppgeo circleOf)
       lastShape = { tool, face: F.id };
@@ -586,17 +596,49 @@
       st = {}; V.preview({});
     }
     function angleTo(p) {
-      let a = (Math.atan2(p[1] - st.c[1], p[0] - st.c[0]) - st.a0) * 180 / Math.PI;
+      let a = (axA(p, st.c, st.ax) - st.a0) * 180 / Math.PI;
       while (a > 180) a -= 360; while (a < -180) a += 360;
       const s = Math.round(a / 15) * 15; if (Math.abs(a - s) < 2.5) a = s;
       return a;
     }
+    /* ---- ◿ 3.557.0 (Tim: "can you add the tilt tool to sketcher"): what is picked turns round a hinge - an edge you click, or two points -
+     * like a lid or a ramp; + = up. The picked face / edge of a solid tilts too (the solid's own step, as with ⟳) */
+    const PMon = () => (root.PPMoveParts && root.PPMoveParts.active() ? root.PPMoveParts : null);
+    function setHinge(a, b) {
+      let n = v3.sub(b, a); if (v3.len(n) < 1e-6) { ctx.status("◿ those two points are the same - click the hinge's other end somewhere else"); return; } n = v3.norm(n);
+      const PM = PMon(), h = PM ? PM.begin() : null; if (PM && !h) { st = {}; ctx.status("◿ the picked part has no corners to turn (a curved face?) - pick a flat face or an edge"); return; }
+      const mid = h ? PM.centre(h) : g.bbox(M(), selVerts()).center, d = v3.sub(mid, a);
+      if (v3.cross(n, d)[2] < -1e-9) n = v3.mul(n, -1);                    // + = the picked thing goes up
+      st = { hinge: [a, b], c: a, ax: n, a0: axA(mid, a, n), PM: h || undefined }; if (!h) st.live = liveBegin();
+      ctx.status("◿ the hinge is set - move and click, or type the angle (+ = up, - = down) · Esc: another hinge");
+    }
+    function tiltDown(ev) {
+      const PM = PMon(), GC = !PM && root.PPComps && hasSel() ? root.PPComps.blocked(M(), ctx.sel()) : null;
+      if (GC) { ctx.status("📌 " + GC.name + " is grounded - it stays put (🗂 Outline ▸ 🧩 ▸ 📌 frees it)"); return; }
+      if (st.hinge) { const s = snapAt(ev, { plane: { n: st.ax, p: st.c }, noPlane: !!st.PM }); finishRotate(angleTo(s.p)); return; }
+      if (!PM && !hasSel()) { if (pickSel(ev, false)) ctx.status("◿ picked - now its hinge: click an edge, or two points"); return; }
+      const s = snapAt(ev, { noPlane: true, from: st.h1 });
+      if (!st.h1) {
+        const p = V.pick(ev, { group: ctx.group() }), k = p && p.edge && !/^Endpoint/.test(s.kind || "") ? String(p.edge).split("_").map(Number) : null, m = M();
+        if (k && m.v[k[0]] && m.v[k[1]]) { setHinge(m.v[k[0]].slice(), m.v[k[1]].slice()); return; }
+        st.h1 = s.p; ctx.status("◿ the hinge starts here - click its other end"); return;
+      }
+      setHinge(st.h1, s.p);
+    }
+    function tiltMove(ev) {
+      const s = snapAt(ev, st.hinge ? { plane: { n: st.ax, p: st.c }, noPlane: !!st.PM } : { noPlane: true, from: st.h1 });
+      if (!st.hinge) { show(s, st.h1 ? { dashed: [{ seg: [st.h1, s.p], color: "#f59e2c" }], tip: "the hinge" } : { tip: hasSel() || PMon() ? "the hinge: an edge or a point" : "click what to tilt" }); return; }
+      const a = angleTo(s.p); st.ang = a;
+      if (st.PM) root.PPMoveParts.showTurn(st.PM, st.c, a, st.ax); else if (st.live) liveSet((q) => g.turnPt(q, st.c, st.ax, a));
+      show(s, { dashed: [{ seg: st.hinge, color: "#f59e2c" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°");
+    }
     function finishRotate(a) {
-      if (st.PM) { const h = st.PM, c = st.c; st = {}; V.preview({}); lastMv = null; Promise.resolve(root.PPMoveParts.commit(h, { c, deg: a })).then((ok) => { if (ok && h.fid) lastMv = { kind: "rotate", PM: h, c, deg: a, at: c, n: undoN(), M: M() }; }); return; }   // 3.198.0
+      const k = st.ax == null ? axNow() : st.ax; rAx = null;
+      if (st.PM) { const h = st.PM, c = st.c; st = {}; V.preview({}); lastMv = null; Promise.resolve(root.PPMoveParts.commit(h, { c, deg: a, k })).then((ok) => { if (ok && h.fid) lastMv = { kind: "rotate", PM: h, c, deg: a, ax: k, at: c, n: undoN(), M: M() }; }); return; }   // 3.198.0
       if (st.live) liveBack();
-      const before = ctx.snapshot(), vs0 = selVerts(); g.rotateZ(M(), vs0, st.c, a); fold(vs0); commit("rotate", before);
-      lastMv = { kind: "rotate", before, vs: vs0.slice(), c: st.c.slice(), deg: a, at: st.c.slice(), n: undoN(), M: M() };
-      ctx.status("⟳ " + (+a.toFixed(2)) + "°"); st = {}; V.preview({});
+      const before = ctx.snapshot(), vs0 = selVerts(); g.rotate(M(), vs0, st.c, k, a); fold(vs0); commit("rotate", before);
+      lastMv = { kind: "rotate", before, vs: vs0.slice(), c: st.c.slice(), deg: a, ax: k, at: st.c.slice(), n: undoN(), M: M() };
+      ctx.status((tool === "tilt" ? "◿ " : "⟳ ") + (+a.toFixed(2)) + "° round " + axW(k)); st = {}; V.preview({});
     }
     function finishScale(k) {
       if (!(k > 1e-4)) return;
@@ -623,7 +665,7 @@
       if (L.PM) {
         const h = L.PM, so = h.so, PMs = root.PPMoveParts, SO = root.PPSolid; if (!PMs || !SO) return false;
         if (h.weld && root.PPWeld) return root.PPWeld.redo(h, L.kind, o).then((ok) => { if (ok) lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: v3.add(PMs.centre(h), o.t) }, { n: undoN(), M: M() }); return ok; });   // 3.222.0: 🔗 a slide made again
-        const moves = L.kind === "rotate" ? PMs.turnMoves(so.fr, h.pts, (p) => SO.toWorld(so.fr, p), L.c, o.deg) : PMs.movesFor(so.fr, h.pts, o.t);
+        const moves = L.kind === "rotate" ? PMs.turnMoves(so.fr, h.pts, (p) => SO.toWorld(so.fr, p), L.c, o.deg, L.ax) : PMs.movesFor(so.fr, h.pts, o.t);
         root.H3PushPull.undo();
         return SO.moveCorners(so.id, moves, L.kind === "rotate" ? "solid turn" : "solid move").then((fid) => {
           if (!fid) return false;
@@ -637,7 +679,7 @@
       const m = M();
       let vs = L.vs;
       if (L.copy) { const sel = g.copyOf(m, L.sel0, ctx.group()); ctx.setSel(Object.assign({ k: [] }, sel)); vs = g.selVerts(m, sel); }
-      if (L.kind === "rotate") { g.rotateZ(m, vs, L.c, o.deg); fold(vs); commit("rotate", L.before); ctx.status("⟳ changed to " + (+o.deg.toFixed(2)) + "°"); }
+      if (L.kind === "rotate") { g.rotate(m, vs, L.c, L.ax == null ? 2 : L.ax, o.deg); fold(vs); commit("rotate", L.before); ctx.status("⟳ changed to " + (+o.deg.toFixed(2)) + "°"); }
       else { g.move(m, vs, o.t); fold(vs); commit(L.copy ? "copy" : "move", L.before); ctx.status("✥ changed to " + g.fmtLen(v3.len(o.t))); }
       lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: g.bbox(M(), vs).center }, { vs, n: undoN(), M: M() });
       return true;
@@ -649,6 +691,18 @@
       if ((tool === "select" || tool === "move" || tool === "rotate") && root.PPCorner && root.PPCorner.vcb && root.PPCorner.vcb(text)) return true;   // 3.379.0: ◎ a radius typed right after a corner drag
       if (TT && TT.owns(tool)) { const ok = TT.vcb(text); if (!ok) ctx.status("the Measurements box takes the brush size in metres, or a contour's elevation"); return ok; }
       if (AT && AT.owns(tool)) { const ok = AT.vcb(text); if (!ok) ctx.status("the Measurements box takes " + (AT.VCB[tool] || "a length").toLowerCase() + " here"); return ok; }
+      if (tool === "tilt") {
+        const d = /^\s*(-?\d*\.?\d+)\s*(?:°|deg)?\s*$/i.exec(String(text || "")); if (!st.hinge && d && freshLast() && lastMv.kind === "rotate") { redoLast({ deg: +d[1] }); return true; }   // another angle right after: the same tilt, changed
+        if (!st.hinge) { ctx.status("◿ click the hinge first - an edge, or two points - then type the angle"); return false; }
+        if (d) { finishRotate(+d[1]); return true; } ctx.status("◿ type an angle in degrees: 15, or -15"); return false;
+      }
+      // 3.557.0: ⟳ an angle, with the axis to turn round if you like: 30 · -90x · 15y
+      const RT = tool === "rotate" && /^\s*(-?\d*\.?\d+)\s*(?:°|deg)?\s*([xyz])?\s*$/i.exec(String(text || ""));
+      if (RT && (st.c || hasSel() || (root.PPMoveParts && root.PPMoveParts.active()))) {
+        const k = RT[2] ? "xyz".indexOf(RT[2].toLowerCase()) : st.ax == null ? axNow() : st.ax;
+        if (!st.c) { const PM = root.PPMoveParts && root.PPMoveParts.active() ? root.PPMoveParts.begin() : null; st.PM = PM; st.c = PM ? root.PPMoveParts.centre(PM) : g.bbox(M(), selVerts()).center; }
+        st.ax = k; finishRotate(+RT[1]); return true;
+      }
       const P = g.parseVcb(text);
       if (!P) { ctx.status("the Measurements box takes a length (1.5, 150cm, 1500mm, 5'), two (3,2), a count of sides (24s)" + (tool === "rotate" ? " or degrees" : "")); return false; }
       const m = M();
@@ -753,6 +807,11 @@
       if (nav && nav.pan && V.panBy) { V.panBy(nav.pan[0], nav.pan[1]); return true; }
       if (nav && nav.reset) { V.extents(); ctx.status("⤢ everything in view (Ctrl+←)"); return true; }
       if (nav && nav.toSel) { if (root.H3PushPull && root.H3PushPull.zoomSel) root.H3PushPull.zoomSel(); return true; }
+      if (tool === "rotate" && /^Arrow(Right|Left|Up|Down)$/.test(k) && st.c) {   // 3.557.0: → red, ← green, ↑ blue, ↓ by the view
+        rAx = { ArrowRight: 0, ArrowLeft: 1, ArrowUp: 2 }[k]; if (rAx === undefined) rAx = null;
+        const live = !!st.live; if (live) liveBack(); st.ax = axNow(); st.a0 = null; if (live) st.live = liveBegin();
+        ctx.status("⟳ round " + AXN[st.ax] + " - click the start, click the end · or type the angle"); return true;
+      }
       if (k === "ArrowRight" || k === "ArrowLeft" || k === "ArrowUp") { lock = k === "ArrowRight" ? 0 : k === "ArrowLeft" ? 1 : 2; ctx.status("keeping the " + ["red", "green", "blue"][lock] + " axis (↓ lets it go)"); return true; }
       if (k === "ArrowDown") { lock = null; ctx.status(HINT[tool]); return true; }
       if (k === "Shift" && lastSnap && lastSnap.axis != null && !e.repeat) { lock = lastSnap.axis; return true; }

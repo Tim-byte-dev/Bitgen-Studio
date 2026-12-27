@@ -32,12 +32,14 @@
   /** a world vector (metres) -> the solid's own space (mm): fr = {R rows, s metres per unit} */
   function worldToLocalVec(fr, w) { const s = fr.s || 0.001; return [0, 1, 2].map((k) => +((w[0] * fr.R[k][0] + w[1] * fr.R[k][1] + w[2] * fr.R[k][2]) / s).toFixed(6)); }
   /** a point turned deg round the world's Z axis through c */
+  /** 3.557.0: the same round X (0), Y (1) or Z (2) */
+  function turnAx(p, c, deg, k) { return k === 0 || k === 1 || Array.isArray(k) ? (root.PPGeo || require("./ppgeo.js")).turnPt(p, c, k, deg) : turnZ(p, c, deg); }
   function turnZ(p, c, deg) { const a = deg * Math.PI / 180, x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a), p[2]]; }
   /** the feature's moves for a world move t (metres): each corner by the same local vector */
   function movesFor(fr, pts, t) { const d = worldToLocalVec(fr, t); return pts.map((p) => ({ p: p.map(r4), d })); }
   /** the moves for a turn round world Z through c: each corner by its own vector (toW = local mm -> world m) */
-  function turnMoves(fr, pts, toW, c, deg) { return pts.map((p) => { const w = toW(p), q = turnZ(w, c, deg); return { p: p.map(r4), d: worldToLocalVec(fr, [q[0] - w[0], q[1] - w[1], q[2] - w[2]]) }; }); }
-  const pure = { cornersOf, uniq, worldToLocalVec, turnZ, movesFor, turnMoves };
+  function turnMoves(fr, pts, toW, c, deg, k) { return pts.map((p) => { const w = toW(p), q = turnAx(w, c, deg, k); return { p: p.map(r4), d: worldToLocalVec(fr, [q[0] - w[0], q[1] - w[1], q[2] - w[2]]) }; }); }
+  const pure = { cornersOf, uniq, worldToLocalVec, turnZ, turnAx, movesFor, turnMoves };
   if (!root.document || !root.document.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the browser ================================ */
@@ -70,9 +72,9 @@
     if (h.weld) { const u = root.PPWeld.slideFor(h.so, h.weld, t); h.t = t; h.deg = null; h.moving = true; place(h, (p) => [p[0] + u[0], p[1] + u[1], p[2] + u[2]]); return; }   // 3.222.0: 🔗 kept in its face (clamped)
     h.t = t; h.deg = null; h.moving = true; place(h, (p) => [p[0] + t[0], p[1] + t[1], p[2] + t[2]]);
   };
-  const showTurn = (h, c, deg) => {
+  const showTurn = (h, c, deg, k) => {
     if (h.weld) { const W = h.weld, a = root.PPWeld.turnFor(W, deg); h.c = c; h.deg = deg; h.moving = true; place(h, (p) => root.PPWeld.turnAxis(p, W.cw, W.nw, a)); return; }   // 3.222.0: 🔗 round the face's normal
-    h.c = c; h.deg = deg; h.moving = true; place(h, (p) => turnZ(p, c, deg));
+    h.c = c; h.deg = deg; h.moving = true; place(h, (p) => turnAx(p, c, deg, k));
   };
   const back = (h) => { h.moving = false; place(h, (p) => p.slice()); };
   /** 3.371.0 (ppfacedrag.js - Alt = tilt, Ctrl = scale a face): the corners put where fn (world -> world) says, live */
@@ -98,11 +100,11 @@
       if (turn) root.PPWeld.turnFor(h.weld, turn.deg); else root.PPWeld.slideFor(so, h.weld, h.t || [0, 0, 0]);
       return root.PPWeld.commit(h).then((ok) => { if (ok) repick(h, h.moves); else if (ST().M === h.M) back(h); return ok; });
     }
-    const moves = turn ? turnMoves(so.fr, h.pts, (p) => SO().toWorld(so.fr, p), turn.c, turn.deg) : movesFor(so.fr, h.pts, h.t || [0, 0, 0]);
+    const moves = turn ? turnMoves(so.fr, h.pts, (p) => SO().toWorld(so.fr, p), turn.c, turn.deg, turn.k) : movesFor(so.fr, h.pts, h.t || [0, 0, 0]);
     if (moves.every((m) => Math.hypot(...m.d) < 1e-6)) return Promise.resolve(false);
     const what = (h.kinds.length === 1 ? "the " : h.kinds.length + " ") + { face: "face", edge: "edge", vertex: "corner" }[h.kinds[0]] + (h.kinds.length > 1 ? "s" : "");
     const pr = SO().moveCorners(so.id, moves, turn ? "solid turn" : "solid move");
-    if (turn) showTurn(h, turn.c, turn.deg); else show(h, h.t);
+    if (turn) showTurn(h, turn.c, turn.deg, turn.k); else show(h, h.t);
     return pr.then((fid) => {
       if (!fid) { if (ST().M === h.M) back(h); return false; }
       h.fid = fid; h.moves = moves;                                        // 3.217.0: the step (ppdims - Space changes it)

@@ -2116,14 +2116,11 @@ function route(url, opts) {
     check("Generate sends the chosen video style id", /fd\.append\("video_style_id", \$\("videoStyleSel"\)\.value\)/.test(HTML) && /video_style: fieldVal\("videoStyleSel"\)/.test(HTML), null);
     // 2.111.2: the dialog is wider and the Video tab is a list column + form, phases as frames
     // 2.184.0 (by instruction): icon-only Start-ComfyUI beside Generate Music
-    check("an icon-only Start-ComfyUI button sits in the PROMPT dock's icon row (2.185.0: moved), titled",
-      !!$("goComfyStart") && $("goComfyStart").textContent.trim() === "⚙"
-      && $("goComfyStart").getAttribute("title") === "Start ComfyUI"
-      && $("goComfyStart").previousElementSibling
-      && $("goComfyStart").previousElementSibling.id === "mvBtn"
-      && $("goComfyStart").classList.contains("ibtn"), null);
-    check("...wired ONCE to the same comfyStart() the status bar uses (repaint-guarded)",
-      /goComfyStart[\s\S]{0,200}dataset\.wired[\s\S]{0,200}comfyStart\(\)/.test(HTML), null);
+    check("3.557.0: ▶ Start ComfyUI is an icon in the menu bar at the top (not in the prompt docker any more), titled, showing its state",
+      !!$("goComfyStart") && !!$("goComfyStart").closest("#menubar") && $("goComfyStart").textContent.trim() === "▶"
+      && $("goComfyStart").getAttribute("aria-label") === "Start ComfyUI" && !!$("goComfyStart").dataset.state, null);
+    check("...the same comfyStart() the status bar uses, and never a second launch while it runs",
+      /\$\("goComfyStart"\)\.onclick = [\s\S]{0,300}"running"[\s\S]{0,120}comfyStart\(false\)/.test(HTML), null);
     check("the Settings dialog is wider (min(1240px, 96vw)) and scrolls inside — the rule is SHARED with #scEditDlg since 2.179.0 so the two sizes never drift", /#settings, #scEditDlg \{ width: min\(1240px, 96vw\); max-height: 92vh; overflow: auto; \}/.test(HTML), null);
     const ph = $("s_vsphases").children[0];
     check("a phase is a frame: header with its number and ✕, the checkpoint combo on its own row, steps + cfg side by side",

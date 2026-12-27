@@ -923,16 +923,15 @@ console.log("@@PT " + (same && one.trim() === "create screenplay"
     H59.includes('id="resetModels"')
     && H59.indexOf('id="openSettings"') < H59.indexOf('id="resetModels"')
     && H59.includes('fetch("/api/models/reset", { method: "POST" })'));
-  check("2.259.0: 🧠 Start-LLM sits beside ⚙ Start-ComfyUI in the iconrow and posts the DROPDOWN's file to /api/llm/start (bind-once, ⏳/✓ feedback)",
+  check("2.259.0: 🧠 Start-LLM sits in the iconrow and posts the DROPDOWN's file to /api/llm/start (bind-once, ⏳/✓ feedback)",
     D59.includes('id="goLlmStart"')
-    && D59.indexOf('id="goComfyStart"') < D59.indexOf('id="goLlmStart"')
     && H59.includes('const lb = $("goLlmStart");')
     && H59.includes('body: JSON.stringify({ file }) })')
     && H59.includes('lb.dataset.wired = "1";'));
-  check("2.259.0: .pside is 230px — five 38px icon buttons (214px with gaps) fit one line and Generate stretches with the column",
+  check("2.259.0: .pside is 230px — its icon buttons fit one line and Generate stretches with the column",
     H59.includes(".pside { width: 230px;")
     && (D59.slice(D59.indexOf('class="iconrow"'), D59.indexOf('id="enhanced"'))
-          .match(/class="ghost ibtn"/g) || []).length === 5);   // the ICONROW's five (the llmrow's ＋ is elsewhere)
+          .match(/class="ghost ibtn"/g) || []).length === 4);   // (3.557.0: ▶ Start ComfyUI went to the menu bar) the ICONROW's five (the llmrow's ＋ is elsewhere)
 }
 
 // ---- 2.260.0: the queue's own controls -----------------------------------

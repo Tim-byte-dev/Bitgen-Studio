@@ -34,8 +34,8 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex");
     check("kindOf: PNG / JPEG / WebP by their bytes, anything else ''", T.kindOf(PNG) === "png" && T.kindOf(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0])) === "jpg"
       && T.kindOf(Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WEBPVP8 ")])) === "webp" && T.kindOf(Buffer.from("hello world!")) === "" && T.kindOf(null) === "");
     check("stemOf: a safe stem", T.stemOf("../a b/My Ref (1).png") === "My_Ref_1" && T.stemOf("") === "picture");
-    const f1 = T.savePicture(PNG, "ref one.png"), f2 = T.savePicture(PNG, "ref one.png");
-    check("savePicture: into images/, a second one gets a new name (nothing overwritten)", path.dirname(f1) === path.join(PD, "images") && path.basename(f1) === "ref_one.png" && path.basename(f2) === "ref_one-2.png");
+    const f1 = T.savePicture(PNG, "ref one.png"), f2 = T.savePicture(Buffer.concat([PNG, Buffer.from([0])]), "ref one.png"), f3 = T.savePicture(PNG, "ref one.png");
+    check("savePicture: into images/, another picture gets a new name (nothing overwritten); the same one again = the one there (3.557.0)", f3 === f1 && path.dirname(f1) === path.join(PD, "images") && path.basename(f1) === "ref_one.png" && path.basename(f2) === "ref_one-2.png");
     check("savePicture: not a picture = 400", (() => { try { T.savePicture(Buffer.from("not a picture"), "x"); return false; } catch (e) { return e.status === 400; } })());
     check("queue: a picture that is not there = 404", (() => { try { T.queue(path.join(tmp, "nope.png"), {}); return false; } catch (e) { return e.status === 404; } })());
 

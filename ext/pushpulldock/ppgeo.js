@@ -162,11 +162,15 @@
     })());
     if (host) { const hn = faceNormal(M, host); if (dot(hn, n) < 0) { P.reverse(); n = mul(n, -1); } }
     else if (Math.abs(n[2]) > 1 - 1e-9 && Math.abs(P[0][2]) < 1e-9 && n[2] < 0 && !opt.keepWinding) { P.reverse(); n = mul(n, -1); }   // on the ground: up
+    else if (opt.face && dot(opt.face, n) < 0) { P.reverse(); n = mul(n, -1); }   // 3.557.0: on a solid's face: it looks the way that face does, whichever corner it was started at (⬆ Extrude went INTO the solid)
     const loop = P.map((p) => vAt(M, p));
     const F = { id: nextId(M), loops: [loop], mat: opt.mat != null ? opt.mat : host ? host.mat : null, grp: opt.grp || null };
     // 3.516.0: a shape over (part of) a face, touching its edge, round several - the faces under it are split along it
     if (!host && PL() && root.polygonClipping) {
-      M.f.push(F); const N = PL().draw(M, F) || F, ks = faceEdgeKeys(N); M.e = M.e.filter((E) => !ks.has(edgeKey(E.a, E.b))); return N;
+      M.f.push(F); const N = PL().draw(M, F) || F, ks = faceEdgeKeys(N), pts = P;
+      // 3.557.0: + every loose piece that lies along the drawn outline: where it crossed another shape the faces were cut there, and the lines it was drawn with stayed behind
+      const on = (q, a, b) => { const d = sub(b, a), l2 = dot(d, d) || 1, t = dot(sub(q, a), d) / l2; return t > -1e-6 && t < 1 + 1e-6 && len(sub(q, add(a, mul(d, t)))) < 2e-5; };
+      M.e = M.e.filter((E) => { if (ks.has(edgeKey(E.a, E.b))) return false; if (!sameGroup(E.grp, F.grp)) return true; const x = M.v[E.a], y = M.v[E.b]; return !pts.some((a, i) => { const b = pts[(i + 1) % pts.length]; return on(x, a, b) && on(y, a, b); }); }); return N;
     }
     // coplanar faces of the group inside this loop -> its holes
     if (!host) {
@@ -352,6 +356,13 @@
     return [...s];
   }
   function move(M, vids, t) { vids.forEach((i) => { M.v[i] = clean(add(M.v[i], t)); }); }
+  /** 3.557.0: turned deg (right-handed) round the world axis k (0 = X red, 1 = Y green, 2 = Z blue) through c - rotateZ was all there was: nothing could be tilted */
+  function turnPt(p, c, k, deg) {
+    const a = deg * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+    if (Array.isArray(k)) { const n = norm(k), d = sub(p, c), x = cross(n, d), h = dot(n, d) * (1 - cs); return add(c, [0, 1, 2].map((q) => d[q] * cs + x[q] * sn + n[q] * h)); }   // ◿ Tilt: round a hinge, any way it lies
+    const i = (k + 1) % 3, j = (k + 2) % 3, x = p[i] - c[i], y = p[j] - c[j], q = p.slice(); q[i] = c[i] + x * cs - y * sn; q[j] = c[j] + x * sn + y * cs; return q;
+  }
+  function rotate(M, vids, c, k, deg) { vids.forEach((i) => { M.v[i] = clean(turnPt(M.v[i], c, k, deg)); }); }
   function rotateZ(M, vids, c, deg) {
     const a = deg * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
     vids.forEach((i) => { const p = sub(M.v[i], c); M.v[i] = clean([c[0] + p[0] * cs - p[1] * sn, c[1] + p[0] * sn + p[1] * cs, c[2] + p[2]]); });
@@ -584,7 +595,7 @@
   const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {}, Array.isArray(M.params) && M.params.length ? { params: M.params } : {}, Array.isArray(M.comps) && M.comps.length ? { comps: M.comps } : {}, Array.isArray(M.joints) && M.joints.length ? { joints: M.joints } : {}, M.aero ? { aero: M.aero } : {});   // 3.544.0: + ✈ the aircraft   // 3.312.0: + ⚙ joints   // 3.309.0: + 🧩 components   // 3.303.0: + ƒx the parameters table   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
 
   const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, trueNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
-    addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,
+    addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, rotate, turnPt, scale, copyOf, remove, group, explode, gc, bbox,
     closestOnLine, linesClosest, hiddenGroups, isHidden, setHidden, rectPts, circlePts, circleOf, recircle, parseVcb, fmtLen, fromJson, toJson, edgeKey, faceEdgeKeys, loopEdges,
     v3: { sub, add, mul, dot, cross, len, norm } };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

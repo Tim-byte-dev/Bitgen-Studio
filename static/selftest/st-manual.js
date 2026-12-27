@@ -4,6 +4,13 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.557.0", "sketch-cockpit", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
+  M("3.557.0", "sketch-alt", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
+  M("3.557.0", "sketch-tilt", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
+  M("3.557.0", "sketch-tilthinge", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
+  M("3.557.0", "sketch-tb10", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
+  M("3.557.0", "top-comfy", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
+  M("3.557.0", "sketch-words", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
   M("3.556.0", "sketch-a310", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");
   M("3.556.0", "sketch-whole", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");
   M("3.556.0", "sketch-upright", "test-sketch556 (35), test-bool556 (11: windows cut to a lofted body, memory given back), -ui (23, real clicks and keys); how it looks and feels is for a person");

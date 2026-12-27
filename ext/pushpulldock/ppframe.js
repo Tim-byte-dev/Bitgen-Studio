@@ -107,6 +107,14 @@
     const r = await fetch("/api/ppexamples/" + id, { method: "POST" }), j = await r.json(); if (!r.ok) throw new Error(j.error || "not opened");
     await H().open(j.name);
   }
+  /** 3.557.0: the Tobago is an ✈ Aerospace aircraft (calculated, it flies), not a drawing - a new model with it in, the Aerospace panel open */
+  async function tobago() {
+    const D = root.PPAeroDock; if (!D) throw new Error("the ✈ Aerospace workspace is not here");
+    const j = await fetch("/api/pushpull").then((r) => r.json()).catch(() => ({})), have = new Set((j.models || []).map((m) => String(m.name || m).toLowerCase()));
+    let n = "Tobago TB10"; for (let i = 2; have.has(n.toLowerCase()); i++) n = "Tobago TB10 " + i;
+    await H().newModel(); const nm = $("ppName"); if (nm) nm.value = n;
+    if (!D.isOpen()) D.open(); D.start("tb10");
+  }
   function fileMenu() {
     const h = H(), at = $("ppFile"); if (!h) return;
     const g = (what, fn) => () => h.guard(what, fn);
@@ -115,6 +123,8 @@
       { label: "＋ New", run: () => h.newModel() },
       { label: "📂 Open…", run: () => h.openMenu(at) },
       { label: "✈ An example: the A310 airliner", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
+      { label: "✈ An example: the A310 cockpit", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
+      { label: "🏝 An example: the Tobago TB10 (✈ Aerospace - it flies)", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
       { label: "💾 Save   (Ctrl+S)", run: () => h.save(false) },
       { label: "💾 Save as…", run: g("Save as", saveAs) },
       { label: "✎ Rename…", run: g("Rename", rename) },
