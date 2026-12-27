@@ -118,8 +118,6 @@
     "ppcomps.js",
     "ppjoints.js",
     "ppdrawout.js",
-    "ppslide.js",
-    "ppinst.js",
     "ppmaterials.js",
     "pprender.js",
     "pptitles.js",
@@ -134,6 +132,8 @@
     "ppscale.js",
     "pppanel.js",
     "ppbring.js",
+    "ppslide.js",
+    "ppinst.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

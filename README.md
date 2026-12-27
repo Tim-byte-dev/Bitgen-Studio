@@ -2,7 +2,7 @@
 
 # bitGen Studio
 
-**A local, self-hosted AI film and design studio.** Write a screenplay with a local LLM, render scenes with MiniMax H3, LTX and Wan through **ComfyUI**, cut them on a full **timeline**, paint and compose in a layered **image editor**, sketch and model in **CAD** (constrained sketches and parametric 3D bodies), build rooms and sets in the 3D **Sketcher**, and bring in scenes from **Blender**, **Daz Studio** and **Unreal Engine 5.8**. All of it runs on your own GPU, with no accounts and no cloud, and nothing leaves your machine.
+**A free set of creative tools for your own computer, with local AI to help when you ask for it.** Paint and compose in a layered **image editor**, cut video on a full **timeline**, sketch and model in **CAD** and in the 3D **Sketcher**, make music, write, build slides, spreadsheets and electronics projects, and bring in scenes from **Blender**, **Daz Studio** and **Unreal Engine 5.8**. Every tool works by hand. When you want help, a local LLM and image, video and music models running through **ComfyUI** can take on a step: a screenplay to start from, a rendered scene, a background, a voice. It runs on your own GPU, with no accounts and no cloud.
 
 > [!WARNING]
 > **Public beta — still in testing.** bitGen Studio is a beta and is still being tested. Expect rough edges and the odd
