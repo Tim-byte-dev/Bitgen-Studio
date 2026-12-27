@@ -105,7 +105,7 @@
   function close() { if (maxed()) toggleMaxed(false); if (typeof root.toggleDockGone === "function") root.toggleDockGone("pushpulldock", "tX_pushpulldock"); }
   async function example(id) {
     const r = await fetch("/api/ppexamples/" + id, { method: "POST" }), j = await r.json(); if (!r.ok) throw new Error(j.error || "not opened");
-    await H().open(j.name);
+    await H().open(j.name); if (root.PPSlide && root.PPSlide.list(H().state.M).length) root.PPSlide.open();   // 3.560.0: the A310's 🎚 Landing gear
   }
   /** 3.557.0: the Tobago is an ✈ Aerospace aircraft (calculated, it flies), not a drawing - a new model with it in, the Aerospace panel open */
   async function tobago() {
@@ -126,6 +126,7 @@
       { label: "🎁 Examples", title: "Ready-made models to look into: each opens as a copy in your project", sub: [
         { label: "✈ The A310 airliner", title: "46.66 m long, drawn with the Sketcher's own tools: cockpit, fuel tanks, wheel bays and lights in it", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
         { label: "✈ The A310 cockpit", title: "The cockpit by itself, in real size", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
+        { label: "💺 The A310 cockpit seat", title: "A pilot's seat by itself: 📥 Bring in a model puts it into yours, ⧉ on its row shows it again somewhere else", run: g("Example", () => example("a310seat")) },   // 3.560.0
         { label: "🏝 The Tobago TB10 (✈ Aerospace - it flies)", title: "Calculated, with sliders: ▶ Fly flies it", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
       ] },
       { label: "💾 Save   (Ctrl+S)", run: () => h.save(false) },

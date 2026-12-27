@@ -59,7 +59,7 @@ check("a solid's picked parts turn round the same axis", near(MP.turnAx([5, 1, 0
 }
 {
   const X = require("../lib/ppExamples"), z = require("zlib"), o = JSON.parse(z.gunzipSync(fs.readFileSync(path.join(X.DIR, X.LIST.find((q) => q.id === "a310cockpit").file))).toString("utf8")), M = o.model;
-  check("the cockpit comes with bitGen: 123 solids with their steps, no loose shapes or lines, no picture and no maker's name in it", M.solids.length === 123 && M.solids.every((s) => s.body.features.length > 0) && M.f.every((f) => f.grp) && !M.e.length && !M.canvases && !/wallace|airbus/i.test(JSON.stringify(M)), [M.solids.length, M.e.length]);
+  check("the cockpit comes with bitGen: 155 solids (3.560.0: with the seat) with their steps, no loose shapes or lines, no picture and no maker's name in it", M.solids.length === 155 && M.solids.every((s) => s.body.features.length > 0) && M.f.every((f) => f.grp) && !M.e.length && !M.canvases && !/wallace|airbus/i.test(JSON.stringify(M)), [M.solids.length, M.e.length]);
   const by = (n) => M.solids.find((s) => s.name === n), box = (n) => { const g = by(n).gid, v = new Set(); M.f.forEach((f) => { if (f.grp === g) f.loops[0].forEach((i) => v.add(i)); }); return G.bbox(M, [...v]); };
   const a = box("Main panel"), b = box("Overhead base"), c = box("Seat cushion"); check("... in real size and in its place: the main panel 2 m wide, the overhead panel above the seats", Math.abs(a.size[0] - 1.996) < 0.01 && b.min[2] > 1.6 && c.max[2] < 0.6 && b.min[1] < a.min[1], [a.size, b.min, c.max]);
 }

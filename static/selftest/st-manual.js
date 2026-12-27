@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.560.0", "sketch-gear-slider", "test-slide560 (22), test-inst560 (26), test-gear560-ui (29, real clicks); how it looks and runs on your card is for a person");
+  M("3.560.0", "sketch-seat", "test-slide560 (22), test-inst560 (26), test-gear560-ui (29, real clicks); how it looks and runs on your card is for a person");
+  M("3.560.0", "sketch-instances", "test-slide560 (22), test-inst560 (26), test-gear560-ui (29, real clicks); how it looks and runs on your card is for a person");
   M("3.559.0", "sketch-examples", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");
   M("3.559.0", "sketch-a310-inside", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");
   M("3.559.0", "sketch-bringin", "test-bring559 (28), test-bring559-ui (real clicks); your card and the image models are for a person");

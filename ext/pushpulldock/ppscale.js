@@ -31,7 +31,7 @@
   function items(only) {
     const S = P().state, M = S.M, V = S.V, out = new Map(); if (!M || !V) return []; const name = new Map((M.g || []).map((g) => [g.id, g.name])), hid = root.PPGeo.hiddenGroups(M), col = new Map(); (M.solids || []).forEach((s) => { name.set(s.gid, s.name); col.set(s.gid, s.col); });
     M.f.forEach((F) => { if (F.hid || root.PPGeo.isHidden(M, F, hid)) return; const k = F.grp == null ? 0 : F.grp; if (!out.has(k)) out.set(k, { name: name.get(k) || (k ? "group " + k : "loose faces"), gid: k, col: col.get(k) || F.mat || null, tris: [] }); const t = V.tri(F), o = out.get(k); for (const q of t) o.tris.push(q); });
-    const L = [...out.values()]; if (only === "model") return L;
+    const L = [...out.values()].concat(root.PPInst ? root.PPInst.items() : []); if (only === "model") return L;
     (S.A ? S.A.exportMeshes() : []).map((g) => ["building", g]).concat((root.PPAeroDock ? root.PPAeroDock.exportMeshes() : []).map((g) => ["aircraft", g])).forEach(([nm, g]) => { const t = [], p = (i) => [g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]]; for (let i = 0; i < g.idx.length; i += 3) t.push([p(g.idx[i]), p(g.idx[i + 1]), p(g.idx[i + 2])]); L.push({ name: g.name || nm, gid: nm, col: g.color, tris: t }); });
     return L;
   }

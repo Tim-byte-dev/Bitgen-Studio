@@ -49,6 +49,7 @@
   }
   function info() {
     paintViewSel();
+    if (root.PPSlide) try { root.PPSlide.paint(); } catch (e) { console.warn("Sketcher sliders:", e); }   // 3.560.0: ↶ / another model: the 🎚 sliders shown
     if (root.PPOutline && root.PPOutline.paint) try { root.PPOutline.paint(); } catch (e) { console.warn("Sketcher outline:", e); }   // 2.639.0: the 🗂 outline docker
     if (root.PPWallType && root.PPWallType.paint) try { root.PPWallType.paint(); } catch (e) { console.warn("Sketcher wall types:", e); }   // 2.661.0: the 🧱 wall types docker
     if (root.PPCons && root.PPCons.paint) try { root.PPCons.paint(); } catch (e) { console.warn("Sketcher construction:", e); }   // 2.667.0: construction planes / lines
@@ -181,7 +182,7 @@
   }
 
   /* ---------------- the model out: .glb / .obj / .stl, the project's 3D models, the other dockers */
-  function meshes() { return O().meshes(S.M, (F) => S.V.tri(F)).concat(S.A ? S.A.exportMeshes() : [], aeroOut()); }
+  function meshes() { return O().meshes(S.M, (F) => S.V.tri(F)).concat(root.PPInst ? root.PPInst.meshes() : [], S.A ? S.A.exportMeshes() : [], aeroOut()); }
   const aeroOut = () => (root.PPAeroDock ? root.PPAeroDock.exportMeshes() : []);   // 3.544.0: ✈ the aircraft
   const lightsOut = () => (S.A ? S.A.exportLights() : []);
   /** 3.224.0 (Tim: "quads on export - yes"): the model welded + its triangles joined into quads (ppquads.js) -> {obj, mtl, r} */

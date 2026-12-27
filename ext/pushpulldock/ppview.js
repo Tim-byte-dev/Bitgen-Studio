@@ -205,7 +205,7 @@
     try { new root.ResizeObserver(size).observe(host); } catch (e) { root.addEventListener("resize", size); }
 
     function syncOrthoZoom() { /* the orthographic camera keeps its own zoom (OrbitControls zooms it) */ }
-    function clear(g) { while (g.children.length) { const c = g.children.pop(); if (c.geometry && !c.geometry.userData.kept) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.userData.cached) m.dispose(); }); } }   // 3.371.0: cached materials stay
+    function clear(g) { while (g.children.length) { const c = g.children.pop(); if (c.isInstancedMesh) c.dispose(); if (c.geometry && !c.geometry.userData.kept) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.userData.cached) m.dispose(); }); } }   // 3.371.0: cached materials stay
     /** a face as triangles (positions) - its plane's 2D outline through three.js's triangulator (holes too) */
     function tri(F) {
       if (F.loops.length === 1 && F.loops[0].length === 3) { const l = F.loops[0]; return [[V.M.v[l[0]], V.M.v[l[1]], V.M.v[l[2]]]]; }   // 3.556.0: a triangle is one (a solid is made of them)
@@ -295,23 +295,27 @@
       if (soft.size) M.f.forEach((F) => { if (soft.has(F.grp) && !own.has(F.grp)) F.loops.forEach((l) => g.loopEdges(l).forEach(([a, c]) => { const k = g.edgeKey(a, c); (byKey.get(k) || byKey.set(k, []).get(k)).push(F); })); });
       const rest = own.size ? M.f.filter((F) => !own.has(F.grp)) : M.f;
       const smooth = sty === "wire" ? new Map() : smoothNormals({ v: M.v, f: rest }, crease);
-      const put = (b, geo) => {
+      const put = (b, geo, count) => {
         const lk = root.PPFurn ? root.PPFurn.look(T, b.col) : { color: b.col, map: null, rough: 0.9 };      // 2.629.0: "mat:<key>" = the House builder's material
         if (lk.map) geo.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2));
         const see = lk.opacity != null && lk.opacity < 1;   // 3.321.0: ◈ materials - metal (+ a studio reflection), see-through
         const env = lk.env && root.PPMaterials ? root.PPMaterials.envMap(T, R) : null;
         const fm = mat("MeshStandardMaterial", Object.assign({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: lk.metal || 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
           transparent: sty === "xray" || b.dim || b.ghost || see, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : see ? lk.opacity : 1, depthWrite: !(sty === "xray" || b.ghost || see) }, lk.glow && sty !== "mono" ? { emissive: lk.color, emissiveIntensity: lk.glow } : {}, env ? { envMap: env, envMapIntensity: 1 } : {}));
-        const mesh = new T.Mesh(geo, fm); mesh.userData.tri2f = b.tri2f; mesh.castShadow = !see && !lk.glow;   // 3.559.0: glass lets the sun in
+        const mesh = count ? new T.InstancedMesh(geo, fm, count) : new T.Mesh(geo, fm); if (!count) mesh.userData.tri2f = b.tri2f; mesh.castShadow = !see && !lk.glow;   // 3.559.0: glass lets the sun in
         mesh.receiveShadow = true;
         mesh.visible = sty !== "wire";
-        model.add(mesh); faceMeshes.push(mesh);
+        model.add(mesh); if (count) return mesh; faceMeshes.push(mesh); if (b.gid != null) mesh.userData.gid = b.gid;
       };
-      const lineGeo = [], fine = new Set((M.solids || []).filter((so) => (SO && SO.isFine ? SO.isFine(so) : so.atol > 0)).map((so) => so.gid));   // lettering and thin markings have no black outline
+      let lineGeo = []; const fine = new Set((M.solids || []).filter((so) => (SO && SO.isFine ? SO.isFine(so) : so.atol > 0)).map((so) => so.gid));   // lettering and thin markings have no black outline
       own.forEach((L, id) => {
         if (V.only && !V.only.has(id)) return;
-        const r = drawSolid(M, L, crease.get(id), sty); r.lines.forEach((E) => { seen.add(E.key); edges.push(E); }); r.meshes.forEach((b) => put(b, b.geo)); if (!fine.has(id)) lineGeo.push(r.lgeo);
+        const r = drawSolid(M, L, crease.get(id), sty); r.lines.forEach((E) => { seen.add(E.key); edges.push(E); }); r.meshes.forEach((b) => { b.gid = id; put(b, b.geo); }); if (!fine.has(id)) lineGeo.push([r.lgeo, id]);
       });
+      V.instMeshes = []; if (root.PPInst && Array.isArray(M.inst) && M.inst.length) {   // 3.560.0: ⧉ instances (ppinst.js)
+        const F2 = new Map(), of = (gid) => { if (own.has(gid)) return drawn.get(gid); if (!F2.size) M.f.forEach((F) => { if (F.grp) (F2.get(F.grp) || F2.set(F.grp, []).get(F.grp)).push(F); }); const L = F2.get(gid); return L ? drawSolid(M, L, crease.get(gid) || 0.9, sty) : null; };
+        const add = (b, n) => put(b, b.geo, n); add.line = (g, gid, m) => { if (!fine.has(gid)) lineGeo.push([g, null, m]); }; try { root.PPInst.draw(V, M, of, add); } catch (e) { console.warn("Sketcher instances:", e); }
+      }
       rest.forEach((F) => {
         if (gone(F) || out(F)) return;
         const col = sty === "mono" ? "#f4f4f4" : (F.mat || "#d8d2c4");
@@ -330,7 +334,7 @@
       });
       if (sty !== "shaded") {
         const pts = [], dpts = [], lm = mat("LineBasicMaterial", { color: 0x1b1d21 });
-        lineGeo.forEach((x) => model.add(new T.LineSegments(x, lm)));
+        lineGeo.forEach(([x, id, at]) => { const q = new T.LineSegments(x, lm); q.userData.gid = id; if (at) { q.matrixAutoUpdate = false; q.matrix.copy(at); q.userData.inst = true; } model.add(q); });
         edges.forEach((E) => { if (own.has(E.grp) || fine.has(E.grp)) return; const A = M.v[E.a], Bv = M.v[E.b]; (V.group && E.grp !== V.group ? dpts : pts).push(A[0], A[1], A[2], Bv[0], Bv[1], Bv[2]); });
         const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
         model.add(new T.LineSegments(lg, lm));
@@ -341,6 +345,8 @@
       clipMats(model); V.hooks.forEach((fn) => { try { fn(V); } catch (e) { console.warn("Sketcher view hook:", e); } }); if (root.PPBrep && root.PPBrep.state && root.PPBrep.state.group) root.PPBrep.draw();   // 3.164.0
       fitSun(); paintSel(); draw();
     }
+    /** 3.560.0: solids shown somewhere else for the moment, the model untouched (🎚 a slider being dragged): Map(group id -> {R, t}) | null = as they are */
+    function pose(m) { model.children.forEach((o) => { const g = o.userData.gid; if (g == null) return; const d = m && m.get(g); if (d) { o.matrixAutoUpdate = false; o.matrix.set(d.R[0][0], d.R[0][1], d.R[0][2], d.t[0], d.R[1][0], d.R[1][1], d.R[1][2], d.t[1], d.R[2][0], d.R[2][1], d.R[2][2], d.t[2], 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; o.frustumCulled = false; } else if (!o.matrixAutoUpdate) { o.matrixAutoUpdate = true; o.updateMatrix(); } }); draw(); }
     /** 3.196.0: the whole face a face belongs to - a solid's / an import's triangles between its drawn lines; any other face = itself */
     function region(fid) {
       const M = V.M, PS = root.PPSolFace; if (!M || !PS) return [fid];
@@ -641,6 +647,7 @@
         m.userData.tri2f.forEach((f, t) => { const g = grp.get(f) || 0; if (!ix.has(g)) { ids.push(g); ix.set(g, ids.length); } const n = ix.get(g), a = (n & 255) / 255, b = (n >> 8) / 255; for (let k = 0; k < 9; k += 3) { who[9 * t + k] = a; who[9 * t + k + 1] = b; } });
         const g2 = new T.BufferGeometry(); g2.setAttribute("position", m.geometry.getAttribute("position")); g2.setAttribute("who", new T.BufferAttribute(who, 3)); const x = new T.Mesh(g2, mt); x.frustumCulled = false; x.applyMatrix4(m.matrixWorld); S2.add(x); geos.push(g2);
       });
+      (V.instMeshes || []).forEach((im) => { const g = im.userData.gid0, n0 = im.geometry.getAttribute("position").count, who = new Float32Array(n0 * 3); if (!ix.has(g)) { ids.push(g); ix.set(g, ids.length); } const n = ix.get(g); for (let k = 0; k < who.length; k += 3) { who[k] = (n & 255) / 255; who[k + 1] = (n >> 8) / 255; } const g2 = new T.BufferGeometry(); g2.setAttribute("position", im.geometry.getAttribute("position")); g2.setAttribute("who", new T.BufferAttribute(who, 3)); geos.push(g2); for (let i = 0; i < im.count; i++) { const x = new T.Mesh(g2, mt), q = new T.Matrix4(); im.getMatrixAt(i, q); x.frustumCulled = false; x.applyMatrix4(q); S2.add(x); } });
       const rt = new T.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), was = R.getRenderTarget(), cc = R.getClearColor(new T.Color()), ca = R.getClearAlpha();
       try { setNear(); R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(S2, cam); R.readRenderTargetPixels(rt, 0, 0, W, H, px); } finally { R.setRenderTarget(was); R.setClearColor(cc, ca); rt.dispose(); mt.dispose(); geos.forEach((g) => { g.deleteAttribute("position"); g.dispose(); }); draw(); }
       for (let i = 0; i < px.length; i += 4) { const n = px[i] + 256 * px[i + 1]; if (px[i + 3] && n) { const g = ids[n - 1]; out.set(g, (out.get(g) || 0) + 1); } }
@@ -743,7 +750,7 @@
 
     Object.assign(V, {
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
-      setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, setHover(h) { V.hover = h; paintSel(); draw(); },
+      setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, pose, draw3: draw, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
       ray, screen, pick, snap, levelPlane, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });

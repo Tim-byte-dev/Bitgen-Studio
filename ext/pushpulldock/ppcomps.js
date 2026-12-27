@@ -14,7 +14,7 @@
 (function (root) {
   "use strict";
   const req = (p) => (typeof require === "function" ? require(p) : null);
-  const G = () => root.PPGeo || req("./ppgeo.js");
+  const G = () => root.PPGeo || req("./ppgeo.js"), IN = () => root.PPInst || null;
   const list = (M) => (M && Array.isArray(M.comps) ? M.comps : []);
   const solidsAll = (M) => (M && Array.isArray(M.solids) ? M.solids : []);
   const nameOk = (s, d) => String(s == null ? "" : s).replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 60) || d;
@@ -36,7 +36,7 @@
       dead.forEach((d) => L.forEach((x) => { if (x.parent === d.id) { if (d.parent) x.parent = d.parent; else delete x.parent; } }));
       L = L.filter((c) => !dead.includes(c));
     }
-    M.comps = L; if (!M.comps.length) delete M.comps;
+    M.comps = L; if (!M.comps.length) delete M.comps; if (IN() && M.inst) IN().clean(M);
     return list(M);
   }
   const compOf = (M, sid) => list(M).find((c) => c.solids.includes(+sid)) || null;
@@ -93,9 +93,10 @@
   /** 3.312.0: its vertices + those of the components ⚙ joined to it (ppjoints.js - they move with it) */
   function carried(M, id) { const J = root.PPJoints, vs = new Set(vertsOf(M, id)); if (J && J.followers) J.followers(M, +id).forEach((f) => vertsOf(M, f).forEach((v) => vs.add(v))); return [...vs]; }
   /** ✥ the whole component (and those inside it, and those joined to it) moved by t (metres) -> false when held in place / empty */
-  function moveBy(M, id, t) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = carried(M, id); if (!vs.length) return false; G().move(M, vs, t.map((x) => +x || 0)); (root.PPJoints && M.joints ? M.joints : []).forEach((j) => { if (j.a === +id || (root.PPJoints.followers(M, +id) || []).includes(j.a)) j.o = j.o.map((x, q) => x + (+t[q] || 0)); }); return true; }
+  function moveBy(M, id, t) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = carried(M, id); if (!vs.length) return false; G().move(M, vs, t.map((x) => +x || 0)); if (IN()) IN().carry(M, [+id].concat(under(M, id).map((c) => c.id)), { R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], t: t.map((x) => +x || 0) }); (root.PPJoints && M.joints ? M.joints : []).forEach((j) => { if (j.a === +id || (root.PPJoints.followers(M, +id) || []).includes(j.a)) j.o = j.o.map((x, q) => x + (+t[q] || 0)); }); return true; }
   /** ⟳ turned deg round the blue (up) axis through its middle */
   function turnBy(M, id, deg, k) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = vertsOf(M, id); if (!vs.length) return false; const b = G().bbox(M, vs), all = carried(M, id); G().rotate(M, all, b.center, k == null ? 2 : k, +deg || 0);
+    if (IN()) { const ax = k == null ? 2 : k, i = (ax + 1) % 3, j = (ax + 2) % 3, a = (+deg || 0) * Math.PI / 180, R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; R[i][i] = R[j][j] = Math.cos(a); R[i][j] = -Math.sin(a); R[j][i] = Math.sin(a); IN().carry(M, [+id].concat(under(M, id).map((q) => q.id)), { R, t: b.center.map((x, n) => x - (R[n][0] * b.center[0] + R[n][1] * b.center[1] + R[n][2] * b.center[2])) }); }
     // 3.312.0: the joints on what turned turn with it (their origin round the same middle, their axis)
     const J = root.PPJoints, moved = J ? [+id].concat(J.followers(M, +id)) : [], r = (+deg || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), c0 = b.center;
     (J && M.joints ? M.joints : []).forEach((j) => { if (!moved.includes(j.a)) return; const x = j.o[0] - c0[0], y = j.o[1] - c0[1]; j.o = [c0[0] + x * cs - y * sn, c0[1] + x * sn + y * cs, j.o[2]]; j.axis = [j.axis[0] * cs - j.axis[1] * sn, j.axis[0] * sn + j.axis[1] * cs, j.axis[2]]; });
@@ -143,7 +144,7 @@
         .concat((shapes || []).filter((sh) => sh.kind === "group" && g.has(sh.grp)))
         .concat((planes || []).filter((pl) => pl.splane && own.has(pl.splane.sid)).map((pl) => Object.assign({}, pl, { key: "c" + c.id + ":" + pl.key })))
         .concat(solidsAll(M).filter((s) => own.has(s.id)).flatMap((s) => (s.body.features || []).filter((f) => f.type === "surfsketch").map((f) => ({ key: "csk:" + s.id + "/" + f.id, label: (f.name || "Surface sketch") + " · " + s.name, icon: "✏", csk: { sid: s.id, fid: f.id } }))));
-      return { key: "comp:" + c.id, label: c.name, icon: c.ground ? "📌" : c.link ? "🔗" : "🧩", comp: c.id, ground: !!c.ground, hidden: hidden(M, c.id), children: kids };
+      return { key: "comp:" + c.id, label: c.name, icon: c.ground ? "📌" : c.link ? "🔗" : "🧩", comp: c.id, ground: !!c.ground, hidden: hidden(M, c.id), children: kids.concat(IN() ? IN().rows(M, c.id) : []) };   // 3.560.0: + ⧉ its instances
     };
     return list(M).filter((c) => !c.parent).map(node);
   }
@@ -203,7 +204,7 @@
     h.menu(at || doc.getElementById("ppFile"), [{ head: "Put " + c.name + " inside…" }].concat(can.map((x) => ({ label: (c.parent === x.id ? "✓ " : "🧩 ") + x.name, run: () => { step("component inside another", (M2) => setParent(M2, id, x.id)); say("🧩 " + c.name + " is inside " + x.name + " - it moves with it"); } })))
       .concat(c.parent ? [{ label: "⊖ Out to the top", run: () => step("component to the top", (M2) => setParent(M2, id, null)) }] : []));
   }
-  /** ⧉ a linked copy beside it (its width + 10 cm along red) - built, one undo step */
+  /** 🔗 a linked copy beside it (its width + 10 cm along red) - built, one undo step */
   async function linkComp(id) {
     const h = P(), st = h.state, c = byId(st.M, id); if (!c || !SO()) return null;
     const vs = vertsOf(st.M, id), b = vs.length ? G().bbox(st.M, vs) : null, w = b ? b.max[0] - b.min[0] : 0.5;
@@ -242,6 +243,7 @@
     const h = P(); if (!h || !h.state || !h.state.M) return false;
     if (n.section === "sec:comps" && act === "newcomp") { newComp(); return true; }
     if (n.csk) { if (SO()) SO().edit(n.csk.sid, n.csk.fid); return true; }   // 3.311.0: a ✏ surface sketch = its step opened
+    if (n.inst != null) return IN().row(n, act);                        // 3.560.0: ⧉ an instance's row
     if (n.comp == null) return false;
     const id = n.comp, M = h.state.M;
     if (act === "eye") { step("component shown / hidden", (M2) => setHidden(M2, id, !hidden(M2, id))); return true; }
@@ -251,12 +253,13 @@
     if (act === "cin") { parentMenu(id, at); return true; }
     if (act === "csub") { newComp(id); return true; }
     if (act === "clink") { linkComp(id); return true; }
+    if (act === "cinst") { IN().add(id); return true; }
     if (act === "cdel") { const nm = (byId(M, id) || {}).name; step("no longer a component", (M2) => dissolve(M2, id)); say("🧩 " + nm + " is no longer a component - its solids stay"); return true; }
     if (!act) { pickComp(id); say("🧩 " + (byId(M, id) || {}).name + " picked - ✥ Move (M: click a point, click where it goes) moves it in the view"); return true; }
     return false;
   }
   /** the row's buttons (ppoutline paints them) */
   const tools = (n) => (n.section === "sec:comps" ? '<button data-act="newcomp" title="A component of the picked solids (Ctrl+click several)">＋</button>'
-    : n.comp != null ? `<button data-act="ground" title="${n.ground ? "Grounded - it stays put. Click: free it" : "Ground it - it stays put (the move tools refuse it)"}">📌</button><button data-act="cmove" title="Move it as one (x, y, z)">✥</button><button data-act="cturn" title="Turn it round its middle (blue - up)">⟳</button><button data-act="csub" title="A component INSIDE this one, of the picked solids">＋</button><button data-act="cin" title="Put it inside another component (or back at the top)">⊂</button><button data-act="clink" title="A linked copy beside it - change either, both change">⧉</button><button data-act="cdel" title="No longer a component (its solids stay)">🗑</button>` : "");
+    : n.inst != null ? IN().tools() : n.comp != null ? `<button data-act="ground" title="${n.ground ? "Grounded - it stays put. Click: free it" : "Ground it - it stays put (the move tools refuse it)"}">📌</button><button data-act="cmove" title="Move it as one (x, y, z)">✥</button><button data-act="cturn" title="Turn it round its middle (blue - up)">⟳</button><button data-act="csub" title="A component INSIDE this one, of the picked solids">＋</button><button data-act="cin" title="Put it inside another component (or back at the top)">⊂</button><button data-act="clink" title="A linked copy beside it: solids of its own that change with it">🔗</button><button data-act="cinst" title="Instances: the same component shown again somewhere else, one or many (seats, wheels, windows). They cost next to nothing and all follow it">⧉</button><button data-act="cdel" title="No longer a component (its solids stay)">🗑</button>` : "");
   root.PPComps = Object.assign({}, pure, { row, tools, newComp, moveComp, turnComp, picked, linkComp, syncLinks, parentMenu });
 })(typeof window !== "undefined" ? window : globalThis);

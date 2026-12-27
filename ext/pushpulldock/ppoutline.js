@@ -105,6 +105,7 @@
     if (n.hide) return (A.hide || []).includes(n.hide);
     if (n.group != null) { const g = (A.groups || []).find((x) => x.id === n.group); return !!(g && g.hidden); }
     if (n.shape) return shapeHidden(M, n.shape);
+    if (n.inst != null) return !!n.hidden;
     if (n.comp != null && root.PPComps) return root.PPComps.hidden(M, n.comp);   // 3.309.0
     return !!n.hidden;
   }

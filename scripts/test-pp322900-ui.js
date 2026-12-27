@@ -59,7 +59,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await pickSolid(); await ev(() => window.PPSpine.toggle(H3PushPull.state.M.solids[0].id, true));
     await ev(() => { const V = H3PushPull.state.V; V.view("front"); V.extents(); H3PushPull.tool("select"); }); await p.waitForTimeout(700);
     const k1 = await ev(() => H3PushPull.state.M.solids[0].body.features[0].id + ":1");
-    await dragNode(k1, 4, 0);
+    await dragNode(k1, 16, 0);
     const u1 = await U(), i1 = await info();
     await ev(() => { const v = document.getElementById("ppVcb"); v.focus(); v.value = "0mm, 8mm, 0mm"; }); await p.keyboard.press("Enter"); await idle();
     const i2 = await info();
@@ -73,7 +73,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await pickSolid(); await ev(() => window.PPSpine.toggle(H3PushPull.state.M.solids[0].id, true));
     await ev(() => { const V = H3PushPull.state.V; V.view("front"); V.extents(); H3PushPull.tool("select"); }); await p.waitForTimeout(700);
     const s0 = await info(), u4 = await U(), rk = await ev(() => { const so = H3PushPull.state.M.solids[0], sp = window.PPSpine.spineOf(so.body, so.sk); return sp.paths[0][2]; });
-    await dragNode(rk, 6, 0);
+    await dragNode(rk, 24, 0);
     const s1 = await info();
     check("a ⬚ sphere's ring node dragged = the WHOLE solid moved (the same volume and size, its box shifted), ONE step", Math.abs(s1.mm3 - s0.mm3) < 5 && Math.abs((s1.bb[1][0] - s1.bb[0][0]) - (s0.bb[1][0] - s0.bb[0][0])) < 0.01 && Math.abs(s1.bb[0][0] - s0.bb[0][0]) > 1 && (await U()) === u4 + 1, [s0.bb, s1.bb]);
     check("no page errors", errs.length === 0, errs);

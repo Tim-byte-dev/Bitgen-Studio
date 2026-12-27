@@ -64,7 +64,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { const V = H3PushPull.state.V; V.view("front"); V.extents(); H3PushPull.tool("select"); }); await p.waitForTimeout(700);
     const f0 = await ev(() => H3PushPull.state.M.solids[0].body.features[0].id);
     const u0 = await U();
-    await dragNode(f0 + ":1", 8, 0);
+    await dragNode(f0 + ":1", 32, 0);   // (px: the view is bigger than it was)
     const i1 = await info();
     check("3.227.0: its middle node dragged sideways = ONE 🧵 step, BUILT (a round section bends - re-lofted), the volume kept, the ends kept",
       i1.feats.join() === "extrude,pushface,pushface,spine" && Math.abs(i1.mm3 - i0.mm3) < i0.mm3 * 0.02 && i1.bb[0][2] === 0 && i1.bb[1][2] === 100 && i1.bb[1][0] - i1.bb[0][0] > 22 && (await U()) === u0 + 1, i1);
@@ -79,7 +79,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const i2 = await info(), sp2 = await ev(() => { const so = H3PushPull.state.M.solids[0], sp = window.PPSpine.spineOf(so.body, so.sk); return { n: sp.paths[0].length, k: sp.paths[0][1], z: sp.nodes[sp.paths[0][1]].p[2] }; });
     check("a double-click on the spine's line = a node added there (ONE step '🧵 … a node added', nothing rebuilt: the same volume), 5 nodes now",
       i2.last.type === "spine" && /a node added$/.test(i2.lab) && sp2.n === 5 && Math.abs(sp2.z - 20) < 6 && Math.abs(i2.mm3 - i0.mm3) < 5 && (await U()) === u2 + 1, [i2, sp2]);
-    await dragNode(sp2.k, -30, 0);
+    await dragNode(sp2.k, -70, 0);
     const i3 = await info();
     check("the new node dragged = the round bar bends THERE (built, the volume kept, the top end not moved)", i3.feats.length === 5 && i3.last.type === "spine" && !i3.last.carry && Math.abs(i3.mm3 - i0.mm3) < i0.mm3 * 0.02 && i3.bb[1][2] === 100 && i3.bb[1][0] - i3.bb[0][0] > 22, i3);
     await p.screenshot({ path: "/tmp/pp3227-added.png" });

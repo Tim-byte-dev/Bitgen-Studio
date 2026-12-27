@@ -66,7 +66,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("3.228.0: a loft has a spine too (2 nodes)", /2 nodes/.test(row), row);
     await ev(() => { const V = H3PushPull.state.V; V.view("front"); V.extents(); H3PushPull.tool("select"); }); await p.waitForTimeout(700);
     const u0 = await U();
-    await dragNode("L".length && (await ev(() => H3PushPull.state.M.solids[0].body.features[0].id)) + ":1", 6, 0);
+    await dragNode("L".length && (await ev(() => H3PushPull.state.M.solids[0].body.features[0].id)) + ":1", 24, 0);
     const i1 = await info();
     check("its top node dragged sideways = the loft's top section moved (ONE step, its offs; the same volume - sheared; wider)", i1.feats.join() === "loft" && (await ev(() => JSON.stringify(H3PushPull.state.M.solids[0].body.features[0].offs || null))) !== "null" && Math.abs(i1.mm3 - 20000) < 60 && i1.bb[1][0] - i1.bb[0][0] > 21 && (await U()) === u0 + 1, i1);
     await p.screenshot({ path: "/tmp/pp3228-loft.png" });

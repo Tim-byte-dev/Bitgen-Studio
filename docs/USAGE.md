@@ -11719,7 +11719,7 @@ Group the solids of one part of a design into a component, then move, turn or ho
   it up a level.
 - **Each component's row also lists its bodies' ▱ planes** (a click = the sketch plane) and **✏ surface sketches** (a click opens the
   step).
-- **⧉ Linked copy**: on a component's row - a copy is built beside it (its row shows 🔗). Change a step on the original or the copy - a
+- **🔗 Linked copy** (⧉ until 3.560.0): on a component's row - a copy is built beside it (its row shows 🔗). Change a step on the original or the copy - a
   fillet, a size, a push - and the other follows in the same undo step. Each keeps its own place and colour. Delete the original and
   the copy simply stays as it is.
 - **Moving one in the view**: a click on its row picks all of it; then **✥ Move** (M) - click a point, click where it goes.
@@ -16987,6 +16987,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🎚 Landing gear, cockpit seats, and instances (3.560.0)
+
+**An ✈ Aerospace aircraft:** the *Wheels* page has a ☑ *Fixed gear* tick and, when it is off, a *Landing gear* slider from *Down and locked* to *Up and locked*. The wheels follow while you drag; the drag of the aircraft changes with them.
+
+**The A310 folds its wheels.** *☰ File ▸ 🎁 Examples ▸ ✈ The A310 airliner* opens with a *🎚 Landing gear* box. The bay doors open, the legs fold, the doors close. ▶ *Gear up* and ▶ *Gear down* play it, ☑ *Fixed gear* holds it down. The same slider is in the *✈ Aerospace* panel, under *This drawing*. The doors are cut from the hull's own skin. Where the legs are hinged, how far they turn and how the doors are divided is our own working-out, so that everything fits inside; it is not from a maker's drawing.
+
+**A slider for your own drawing** (a landing gear, a gate, a robot arm): make 🧩 components, join them with ⚙ joints, set each joint's limits (↔), then *🗂 Outline ▸ ⚙ Joints ▸ 🎚*. One slider now moves them all, each from its lowest to its highest limit. A click on its row opens it. While you drag, only the picture moves; letting go moves the model, one *↶* step.
+
+**The cockpit seat** is a model of its own: *🎁 Examples ▸ 💺 The A310 cockpit seat*. It is drawn after photos: 37 solids with all their steps. It is in the A310's cockpit and in the airliner. To put it into your own model: *☰ File ▸ Bring in ▸ 🧩 Another Sketcher model…*
+
+**⧉ Instances: the same component, shown again.** Hover its row under *🗂 Outline ▸ 🧩 Components*, press ⧉ and type how far away, and how many: `0.9, 0, 0 x 5`. An instance adds no triangles, so a cabin full of seats stays light, and a change to the original changes all of them.
+
+- Click an instance to pick it, drag it along the floor (*Shift* = up and down), *Delete* takes it away.
+- On its row: ✥ move, ⟳ turn, 👁 hide, 🗑 delete. ◇ gives it solids of its own; from then on it no longer follows.
+- Exports, 🖨 and scale models have the instances in them.
+- The linked copy (solids of its own that change with the original) is still there, now as 🔗 beside it.
+
+**Put right:** a joint on something that is itself joined now moves along with it (a wheel on a turned leg used to turn round the place where the leg had been). An aircraft no longer stays in view after another model is opened.
+
 ## ✈ The A310 with its inside, and one model put into another (3.559.0)
 
 *☰ File ▸ 🎁 Examples* opens the ready-made models from one flyout: the A310 airliner, its cockpit, and the Tobago TB10.
@@ -16995,7 +17014,7 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 
 - *Cockpit*: the whole cockpit, in its place. The hull is a hollow skin with real openings, so you can look in through the windscreen and out of the windows.
 - *Fuel tanks*: two in each wing, one between them, one in the tailplane. Hide *Wings* or use *✂ Section* to see them. They hold about 62,400 litres; the published figure for the A310-300 is 61,070. Their outline is worked out from the wing, not taken from a maker's drawing.
-- *Wheel bays*: a nose bay and two main bays with their doors open, and slots in the wings for the legs. The wheels do not fold: whether they would fit in has not been worked out.
+- *Wheel bays*: a nose bay and two main bays with their doors open, and slots in the wings for the legs. Since 3.560.0 the wheels fold into them (*🎚 Landing gear*, above).
 - *Lights*: red on the left wing tip, green on the right, white at the tail, white strobes, red beacons above and below, landing lights behind glass in the wing roots, taxi lights on the nose leg. *🌙 Night* shows them.
 
 **One model into another:** *☰ File ▸ Bring in ▸ 🧩 Another Sketcher model of the project…* That is how the cockpit went into the airliner. Its solids come with all their steps, as one component: *✥* moves it, *⟳* turns it, *↶* takes it out again. It comes in where it was drawn. Walls and rooms, an ✈ Aerospace aircraft and reference pictures stay behind; the message says so.

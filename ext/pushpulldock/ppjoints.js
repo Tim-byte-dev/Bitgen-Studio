@@ -81,6 +81,9 @@
       const side = unit(Math.abs(j.axis[2]) > 0.9 ? [1, 0, 0] : [j.axis[1], -j.axis[0], 0]);
       if (d1 || d2) { if (j.value2) rotAxis(M, vs, j.o, side, -j.value2); if (d1) rotAxis(M, vs, j.o, j.axis, d1); if (v2) rotAxis(M, vs, j.o, side, v2); }
     }
+    // 3.560.0: the joints of what is joined to it go along (their place and axis stayed behind: the next turn of a wheel on a turned arm went round thin air)
+    { const F = followers(M, j.a), go = (p) => { const m = { v: [p] }; if (j.kind === "slider") return p.map((x, q) => x + j.axis[q] * d1 / 1000); if ((j.kind === "revolute" || j.kind === "cylindrical") && d1) rotAxis(m, [0], j.o, j.axis, d1); return m.v[0]; };
+      if ((d1 || d2) && j.kind !== "ball") list(M).forEach((c) => { if (c === j || (c.b !== j.a && !F.includes(c.b))) return; const tip = c.o.map((x, q) => x + c.axis[q]), o = go(c.o), t = go(tip), s = j.kind === "cylindrical" ? j.axis.map((x) => x * d2 / 1000) : [0, 0, 0]; c.o = o.map((x, q) => x + s[q]); c.axis = unit(t.map((x, q) => x - o[q])); }); }
     j.value = v1; if (j.kind === "cylindrical" || j.kind === "ball") j.value2 = v2;
     return { moved: !!(d1 || d2), value: v1, value2: j.value2 };
   }
@@ -172,13 +175,15 @@
   /** 🗂 Outline rows */
   function rows(M) {
     const cs = C().clean(M), nm = (id) => (id == null ? "the ground" : (cs.find((c) => c.id === id) || {}).name || "?");
-    return list(M).map((j) => ({ key: "joint:" + j.id, label: j.name + " · " + nm(j.a) + " ⟷ " + nm(j.b) + (j.kind === "rigid" ? "" : " · " + valText(j)), icon: KINDS[j.kind][0], joint: j.id, jkind: j.kind }));
+    return (root.PPSlide ? root.PPSlide.rows(M) : []).concat(list(M).map((j) => ({ key: "joint:" + j.id, label: j.name + " · " + nm(j.a) + " ⟷ " + nm(j.b) + (j.kind === "rigid" ? "" : " · " + valText(j)), icon: KINDS[j.kind][0], joint: j.id, jkind: j.kind })));
   }
-  const tools = (n) => (n.section === "sec:joints" ? '<button data-act="jnew" title="A joint for the component of the picked solid (◇ a picked face = its place and axis)">＋</button><button data-act="jcheck" title="Interference: do any two components\' bodies overlap?">⚠</button>'
+  const tools = (n) => (n.section === "sec:joints" ? '<button data-act="jnew" title="A joint for the component of the picked solid (◇ a picked face = its place and axis)">＋</button><button data-act="jslide" title="🎚 One slider that moves the joints together (landing gear, a gate, a lid)">🎚</button><button data-act="jcheck" title="Interference: do any two components\' bodies overlap?">⚠</button>'
+    : n.slide != null ? '<button data-act="sdel" title="Take the slider away (the joints stay)">🗑</button>'
     : n.joint != null ? (n.jkind === "rigid" ? "" : '<button data-act="jdown" title="Back 15° / 10 mm">−</button><button data-act="jup" title="On 15° / 10 mm">＋</button><button data-act="jset" title="Type its value">✎</button><button data-act="jlim" title="Its limits (min, max)">↔</button><button data-act="janim" title="Animate it (▶ again stops)">▶</button>') + '<button data-act="jdel" title="Delete the joint (the parts stay where they are)">🗑</button>' : "");
   function row(n, act, at) {
     const h = P(); if (!h || !h.state || !h.state.M) return false;
-    if (n.section === "sec:joints") { if (act === "jnew") { newJoint(at); return true; } if (act === "jcheck") { interference(); return true; } return false; }
+    if (n.section === "sec:joints") { if (act === "jnew") { newJoint(at); return true; } if (act === "jcheck") { interference(); return true; } if (act === "jslide" && root.PPSlide) { root.PPSlide.make(); return true; } return false; }
+    if (n.slide != null) { if (act === "sdel") { step("delete slider", (M2) => root.PPSlide.remove(M2, n.slide)); root.PPSlide.paint(); return true; } root.PPSlide.open(); return true; }
     if (n.joint == null) return false;
     const M = h.state.M, j = list(M).find((x) => x.id === n.joint); if (!j) return false;
     const stp = j.kind === "slider" ? 10 : 15;
