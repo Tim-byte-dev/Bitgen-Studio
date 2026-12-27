@@ -85,7 +85,9 @@
   }
   /** 3.516.0: 200 steps of a big model were many GB: the oldest go when they are over UNDO_MB together (5 stay whatever their size) */
   const UNDO_MB = 400, UN = () => root.PPUndo;                        // 3.557.0: ppundo.js - a step is kept as what differs from the next one
-  function changed() { S.dirty = true; S.rev++; soon(); }
+  function changed() { S.dirty = true; S.rev++; soon(); if (root.PPScale) root.PPScale.soon(); }
+  /** 3.558.0: the view as it is saved: the camera + the scale things are made at (ppscale.js) */
+  const viewOut = () => { const v = S.V ? S.V.state() : null; if (v && root.PPScale) v.make = root.PPScale.state(); return v; };
   function restore(json) { setModel(G().fromJson(JSON.parse(json)), true); }
   function undo() { if (S.T && S.T.dropStep && S.T.dropStep()) return; if (!S.undo.length) { msg("↶ nothing to undo"); return; } UN().push(S.redo, snapshot()); restore(UN().pop(S.undo)); changed(); msg("↶ undone"); }
   function redo() { if (S.T && S.T.dropStep) S.T.dropStep(); if (!S.redo.length) { msg("↷ nothing to redo"); return; } UN().push(S.undo, snapshot()); restore(UN().pop(S.redo)); changed(); msg("↷ redone"); }
@@ -98,7 +100,7 @@
     if (!S.M) return Promise.resolve(null);
     S.name = nameNow(); clearTimeout(S.saveT);
     const rev = S.rev;                                                       // 3.516.0: a change made while it was being saved is still to be saved
-    return S.saving = api("/api/pushpull/" + encodeURIComponent(S.name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: G().toJson(S.M), view: S.V ? S.V.state() : null, project: S.project || undefined }) })
+    return S.saving = api("/api/pushpull/" + encodeURIComponent(S.name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: G().toJson(S.M), view: viewOut(), project: S.project || undefined }) })
       .then((j) => { if (S.rev === rev) S.dirty = false; try { root.localStorage.setItem("pp.last", S.name); } catch (e) { /* fine */ } if (!quiet) msg("💾 " + j.name + " saved in the project"); test("pp_saved", j.name); return j; })
       .catch((e) => { msg("not saved: " + e.message); return null; });
   }
@@ -125,7 +127,7 @@
     await settle();
     return api("/api/pushpull/" + encodeURIComponent(name)).then((j) => {
       S.name = name; $("ppName").value = name; S.undo = []; S.redo = []; S.group = null; paintGroup();
-      setModel(G().fromJson(j.model)); if (S.T && S.T.arch) S.T.arch.setSel(null); if (j.view && S.V) S.V.restore(j.view); else if (S.V) S.V.extents();
+      setModel(G().fromJson(j.model)); if (S.T && S.T.arch) S.T.arch.setSel(null); if (j.view && S.V) S.V.restore(j.view); else if (S.V) S.V.extents(); if (root.PPScale) root.PPScale.restore(j.view && j.view.make);
       try { root.localStorage.setItem("pp.last", name); } catch (e) { /* fine */ }
       msg("📂 " + name); test("pp_opened", name);
     }).catch((e) => msg("not opened: " + e.message));
@@ -136,7 +138,7 @@
     return api("/api/pushpull").then((j) => {
       S.project = j.project || S.project;
       S.name = freshName(j.models); $("ppName").value = S.name; S.undo = []; S.redo = []; S.group = null; paintGroup();
-      setModel(G().newModel()); if (S.T && S.T.arch) S.T.arch.setSel(null); if (S.V) S.V.view("iso"); msg("＋ a new model - draw a rectangle (R) on the ground, then Push/Pull (P) it");
+      setModel(G().newModel()); if (root.PPScale) root.PPScale.restore(null); if (S.T && S.T.arch) S.T.arch.setSel(null); if (S.V) S.V.view("iso"); msg("＋ a new model - draw a rectangle (R) on the ground, then Push/Pull (P) it");
     });
   }
 
@@ -243,6 +245,7 @@
   }
 
   function exportMenu(at) {
+    const SC = root.PPScale, sn = SC ? SC.n() : 1, sw = sn === 1 ? "" : ", at " + SC.word(sn), sg = SC ? SC.tag(sn) : "", small = () => (SC ? SC.apply(meshes(), sn) : meshes());   // 3.558.0: Scale 1 : n
     menu(anc(at, "ppExport"), [
       { head: "Into the project's 3D models" },
       { label: ".glb (the timeline, Blender, Unreal)", run: () => guard("Export", () => toProject("glb").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },
@@ -254,8 +257,10 @@
       { label: ".glb (with the lights)", run: () => guard("Export", () => { need(); return glbOut(meshes(), true).then((b) => download("pp_" + nameNow() + ".glb", b, "model/gltf-binary")); }) },
       { label: ".obj (+ .mtl)", run: () => guard("Export", () => { need(); const o = O().obj(meshes(), "pp_" + nameNow()); download("pp_" + nameNow() + ".obj", o.obj, "text/plain"); download("pp_" + nameNow().replace(/[^\w-]+/g, "_") + ".mtl", o.mtl, "text/plain"); }) },
       { label: ".obj with quads (+ .mtl - welded, for subdividing)", run: () => guard("Export", () => { need(); const stem = "pp_" + nameNow().replace(/[^\w-]+/g, "_") + "_quads", q = quadsOut(stem); download(stem + ".obj", q.obj, "text/plain"); download(stem + ".mtl", q.mtl, "text/plain"); msg("⤓ " + stem + ".obj - " + q.r.quads + " quads, " + q.r.tris + " triangles, " + q.r.V.length + " vertices (welded)"); test("pp_quads", q.r.quads + "/" + q.r.tris); }) },   // 3.224.0
-      { label: ".stl (millimetres - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".stl", O().stl(meshes(), nameNow()), "model/stl"); }) },
-      { label: ".3mf (millimetres, colours - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".3mf", O().threemf(meshes(), nameNow()), "model/3mf"); }) },   // 3.204.0
+      { label: ".stl (millimetres - 3D printing" + sw + ")", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + sg + ".stl", O().stl(small(), nameNow()), "model/stl"); }) },
+      { label: ".3mf (millimetres, colours - 3D printing" + sw + ")", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + sg + ".3mf", O().threemf(small(), nameNow()), "model/3mf"); }) },   // 3.204.0
+      ...(root.PPScale && root.PPPanel ? [{ label: "🖨 A scale model in pieces that fit the printer…", run: () => guard("🖨", () => { need(); root.PPScale.open(); }) },   // 3.558.0
+        { label: "✂ A panel to laser cut or 3D print (the picked board)…", title: "Click the board first: an instrument panel, a face plate. What stands on it becomes openings, round holes and engraving", run: () => guard("✂", () => { need(); root.PPPanel.open(); }) }] : []),
       { label: ".svg drawing (4 views, dimensioned - A3)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow()); }) },   // 3.207.0
       { label: ".pdf drawing (the same sheet - to print)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow(), "pdf"); }) },   // 3.315.0
       { label: ".dxf drawing (the same sheet - for CAD, layers)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow(), "dxf"); }) },   // 3.315.0
@@ -569,7 +574,7 @@
     // bigger model waits in the browser's store and is saved at the next start (rescue)
     root.addEventListener("beforeunload", () => {
       if (!S.dirty || !S.M) return; if (S.T && S.T.dropStep) S.T.dropStep();
-      const body = JSON.stringify({ model: G().toJson(S.M), view: S.V ? S.V.state() : null, project: S.project || undefined });
+      const body = JSON.stringify({ model: G().toJson(S.M), view: viewOut(), project: S.project || undefined });
       try { root.localStorage.setItem("pp.last", nameNow()); } catch (e) { /* fine */ }
       let sent = false; try { sent = body.length < 60000 && navigator.sendBeacon("/api/pushpull/" + encodeURIComponent(nameNow()), new Blob([body], { type: "application/json" })); } catch (e) { sent = false; }
       if (!sent) try { root.localStorage.setItem("pp.rescue", JSON.stringify({ name: nameNow(), body })); } catch (e) { /* over the store's size: the last 1.5 s are lost */ }
@@ -578,5 +583,5 @@
   wire();
   root.H3PushPull = { state: S, open, save, newModel, undo, redo, toProject, toTimeline, toEditor, importModel, enterGroup, erase, separate, tool: (n) => S.T && S.T.use(n), boot, setColor,
     setSel: (s) => { S.sel = Object.assign({ f: [], e: [], k: [], p: [] }, s || {}); if (S.V) S.V.setSel(S.sel); info(); },   // 2.667.0: the objects panel picks a shape
-    zoomSel, settle, remove, mayReplace, freeName, menu, msg, api, nameNow, glbOut, openMenu, exportMenu, importMenu, sendMenu, guard, info, download, meshes, lightsOut, commit, snapshot, leavePlan: () => { if (S.P && S.P.on()) setPlan(false, true); } };   // 2.663.0: + leavePlan (ppplane.js ⊥ Look at)   // 2.639.0: + commit / snapshot (ppoutline.js)
+    touched: changed, zoomSel, settle, remove, mayReplace, freeName, menu, msg, api, nameNow, glbOut, openMenu, exportMenu, importMenu, sendMenu, guard, info, download, meshes, lightsOut, commit, snapshot, leavePlan: () => { if (S.P && S.P.on()) setPlan(false, true); } };   // 2.663.0: + leavePlan (ppplane.js ⊥ Look at)   // 2.639.0: + commit / snapshot (ppoutline.js)
 })(typeof window !== "undefined" ? window : globalThis);

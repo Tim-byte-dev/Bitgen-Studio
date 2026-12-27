@@ -72,6 +72,13 @@
           #ppSw { display: inline-flex; gap: 2px; align-items: center; }
           #ppSw button { width: 16px; height: 16px; padding: 0; border: 1px solid #0006; border-radius: 3px; }
           #ppSw button.on { outline: 2px solid var(--tiger, #f59e2c); outline-offset: 1px; }
+          /* 3.558.0: Scale 1 : n on the bar, the 🖨 and ✂ windows */
+          #ppScaleL { white-space: nowrap; } #ppBar #ppScaleN { width: 46px; text-align: right; } #ppScaleL.on, #ppScaleOut { color: var(--tiger, #f59e2c); } #ppScaleOut { font-size: 11px; white-space: nowrap; }
+          dialog.ppmake { background: var(--panel, #1d1a15); color: var(--text, #e8e2d6); border: 1px solid var(--line, #3a342a); border-radius: 10px; padding: 12px; font-size: 12px; max-width: 96vw !important; max-height: 94vh; overflow: auto; }
+          dialog.ppmake .mrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; } dialog.ppmake .mend { justify-content: flex-end; } dialog.ppmake canvas { display: block; border-radius: 6px; margin-top: 6px; max-width: 100%; border: 1px solid var(--line, #3a342a); }
+          dialog.ppmake .minfo { line-height: 1.5; margin-top: 6px; max-width: 760px; } dialog.ppmake .mwarn { color: var(--tiger, #f59e2c); } dialog.ppmake label { display: inline-flex; gap: 5px; align-items: center; margin: 0; } dialog.ppmake select { width: auto; } dialog.ppmake .mend button:not(.ghost) { background: var(--tiger, #f59e2c); color: #14120f; border: 0; border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+          dialog.ppmake .mcols { display: flex; gap: 12px; align-items: flex-start; } dialog.ppmake .mcols > div:first-child { flex: 1 1 560px; min-width: 0; } dialog.ppmake .mside { width: 390px; flex: none; } @media (max-width: 1050px) { dialog.ppmake .mcols { flex-wrap: wrap; } }
+          #ppPanelDlg { width: min(1240px, 96vw) !important; } #ppPnCv { cursor: grab; touch-action: none; } #ppPnList { max-height: 300px; overflow-y: auto; border-top: 1px solid var(--line, #3a342a); padding-top: 4px; } .mthing { display: grid; grid-template-columns: 1fr 124px 54px; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 4px; } .mthing:hover { background: #f59e2c22; } .mthing i { font-style: normal; color: var(--dim, #9a917f); } dialog.ppmake .mthing select, dialog.ppmake .mthing input { font-size: 11px; width: 100%; padding: 1px 4px; }
           #ppVcb { width: 120px; font: 12px var(--mono, monospace); }
           #ppMsg { flex: 1; min-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
           .ppmenu { position: fixed; z-index: 10070; background: var(--panel, #1f1c17); border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px 0; min-width: 220px; max-height: 60vh; overflow: auto; box-shadow: 0 8px 28px #0008; font-size: 12px; }
@@ -84,6 +91,7 @@
           <button class="ghost gbtn" id="ppFile" type="button" title="The model's files: new, open, save, save as, rename, duplicate, import, export, send, delete">☰ File ▾</button>
           <input type="text" id="ppName" value="model 1" title="The model's name - it is kept in the project (projects/&lt;project&gt;/pushpull/&lt;name&gt;.pp3d), saved as you work" style="width:110px" aria-label="Model name">
           <button class="ghost gbtn" id="ppSave" type="button" title="Save now (Ctrl+S) - it also saves itself a moment after each change">💾</button>
+          <label id="ppScaleL" title="The scale of what you MAKE: 72 = 1:72. The drawing stays in real size; the .stl, the .3mf, 🖨 a scale model in pieces and ✂ a panel come out this many times smaller. 0.5 = twice as big">Scale 1 : <input type="text" id="ppScaleN" inputmode="decimal" autocomplete="off" value="1" data-ownkeys="1" aria-label="Scale, one to"></label><button class="ghost gbtn" id="ppScaleGo" type="button" title="🖨 A scale model: how big it gets, what is too thin to print, cut into pieces that fit your printer with holes for pins, saved as .3mf or .stl">🖨</button><span id="ppScaleOut" class="hint"></span>
           <span class="sep"></span>
           <button class="ghost gbtn" id="ppUndo" type="button" title="Undo (Ctrl+Z)">↶</button>
           <button class="ghost gbtn" id="ppRedo" type="button" title="Redo (Ctrl+Y / Ctrl+Shift+Z)">↷</button>

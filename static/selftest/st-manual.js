@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.558.0", "sketch-scale", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
+  M("3.558.0", "sketch-print", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
+  M("3.558.0", "sketch-panel", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
+  M("3.558.0", "sketch-panel-laser", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
+  M("3.558.0", "sketch-panel-print", "test-scale558 (17), test-panel558 (17), test-make558-ui (real clicks and keys, the files read back); your slicer, laser and printer are for a person");
   M("3.557.0", "sketch-cockpit", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
   M("3.557.0", "sketch-alt", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");
   M("3.557.0", "sketch-tilt", "test-panel557 (30), test-undo557 (11), test-panel557-ui (real clicks and keys); how it looks and feels is for a person");

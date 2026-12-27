@@ -181,7 +181,7 @@
     for (const f of U.extra || []) { try { const r = f(p, at); if (r) return r; } catch (e) { /* an extension's menu failed */ } }   // 3.211.0: ⌒ edges / ◆ nodes (ppcurves.js)
     const st = ST(); if (!st || !st.M || !p || !p.face) return null;
     const F = G().face(st.M, p.face); if (!F) return null;
-    if (F.grp) return F.grp !== st.group ? solidFaceMenu(st, F, at) : null;   // 3.215.0: a 🧊 solid's face - ⬍ Offset face / ⇧ Push/Pull / ⧈ Inset   (a group's own faces: none)
+    if (F.grp) return F.grp !== st.group ? solidFaceMenu(st, F, at, p.point || st.M.v[F.loops[0][0]]) : null;   // 3.215.0: a 🧊 solid's face - ⬍ Offset face / ⇧ Push/Pull / ⧈ Inset   (a group's own faces: none)
     const host = hostOf(st.M, p.face, p.point);
     if (host) return { head: "✏ A shape on " + host.so.name, items: [
       ["⧖ Loft to…", "Then click the face to loft to - another shape you drew, or a flat face of a solid (Esc cancels)", () => wait("loft", p.face, host)],
@@ -195,10 +195,11 @@
   }
   /** 3.215.0 (Tim: "add a tool to offset the selected face"): right-click a 🧊 solid's face - the picked faces (when it is one of
       them) or just this one: ⬍ Offset face (they move along their normals, the faces round them follow), ⇧ Push/Pull, ⧈ Inset */
-  function solidFaceMenu(st, F, at) {
+  function solidFaceMenu(st, F, at, q) {
     const S = SO(), BR = root.PPBrep, so = S && S.solidByGroup(st.M, F.grp); if (!so || !BR || !at) return null;
     const h = BR.under({ clientX: at[0], clientY: at[1] }, so, "face");
-    if (!h) return S.meshCached(so) ? null : { head: "🧊 " + so.name, keepSel: true, items: [["⏳ Reading the solid - right-click again", "", () => say("🧊 reading " + so.name + "'s faces - right-click again in a moment")]] };
+    const panel = root.PPPanel ? [["✂ Make this panel…", "This flat face as a board to laser cut or 3D print: what stands on it becomes openings, round holes for knobs, and engraved words", () => root.PPPanel.open({ gid: F.grp, n: G().faceNormal(st.M, F), p: q })]] : [];   // 3.558.0 (pppanel.js)
+    if (!h) return S.meshCached(so) ? null : { head: "🧊 " + so.name, keepSel: true, items: [["⏳ Reading the solid - right-click again", "", () => say("🧊 reading " + so.name + "'s faces - right-click again in a moment")]].concat(panel) };
     const pk = BR.picked().filter((x) => x.kind === "face" && x.sid === so.id), use = pk.some((x) => String(x.g) === String(h.g)) ? pk : [h];
     const span = S.spanOf ? S.spanOf(so) : 100, nice = S.nice || ((x) => x), L = S.state.last || {};
     const n = use.length, what = n > 1 ? "the " + n + " picked faces" : "the face";
@@ -206,7 +207,7 @@
       ["⬍ Offset face" + (n > 1 ? "s (" + n + ")" : "") + "…", "Move " + what + " out (or in - a minus) along the normal - the faces round it stretch to follow; a round face (a hole, a post) changes its radius", () => S.startPick(so.id, "faceoffset", { dist: String(nice(span * 0.05)), refs: use.map((x) => x.ref) })],
       ["🗺 Depth map" + (n > 1 ? " (" + n + " faces)" : "") + "…", "Mold " + what + " to a depth map, like Blender's Displace - a picture, ✨ one made from a photo, or a 🖼 canvas; white up, black down", () => (root.PPDepth ? root.PPDepth.start(so, use.map((x) => x.ref), span) : null)],   // 3.242.0
       ["⇧ Push/Pull…", "Push the face out as a block (a boss) or in (a minus - a pocket)", () => S.startPick(so.id, "pushface", { dist: String(nice(span * 0.1)), ref: h.ref })],
-      ["⧈ Inset outline…", "A new outline inside the face, pushed in or out", () => S.startPick(so.id, "offsetface", { inset: L.inset || String(nice(span * 0.05)), depth: "0", ref: h.ref })]] };
+      ["⧈ Inset outline…", "A new outline inside the face, pushed in or out", () => S.startPick(so.id, "offsetface", { inset: L.inset || String(nice(span * 0.05)), depth: "0", ref: h.ref })]].concat(panel) };
   }
   /** at = where the click was (what is under it), put = where the menu goes (3.516.0: under the ring - it looked for the edge / face THERE) */
   function openMenu(p, at, put) {

@@ -61,7 +61,7 @@ const near = (a, b, t) => Math.abs(a - b) <= (t == null ? 1e-3 : t);
     PS.ICON.faceoffset === "⬍" && PS.labelOf({ type: "faceoffset", name: "Offset face 1", dist: "5", refs: [{}, {}] }) === "⬍ Offset face 1 - 5 mm (2 faces)" && /faceoffset: "Offset face"/.test(SOL) && /T === "faceoffset"\) \{ lenIn\("Offset", "dist"/.test(SOL) && /faceoffset: \["dist", "Offset"\]/.test(SOL), PS.labelOf({ type: "faceoffset", name: "Offset face 1", dist: "5", refs: [{}, {}] }));
   check("ppbrep: the ◇ face row's ⬍ Offset face = a faceoffset session of ALL the picked faces", /go\("⬍ Offset face",[^\n]*startPick\(so\.id, "faceoffset", \{ dist: String\(nice\(span \* 0\.05\)\), refs: p\.map\(\(x\) => x\.ref\) \}\)/.test(BR));
   check("ppfacemenu: right-click a solid's face = ⬍ Offset face(s) (the picked ones when it is one of them) / ⇧ Push/Pull / ⧈ Inset outline",
-    /if \(F\.grp\) return F\.grp !== st\.group \? solidFaceMenu\(st, F, at\) : null;/.test(FM) && /"⬍ Offset face" \+ \(n > 1/.test(FM) && /\["⇧ Push\/Pull…"/.test(FM) && /\["⧈ Inset outline…"/.test(FM));
+    /if \(F\.grp\) return F\.grp !== st\.group \? solidFaceMenu\(st, F, at(?:, [^;]*)?\) : null;/.test(FM) && /"⬍ Offset face" \+ \(n > 1/.test(FM) && /\["⇧ Push\/Pull…"/.test(FM) && /\["⧈ Inset outline…"/.test(FM));
   check("body3d / body3docc: to OpenCascade with any engine; the step + its words", /o\.op === "faceoffset"\)\) e = "occ"/.test(BD) && /else if \(op\.op === "faceoffset"\) body = faceOffset\(R, body, op\);/.test(OCC) && /faceoffset: "the face could not be offset that far/.test(OCC));
   check("nothing in misc/server.js", !/faceoffset/.test(src("misc/server.js")));
   done();

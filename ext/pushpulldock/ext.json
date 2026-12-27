@@ -127,6 +127,9 @@
     "ppnet.js",
     "ppboxgen.js",
     "pplitho.js",
+    "ppsplit.js",
+    "ppscale.js",
+    "pppanel.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

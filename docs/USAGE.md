@@ -16987,6 +16987,24 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 📐 Scale models and panels to make (3.558.0)
+
+**Scale 1 : n** stands on the Sketcher's bar, beside 💾. Type `72` (or `1:72`) and Enter. The drawing stays in real size; what you *make* from it comes out that many times smaller, and the finished size stands beside the box. `0.5` is twice as big. Each model keeps its own scale.
+
+- *⤓ Export ▸ .stl* and *.3mf* use the scale. The *.glb* and *.obj* for Blender, Unreal and the timeline stay in real size.
+- *🖨* beside it makes a **scale model for a 3D printer**: how big it gets, what becomes too thin to print, and where it is cut into pieces that fit your printer (type the printer's size once). Every cut is closed again. Where there is room inside, both sides get two small holes: a piece of filament in each and the pieces line up. Save one *.3mf* with every piece its own object, or an *.stl* for each.
+- Parts are thinner at a small scale: a 10 mm skin is 0.14 mm at 1:72. The window names them. To print a hollow body, *▢ Shell* it in the drawing; the window says how thick the wall has to be.
+- For a flying RC model this is the shape only: the weight, the balance point and the thickness of the wing are yours to work out. A small wing flies worse than a big one of the same shape.
+
+**✂ A panel to laser cut or 3D print**, for a flight simulator, a control box or a machine:
+
+1. Click the board the instruments stand on, then *⤓ Export ▸ ✂ A panel…* (or right-click its flat face ▸ *✂ Make this panel…*).
+2. bitGen looks at what stands on it: displays, gauges and buttons become openings, knobs and switches round holes, words are engraved, plates become a thin line. Every row can be changed: *✂ Cut it out*, *⌀ Round hole* (with its own size), *✎ Engrave*, *┄ Outline only*, *Leave out*. Point at a row and its things light up in the picture.
+3. *Sheet* is the biggest piece your machine takes. A longer panel is cut into pieces, where the cut crosses the fewest openings. *Gap* is the room round a part, *Hole ⌀* the size for knobs and switches, *Screws ⌀* a hole near each corner (0 = none).
+4. *⤓ .svg* and *⤓ .dxf* are for a laser: red / CUT, black / ENGRAVE, blue / SCORE, in millimetres. *⤓ .3mf* and *⤓ .stl* are boards for a 3D printer, the words sunk in or flush in a second colour.
+
+Measure your real switches, encoders and screens first and give their rows those sizes: a drawing knows how a knob looks, not how thick its shaft is. Cut one piece in cardboard before the good sheet. A diode laser does not cut white or clear acrylic; plywood, black acrylic or a CO2 laser does it.
+
 ## 🛫 The A310's cockpit, drawn by hand (3.557.0)
 
 *File ▸ ✈ An example: the A310 cockpit* puts a copy of it into your project: overhead panel, main panel, glareshield, flight computers, pedestal, control columns, seats and
