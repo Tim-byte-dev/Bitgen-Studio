@@ -22,7 +22,7 @@ const L = read("ext", "imageeditdock", "pclights.js");
 check("the session's params are merged ONTO the layer's (front distances, ✨ AI shapes, surfaces survive a light edit)", /function params\(\) \{ const P = Object\.assign\(\{\}, st\.L && st\.L\.adj && st\.L\.adj\.params \? st\.L\.adj\.params : \{\}/.test(L));
 check("✨ Find surfaces: each kind's words through E.segRequest(\"text\") on the picture UNDER the light layer, the busy pill, masks packed <= 512", /E\.segRequest\("text", \{ prompt: K\.words/.test(L) && /const src = pictureUnder\(A\)/.test(L) && /H3Busy\.task\("🧱 Finding the room's surfaces \(SAM 3\)"/.test(L) && /512 \/ Math\.max\(S\.w, S\.h\)/.test(L));
 check("the floor reflections are cut to the glossy surfaces (none glossy = none); dark windows mirror the lights (windowGhost) cut to the windows", /if \(surfaces && surfaces\.length\) \{ if \(GF\) rg\.drawImage\(glossCanvas/.test(L) && /const p = windowGhost\(pl, q\.x, q\.y\)/.test(L));
-check("the result cache knows the surfaces (a gloss change re-draws)", /okey = pkey \+ dkey \+ SG\.key \+ JSON\.stringify\(\(P\.surfaces/.test(L));
+check("the result cache knows the surfaces (a gloss change re-draws)", /okey = pkey \+ dkey \+ (\(traced \? "rt" : ""\) \+ )?SG\.key \+ JSON\.stringify\(\(P\.surfaces/.test(L));
 check("Properties: 🧱 Surfaces - kind / gloss / ✕ per surface, ✨ Find surfaces, 👁 show, ＋ selection as", /data-ltp="findSurf"/.test(L) && /data-ltp-sg=/.test(L) && /data-ltp="selSurf"/.test(L) && /data-ltp="showSurf"/.test(L));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

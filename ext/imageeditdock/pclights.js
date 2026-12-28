@@ -587,7 +587,7 @@
     const CACHE = new WeakMap(), ENVC = new WeakMap(), AIC = new WeakMap();
     let envIds = 0;
     function envOf(P) {                         // the layer's HDRI, unpacked once per stored copy
-      if (!P.env) return null; let V = ENVC.get(P.env); if (!V) { V = unpackEnv(P.env); V.id = ++envIds; ENVC.set(P.env, V); } return V;
+      if (!P.env) return null; let V = ENVC.get(P.env); if (!V) { V = unpackEnv(P.env); V.id = ++envIds; V.sid = hash(new TextEncoder().encode(JSON.stringify(P.env) + "      ")); ENVC.set(P.env, V); } return V;
     }
     function envOn(V, gw, gh) {
       if (!V) return null; let mask = null;
@@ -749,7 +749,7 @@
       const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = (fronts || []).map((f) => ({ id: f.id, px: small(f.canvas, gw, gh), canvas: f.canvas })), V = envOf(P);
       const fz = P.front || {}, fai = P.frontAi || {};
       const LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), PL = planeOf(P.plane);   // 3.271.0: lights on the 📐 plane placed + sized by it
-      const pkey = JSON.stringify(P.blockers || 0) + JSON.stringify([LT, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh, P.camfit ? [P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil] : 0, (P.grids || []).filter((g) => g.kind === "wall").map((g) => [g.n, g.d, g.s]), (P.surfaces || []).map((q) => [q.kind, q.mask && q.mask.b64.length]), P.box ? [P.box.turn, P.box.x0, P.box.z0, P.box.L, P.box.W, P.box.H] : 0, P.openings || 0]);
+      const pkey = JSON.stringify(P.blockers || 0) + JSON.stringify([LT, P.sun, opts, V ? [V.sid || V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh, P.camfit ? [P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil] : 0, (P.grids || []).filter((g) => g.kind === "wall").map((g) => [g.n, g.d, g.s]), (P.surfaces || []).map((q) => [q.kind, q.mask && q.mask.b64.length]), P.box ? [P.box.turn, P.box.x0, P.box.z0, P.box.L, P.box.W, P.box.H] : 0, P.openings || 0]);
       const dkey = hash(sSrc) + ":" + sFr.map((f) => hash(f.px)).join(",");
       if (C.pkey !== pkey || C.dkey !== dkey) {
         const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
@@ -765,16 +765,18 @@
         } else C.Dbase = null;
         const N = RL.normals(Dg, gw, gh, opts.shape);
         C.map = lightMap2(Dg, N, gw, gh, LT, P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh), albedo: opts.bounce || opts.diffuse ? sSrc : null, planeMask: PL && LT.some((q) => q.pk != null) ? planeMask(P.plane, gw, gh) : null }, extra));
+        const f0 = opts.rt && P.camfit && !boxOf(P) ? Float32Array.from(C.map.f) : null;   // 3.563.0: what the fitted grids add (wall washes, shadows on the ground) goes onto the traced light too
         const blk = allBlockers(P, W, H, gw, gh);   // 3.277.0 (S3): the furniture stands in the light's way   // 3.295.0 (L6 part 2): + the 🧱 drawn blockers
         washWalls(C.map.f, P, LT, opts, W, H, gw, gh, blk);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
         shadeFloor(C.map.f, P, LT, opts, W, H, gw, gh, blk);
         sun3d(C.map.f, P, opts, W, H, gw, gh, blk);   // 3.278.0 (L6): the sun's shadows on the ground + on the walls facing it
         daylightIn(C.map.f, P, opts, W, H, gw, gh, blk, sSrc);   // 3.284.0 (B4 / L7): daylight in through the 🪟 windows - the sky's + the sun's patch (3.292.0: + its bounce)
-        C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
+        C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh; C.opts = opts; C.blk = blk; C.sSrc = sSrc; C.f0 = f0; C.zs = clamp(+opts.shape, 0, 100) / 100 * 0.35 * Math.max(gw, gh);
       }
-      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length])) + JSON.stringify((P.dapples || []).map((q) => [q.id, q.tree || 0, q.strength, q.count, q.size, q.feather, q.shade, q.shafts, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces   // 3.293.0: + the 🌳 regions
+      const traced = opts.rt ? rtMap(L, P, C, LT, V, W, H, fast) : null;   // 3.563.0: ✨ ray traced - the map followed as real light, once it is there
+      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + (traced ? "rt" : "") + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length])) + JSON.stringify((P.dapples || []).map((q) => [q.id, q.tree || 0, q.strength, q.count, q.size, q.feather, q.shade, q.shafts, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces   // 3.293.0: + the 🌳 regions
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
-      const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
+      const px = RL.relightPixels(rgba, W, H, traced ? { f: traced, s: C.map.s } : C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
       const HID = (P.dapples && P.dapples.length) || roomOf(P) ? frontHide(fronts, W, H) : null;   // 3.294.0: the layers in front hide the beam / the dappled light
       C.beams = beamIn(px, P, opts, W, H, HID);   // 3.292.0 (L7 rest): the sun's beam + its dust through the 🪟 windows
       C.dapples = dappleIn(px, P, opts, W, H, HID, fronts);   // 3.293.0 (L8): 🌳 dappled light through trees in the regions drawn
@@ -805,6 +807,56 @@
       C.out = px; C.inH = inH; C.okey = okey;
       return new Uint8ClampedArray(px);
     }
+    /* ---- 3.563.0 (Tim, 28 Dec: "can we add raytracing idea to lighting in image editor too?"): ✨ RAY TRACED (pclightrt.js) ---- */
+    const RT = () => (root.PCLightRT && root.H3RayTrace ? root.PCLightRT : null);
+    /** the traced map for this layer as it is now, or null: then the quick light shows, and the tracing is asked for (not while something is dragged) */
+    function rtMap(L, P, C, LT, V, W, H, fast) {
+      const X = RT(); if (!X || fast) return null; const hs = (t) => hash(new TextEncoder().encode(t + "|1      ")).toString(36), pk = hs(C.pkey), key = hs(C.pkey + "|" + C.dkey), f = X.mapOf(P, key, C.gw, C.gh); if (f) return f;
+      if (W !== S.w || H !== S.h || !S.layers.includes(L)) return null;   // a thumbnail, a picture of another size: the quick light
+      const quick = C.map.f, A = { D: C.Dg, Dbase: C.Dbase, alpha: C.alpha, N: C.N, gw: C.gw, gh: C.gh, zs: C.zs, f0: C.f0, sSrc: C.sSrc, blk: C.blk, dkey: C.dkey, opts: C.opts };
+      X.ask(L, key, () => rtJob(P, A, LT, V, W, H, quick), (Q) => { const N = L.adj && L.adj.params; if (!N || !(N.opts || {}).rt || !S.layers.includes(L)) return; Q.p = pk; N.rt = Q; const CC = CACHE.get(L); if (CC) CC.out = null; if (E.refresh) E.refresh(); rtShow(L); },
+        { rays: C.opts.rt, onState: (what, p, why) => { rtShow(L, what, p); if (why && E.refresh) E.refresh(); if (why) say("✨ the light could not be ray traced (" + why + ") - the quick light stays"); } });
+      const b = X.busy(L); return b && b.what === "failed" && P.rt && P.rt.p === pk ? X.mapOf(P, P.rt.key, C.gw, C.gh) : null;   // a computer that cannot trace shows the light the picture was saved with
+    }
+    /** what the tracer gets: the same lamps, sun and HDRI the quick way uses, in the relief or in the 📦 room */
+    function rtJob(P, A, LT, V, W, H, quick) {
+      const X = RT(), { gw, gh, opts } = A, M = Math.max(gw, gh), sun = P.sun && P.sun.on !== false ? sunState(P.sun) : null, srgb = sun ? (opts.wb ? wbRGB(sun.kelvin, opts.wb).map((v) => v / 255) : sun.rgb) : null, on = LT.filter((q) => !q.hidden);
+      const J = { gw, gh, W, H, N: A.N, src: A.sSrc, albedo: X.albedoOf(A.sSrc, gw, gh), quick, base: 1 - clamp(+opts.dim || 0, 0, 100) / 100 * 0.85, lights: [], windows: [], sun: null, env: null };
+      const hk = V && V.env ? clamp(+V.strength || 0, 0, 400) / 100 * Math.pow(2, clamp(+V.exposure || 0, -8, 8)) : 0, c = [0, 0, 0], hdri = (d) => { sampleEq(V.env, d, +V.rot || 0, c); return [c[0] * hk, c[1] * hk, c[2] * hk]; };
+      if (boxOf(P) && P.camfit && CAM()) {
+        const C3 = CAM(), RBx = RB(), cam = camNow(P), room = roomOf(P), ops = room ? room.ops : [], K = C3.camOf(cam, W, H), k = clamp(opts.daylight == null ? 100 : +opts.daylight, 0, 300) / 100, furn = surfMask(P, ["furniture", "object"], gw, gh);
+        Object.assign(J, { kind: "room", cam, box: P.box, ops, furn, block: opts.shadows === false ? null : A.blk, open: !!hk || (!!sun && !ops.length) });
+        const R0 = X.roomPixels(cam, P.box, W, H, gw, gh, furn, ops, 160), put = (x, y, h) => { const i = clamp(Math.round(y * R0.my), 0, R0.my) * (R0.mx + 1) + clamp(Math.round(x * R0.mx), 0, R0.mx), d = R0.rayW(x, y), t = (R0.t[i] || 3) * (1 - 0.6 * clamp(h == null ? 35 : +h, 3, 100) / 100); return [d[0] * t, Math.max(0.05, R0.hc + d[1] * t), d[2] * t]; };   // a free lamp: on its line of sight, off what is behind it
+        for (const q of on) {
+          if (q.type === "sign" || q.type === "sun") continue; let cl = q.type === "line" ? [] : wgLights(P, [q], opts.wb);
+          if (!cl.length) {
+            const rgb = wbRGB(q.kelvin, opts.wb).map((v) => v / 255), I = lumensI(q.lumens), Rm = Math.max(0.6, (q.reach == null ? 70 : +q.reach) / 55 * (P.camfit.hceil || 2.7)), a = put(q.x, q.y, q.height), lamp = (Q, kk) => ({ P: [Q[0], Q[1], -Q[2]], dir: null, half: null, k: I * 1.6 * kk, R: Rm, size: 0.02 + 0.18 * clamp(q.soft == null ? 20 : +q.soft, 0, 100) / 100, rgb });
+            if (q.type === "line") { const b = put(q.x2 == null ? q.x + (q.len || 0.18) : q.x2, q.y2 == null ? q.y : q.y2, q.height); for (let i = 0; i < 7; i++) J.lights.push(lamp(a.map((v, j) => v + (b[j] - v) * i / 6), 2.2 / 7)); continue; }
+            if (q.type !== "spot" && q.type !== "wall") { J.lights.push(lamp(a, 1)); continue; }
+            const T = q.tx != null && q.ty != null ? put(q.tx, q.ty, 3) : [a[0] + (q.aim || [0, 1])[0], a[1] - (q.aim || [0, 1])[1], a[2] + clamp(+q.tilt || 0, 0, 3)], v = T.map((x, i) => x - a[i]), l = Math.hypot(...v) || 1; cl = [C3.coneLight(a, v.map((x) => x / l), clamp(+q.cone || 60, 5, 176) / 2 * Math.PI / 180, I, Rm, rgb)];
+          }
+          J.lights.push(...X.roomLights(cl, q.soft));
+        }
+        if (sun && sun.I > 0) { const d = C3.sunDir(sun.el, sun.az); J.sun = { dir: [d[0], d[1], -d[2]], I: sun.I * 1.2 * (ops.length ? k : 1), rgb: srgb, soft: P.sun.soft }; }
+        if (ops.length && k) for (const q of ops) { const [fu, fv] = OP().faceM(P.box, q.face), n = RBx.inward(P.box, q.face), p = RBx.onPoint(P.box, { face: q.face, u: (q.u0 + q.u1) / 2, v: (q.v0 + q.v1) / 2 }, 0.02), kk = opts.wb ? wbRGB(7500, opts.wb) : kelvinRGB(7500); J.windows.push({ P: [p[0], p[1], -p[2]], n: [n[0], n[1], -n[2]], w: (q.u1 - q.u0) * fu, h: (q.v1 - q.v0) * fv, I: 6 * 0.7 * k * (sun ? 0.6 + clamp(+P.sun.sky || 0, 0, 100) / 100 : 1), rgb: kk.map((v) => v / 255) }); }
+        if (hk) J.env = (d) => hdri([d[0], -d[1], d[2]]); else if (sun && !ops.length) J.env = (d) => (d[1] > 0 ? sun.sky.map((v) => v * sun.skyI) : [0, 0, 0]);
+      } else {
+        const D0 = X.calm(A.alpha ? A.Dbase : A.D, gw, gh); J.N = RL.normals(A.alpha ? X.calm(A.D, gw, gh) : D0, gw, gh, opts.shape); Object.assign(J, { kind: "relief", D: D0, zs: A.zs, extra: A.f0 ? quick.map((v, i) => v - A.f0[i]) : null, card: A.alpha ? { D: A.D, alpha: A.alpha } : null });
+        for (const q of on) J.lights.push(...X.reliefLights(emitters(q, gw, gh, A.Dbase || A.D, A.zs, M, opts.wb), q.soft, gw, gh));
+        if (sun && sun.I > 0) J.sun = { dir: [sun.dir[0], -sun.dir[1], sun.dir[2]], I: sun.I * 1.25, rgb: srgb, soft: P.sun.soft };
+        const sky = sun ? sun.sky.map((v) => v * sun.skyI) : null; if (hk || sky) J.env = (d) => { const h = hk ? hdri([d[0], -d[1], d[2]]) : [0, 0, 0]; return sky && d[2] > 0 ? h.map((v, i) => v + sky[i]) : h; };
+      }
+      J.shape = JSON.stringify([J.kind, A.dkey, opts.depth, opts.shape, opts.rimWidth, P.ai ? P.ai.b64.length : 0, P.front || 0, gw, gh, J.kind === "room" ? [J.cam, J.box, J.ops, J.open, opts.shadows, (P.surfaces || []).map((q) => [q.kind, q.mask && q.mask.b64.length]), P.blockers || 0] : 0]);
+      return J;
+    }
+    /** the ✨ part of the bar says how far it is */
+    function rtShow(L, what, p) { const el = doc.querySelector('[data-rt="state"]'); if (!el || !st || st.L !== L) return; el.textContent = rtWords(L, what, p); }
+    function rtWords(L, what, p) { const X = RT(); if (!X || !L) return ""; const b = what ? { what, p } : X.busy(L); if (b && b.what === "tracing") return `${Math.round(b.p * 100)} %`; if (b && b.what === "waiting") return "…"; if (b && b.what === "failed") return "⚠ quick light"; const Q = L.adj && L.adj.params && L.adj.params.rt; return Q ? `✓ ${Q.n} rays, ${Q.s} s` : ""; }
+    function rtSet(v) {
+      if (!begin()) return; if (!v) delete st.opts.rt; else st.opts.rt = v; if (!v && st.L) { if (RT()) RT().stop(st.L); if (st.L.adj.params) delete st.L.adj.params.rt; }
+      if (st.L) sync(v ? "✨ ray traced light" : "💡 quick light", true); E.renderOptions();
+    }
+    E.lightsTraced = { set: rtSet, job: rtJob, words: rtWords };
     /** 3.286.0 (Tim: "... and reflect below it"): the lit sign - its letters and their glow - mirrored under its bottom edge, fading
      *  away (pcreflect.js mirrorPixels): a glossy wall / floor under a backlit sign. L.reflect % (0 = none), L.reflectLen % of its height */
     function signReflect(px, W, H, q, maps, gw, gh) {
@@ -1741,6 +1793,7 @@
         + `<label title="The picture's shape the light follows">Shape <select data-lt="depth"><option value="quick"${st.opts.depth !== "ai" ? " selected" : ""}>⚡ Quick</option><option value="ai"${st.opts.depth === "ai" ? " selected" : ""}>✨ AI depth</option></select></label>`
         + n("dim", "Dim", st.opts.dim, 0, 100, 5, "Darken the picture's own light (a night scene)") + n("shine", "Shine", st.opts.shine, 0, 100, 5, "Highlights on what faces a light")
         + `<label><input type="checkbox" data-lt="shadows"${st.opts.shadows ? " checked" : ""}> Shadows</label>`
+        + (RT() ? `<label title="✨ The lamps followed as real light, on the graphics card, no AI: soft shadows, light bouncing off what it lands on in its colour, daylight filling a 📦 room from its windows. While you drag a light the quick light shows; a moment after you stop it is traced again. More rays = less grain, more time">✨ Ray traced <select data-lt="rt"><option value="">off</option>${Object.entries(RT().QUALITY).map(([k, q]) => `<option value="${k}"${st.opts.rt === k ? " selected" : ""}>${q.t}</option>`).join("")}</select></label><span data-rt="state" style="color:var(--pc-dim);min-width:1em">${st.opts.rt ? rtWords(st.L) : ""}</span>` : "")
         + n("wb", "📷 WB", st.opts.wb == null ? 6500 : st.opts.wb, 2000, 10000, 100, "The camera's white balance (K): lamps warmer than it look warm, cooler look blue - 4000 keeps 2700-3000 K lamps warm but not orange (6500 = as before)")
         + n("bounce", "Bounce", st.opts.bounce == null ? 0 : st.opts.bounce, 0, 100, 5, "Light bouncing off what it lands on (in its colour) - a soft fill round the lit areas, as a real room has")
         + n("diffuse", "Diffuse", st.opts.diffuse == null ? 0 : st.opts.diffuse, 0, 100, 5, "Diffusion: the whole room lit by its walls, floor and ceiling reflecting the light (more lights = a brighter room), and a little light past each cone (a diffuser lens)")
@@ -1802,6 +1855,7 @@
         if (k === "del") { el.onclick = () => { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); }; return; }
         if (k === "sunOff") { el.onclick = () => { if (st.sun && st.sun.on !== false) st.sun.on = false; else st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sync("☀ the sun", true); E.renderOptions(); }; return; }
         if (k === "depth") { el.onchange = () => setDepth(el.value); return; }
+        if (k === "rt") { el.onchange = () => rtSet(el.value); return; }   // 3.563.0
         if (k === "scope") { el.onchange = () => setScope(el.value); return; }
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }

@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.563.0", "ie-lights-traced", "test-lightrt563 (24), test-lightrt563-ui (17, real clicks and drags, on a processor); the time on your card and a real photo are for a person");
+  M("3.563.0", "ie-lights-room", "test-lightrt563 (24), test-lightrt563-ui (17, real clicks and drags, on a processor); the time on your card and a real photo are for a person");
   M("3.562.0", "sketch-raytrace", "test-raytrace562 (21), test-raytrace562-ui (17, real clicks, on a processor); the time and the look on your card are for a person");
   M("3.562.0", "sketch-raytrace-big", "test-raytrace562 (21), test-raytrace562-ui (17, real clicks, on a processor); the time and the look on your card are for a person");
   M("3.561.0", "sketch-livery", "test-livery561 (20), test-livery561-ui (19, real clicks); how it looks on your card is for a person");

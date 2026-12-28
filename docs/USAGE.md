@@ -16987,6 +16987,22 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✨ Ray traced lights in the image editor (3.563.0)
+
+**The lamps of a 💡 Lighting layer, followed as real light.** The quick light is an estimate, made for dragging lamps about. With *✨ Ray traced* the same lamps throw real shadows, as soft as the lamp is big. Light bounces off what it lands on in its colour, corners get darker, and a room is filled by its windows. No AI, nothing to download.
+
+1. Put lamps into the picture with the light tools (💡, ☀, spotlight, tube …).
+2. On the bar: **✨ Ray traced**: *Draft* (24 rays), *Good* (96) or *Fine* (400).
+3. While you drag a lamp the quick light shows. A moment after you let go, the light is traced; the bar says how far it is, then *✓ 96 rays, 2 s*.
+
+- *✨ AI depth* (Shape) gives the best shadows: the light needs the picture's shape.
+- **With a 📦 room box** the light travels in the real room, in metres: floor, ceiling and walls from the box, the furniture from 🧱 Surfaces, the ☀ sun and the sky in through the 🪟 windows, 🧱 drawn blockers in the way.
+- The lamp's lumens, colour, height, reach, cone and *Soft* mean the same as before. *Bounce*, *Diffuse*, *Wash* and *↺ Patch* are only for the quick light: here light does that by itself.
+- *Shine*, signs, glow, beams, fixtures and dappled light stay as they are.
+- The traced light is kept in the layer: a saved picture opens with it, also on a computer that cannot trace. It makes the file up to about 1.5 MB bigger.
+- Saving or exporting while the bar still shows a percentage takes the quick light: wait for the ✓.
+- On a computer that cannot do it the quick light stays, and the bar says so.
+
 ## ✨ Ray traced pictures of a model (3.562.0)
 
 **A picture of a 📏 Sketcher model with real light, made on this computer without AI.** Light is followed as it travels: shadows are as soft as the lamp is wide, a red wall colours the floor beside it, glass bends what is behind it, chrome shows what is round it.

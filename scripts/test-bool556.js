@@ -43,7 +43,8 @@ const done = () => { console.log(`\nRESULT: ${pass} passed, ${fail} failed`); pr
     const wheel = R.makeCylinder(580, 400).fillet(116), eight = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => wheel.clone().translate([1400 * i, 0, 0])).reduce((a, b) => a.fuse(b));
     check("a tool that needs no help is not touched", !O.sureBool(R, box.clone(), R.makeBox([50, 50, -10], [200, 200, 200]), "cut").fixedBool);
     { // the triangles are given back
-      const n0 = () => { const m = process.memoryUsage(); return m.rss / 1e6; }; let mid1 = 0; for (let i = 0; i < 34; i++) { const b = O.buildWith(R, { v: 1, ops: [loft] }).body; O.meshOf(b, 5, 0.1, 0); O.unmesh(R, b); if (i === 5) mid1 = n0(); }
+      require("v8").setFlagsFromString("--expose-gc"); const gc = require("vm").runInNewContext("gc"), n0 = () => { gc(); gc(); return process.memoryUsage().rss / 1e6; };   // Node's own litter swept up first: it failed once on GitHub for that
+      let mid1 = 0; for (let i = 0; i < 34; i++) { const b = O.buildWith(R, { v: 1, ops: [loft] }).body; O.meshOf(b, 5, 0.1, 0); O.unmesh(R, b); if (i === 5) mid1 = n0(); }
       const T = R.getOC().BRepTools; check("a meshed solid gives its triangles back (it grew 4 MB a build)", !!T && typeof T.Clean === "function" && n0() - mid1 < 60, [mid1, n0()]);
     }
     check("(eight filleted tyres are eight solids)", eight.solids.length === 8, eight.solids.length);
