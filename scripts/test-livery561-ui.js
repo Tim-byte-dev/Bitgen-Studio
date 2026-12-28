@@ -53,7 +53,13 @@ let pass = 0, fail = 0; const check = (n, c, got) => { if (c) { pass++; console.
 
     /* the painted A310 */
     await example("The A310 airliner", "^A310( \\d+)?$"); await p.waitForFunction(() => H3PushPull.state.M.solids.length === 222, null, { timeout: 90000 }); await W(5000); const a = await proj(); check("🎁 Examples ▸ the A310 comes in bitGen Studio's colours: four pictures, in the project", a.length === 4 && a.every((q) => q.src.startsWith("/passets/images/")), a);
-    await ev(() => H3PushPull.state.V.view("front")); await W(900); const sea = await share(2); check("its tail is blue", sea > 0.08, sea); await shot("a310"); if (!(await p.locator("#ppAeroBox").count())) { await p.click("#ppAeroBtn"); await W(600); }
+    await ev(() => H3PushPull.state.V.view("front")); await W(900); const sea = await share(2); check("its tail is blue", sea > 0.08, sea); await shot("a310");
+    /* 3.566.3 (Tim: "i think the shell caused issues with sketchers section slider") - the ✂ section cuts the paint with the model */
+    const skins = () => ev(() => { const L = PPProject.state().group.children.map((m) => (m.material.clippingPlanes || []).length); return { n: L.length, cut: L.filter((x) => x === 1).length, free: L.filter((x) => !x).length }; });
+    await ev(() => PPSection.set({ axis: "z", hi: 5, lo: null })); await W(900); const sk1 = await skins(), sea1 = await share(2); await shot("section");
+    await ev(() => H3PushPull.state.V.rebuild()); await W(900); const sk2 = await skins(); await ev(() => PPSection.reset()); await W(900); const sk3 = await skins(), sea3 = await share(2);
+    check("the section cuts the livery with the aircraft (its blue tail goes), also after a rebuild; taken away, it is whole again", sk1.n > 5 && sk1.cut === sk1.n && sk2.cut === sk2.n && sk3.free === sk3.n && sea1 < sea / 2 && Math.abs(sea3 - sea) < 0.01, [sk1, sk2, sk3, sea, sea1, sea3]);
+    if (!(await p.locator("#ppAeroBox").count())) { await p.click("#ppAeroBtn"); await W(600); }
     await p.locator("#ppaDrawPaint").click(); await W(400); check("✈ Aerospace ▸ This drawing ▸ 🎨 Paint a livery… opens it, with the four listed", (await p.locator("#ppjPaint").count()) === 1 && (await p.locator("#ppjList .ppj-row").count()) === 4); await p.locator("#ppjList .ppj-row input").first().uncheck(); await W(1500); check("one side's tick off: that paint is off, the others stay", (await ev(() => H3PushPull.state.M.arch.proj.filter((q) => q.on === false).length)) === 1); await p.locator("#ppjX").click();
     check("no errors in the page", !errs.length, errs);
   } catch (e) { check("ran to the end", false, e.message.slice(0, 700)); await shot("err").catch(() => {}); }

@@ -1,6 +1,7 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.566.3": [{"id": "section-livery", "text": "📏 Sketcher ▸ 🎁 Examples ▸ the A310 ▸ ✂ Section, drag the slider down (Z), then X and Y: is the painted fuselage cut with the wings, and do you see the cabin and the cockpit?"}],
     "3.566.2": [{"id": "plans-house", "text": "📏 Sketcher ▸ a whole house with a corrugated roof ▸ 📄 Plans ▸ One view per page ▸ Save PDF: six pages, the walls' millimetres below the overall size?"}],
     "3.566.1": [{"id": "slider-glass", "text": "📏 Sketcher ▸ a sliding window and a sliding door in a wall, 3D view: can you look through both panes, from outside and from inside?"}],
     "3.566.0": [{"id": "house-roof", "text": "📏 Sketcher ▸ 🏛 ▸ draw a few rooms in an L or T, then △ Roof ▸ Hip + valleys ▸ Roof the whole storey. Does the roof look like the ones in your street?"}, {"id": "house-layers", "text": "🏗 Build layers: press ▶ from the slab to the finished house. Is anything missing or in the wrong order?"}, {"id": "house-doors", "text": "📐 Plan ▸ 🚪 Door: click one side of a wall between two rooms, then the other side. Does each door open to the side you clicked?"}],

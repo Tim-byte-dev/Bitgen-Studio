@@ -149,7 +149,10 @@
         const n = L ? L.length : 0; m.clippingPlanes = L; if ((m.userData.nclip || 0) !== n) { m.userData.nclip = n; m.needsUpdate = true; }
       }); });
     }
-    function setClip(planes) { V.clip = planes && planes.length ? planes : null; clipMats(model); clipMats(over); draw(); }
+    /** 3.566.3 (Tim: "in the a310 model, i think the shell caused issues with sketchers section slider"): the pictures laid over the
+     *  model (ppproject.js - a livery is a skin of its own) are cut with it; they stood there whole */
+    function clipSkins() { const pj = root.PPProject && root.PPProject.state ? root.PPProject.state().group : null; if (pj) clipMats(pj); }
+    function setClip(planes) { V.clip = planes && planes.length ? planes : null; clipMats(model); clipMats(over); clipSkins(); draw(); }
 
     function size() {
       const w = Math.max(10, host.clientWidth), h = Math.max(10, host.clientHeight);
@@ -341,7 +344,7 @@
         if (dpts.length) { const dg = new T.BufferGeometry(); dg.setAttribute("position", new T.Float32BufferAttribute(dpts, 3)); model.add(new T.LineSegments(dg, mat("LineBasicMaterial", { color: 0x9aa0a8, transparent: true, opacity: 0.6 }))); }
       }
       if (V.after) try { V.after(); } catch (e) { console.warn("PushPull architecture:", e); }   // 2.620.0: pparchview.js
-      if (root.PPProject && root.PPProject.paint) try { root.PPProject.paint(V); } catch (e) { console.warn("Sketcher projections:", e); }   // 3.6.0: 📽 the pictures thrown on the model (ppproject.js)
+      if (root.PPProject && root.PPProject.paint) try { root.PPProject.paint(V); clipSkins(); } catch (e) { console.warn("Sketcher projections:", e); }   // 3.6.0: 📽 the pictures thrown on the model (ppproject.js)
       clipMats(model); V.hooks.forEach((fn) => { try { fn(V); } catch (e) { console.warn("Sketcher view hook:", e); } }); if (root.PPBrep && root.PPBrep.state && root.PPBrep.state.group) root.PPBrep.draw();   // 3.164.0
       fitSun(); paintSel(); draw();
     }
