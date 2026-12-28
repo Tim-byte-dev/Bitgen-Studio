@@ -186,7 +186,7 @@
   /** a floor plan at scale: {prims, box} - texts carry mw (their reach, metres) for the box */
   function planView(A, spec, o, deps, scale) {
     const PL = deps.PPPlan, k = scale / 1000, T = TXT[o.sheet];
-    const S = PL.symbols(A, spec.z, { col: PRINT, hex: deps.hex || null, footprint: o.furniture && deps.footprint ? deps.footprint : null, label: deps.label || null });
+    const S = PL.symbols(A, spec.z, { col: PRINT, hex: deps.hex || null, footprint: o.furniture && deps.footprint ? deps.footprint : null, label: deps.label || null, under: o.dims ? 21 * k + 0.3 : 0 });   // 3.566.2: the walls' legend below the overall size
     const prims = [];
     const kinds = [];
     S.fills.forEach((f) => {
@@ -520,7 +520,7 @@
     for (const pg of pages) {
       const page = doc.addPage([pg.w * PT, pg.h * PT]), ops = [];
       const path = (rings, close) => rings.forEach((r) => { r.forEach((q, i) => ops.push((i ? L.lineTo : L.moveTo)(q[0] * PT, q[1] * PT))); if (close) ops.push(L.closePath()); });
-      const flush = () => { if (ops.length) { page.pushOperators(...ops); ops.length = 0; } };
+      const flush = () => { for (let i = 0; i < ops.length; i += 5000) page.pushOperators(...ops.slice(i, i + 5000)); ops.length = 0;   /* 3.566.2: in pieces - a whole house under a corrugated roof is > 100,000 lines, more than one call takes */ };
       for (const p of pg.prims) {
         if (p.t === "poly") {
           if (!p.fill && !p.stroke) continue;

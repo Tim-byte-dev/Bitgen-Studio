@@ -56,6 +56,10 @@ const texts = (pg) => pg.prims.filter((p) => p.t === "text").map((p) => p.str);
   const H4 = SH.compose(A, { solids: true, pages: "many", sheet: "A4", orient: "portrait" }, deps), last = H4.pages[H4.pages.length - 1];
   check("…one view per page on A4 portrait: the drawings come out A4 portrait too (210 × 297), numbered after the plans' pages", last.w === 210 && last.h === 297 && texts(last).includes("SHEET " + H4.pages.length + " OF " + H4.pages.length) && texts(H4.pages[0]).includes("1 OF " + H4.pages.length), { n: H4.pages.length, w: last.w });
   check("renumber: \"n OF m\" and \"SHEET n OF m\" rewritten, other texts left", (() => { const pgs = [{ prims: [{ t: "text", str: "1 OF 1" }, { t: "text", str: "100" }] }, { prims: [{ t: "text", str: "SHEET 1 OF 1" }] }]; SH.renumber(pgs); return pgs[0].prims[0].str === "1 OF 2" && pgs[0].prims[1].str === "100" && pgs[1].prims[0].str === "SHEET 2 OF 2"; })());
+  /* 3.566.2: a whole house under a corrugated roof is more drawing than one call takes (it stopped with "Maximum call stack size exceeded") */
+  const big = { w: 420, h: 297, prims: Array.from({ length: 40000 }, (_, i) => ({ t: "line", pts: [[i % 400, 10], [i % 400, 20], [(i % 400) + 1, 30]], col: "#222222", lw: 0.1 })) };
+  let bigOk = ""; try { bigOk = (await SH.toPdf([big], LIB, { title: "Big" })).length; } catch (e) { bigOk = e.message; }
+  check("a page of 40,000 lines becomes a PDF", bigOk > 10000, bigOk);
   const bytes = await SH.toPdf(H1.pages, LIB, { title: "House" }), doc = await LIB.PDFDocument.load(bytes), sz = doc.getPages().map((p) => p.getSize());
   check("the Plans .pdf (pdf-lib): three A3 pages - the drawings drawn by its own writer", sz.length === 3 && sz.every((s) => Math.abs(s.width - 1190.55) < 1 && Math.abs(s.height - 841.89) < 1), sz);
 

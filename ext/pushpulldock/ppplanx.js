@@ -6,7 +6,8 @@
  *
  *   wallLayers(A, z, H, hid, col)  every typed wall's layers as fills (brick, frame, batts, plasterboard; an air gap = the paper),
  *                                  the openings cut out                                      A.struct.planLayers === false: off
- *   legend(A, z, H, hid, col)      a cut through each wall type in use, eight times the size, its layers in millimetres + the total
+ *   legend(A, z, H, hid, col, under)  (under = metres kept free below the walls: a sheet's dimensions)
+ *                                    a cut through each wall type in use, eight times the size, its layers in millimetres + the total
  *   roofLines(A, z, H, hid, col)   the eaves, ridges, hips and valleys dashed, the ridges named and with their height over the floor
  *                                                                                            A.struct.planRoof: on
  * Pure. Node: scripts/test-house566.js (with globalThis.polygonClipping). */
@@ -29,11 +30,11 @@
     return out.sort((a, b) => (a.col === COL.timber ? 1 : 0) - (b.col === COL.timber ? 1 : 0));
   }
   /** -> {fills, lines, texts} under the plan's left end */
-  function legend(A, z, H, hid, col) {
+  function legend(A, z, H, hid, col, under) {
     const out = { fills: [], lines: [], texts: [] }; if (!on(A)) return out;
     const W = typed(A, z, H, hid), ids = [...new Set(W.map((w) => w.T.id))]; if (!ids.length) return out;
     let x0 = Infinity, y0 = Infinity; (A.rooms || []).forEach((R) => { if (Math.abs(R.z - z) < 0.01) R.pts.forEach((p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); }); });
-    const K = 12, h = 1.25, y1 = y0 - 3.3; let x = x0;
+    const K = 12, h = 1.25, y1 = y0 - Math.max(3.3, (under || 0) + 1.35); let x = x0;
     const L = (pts, c) => out.lines.push({ pts, col: c || col.ink, k: "sym", dash: false });
     ids.slice(0, 6).forEach((id) => {
       const T = WT().find(A, id), S = WT().section(T), tot = WT().total(T), w = Math.max(tot * K, 0.5), kind = W.some((q) => q.T.id === id && H.wallKind(A, q.R, q.q.i) === "ext") ? "Outside wall" : "Inside wall";

@@ -246,7 +246,7 @@
         });
       });
     }
-    if (root.PPPlanX) { const g = root.PPPlanX.legend(A, z, Q.structH, hid, COL), rl = root.PPPlanX.roofLines(A, z, Q.structH, hid, COL); out.fills.push(...g.fills); out.lines.push(...rl.lines, ...g.lines); out.texts.push(...g.texts, ...rl.texts); }   // 3.566.0
+    if (root.PPPlanX) { const g = root.PPPlanX.legend(A, z, Q.structH, hid, COL, o && o.under), rl = root.PPPlanX.roofLines(A, z, Q.structH, hid, COL); out.fills.push(...g.fills); out.lines.push(...rl.lines, ...g.lines); out.texts.push(...g.texts, ...rl.texts); }   // 3.566.0
     // 2.653.0: ⛰ the ground's contour lines (the majors labelled) + the drawn ones - on the lowest storey, under everything
     const zs = levels(A);
     if (A.terrain && root.PPTerrain && (!zs.length || sameZ(z, zs[0]))) {
