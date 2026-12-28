@@ -120,6 +120,7 @@
     "ppdrawout.js",
     "ppmaterials.js",
     "pprender.js",
+    "pprayrender.js",
     "pptitles.js",
     "ppsheet.js",
     "ppflat.js",

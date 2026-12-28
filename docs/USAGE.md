@@ -16987,6 +16987,24 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✨ Ray traced pictures of a model (3.562.0)
+
+**A picture of a 📏 Sketcher model with real light, made on this computer without AI.** Light is followed as it travels: shadows are as soft as the lamp is wide, a red wall colours the floor beside it, glass bends what is behind it, chrome shows what is round it.
+
+1. *🎥 Render* on the Sketcher's bar.
+2. *How*: **✨ Ray traced (real light)**. *Quick* is the render you know.
+3. *Light*: sunny day, studio, overcast, evening sun, or night with the model's own lamps.
+4. *Rays*: Draft 32, Good 160, Fine 600, Finest 2000 a point. More rays, less grain, more time.
+5. *✨ Ray trace it*.
+
+A small box shows the picture as it clears up. Work on meanwhile. **⏹** stops and keeps the picture as it is; **✕** throws it away. It goes to the project's Image assets and the gallery.
+
+- *Background*: sky, white studio, see-through (the shadow stays, as a dark veil), or the 360° picture that surrounds the model: then that picture is the light too.
+- The materials are the ones you gave the solids. A glass solid is solid glass; a pane is a pane. Lamps you placed shine.
+- Hidden parts stay out, and a section plane cuts.
+- **Time** depends on the graphics card. The first picture takes longer, on Windows perhaps up to a minute before anything shows. Start with *960 × 540* and *Draft*.
+- One at a time. If the card stops it, take a smaller picture or fewer rays.
+
 ## 🎨 Paint a livery in the image editor (3.561.0)
 
 **Paint any part of a 📏 Sketcher model with the image editor's own tools**: pen shapes, type, gradients, layer styles, your logo.

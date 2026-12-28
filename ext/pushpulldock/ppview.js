@@ -749,6 +749,7 @@
     }
     function leftDrag(mode) { controls.mouseButtons.LEFT = mode === "orbit" ? T.MOUSE.ROTATE : mode === "pan" ? T.MOUSE.PAN : mode === "zoom" ? T.MOUSE.DOLLY : -1; }   // 2.985.0: + 🔍 zoom
 
+    V.parts = { model, over, prev, ground, axes, grid };   // 3.562.0: what the ray tracer leaves out (pprayrender.js)
     Object.assign(V, {
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, pose, draw3: draw, setHover(h) { V.hover = h; paintSel(); draw(); },

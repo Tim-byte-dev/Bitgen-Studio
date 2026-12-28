@@ -36,6 +36,7 @@ one's licence file sits beside it, unchanged.
 | File | Library | Licence | Licence file |
 |---|---|---|---|
 | `three-m3d.min.js` | three.js (with its loaders) and opentype.js (3D text) | MIT | `LICENSE-three.txt`, `LICENSE-opentype.txt` |
+| `three-rt.min.js` | three-gpu-pathtracer 0.0.27 and three-mesh-bvh (Garrett Johnson) - the ✨ ray tracer (3.562.0; two shader lines changed, see `scripts/vendor/build-rt.sh`) | MIT | `LICENSE-three-rt.txt` |
 | `pdf.min.js`, `pdf.worker.min.js` | pdf.js (Mozilla) | Apache-2.0 | `LICENSE-pdfjs.txt` |
 | `pdf-lib.min.js` | pdf-lib | MIT | `LICENSE-pdf-lib.txt` |
 | `fontkit.umd.min.js` | @pdf-lib/fontkit (a fork of foliojs/fontkit) | MIT | `LICENSE-fontkit.txt` |

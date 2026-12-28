@@ -16,6 +16,7 @@
   "use strict";
   const SIZES = [
     { k: "view2", t: "The view × 2" },
+    { k: "try", t: "960 × 540 (to try it out)", w: 960, h: 540 },
     { k: "hd", t: "1920 × 1080 (HD)", w: 1920, h: 1080 },
     { k: "qhd", t: "2560 × 1440", w: 2560, h: 1440 },
     { k: "uhd", t: "3840 × 2160 (4K)", w: 3840, h: 2160 },
@@ -25,7 +26,7 @@
   const BGS = [{ k: "sky", t: "Sky / its backdrop" }, { k: "studio", t: "White studio" }, { k: "clear", t: "Transparent" }];
   /** the picture's size: a preset, or the view's own × 2 (even, at most 4096 a side) */
   function sizeOf(key, view) {
-    const s = SIZES.find((x) => x.k === key) || SIZES[1];
+    const s = SIZES.find((x) => x.k === key) || SIZES.find((x) => x.k === "hd");
     if (s.w) return [s.w, s.h];
     const vw = Math.max(64, +(view && view[0]) || 960), vh = Math.max(64, +(view && view[1]) || 540), k = Math.min(2, 4096 / Math.max(vw, vh));
     return [2 * Math.round(vw * k / 2), 2 * Math.round(vh * k / 2)];
@@ -47,7 +48,7 @@
     return { pos: c.map((x, i) => x + d[i] * D), target: c, k: r * 1.18 * Math.max(1, 1 / (aspect || 1)), dist: D, r };
   }
   /** the file's name: "<model> render 3840x2160.png" - letters (any language), digits, space . _ - only */
-  const fileName = (model, w, h) => (String(model || "model").replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "model") + " render " + w + "x" + h + ".png";
+  const fileName = (model, w, h, word) => (String(model || "model").replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "model") + " " + (word || "render") + " " + w + "x" + h + ".png";
 
   /* ---------------- the page */
   const doc = root.document;
@@ -103,20 +104,24 @@
       if (V.setSel) V.setSel(st.sel); if (V.draw) V.draw();
     }
   }
-  /** 🎥 the render, filed -> {name, gallery, w, h, ss} */
-  async function render(o) {
-    o = Object.assign({ size: "hd", bg: "sky" }, o || {});
-    const run = async () => {
-      await new Promise((ok) => root.setTimeout(ok, 30));                 // the busy pill shows first
-      const r = draw(o), blob = await new Promise((ok, no) => r.c.toBlob((b) => (b ? ok(b) : no(new Error("the picture could not be made"))), "image/png"));
-      const nm = fileName(root.H3PushPull && root.H3PushPull.nameNow ? root.H3PushPull.nameNow() : "model", r.w, r.h);
+  /** a finished picture into the project's Image assets and the gallery (3.562.0: the ray traced one too) -> {name, gallery} */
+  async function file(blob, w, h, word) {
+      const nm = fileName(root.H3PushPull && root.H3PushPull.nameNow ? root.H3PushPull.nameNow() : "model", w, h, word);
       const up = new FormData(); up.append("file", new root.File([blob], nm, { type: "image/png" }), nm);
       const saved = await (await root.fetch("/api/passets", { method: "POST", body: up })).json();
       if (!saved || !saved.name) throw new Error((saved && saved.error) || "it could not be filed in the Image assets");
       let gal = null;
       try { const gf = new FormData(); gf.append("file", new root.File([blob], nm, { type: "image/png" }), nm); gf.append("name", nm); gf.append("drop", "[]"); gal = await (await root.fetch("/api/sketcher/photo", { method: "POST", body: gf })).json(); } catch (e) { gal = null; }
       ["refreshAssets", "loadPAssets", "refreshGallery"].forEach((f) => { if (typeof root[f] === "function") try { root[f](); } catch (e) { /* fine */ } });
-      return { name: saved.name, gallery: gal && gal.name, w: r.w, h: r.h, ss: r.ss, canvas: r.c };
+      return { name: saved.name, gallery: gal && gal.name };
+  }
+  /** 🎥 the render, filed -> {name, gallery, w, h, ss} */
+  async function render(o) {
+    o = Object.assign({ size: "hd", bg: "sky" }, o || {});
+    const run = async () => {
+      await new Promise((ok) => root.setTimeout(ok, 30));                 // the busy pill shows first
+      const r = draw(o), blob = await new Promise((ok, no) => r.c.toBlob((b) => (b ? ok(b) : no(new Error("the picture could not be made"))), "image/png"));
+      const f = await file(blob, r.w, r.h); return { name: f.name, gallery: f.gallery, w: r.w, h: r.h, ss: r.ss, canvas: r.c };
     };
     const B = root.H3Busy;
     try {
@@ -133,23 +138,25 @@
   function menu(anchor) {
     const old = doc.getElementById("ppRenderPop"); if (old) { old.remove(); return; }
     const P = prefs(), pop = doc.createElement("div"); pop.id = "ppRenderPop";
-    pop.style.cssText = "position:fixed;z-index:10050;background:var(--panel,#222);color:var(--fg,#ddd);border:1px solid var(--line,#555);border-radius:6px;padding:8px 10px;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;min-width:250px";
+    pop.style.cssText = "position:fixed;z-index:10050;background:var(--panel,#222);color:var(--fg,#ddd);border:1px solid var(--line,#555);border-radius:6px;padding:8px 10px;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.45);display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center;min-width:250px;max-width:330px";
     const sel = (list, v, id) => { const s = doc.createElement("select"); s.id = id; s.dataset.ownkeys = "1"; list.forEach((x) => { const op = doc.createElement("option"); op.value = x.k; op.textContent = x.t; s.appendChild(op); }); s.value = v; return s; };
     const lab = (t) => { const l = doc.createElement("span"); l.textContent = t; return l; };
     const ss = sel(SIZES, P.size, "ppRendSize"), bs = sel(BGS, P.bg, "ppRendBg"), fs = sel(FRAMES, P.frame || "model", "ppRendFrame");
+    // 3.562.0 (Tim, 28 Dec: "build the ray traced render first"): how the light is worked out
+    const RY = root.PPRay, how = sel([{ k: "quick", t: "Quick (soft shadows, reflections)" }, { k: "ray", t: "✨ Ray traced (real light)" }], P.how === "ray" && RY ? "ray" : "quick", "ppRendHow"), ls = sel(RY ? RY.lights() : [], P.light || "sun", "ppRendLight"), qs = sel(RY ? RY.QUALITY : [], P.rays || "good", "ppRendRays"), l1 = lab("Light"), l2 = lab("Rays");
     const go = doc.createElement("button"); go.type = "button"; go.id = "ppRendGo"; go.textContent = "🎥 Render"; go.style.gridColumn = "1 / 3";
-    const note = doc.createElement("div"); note.style.cssText = "grid-column:1/3;opacity:.7;line-height:1.35"; note.textContent = "No AI: the view with soft shadows and reflections, drawn twice the size and smoothed. It goes to the Image assets and the gallery.";
-    go.onclick = () => { try { root.localStorage.setItem(KEY, JSON.stringify({ size: ss.value, bg: bs.value, frame: fs.value })); } catch (e) { /* fine */ } pop.remove(); render({ size: ss.value, bg: bs.value, frame: fs.value }).catch(() => {}); };
-    [lab("Size"), ss, lab("Background"), bs, lab("Framing"), fs, note, go].forEach((x) => pop.appendChild(x));
+    const note = doc.createElement("div"); note.style.cssText = "grid-column:1/3;opacity:.7;line-height:1.35"; const show = () => { const on = how.value === "ray"; [ls, qs, l1, l2].forEach((x) => { x.style.display = on ? "" : "none"; }); note.textContent = on ? "No AI: light is followed as it really travels - it bounces, goes through glass and shows in what is shiny. It takes seconds to minutes on a graphics card; you can work on meanwhile. It goes to the Image assets and the gallery." : "No AI: the view with soft shadows and reflections, drawn twice the size and smoothed. It goes to the Image assets and the gallery."; go.textContent = on ? "✨ Ray trace it" : "🎥 Render"; place(); };
+    const place = () => { if (!pop.isConnected) return; const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 200, bottom: 120 }; pop.style.left = Math.max(4, Math.min(root.innerWidth - pop.offsetWidth - 4, r.left)) + "px"; pop.style.top = Math.max(4, Math.min(root.innerHeight - pop.offsetHeight - 4, r.bottom + 4)) + "px"; };
+    go.onclick = () => { const v = { size: ss.value, bg: bs.value, frame: fs.value, how: how.value, light: ls.value, rays: qs.value }; try { root.localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* fine */ } pop.remove(); (v.how === "ray" ? RY.start(v) : render({ size: v.size, bg: v.bg, frame: v.frame })).catch(() => {}); };
+    [lab("How"), how, lab("Size"), ss, lab("Background"), bs, lab("Framing"), fs, l1, ls, l2, qs, note, go].forEach((x) => pop.appendChild(x)); how.onchange = show; show();
     doc.body.appendChild(pop);
-    const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 200, bottom: 120 };
-    pop.style.left = Math.max(4, Math.min(root.innerWidth - pop.offsetWidth - 4, r.left)) + "px"; pop.style.top = Math.min(root.innerHeight - pop.offsetHeight - 4, r.bottom + 4) + "px";
+    place();
     const off = (ev) => { if (!pop.isConnected) return doc.removeEventListener("pointerdown", off, true); if (!pop.contains(ev.target) && ev.target !== anchor) { pop.remove(); doc.removeEventListener("pointerdown", off, true); } };
     doc.addEventListener("pointerdown", off, true);
     const esc = (ev) => { if (ev.key === "Escape") { pop.remove(); doc.removeEventListener("keydown", esc, true); } }; doc.addEventListener("keydown", esc, true);
     return pop;
   }
-  const PR = { SIZES, BGS, FRAMES, sizeOf, superOf, fitShadow, frame, fileName, render, menu, draw, last: null };
+  const PR = { SIZES, BGS, FRAMES, sizeOf, superOf, fitShadow, frame, fileName, render, menu, draw, file, modelBox, last: null };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) module.exports = PR;
   else {
     root.PPRender = PR;

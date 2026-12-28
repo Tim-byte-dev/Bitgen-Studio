@@ -49,7 +49,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForTimeout(600);
     await p.click("#ppRender"); await p.waitForTimeout(300);
     const pop = await ev(() => { const x = document.getElementById("ppRenderPop"); return x ? { size: [...x.querySelectorAll("#ppRendSize option")].map((o) => o.value).join(), bg: [...x.querySelectorAll("#ppRendBg option")].map((o) => o.value).join(), frame: [...x.querySelectorAll("#ppRendFrame option")].map((o) => o.value).join() } : null; });
-    check("🎥 Render on the bar opens its popup: sizes (view × 2 … 4K) and backgrounds (sky, studio, transparent) and framing (the model / the view)", pop && pop.size === "view2,hd,qhd,uhd,sq" && pop.bg === "sky,studio,clear" && pop.frame === "model,view", pop);
+    check("🎥 Render on the bar opens its popup: sizes (view × 2 … 4K) and backgrounds (sky, studio, transparent) and framing (the model / the view)", pop && pop.size === "view2,try,hd,qhd,uhd,sq" && pop.bg === "sky,studio,clear" && pop.frame === "model,view", pop);
     const before = await ev(() => { const V = H3PushPull.state.V; return { ms: V.sun.shadow.mapSize.x, l: V.sun.shadow.camera.left, env: !!V.scene.environment, pos: V.sun.position.toArray().map((x) => +x.toFixed(3)).join(), cam: JSON.stringify(V.state()), nf: [V.cam().near, V.cam().far].join(), ground: V.ground.material.opacity, hemi: V.hemi.intensity }; });
     await p.selectOption("#ppRendSize", "hd"); await p.selectOption("#ppRendBg", "studio"); await p.click("#ppRendGo");
     await p.waitForFunction(() => window.PPRender.last, null, { timeout: 120000 });
