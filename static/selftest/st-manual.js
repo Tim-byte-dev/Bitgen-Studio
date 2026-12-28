@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.566.1", "slider-glass", "test-house566 (what a line through each pane meets)");
   M("3.566.0", "house-roof", "test-house566, test-house566-ui (real clicks); a whole four-bedroom house drawn with it by mouse and keyboard - whether it reads right to a builder is for a person to say");
   M("3.566.0", "house-layers", "test-house566, test-house566-ui (real clicks); a whole four-bedroom house drawn with it by mouse and keyboard - whether it reads right to a builder is for a person to say");
   M("3.566.0", "house-doors", "test-house566, test-house566-ui (real clicks); a whole four-bedroom house drawn with it by mouse and keyboard - whether it reads right to a builder is for a person to say");

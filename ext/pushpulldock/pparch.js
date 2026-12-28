@@ -893,6 +893,14 @@
     F.forEach((f) => { const r = [c[f[0]], c[f[1]], c[f[2]], c[f[3]]]; out.polys.push({ rings: [flipped ? r.reverse() : r], n: f[4], col, alpha: alpha || 1, tag, layer: "main" }); });
     if (!noLines) [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([i, j]) => out.lines.push([c[i], c[j]]));
   }
+  /** 3.566.1: a sliding pane's frame - four bars round the glass (it was one solid board, so nobody could look through a sliding
+   *  window or door), with its outline outside and inside on both sides */
+  function sash4(I, out, tag, col, p0, p1, y0, y1, z0, z1, w, wz) {
+    const o = I.o, u = I.u, n = I.nl, B = (a, b, c, d) => box(o, u, n, a, b, y0, y1, c, d, col, tag, out, 1, true);
+    B(p0, p0 + w, z0, z1); B(p1 - w, p1, z0, z1); B(p0 + w, p1 - w, z0, z0 + wz); B(p0 + w, p1 - w, z1 - w, z1);
+    [y0, y1].forEach((y) => { const P = (x, z) => [o[0] + u[0] * x + n[0] * y, o[1] + u[1] * x + n[1] * y, z];
+      [[p0, p1, z0, z1], [p0 + w, p1 - w, z0 + wz, z1 - w]].forEach(([a, b, c, d]) => out.lines.push([P(a, c), P(b, c)], [P(b, c), P(b, d)], [P(b, d), P(a, d)], [P(a, d), P(a, c)])); });
+  }
   /** a door / window in its opening */
   function fixture(I, out) {
     const op = I.op, tag = { ak: "op", id: op.id }, u = I.u, n = I.nl, o = I.o, x0 = I.x0, x1 = I.x1, z0 = I.z0, z1 = I.z1, T = I.T;
@@ -920,10 +928,9 @@
           B(s, L - s, -0.005, 0.005, z0 + 0.15, top - s, (op.glass || DEF.glass), 0.3, true); handleL(B, L - 0.04);
         });
       } else {                                 // sliding: two glass panels, one in front of the other (2.631.0: the front one slides open)
-        const m0 = (a + b) / 2, slide = (op.open || 0) / 100 * (m0 - a) * (op.dir ? -1 : 1), m = m0, pane = (p0, p1, y) => { box(o, u, n, p0, p1, y - 0.02, y + 0.02, z0 + 0.005, top, op.col, tag, out, 1, true); box(o, u, n, p0 + 0.05, p1 - 0.05, y - 0.006, y + 0.006, z0 + 0.06, top - 0.05, (op.glass || DEF.glass), Object.assign({}, tag, { part: "glass" }), out, 0.3, true); };
+        const m0 = (a + b) / 2, slide = (op.open || 0) / 100 * (m0 - a) * (op.dir ? -1 : 1), m = m0, pane = (p0, p1, y) => { sash4(I, out, tag, op.col, p0, p1, y - 0.02, y + 0.02, z0 + 0.005, top, 0.05, 0.055); box(o, u, n, p0 + 0.05, p1 - 0.05, y - 0.006, y + 0.006, z0 + 0.06, top - 0.05, (op.glass || DEF.glass), Object.assign({}, tag, { part: "glass" }), out, 0.3, true); };
         const sa = op.dir ? 0 : slide, sb = op.dir ? slide : 0;         // the dir checkbox: the other pane slides
         pane(a + sa, m + 0.04 + sa, -0.025); pane(m - 0.04 + sb, b + sb, 0.025);
-        [[a + sa, m + 0.04 + sa, -0.025], [m - 0.04 + sb, b + sb, 0.025]].forEach(([p0, p1, y]) => { const P = (x, z) => [o[0] + u[0] * x + n[0] * y, o[1] + u[1] * x + n[1] * y, z]; out.lines.push([P(p0, z0), P(p1, z0)], [P(p1, z0), P(p1, top)], [P(p1, top), P(p0, top)], [P(p0, top), P(p0, z0)]); });
       }
       return;
     }
@@ -935,7 +942,7 @@
     const a = x0 + fw, b = x1 - fw, g0 = z0 + fw, g1 = z1 - fw;
     if (op.style === "slider") {
       const m = (a + b) / 2, sl = (op.open || 0) / 100 * (m - a), s1 = op.dir ? 0 : sl, s2 = op.dir ? -sl : 0;     // 2.631.0: a pane slid open
-      box(o, u, n, a + s1, m + 0.03 + s1, -0.03, -0.005, g0, g1, col, tag, out, 1, true); box(o, u, n, m - 0.03 + s2, b + s2, 0.005, 0.03, g0, g1, col, tag, out, 1, true);
+      sash4(I, out, tag, col, a + s1, m + 0.03 + s1, -0.03, -0.005, g0, g1, 0.04, 0.04); sash4(I, out, tag, col, m - 0.03 + s2, b + s2, 0.005, 0.03, g0, g1, 0.04, 0.04);
       box(o, u, n, a + 0.04 + s1, m - 0.01 + s1, -0.02, -0.014, g0 + 0.04, g1 - 0.04, (op.glass || DEF.glass), Object.assign({}, tag, { part: "glass" }), out, 0.3, true); box(o, u, n, m + 0.01 + s2, b - 0.04 + s2, 0.014, 0.02, g0 + 0.04, g1 - 0.04, (op.glass || DEF.glass), Object.assign({}, tag, { part: "glass" }), out, 0.3, true);
       return;
     }
