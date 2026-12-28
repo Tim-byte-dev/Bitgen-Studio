@@ -3314,6 +3314,8 @@
     <input type="text" id="sec_name" maxlength="40" spellcheck="false" placeholder="What should bitGen call you?" autocomplete="off">
     <p class="hint help" style="margin-top:4px">The chat&#39;s LLM (and the 📱 app&#39;s voice) talks to you by this name, in a friendly way.
       Police Chase puts it on its high scores. Empty = your username.</p>
+    <!-- 3.565.0 (Tim: "So the llm's get to "know" the user too and their requirements."): static/aboutyou.js -->
+    <div class="rowbtns" style="margin:4px 0 10px"><button class="ghost" id="sec_about" type="button">🙋 About you…</button></div>
     <!-- 2.941.0 (Tim: "maybe add email (optional) to security and a join community button?") -->
     <label class="f" style="margin-top:10px">Email <span class="hint">(optional)</span></label>
     <input type="email" id="sec_email" maxlength="120" spellcheck="false" placeholder="you@example.com" autocomplete="off">
@@ -3739,6 +3741,7 @@
 <script src="/static/voicechat.js"></script>
 <script src="/static/voiceclone.js"></script>  <!-- 3.390.0: 🔊 clone a voice on a waveform (H3CharVoiceClone - the character editor's 🔊 Voice tab) -->
 <script src="/static/datasetview.js"></script>  <!-- 3.452.0: 🗂 view a character's dataset (H3DatasetView) -->
+<script src="/static/aboutyou.js"></script>  <!-- 3.565.0: 🙋 the LLMs get to know you (H3About) -->
 <script src="/static/likeness.js"></script>  <!-- 3.564.0: 🪞 a real person's likeness, tested (H3Likeness) -->
 <script src="/static/charmind.js"></script>  <!-- 3.401.0: 🧠 the thesis parts in the character editor (H3CharMind) -->
 <script src="/static/charvoicepick.js"></script>  <!-- 3.389.0: 🔊 a character's voice, picked or described (H3CharVoicePick - the 🎭 right-click ▸ 🔊 Voice…) -->

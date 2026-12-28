@@ -409,6 +409,7 @@ function mount(app) {
   require("./openRouter").mount(app); // 2.753.0: OpenRouter - the LLM on Settings ▸ Remote generation (lib/openRouter.js)
   require("./webSearch").mount(app);   // 2.885.0: 🌐 the LLM's web search + page reading (lib/webTools.js, lib/llmAgent.js)
   require("./phraseBook").mount(app);   // 3.448.0: 📖 phrases - say it your way (lib/phraseBook.js)
+  require("./aboutYou").mount(app);   // 3.565.0: 🙋 the LLMs get to know the person who uses bitGen (lib/aboutYou.js)
   require("./likeness").mount(app);   // 3.564.0: 🪞 how much of a real person is in a character made from files (lib/likeness.js)
   require("./gradedJobs").mount(app);   // 3.443.0: 🏅 graded jobs - a standing set a specialist redoes, a scorecard per release (lib/gradedJobs.js)
   require("./goalRecipes").mount(app);  // 3.442.0: 📒 recipes - a goal that worked, kept on Tim's OK (lib/goalRecipes.js)
@@ -3709,11 +3710,11 @@ const trap = require("../lib/trap");
         + require("../lib/chatDocs").blockFor(dir, core.getConfig())   // 3.162.0: the 📎 files attached for the LLM to analyse
         + require("../lib/helpRecall").noteFor(core.BASE, text)       // 3.348.0: 📖 the Help's sections that fit a help question
         + visionNote
-        + require("../lib/security").nameNote() }];   // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
+        + require("../lib/security").nameNote() + require("../lib/aboutYou").block() }];   // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
     for (const m of recalled) messages.push({ role: m.role, content: m.text });
     { const last = messages[messages.length - 1];          // 3.161.0: the clock again where a small model reads best (the copy sent; the saved chat is untouched)
       if (last && last.role === "user") last.content = String(last.content || "") + "\n\n" + SC.short(Date.now(), pageClock, pcClock); }
-    if (arena) { try { await llmArena.setPrompt(core, arena.id, llmChat.alternate(messages)); } catch { /* the reply still joins */ } }   // 2.585.0: the full prompt - the training set's input
+    if (arena) { try { await llmArena.setPrompt(core, arena.id, llmChat.alternate(messages.map((m) => (m.role === "system" ? Object.assign({}, m, { content: require("../lib/aboutYou").strip(m.content) }) : m)))); } catch { /* the reply still joins */ } }   // 2.585.0: the full prompt - the training set's input
     const t0 = Date.now();
     // 2.885.0: 🌐 web search on (the prompt docker's 🌐) = the tool loop - search + read pages only (routes/webSearch.js)
     const webOn = !arena && !!(b.context && (b.context.web === true || b.context.web === "1"));

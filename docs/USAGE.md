@@ -16987,6 +16987,18 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🙋 About you: the LLMs get to know who they work for (3.565.0)
+
+**A short interview, so that the language models know who you are, what you make and how you like to be answered.** Open it with 🙋 on the Prompt chat's bar, or *Settings ▸ Security ▸ 🙋 About you…*.
+
+- **The questions.** Twelve, one at a time, in your own words (*Win + H* to speak). Now and then the LLM asks one more thing about an answer. Skip what you like, stop when you like: it goes on where you were. *◂ Back* opens the last answer again.
+- **✨ Make notes of my answers.** Short notes to look over: *✓* keeps one (change its words first if you like), *✕* leaves it out. Nothing counts before your ✓. Without an LLM each answer becomes a note as you wrote it.
+- **✨ Notes from our chats** reads what you wrote in the last 30 days and suggests notes, to look over the same way. You can also write, change and take out notes yourself.
+- **Who is told.** The Prompt chat, the ✨ quick prompt, 🎯 goals and the council, and your characters if you leave that ticked. *What they are told, word for word* shows exactly what.
+- **It stays on this computer.** The notes are in *settings/about-you.json*. A model that is not on this computer (OpenRouter, RunPod, an API) is not told, and the interview does not run on one, unless you tick that.
+- **Your name.** The characters and helpers in bitGen now call you by the name you give here.
+- **🗑 Forget everything about me** takes out the answers and the notes.
+
 ## 🪞 Likeness: a real person as a character, tested (3.564.0)
 
 **An experiment: how often does a character made from files say what the real person would?** The person tells their life in an interview. It goes into the character's files, weak sides too. Then both answer the same 60 questions. The model is not trained: whatever makes it like the person stands in files you can read, change and take out again.
