@@ -16987,6 +16987,26 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🪞 Likeness: a real person as a character, tested (3.564.0)
+
+**An experiment: how often does a character made from files say what the real person would?** The person tells their life in an interview. It goes into the character's files, weak sides too. Then both answer the same 60 questions. The model is not trained: whatever makes it like the person stands in files you can read, change and take out again.
+
+It is for yourself, or for somebody who knows what it is for, said yes, and answers every question themself.
+
+Make a new character, give it an LLM (🧠), then *✏ ▸ 🪞 Likeness*:
+
+1. **The interview.** Full (45 questions, about two hours) or short (13, about half an hour), in as many pieces as you like. Type, or press *Win + H* and speak. Now and then its LLM asks one more thing about an answer. Skip what you like.
+2. **Into its memory.** *✨ Write the notes* makes short lines from the interview; untick or change what is not right, untick answers that should stay out, then *✓ Put it into the character's files*.
+3. **Your 60 answers.** What would you really do? The character never sees them.
+4. **The character's answers.** It answers the same 60, three times each with the answers in another order. Beside it, the same model answers knowing one line about you, and knowing nobody. The difference is what the interview is worth.
+5. **Two weeks later** you answer once more (it stands in the 📅 calendar). Nobody agrees with himself every time, so your own second round is the most a copy could reach. Then you also see which questions it missed.
+
+- The result says how often the answer was the same, between what and what the true figure lies, and whether the gain over the same model without the files could be chance.
+- *⬇ The report as a text* to keep or pass on. *↻ Test again* after a change to its files or with another LLM.
+- The character says it is a model of the person when somebody asks in earnest.
+- *🗑 Take it all out again* deletes the interview, the answers, and everything that went into its files.
+- One person is one person: the result is about this character, not about the method in general.
+
 ## ✨ Ray traced lights in the image editor (3.563.0)
 
 **The lamps of a 💡 Lighting layer, followed as real light.** The quick light is an estimate, made for dragging lamps about. With *✨ Ray traced* the same lamps throw real shadows, as soft as the lamp is big. Light bounces off what it lands on in its colour, corners get darker, and a room is filled by its windows. No AI, nothing to download.

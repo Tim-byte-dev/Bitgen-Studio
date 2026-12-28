@@ -16,7 +16,7 @@
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 Model & LoRAs", wardrobe: "👗 Wardrobe", actions: "🎬 Actions", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
+  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 Model & LoRAs", wardrobe: "👗 Wardrobe", actions: "🎬 Actions", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History", likeness: "🪞 Likeness" };
   const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"], "actions.info": ["what they do / how they pose", "detail"],
     "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"],
     "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"],   // 3.419.0
@@ -57,6 +57,7 @@
     host.innerHTML = `<div class="hint dim">…</div>`;
     try {
       if (tab === "knowledge") return paintKnowledge(host, await api(`/api/characters/knowledge?name=${q(S.name)}`));
+      if (tab === "likeness") return root.H3Likeness.open(host, S.name);   // 3.564.0
       if (tab === "history") return paintHistory(host, await api(`/api/characters/history?name=${q(S.name)}`), "");
       if (tab === "shelf") return paintShelf(host, await api(`/api/characters/shelf?name=${q(S.name)}`));   // 3.419.0
       if (tab === "loras") {   // 3.423.0; 3.426.0: 🎨 their own model above the LoRAs
