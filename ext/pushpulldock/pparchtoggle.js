@@ -11,7 +11,7 @@
  * Pure (tested): BAR (the bar buttons it hides). */
 (function (root) {
   "use strict";
-  const BAR = ["ppPlan", "ppPlanLvl", "ppCut", "ppWTBtn", "ppPlans"];
+  const BAR = ["ppPlan", "ppPlanLvl", "ppCut", "ppWTBtn", "ppLYBtn", "ppPlans"];
   const KEY = "h3.pparch.shown";
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined") module.exports = { BAR, KEY }; return; }

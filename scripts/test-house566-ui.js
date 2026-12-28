@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+/* bitGen Studio — 3.566.0 in a real browser: A HOUSE IN THE SKETCHER - rooms by typed sizes in the floor plan, a door that opens
+ * into the room whose side of the wall is clicked, wall types with their thickness on the plan, one hip roof with its valleys
+ * over the rooms, 🏗 Build layers stage by stage, load-bearing walls, a cupboard square against a wall.
+ *   H3_URL=http://127.0.0.1:PORT/ [SHOTS=<folder>] node scripts/test-house566-ui.js */
+"use strict";
+const path = require("path"), fs = require("fs"), { execSync } = require("child_process"), { chromium } = require(path.join(execSync("npm root -g", { encoding: "utf8" }).trim(), "playwright"));
+const URL0 = process.env.H3_URL || "http://127.0.0.1:8601/", SH = process.env.SHOTS || ""; let pass = 0, fail = 0;
+const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 700))); } };
+(async () => {
+  const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] }), p = await b.newPage({ viewport: { width: 1700, height: 1000 } }), errs = []; p.on("pageerror", (e) => errs.push(String(e)));
+  const ev = (f, a) => p.evaluate(f, a), W = (t) => p.waitForTimeout(t);
+  try {
+    await p.goto(URL0, { waitUntil: "domcontentloaded" }); await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3PushPull && window.PPBring && document.getElementById("tX_pushpulldock"), null, { timeout: 60000 });
+    await ev(() => { ["pp.archopt", "pp.layers", "pp.walltypes", "h3.ppdocks"].forEach((k) => localStorage.removeItem(k)); const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); if (d.classList.contains("collapsed")) toggleCollapse("pushpulldock"); });
+    await p.waitForFunction(() => H3PushPull.state.booted && H3PushPull.state.T, null, { timeout: 40000 }); await W(500);
+    await ev(() => { document.getElementById("ppFile").click(); }); await W(250); await ev(() => [...document.querySelectorAll(".ppmenu div")].find((d) => /⛶ Maximize/.test(d.textContent) && !d.querySelector("div")).click()); await W(900);
+    await ev(() => { const S = H3PushPull.state; S.M.arch = PPArch.empty(); S.A.rebuild(); const pd = document.getElementById("promptdock"); if (pd) pd.style.display = "none"; }); await W(300);
+    if (!(await ev(() => !!document.getElementById("ppPlan").offsetParent))) await p.click("#ppArchBtn"); await p.click("#ppPlan"); await W(700);
+    const at = (q) => ev((q) => { const V = H3PushPull.state.V, r = V.canvas.getBoundingClientRect(), s = V.screen([q[0], q[1], 0]); return [r.left + s[0], r.top + s[1]]; }, q), click = async (q) => { await p.mouse.move(...(await at(q))); await W(60); await p.mouse.click(...(await at(q))); await W(160); }, type = async (t) => { await p.keyboard.type(t, { delay: 12 }); await p.keyboard.press("Enter"); await W(200); };
+    const row = async (label) => { const h = await p.evaluateHandle((t) => [...document.querySelectorAll("#ppProps .ppr")].find((r) => r.querySelector("span").textContent.trim().startsWith(t)) || null, label); const e = h.asElement(); if (!e) throw new Error("no row " + label); await e.scrollIntoViewIfNeeded(); return e; };
+    { const c = await at([4, 3]), v = await ev(() => { const r = H3PushPull.state.V.canvas.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await p.mouse.move(...v); await p.keyboard.down("Shift"); await p.mouse.down({ button: "middle" }); await p.mouse.move(v[0] + (v[0] - c[0]) / 2, v[1] + (v[1] - c[1]) / 2); await p.mouse.move(v[0] + v[0] - c[0], v[1] + v[1] - c[1]); await p.mouse.up({ button: "middle" }); await p.keyboard.up("Shift"); await W(300); }
+    const rm = async (a, d, size) => { await p.click("#ppT_room"); await click(a); await p.mouse.move(...(await at([a[0] + d[0], a[1] + d[1]]))); await W(80); await type(size); };
+    await rm([0, 0], [3, 2], "5000mm,4000mm"); await rm([5, 0], [2, 1.5], "3000mm,2500mm"); await rm([0, 4], [3, 2], "5000mm,3000mm");
+    const R = await ev(() => H3PushPull.state.M.arch.rooms.map((r) => r.pts)); check("three rooms, their sizes typed, each from a corner that is there", R.length === 3 && R[1].some((q) => Math.abs(q[0] - 8) < 1e-6 && Math.abs(q[1] - 2.5) < 1e-6) && R[2].some((q) => Math.abs(q[0]) < 1e-6 && Math.abs(q[1] - 7) < 1e-6), R);
+    await p.click("#ppT_door"); await click([2.2, 3.9]); await click([3.8, 4.1]);
+    const D = await ev(() => { const A = H3PushPull.state.M.arch, S = PPPlan.symbols(A, 0, {}); return A.ops.map((o) => { const I = PPArch.opInfo(A, o), l = S.lines.find((q) => q.pts.length > 10 && q.pts.every((z) => Math.hypot(z[0] - I.c[0], z[1] - I.c[1]) < 1.4)); return [I.c[1], l ? l.pts[7][1] : null]; }); });
+    check("a door clicked on the lower side of a shared wall opens down, one on the upper side opens up - on the plan too", D.length === 2 && D[0][1] < 3.8 && D[1][1] > 4.2, D);
+    await p.click("#ppWTBtn"); await W(300); await p.locator("#ppWT .wtrow", { hasText: "Brick veneer" }).click(); await W(150); await p.locator("#ppWT", { hasText: "Exterior walls" }).locator('[data-use="ext"]').click(); await W(300); await p.locator("#ppWT .wtrow", { hasText: "Interior stud" }).first().click(); await W(150); await p.locator('#ppWT [data-use="int"]').click(); await W(300); await p.click("#ppWTBtn"); await W(200);
+    const G = await ev(() => { const S = PPPlan.symbols(H3PushPull.state.M.arch, 0, {}); return { t: S.texts.map((q) => q.t), n: S.fills.filter((f) => f.layer).length }; }); check("wall types: the layers on the plan, their millimetres under it", G.n > 4 && G.t.includes("Outside wall · 251 mm") && G.t.includes("Inside wall · 110 mm"), G); if (SH) await p.screenshot({ path: path.join(SH, "h1.png") });
+    await p.click("#ppPlan"); await W(500); await p.click("#ppT_roof"); await W(250); await p.click('#ppProps [data-roof="hips"]'); await W(250); await p.locator("#ppProps button", { hasText: "Roof the whole storey" }).click(); await W(700);
+    const F = await ev(() => { const A = H3PushPull.state.M.arch, f = A.roofs[0], B = PPArch.build(A); return { type: f && f.type, rooms: f && f.rooms.length, tops: B.polys.filter((q) => q.tag.ak === "roof" && !q.tag.part && q.n[2] > 0.3).length }; }); check("one hip roof over the three rooms: a slope for each of the outline's six eaves", F.type === "hips" && F.rooms === 3 && F.tops === 6, F); if (SH) await p.screenshot({ path: path.join(SH, "h2.png") });
+    await p.keyboard.press("Escape"); await p.keyboard.press("Escape"); await p.click("#ppLYBtn"); await W(400); await p.selectOption("#ppLyStage", "1"); await W(500); const kinds = () => ev(() => { const B = H3PushPull.state.A.built; return [...new Set(B.polys.map((q) => q.tag.layer || q.tag.ak + ":" + (q.tag.part || "")))].sort(); });
+    const k1 = await kinds(); await p.click("#ppLyNext"); await W(500); const k2 = await kinds(); if (SH) await p.screenshot({ path: path.join(SH, "h3.png") }); for (let i = 0; i < 4; i++) { await p.click("#ppLyNext"); await W(350); } const k6 = await kinds();
+    check("🏗 Build layers: ▶ from the slab to the frames … to the brick", k1.every((k) => /struct|slab/.test(k)) && k2.includes("room:frame") && !k2.includes("skin") && k6.includes("skin") && k6.includes("roof:gutter") && !k6.includes("lining"), [k1, k2, k6]);
+    await p.click("#ppLyBear"); await W(500); check("load-bearing walls in red", (await kinds()).includes("bearing") && (await ev(() => H3PushPull.state.M.arch.struct.bear))); await p.click("#ppLyBear"); await W(200);
+    await p.keyboard.press("Control+z"); await p.keyboard.press("Control+z"); await W(400); check("an undo takes the docker with it", (await p.inputValue("#ppLyStage")) === "6", await p.inputValue("#ppLyStage"));
+    await p.selectOption("#ppLyStage", "0"); await W(400); check("…and back to the finished building", (await kinds()).every((k) => !/^(skin|wrap|insul|lining)$/.test(k))); await p.click("#ppLYBtn"); await W(200);
+    // a wall's own word on it
+    await p.click("#ppPlan"); await W(500); await p.click("#ppT_select"); await click([2.5, 0]); const sel = await ev(() => JSON.stringify(H3PushPull.state.T.arch.sel())), lb = await (await row("Load-bearing")).$("select"); check("a picked wall says whether it carries load, and lets you say it", /"part":"wall"/.test(sel) && /Auto \(yes\)/.test(await lb.evaluate((e) => e.options[0].text)), sel); await lb.selectOption("no"); await W(300); check("…kept", await ev(() => Object.values(H3PushPull.state.M.arch.rooms[0].lb).join() === "false"));
+    // a cupboard and a switch against a wall
+    await p.keyboard.press("Escape"); await p.click("#ppT_furniture"); await W(250); await (await (await row("Category")).$("select")).selectOption("Electrical"); await W(250); await p.locator("#ppProps .ppfurn button", { hasText: "Light switch" }).click(); await W(200); await click([4.8, 2]);
+    const sw = await ev(() => H3PushPull.state.M.arch.items[0]); check("a light switch: onto the wall beside the pointer, a metre up", sw && sw.type === "light_switch" && Math.abs(sw.z - 1) < 1e-6 && Math.abs(sw.x - (5 - 0.055)) < 0.02 && sw.rot === 270, sw);
+    if (SH) await p.screenshot({ path: path.join(SH, "h4.png") });
+    check("no page error", !errs.length, errs.slice(0, 3));
+    await ev(() => { const S = H3PushPull.state; S.M.arch = PPArch.empty(); S.A.rebuild(); S.dirty = false; });
+  } catch (e) { fail++; console.log("FAIL: the run stopped - " + (e.stack || e)); if (SH) await p.screenshot({ path: path.join(SH, "hx.png") }).catch(() => {}); }
+  await b.close(); console.log("\nRESULT: " + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);
+})();

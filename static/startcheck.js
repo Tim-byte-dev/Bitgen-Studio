@@ -26,7 +26,7 @@
   function lines() {
     var out = [];
     var b = S.bitgen, c = S.comfy;
-    if (b && b.newer) out.push({ k: "bitgen", tab: "general", text: "bitGen Studio " + (b.latest || "update") + " (you have " + (b.current || "?") + ")", ver: b.latest || ("+" + b.behind) });
+    if (b && b.newer) out.push({ k: "bitgen", tab: "general", text: b.back ? "bitGen Studio " + b.latest + " is the tested version - you have the newer " + (b.current || "?") : "bitGen Studio " + (b.latest || "update") + " (you have " + (b.current || "?") + ")", ver: b.latest || ("+" + b.behind) });
     if (c && c.newer) {
       var t = c.channel === "stable" ? c.latest : (c.master || c.latest);
       out.push({ k: "comfy", tab: "comfy", text: "ComfyUI " + (t || "update") + " (you have " + (c.current || "?") + ")", ver: t || "new" });

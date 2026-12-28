@@ -9,7 +9,7 @@
  *     groups    one or more stacked dockers; each = a tab bar (+ ⋯ for the tab shown) and its body; a bar between two
  *               dockers shares the height; the right edge sizes the column
  *     strip     folded: one upright button a panel - a click opens the column on that panel
- *   the panels  🗂 Outline (#ppOutline) and ⚙ Properties (#ppProps) start in it, stacked; 🧱 Wall types (#ppWT), 📚 DAZ
+ *   the panels  🗂 Outline (#ppOutline) and ⚙ Properties (#ppProps) start in it, stacked; 🧱 Wall types (#ppWT), 🏗 Build layers (#ppLY), 📚 DAZ
  *               Library (#dzLib), 🧭 DAZ Explorer (#dzExp), 🎚 DAZ Parameters (#dzPar) start in their own places - each can
  *               be a tab in any docker of the column, its own docker below one, or go back to its own place
  *   drag        a tab dragged onto a tab bar = a tab there; onto the lower part of a docker = its own docker below it;
@@ -31,6 +31,7 @@
     { id: "outline", el: "ppOutline", title: "🗂 Outline", shown: offCls, def: 0 },
     { id: "props", el: "ppProps", title: "⚙ Properties", shown: () => true, def: 1 },
     { id: "walltypes", el: "ppWT", title: "🧱 Wall types", shown: offCls, def: "home" },
+    { id: "layers", el: "ppLY", title: "🏗 Build layers", shown: offCls, def: "home" },   // 3.566.0
     { id: "dzlib", el: "dzLib", title: "📚 DAZ Library", shown: dzOn, def: "home", grip: "dzLibHead" },
     { id: "dzexp", el: "dzExp", title: "🧭 DAZ Explorer", shown: dzOn, def: "home" },
     { id: "dzpar", el: "dzPar", title: "🎚 DAZ Parameters", shown: dzOn, def: "home" },

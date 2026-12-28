@@ -25,7 +25,7 @@
 (function (root) {
   "use strict";
   const P = () => root.PPArch || (typeof require === "function" ? require("./pparch.js") : null);
-  const PC = () => root.polygonClipping || null;
+  const PC = () => (root.PPClip ? root.PPClip.wrap(root.polygonClipping) : root.polygonClipping || null);
   const EPS = 1e-6;
   const COL0 = { fill: "#ffffff", grid: "#e3ded2", floorBase: "", paper: "#f7f5f0", wall: "#2b2c30", wallIn: "#7d7f86", seam: "#a3a5ab", ink: "#2b2c30", glass: "#2f7fc4", door: "#3a3b40", stair: "#55575d", furn: "#6b6d73", light: "#c58b00", slab: "#8d8f95", text: "#1f2024", dim: "#5b5d63" };
   const sameZ = (a, b) => Math.abs(a - b) < 0.01;
@@ -111,6 +111,10 @@
       else if (inQ.length && pc) UI = U;
       U.forEach((poly) => out.fills.push({ rings: poly, col: COL.wall, k: "wall" }));
       if (UI) UI.forEach((poly) => out.fills.push({ rings: poly, col: COL.wallIn || COL.dim, k: "wall", int: true }));
+      const PX = root.PPPlanX, LY = root.PPLayers; if (PX) PX.wallLayers(A, z, Q.structH, hid, COL.fill).forEach((f) => out.fills.push(f));   // 3.566.0: a typed wall's layers, filled
+      // the load-bearing walls, red
+      if (LY && LY.shown(A) && pc) { const B = rooms.flatMap((R) => Q.wallQuads(R).filter((q) => !hid("room:" + R.id + ":wall:" + q.i) && LY.bearing(A, R, q.i, Q.structH)).map((q) => (area2(q.quad) < 0 ? q.quad.slice().reverse() : q.quad)));
+        if (B.length) try { pc.intersection(U, pc.union.apply(null, B.map((q) => [ring(q)]))).forEach((poly) => out.fills.push({ rings: poly, col: LY.RED, k: "wall", int: true, bear: true })); } catch (e) { /* none */ } }
       // 2.661.0: a typed wall's layer seams (ppwalltype.js) - thin lines across its fill
       const WT = root.PPWallType;
       if (WT) rooms.forEach((R) => { if (!R.wt) return; Q.wallQuads(R).forEach((q) => { const T = R.wt[q.i] && !hid("room:" + R.id + ":wall:" + q.i) ? WT.find(A, R.wt[q.i]) : null; if (T) WT.seams(T, q.quad).forEach((sg) => L(sg, COL.seam || COL.dim, "seam")); }); });
@@ -123,6 +127,7 @@
       if (op.kind === "window") {
         L([Pt(x0, -k), Pt(x1, -k)], COL.ink); L([Pt(x0, k), Pt(x1, k)], COL.ink);                   // the wall's faces
         if (op.style === "slider") { L([Pt(x0, -0.02), Pt(x0 + w * 0.55, -0.02)], COL.glass); L([Pt(x1 - w * 0.55, 0.02), Pt(x1, 0.02)], COL.glass); }
+        else if (op.style === "awning") { L([Pt(x0, 0), Pt(x1, 0)], COL.glass); L([Pt(x0, -0.03), Pt((x0 + x1) / 2, -0.03 - 0.12), Pt(x1, -0.03)], COL.glass, "sym", true); }   // 3.566.0
         else if (op.style === "double") { L([Pt(x0, -0.025), Pt(x1, -0.025)], COL.glass); L([Pt(x0, 0.025), Pt(x1, 0.025)], COL.glass); }
         else L([Pt(x0, 0), Pt(x1, 0)], COL.glass);
         L([Pt(x0 - 0.05, -k - 0.05), Pt(x1 + 0.05, -k - 0.05)], COL.ink);                         // the sill, outside
@@ -135,11 +140,18 @@
         L([Pt(m - 0.15, k + 0.12), Pt(m + 0.15, k + 0.12)], COL.dim); L([Pt(m + 0.15, k + 0.12), Pt(m + 0.08, k + 0.16)], COL.dim);   // ↔ its slide
         return;
       }
-      // a leaf open 90° into the room (its inside = the wall's left) + its swing
+      if (op.style === "panel") {                                        // 3.566.0: a panel lift door: closed in the opening, dashed where it goes up under the ceiling
+        const s = op.dir ? -1 : 1, y = s * (k + 0.045); L([Pt(x0, y), Pt(x1, y)], COL.door); L([Pt(x0, y), Pt(x0, y + s * op.h), Pt(x1, y + s * op.h), Pt(x1, y)], COL.dim, "sym", true); return;
+      }
+      if (op.style === "cavity") {                                       // 3.566.0: a cavity slider: its leaf, dashed the pocket in the wall it goes into
+        const a = op.flip ? x0 - w : x1, b = op.flip ? x0 : x1 + w; L([Pt(x0, 0.02), Pt(x1, 0.02), Pt(x1, -0.02), Pt(x0, -0.02), Pt(x0, 0.02)], COL.door); L([Pt(a, 0.025), Pt(b, 0.025)], COL.dim, "sym", true); L([Pt(a, -0.025), Pt(b, -0.025)], COL.dim, "sym", true); return;
+      }
+      // a leaf open 90° into the room (its inside = the wall's left; 3.566.0: op.dir = the other side) + its swing
+      const sd = op.dir ? -1 : 1, nd = [I.nl[0] * sd, I.nl[1] * sd];
       const leaf = (hx, s, len) => {
-        const H = Pt(hx, k), a0 = Math.atan2(I.u[1] * s, I.u[0] * s), a1 = Math.atan2(I.nl[1], I.nl[0]);
+        const H = Pt(hx, sd * k), a0 = Math.atan2(I.u[1] * s, I.u[0] * s), a1 = Math.atan2(nd[1], nd[0]);
         let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-        L([H, [H[0] + I.nl[0] * len, H[1] + I.nl[1] * len]], COL.door, "sym");
+        L([H, [H[0] + nd[0] * len, H[1] + nd[1] * len]], COL.door, "sym");
         L(arc(H, len, a0, a0 + d, 14), COL.door, "sym", false);
       };
       if (op.style === "double") { leaf(x0, 1, w / 2); leaf(x1, -1, w / 2); }
@@ -176,6 +188,12 @@
       const c = [(F[0][0] + F[2][0]) / 2, (F[0][1] + F[2][1]) / 2], t = o.label ? o.label(it) : it.type || "";
       const underLabel = out.texts.some((x) => Q.inPoly(x.p, F) || Q.inPoly([x.p[0], x.p[1] - 0.55], F));   // a room's name there: the piece unnamed
       if (t && !underLabel && Math.min(it.w || 0, it.d || 0) >= 0.3) out.texts.push({ p: c, t, h: Math.min(0.13, Math.max(0.08, Math.min(it.w, it.d) / 4)), col: COL.furn });
+    });
+    // 3.566.0: the electrical fittings (they hang on the walls / the ceiling): a ring and its letter
+    (A.items || []).forEach((it) => {
+      const m = { light_switch: "S", power_point: "P", smoke_alarm: "SA", exhaust_fan: "EF", air_vent: "AC" }[it.type]; if (!m || hid("item:" + it.id) || !(it.z >= z - 0.05 && it.z <= z + 4)) return;
+      const a = -(it.rot || 0) * Math.PI / 180, off = it.type === "light_switch" || it.type === "power_point" ? 0.1 : 0, c = [it.x - Math.sin(a) * off, it.y + Math.cos(a) * off];
+      L(arc(c, 0.085, 0, 2 * Math.PI, 14), COL.light, "sym"); out.texts.push({ p: c, t: m, h: 0.085, col: COL.light });
     });
     // the lights: a circle and a cross
     (A.lights || []).forEach((Lt) => {
@@ -228,6 +246,7 @@
         });
       });
     }
+    if (root.PPPlanX) { const g = root.PPPlanX.legend(A, z, Q.structH, hid, COL), rl = root.PPPlanX.roofLines(A, z, Q.structH, hid, COL); out.fills.push(...g.fills); out.lines.push(...rl.lines, ...g.lines); out.texts.push(...g.texts, ...rl.texts); }   // 3.566.0
     // 2.653.0: ⛰ the ground's contour lines (the majors labelled) + the drawn ones - on the lowest storey, under everything
     const zs = levels(A);
     if (A.terrain && root.PPTerrain && (!zs.length || sameZ(z, zs[0]))) {

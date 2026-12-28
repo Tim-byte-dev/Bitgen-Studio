@@ -16987,6 +16987,18 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🏠 A house in the Sketcher, from the floor plan to the last switch (3.566.0)
+
+**📏 Sketcher ▸ 🏛 Architecture.** What a house needs that the Sketcher did not have yet.
+
+1. **The floor plan first.** 📐 *Plan*, then ⌂ *Room*: click a corner, type `4000mm,3500mm`. The next room starts at a corner that is there. ▮ *Wall* draws any other shape: every length typed, back on its start it is a room. A porch: pick it, tick *Open all round*.
+2. **What the walls are made of.** 🧱 *Wall types*: change the millimetres of a layer, then *Use it for ▸ Exterior walls* or *Interior walls*. The plan draws the layers, and a cut through each type with its sizes stands under it (also on 📄 *Plans*).
+3. **Doors.** Between two rooms a door opens into the room on the side of the wall you click; *Hinged on the other side* turns its hinge. New styles: *Cavity slider*, *Panel lift garage door* (tracks, springs, rail and motor), and for windows *Awning* over fixed panes. *🎨 Every other door like this* copies the paint and the architraves.
+4. **The roof.** △ *Roof ▸ Hip + valleys*, then *△ Roof the whole storey*: one roof over the rooms' outline. **Where the ridge is:** you never place it. Every slope has the same pitch and starts at its own eave, so two slopes meet half way between their eaves. That line is the ridge. Under trusses it is the row of their tops, not a beam. *🏗 Build layers ▸ The roof's lines* shows eaves, ridges, hips and valleys on the plan, with the ridges' heights.
+5. **🏗 Build layers.** ▶ goes through the build: slab and footings, wall frames with noggings and lintels, roof frame, roof and gutters, wrap, doors and windows, brick, insulation, plasterboard, fit-out. Each layer also has its own switch.
+6. **Load-bearing walls in red.** Worked out from the roof's frame and the storey above. A picked wall's panel lets you say it yourself. *This is a guide: before a wall comes out, ask an engineer. The same goes for footings, lintels and bracing.*
+7. **Cupboards and fittings.** 🛋 *Furniture* has *Electrical*, *Services* and *Structure* now. A switch goes onto the nearest wall a metre up, a smoke alarm onto the ceiling, a bench or a robe with its back square against the wall. Set a width first and it goes down that wide.
+
 ## 🙋 About you: the LLMs get to know who they work for (3.565.0)
 
 **A short interview, so that the language models know who you are, what you make and how you like to be answered.** Open it with 🙋 on the Prompt chat's bar, or *Settings ▸ Security ▸ 🙋 About you…*.

@@ -13,8 +13,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 globalThis.polygonClipping = require(path.join(ROOT, "static/vendor/polygon-clipping.umd.min.js"));
 const P = require(path.join(ROOT, "ext/pushpulldock/pparch.js"));
 
-const TYPES = ["gable", "hip", "shed", "dutch", "jerkin", "gambrel", "mansard", "saltbox", "pyramid", "butterfly", "flat", "follow"];
-check("the types: gable, hip, skillion (shed), Dutch gable, clipped gable, gambrel, mansard, saltbox, pyramid, butterfly, flat, follow", JSON.stringify(P.ROOFS) === JSON.stringify(TYPES), P.ROOFS);
+const TYPES = ["gable", "hip", "hips", "shed", "dutch", "jerkin", "gambrel", "mansard", "saltbox", "pyramid", "butterfly", "flat", "follow"];
+check("the types: gable, hip, hip over the outline (3.566.0), skillion (shed), Dutch gable, clipped gable, gambrel, mansard, saltbox, pyramid, butterfly, flat, follow", JSON.stringify(P.ROOFS) === JSON.stringify(TYPES), P.ROOFS);
 check("their names: Skillion (lean-to), Dutch gable (gablet), Clipped gable (jerkinhead), Gambrel (barn)", P.ROOF_LABELS.shed === "Skillion (lean-to)" && /Dutch/.test(P.ROOF_LABELS.dutch) && /jerkinhead/.test(P.ROOF_LABELS.jerkin) && /barn/.test(P.ROOF_LABELS.gambrel));
 check("roofType: skillion / skilion / lean-to = shed, jerkinhead = jerkin, barn = gambrel, unknown = gable", P.roofType("Skillion") === "shed" && P.roofType("skilion") === "shed" && P.roofType("lean-to") === "shed" && P.roofType("jerkinhead") === "jerkin" && P.roofType("barn") === "gambrel" && P.roofType("igloo") === "gable");
 

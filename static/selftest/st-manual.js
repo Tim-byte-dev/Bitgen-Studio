@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.566.0", "house-roof", "test-house566, test-house566-ui (real clicks); a whole four-bedroom house drawn with it by mouse and keyboard - whether it reads right to a builder is for a person to say");
+  M("3.566.0", "house-layers", "test-house566, test-house566-ui (real clicks); a whole four-bedroom house drawn with it by mouse and keyboard - whether it reads right to a builder is for a person to say");
+  M("3.566.0", "house-doors", "test-house566, test-house566-ui (real clicks); a whole four-bedroom house drawn with it by mouse and keyboard - whether it reads right to a builder is for a person to say");
   M("3.565.0", "about-interview", "test-about565 (37, a stand-in model), test-about565-ui (18, real clicks); whether a real model asks and notes well is for a person to say");
   M("3.565.0", "about-told", "test-about565 (37, a stand-in model), test-about565-ui (18, real clicks); whether a real model asks and notes well is for a person to say");
   M("3.564.0", "likeness-interview", "test-likeness564 (47, a stand-in person and model), test-likeness564-ui (21, real clicks); a real person and a real LLM are the experiment");

@@ -125,7 +125,7 @@
   /** the outside of the walls of the storey at z (openings NOT cut - a door must not send the dimensions inside):
    *  -> {rings (each wall shape's outer ring), jambs (every opening's jamb points on the wall faces)} */
   function wallOutline(A, z, deps) {
-    const Q = deps.PPArch, pc = root.polygonClipping, hid = Q.hiddenOf(A);
+    const Q = deps.PPArch, pc = root.PPClip ? root.PPClip.wrap(root.polygonClipping) : root.polygonClipping || null, hid = Q.hiddenOf(A);
     const rooms = A.rooms.filter((R) => Math.abs(R.z - z) < 0.01 && !hid("room:" + R.id)), ids = new Set(rooms.map((R) => R.id));
     const quads = [], ccw = (q) => (area2(q) < 0 ? q.slice().reverse() : q.slice());
     if (Q.butts) Q.butts(A);                                               // 2.691.0: the ends that butt up to other walls

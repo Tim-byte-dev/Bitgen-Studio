@@ -25,11 +25,11 @@ check("ppview: orbitZ turns the camera round the target in the xy plane (and is 
 require(path.join(ROOT, "ext/pushpulldock/ppdocks.js"));
 const D = globalThis.H3PPDocks;
 const ids = D.PANELS.map((p) => p.id), def = D.PANELS.reduce((o, p) => { o[p.id] = p.def; return o; }, {});
-check("the Sketcher's panels: Outline, Properties, Wall types, DAZ Library / Explorer / Parameters", ids.join() === "outline,props,walltypes,dzlib,dzexp,dzpar");
+check("the Sketcher's panels: Outline, Properties, Wall types, Build layers (3.566.0), DAZ Library / Explorer / Parameters", ids.join() === "outline,props,walltypes,layers,dzlib,dzexp,dzpar");
 const L0 = D.normalize(null, ids, def);
-check("the start: 🗂 Outline above ⚙ Properties in the docker, the rest in their own places, 240 px, open (narrow: folded)", L0.groups.map((g) => g.tabs.join("+")).join("|") === "outline|props" && L0.home.join() === "walltypes,dzlib,dzexp,dzpar" && L0.w === 240 && !L0.folded && L0.foldedN, L0);
+check("the start: 🗂 Outline above ⚙ Properties in the docker, the rest in their own places, 240 px, open (narrow: folded)", L0.groups.map((g) => g.tabs.join("+")).join("|") === "outline|props" && L0.home.join() === "walltypes,layers,dzlib,dzexp,dzpar" && L0.w === 240 && !L0.folded && L0.foldedN, L0);
 const L1 = D.normalize({ groups: [{ tabs: ["props", "nope", "props"], on: "x", h: -3 }, { tabs: [] }], home: ["props", "dzlib"], w: 9999 }, ids, def);
-check("normalize: unknown / doubled ids dropped, empty dockers gone (a new panel then joins docker 0), a bad 'on' -> the first tab, h > 0, the width kept in 150 - 640", L1.groups.length === 1 && L1.groups[0].tabs.join() === "props,outline" && L1.groups[0].on === "props" && L1.groups[0].h === 1 && L1.w === 640 && L1.home.join() === "dzlib,walltypes,dzexp,dzpar", L1);
+check("normalize: unknown / doubled ids dropped, empty dockers gone (a new panel then joins docker 0), a bad 'on' -> the first tab, h > 0, the width kept in 150 - 640", L1.groups.length === 1 && L1.groups[0].tabs.join() === "props,outline" && L1.groups[0].on === "props" && L1.groups[0].h === 1 && L1.w === 640 && L1.home.join() === "dzlib,walltypes,layers,dzexp,dzpar", L1);
 check("normalize: a panel new to a saved layout joins the docker it starts in (a tab), or a new docker past the last", D.normalize({ groups: [{ tabs: ["props"] }], home: [] }, ids, def).groups.map((g) => g.tabs.join("+")).join("|") === "props+outline" && D.normalize({ groups: [{ tabs: ["outline"] }], home: [] }, ids, def).groups.map((g) => g.tabs.join("+")).join("|") === "outline|props");
 const t1 = D.move(L0, "dzlib", "tab", 1);
 check("move → tab: a tab in that docker, shown", t1.groups[1].tabs.join() === "props,dzlib" && t1.groups[1].on === "dzlib" && !t1.home.includes("dzlib"));

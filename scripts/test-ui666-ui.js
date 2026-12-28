@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* bitGen Studio — 2.666.0 in a REAL browser: THE SKETCHER'S ROOF TYPES - the Roof tool's panel and a picked roof's panel show
- * the twelve types as pictures; a click changes the roof (one undo step); the type's own settings (Dutch gable's hip part,
+ * the thirteen types as pictures; a click changes the roof (one undo step); the type's own settings (Dutch gable's hip part,
  * gambrel's lower pitch, skillion's flip) appear; a new roof takes the tool's settings. H3_SHOT=<dir>: pictures of each type.
  * Tim (verbatim): "can you add roof options, gable, skilion, hip etc"
  * Against the running app (H3_URL). No Playwright = SKIP. */
@@ -36,7 +36,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await ev(() => { const S = H3PushPull.state, b0 = H3PushPull.snapshot(), A = S.M.arch = PPArch.empty(); PPArch.addRoom(A, PPArch.rectPts([0, 0], [8, 5]), { name: "Hall" }); H3PushPull.commit("room", b0); S.T.use("roof"); });
     await p.waitForTimeout(250);
     const tp = await ev(() => [...document.querySelectorAll("#ppProps .pproofs button")].map((b) => ({ t: b.dataset.roof, on: b.classList.contains("on"), svg: !!b.querySelector("svg"), name: b.textContent })));
-    check("the Roof tool's panel: twelve types as pictures (Gable on), each named - Skillion, Dutch gable, Clipped gable, Gambrel …", tp.length === 12 && tp.every((x) => x.svg) && tp.find((x) => x.on).t === "gable" && tp.map((x) => x.name).join() === "Gable,Hip,Skillion,Dutch gable,Clipped gable,Gambrel,Mansard,Saltbox,Pyramid,Butterfly,Flat,Follow walls", tp);
+    check("the Roof tool's panel: thirteen types (3.566.0: + Hip + valleys) as pictures (Gable on), each named - Skillion, Dutch gable, Clipped gable, Gambrel …", tp.length === 13 && tp.every((x) => x.svg) && tp.find((x) => x.on).t === "gable" && tp.map((x) => x.name).join() === "Gable,Hip,Hip + valleys,Skillion,Dutch gable,Clipped gable,Gambrel,Mansard,Saltbox,Pyramid,Butterfly,Flat,Follow walls", tp);
     await ev(() => document.querySelector('#ppProps .pproofs button[data-roof="gambrel"]').click()); await p.waitForTimeout(200);
     const l1 = await labels();
     check("Gambrel picked for the next roof: Upper pitch, Lower pitch, Break - in from the walls", l1.some((x) => /^Upper pitch/.test(x)) && l1.some((x) => /^Lower pitch/.test(x)) && l1.some((x) => /^Break - in from the walls/.test(x)), l1);
@@ -49,7 +49,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     // the picked roof's panel
     await ev(() => { const S = H3PushPull.state; S.T.use("select"); S.T.arch.setSel({ ak: "roof", id: S.M.arch.roofs[0].id }); S.T.arch.props(); }); await p.waitForTimeout(200);
     const pp = await ev(() => ({ n: document.querySelectorAll("#ppProps .pproofs button").length, on: (document.querySelector("#ppProps .pproofs button.on") || {}).dataset }));
-    check("the picked roof's panel: the twelve pictures, Gambrel on", pp.n === 12 && pp.on && pp.on.roof === "gambrel", pp);
+    check("the picked roof's panel: the thirteen pictures, Gambrel on", pp.n === 13 && pp.on && pp.on.roof === "gambrel", pp);
     const shots = process.env.H3_SHOT;
     if (shots) await ev(() => { const S = H3PushPull.state; S.V.view("iso"); S.V.extents && S.V.extents(); });
     for (const t of ["gable", "hip", "shed", "dutch", "jerkin", "gambrel", "mansard", "saltbox", "pyramid", "butterfly"]) {

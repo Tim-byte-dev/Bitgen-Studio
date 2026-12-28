@@ -43,18 +43,18 @@
 (function (root) {
   "use strict";
   const EPS = 1e-6;
-  const PC = () => { const p = root.polygonClipping; if (!p) throw new Error("static/vendor/polygon-clipping.umd.min.js is not loaded"); return p; };
+  const PC = () => { const p = root.polygonClipping; if (!p) throw new Error("static/vendor/polygon-clipping.umd.min.js is not loaded"); return root.PPClip ? root.PPClip.wrap(p) : p; };
   const DEF = { h: 2.7, t: 0.15, wall: "#f4f1ea", floor: "#c8a882", ceil: "#fbfbf8", ext: "#e9e3d7", door: "#8b5a2b", frame: "#f4f4f4", glass: "#9ec5e8", roof: "#8a4f3d", stair: "#b08a62", slab: "#bdb7ab", top: "#d9d3c7", trim: "#f2efe8" };   // 2.639.0: + skirting / cornice
   const OPS = { door: { w: 0.9, h: 2.1, sill: 0, style: "single" }, window: { w: 1.2, h: 1.2, sill: 0.9, style: "double" }, opening: { w: 1.0, h: 2.1, sill: 0, style: "plain" } };
-  const STYLES = { door: ["single", "double", "sliding", "glass"], window: ["single", "double", "slider"], opening: ["plain"] };
-  const ROOFS = ["gable", "hip", "shed", "dutch", "jerkin", "gambrel", "mansard", "saltbox", "pyramid", "butterfly", "flat", "follow"];   // 2.624.0: follow = on the walls' tops (their slope); 2.666.0: + dutch ... butterfly
+  const STYLES = { door: ["single", "double", "sliding", "glass", "cavity", "panel"], window: ["single", "double", "slider", "awning"], opening: ["plain"] };
+  const ROOFS = ["gable", "hip", "hips", "shed", "dutch", "jerkin", "gambrel", "mansard", "saltbox", "pyramid", "butterfly", "flat", "follow"];   // 3.566.0: + hips = one hip roof over the rooms' outline, valleys and all (pphiproof.js)   // 2.624.0: follow = on the walls' tops (their slope); 2.666.0: + dutch ... butterfly
   /** 2.666.0 (Tim: "can you add roof options, gable, skilion, hip etc"): the names people know them by */
-  const ROOF_LABELS = { gable: "Gable", hip: "Hip", shed: "Skillion (lean-to)", dutch: "Dutch gable (gablet)", jerkin: "Clipped gable (jerkinhead)", gambrel: "Gambrel (barn)", mansard: "Mansard", saltbox: "Saltbox", pyramid: "Pyramid", butterfly: "Butterfly", flat: "Flat", follow: "Follows the walls' slope" };
+  const ROOF_LABELS = { gable: "Gable", hip: "Hip", hips: "Hip over the whole outline (valleys)", shed: "Skillion (lean-to)", dutch: "Dutch gable (gablet)", jerkin: "Clipped gable (jerkinhead)", gambrel: "Gambrel (barn)", mansard: "Mansard", saltbox: "Saltbox", pyramid: "Pyramid", butterfly: "Butterfly", flat: "Flat", follow: "Follows the walls' slope" };
   /** the proportion each type has (rf.k, 0.05 - 0.95; null = this): dutch = the hip's part of the rise (the gablet above it), jerkin =
    *  the clipped part at the top, gambrel / mansard = how far in the slope breaks (of half the width), saltbox = the ridge from the
    *  front (of the depth) */
   const ROOF_K = { dutch: 0.5, jerkin: 0.3, gambrel: 0.35, mansard: 0.35, saltbox: 0.33 };
-  const ROOF_ALIAS = { skillion: "shed", skilion: "shed", "lean-to": "shed", leanto: "shed", "dutch-gable": "dutch", gablet: "dutch", jerkinhead: "jerkin", "clipped-gable": "jerkin", barn: "gambrel", "m-roof": "butterfly", pyramidal: "pyramid" };
+  const ROOF_ALIAS = { "hip-valley": "hips", "hip and valley": "hips", valley: "hips", skillion: "shed", skilion: "shed", "lean-to": "shed", leanto: "shed", "dutch-gable": "dutch", gablet: "dutch", jerkinhead: "jerkin", "clipped-gable": "jerkin", barn: "gambrel", "m-roof": "butterfly", pyramidal: "pyramid" };
   // the lights: their usual brightness (lumens) + the fixture's sizes
   const LIGHTS = {
     downlight: { label: "Downlight (recessed)", lm: 650, ang: 50, mount: "ceil" },
@@ -126,6 +126,8 @@
     Object.keys(o).slice(0, 5000).forEach((k) => { const v = String(o[k] == null ? "" : o[k]).replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 60); if (v && /^[a-z]+:\d+(:[a-z]+(:\d+)?)?$/.test(k)) out[k] = v; });
     return out;
   }
+  /** 3.566.0: {edge: true | false} */
+  function cleanLb(o, n) { const out = {}; if (o && typeof o === "object") Object.keys(o).forEach((k) => { if (/^\d+$/.test(k) && +k < n && typeof o[k] === "boolean") out[k] = o[k]; }); return out; }
   function empty() { return { n: 1, ext: DEF.ext, rooms: [], ops: [], roofs: [], slabs: [], stairs: [], lights: [], items: [], cams: [], hide: [], groups: [], profiles: [], terrain: null, pools: [], drives: [], roads: [], roadSet: { side: "left", auto: true }, wtypes: [], cons: { planes: [], lines: [] }, labels: {}, joins: [], proj: [], struct: { show: false, roof: "sheet", grade: "MGP10" } }; }   // 2.692.0: + struct (🪵 framing view, the roof's covering, the lintels' grade)   // 2.690.0: + joins (walls joined end to end)   // 2.667.0: + construction planes / lines, the names given in the objects panel   // 2.653.0: + the ground (ppterrain.js)
   function of(M) { if (!M.arch) M.arch = empty(); return M.arch; }
   const has = (A) => !!(A && (A.rooms.length || A.slabs.length || A.stairs.length || A.lights.length || A.roofs.length || (A.items || []).length || (A.cams || []).length || A.terrain || (A.pools || []).length || (A.drives || []).length || (A.roads || []).length));   // 2.653.0: a model of only ground has something too
@@ -150,7 +152,7 @@
         skirtP: pid(R.skirtP), cornP: pid(R.cornP), skirtCol: hex(R.skirtCol, hex(R.trim, DEF.trim)), cornCol: hex(R.cornCol, hex(R.trim, DEF.trim)), fs: closed && R.fs && root.PPStruct ? root.PPStruct.clean(R.fs) : closed && R.fs && typeof R.fs === "object" ? JSON.parse(JSON.stringify(R.fs)) : null, wcol: cleanWcol(R.wcol, closed ? pts.length : pts.length - 1),
         wext: cleanWcol(R.wext, closed ? pts.length : pts.length - 1),   // 2.651.0: each wall's OUTSIDE (none = the building's outside colour A.ext)
         // 2.660.0: the walls taken out (edge numbers - the floor / ceiling stay, the side open) + each wall's interior / exterior (none = auto)
-        gone: cleanGone(R.gone, closed ? pts.length : pts.length - 1), wkind: cleanKind(R.wkind, closed ? pts.length : pts.length - 1),
+        gone: cleanGone(R.gone, closed ? pts.length : pts.length - 1), wkind: cleanKind(R.wkind, closed ? pts.length : pts.length - 1), lb: cleanLb(R.lb, closed ? pts.length : pts.length - 1),   // 3.566.0: a wall said to carry load / not
         wt: WT ? WT.cleanWt(R.wt, closed ? pts.length : pts.length - 1, wtIds) : {}, tw: {}, jw: cleanJw(R.jw, pts.length) };   // 2.664.0: jw - a corner's / an end's own size   // 2.661.0: each wall's type (tw: its thickness - sync below)
     }).filter(Boolean);
     if (WT) WT.sync(A);
@@ -169,7 +171,7 @@
       return { id: id(x.id), rooms, type: roofType(x.type), pitch: num(x.pitch, 30, 0, 75), over: num(x.over, 0.4, 0, 5), th: num(x.th, 0.15, 0.02, 2), col: hex(x.col, DEF.roof), ridge: ["auto", "u", "v"].includes(x.ridge) ? x.ridge : "auto",
         k: x.k == null || x.k === "" ? null : num(x.k, null, 0.05, 0.95), pitch2: num(x.pitch2, 60, 5, 85), flip: !!x.flip,   // 2.666.0
         eave: EAVES.includes(x.eave) ? x.eave : "plain", fascia: !!x.fascia, fasciaH: num(x.fasciaH, 0.2, 0.05, 0.6), gutter: GUTTERS.includes(x.gutter) ? x.gutter : "none", gutterP: typeof x.gutterP === "string" ? x.gutterP.slice(0, 80) : "",
-        downpipes: x.downpipes !== false, trimCol: hex(x.trimCol, DEF.trim), gutterCol: hex(x.gutterCol, "#d7d4cc"), mat: root.PPStruct ? (root.PPStruct.ROOFMATS[x.mat] ? x.mat : "") : typeof x.mat === "string" ? x.mat.slice(0, 40) : "", fr: x.fr && root.PPStruct ? root.PPStruct.cleanRoofFr(x.fr) : null };   // 2.694.0: its frame   // 2.668.0: eaves, fascia, gutters
+        downpipes: x.downpipes !== false, trimCol: hex(x.trimCol, DEF.trim), soffitCol: x.soffitCol ? hex(x.soffitCol, "") : "", gutterCol: hex(x.gutterCol, "#d7d4cc"), mat: root.PPStruct ? (root.PPStruct.ROOFMATS[x.mat] ? x.mat : "") : typeof x.mat === "string" ? x.mat.slice(0, 40) : "", fr: x.fr && root.PPStruct ? root.PPStruct.cleanRoofFr(x.fr) : null };   // 2.694.0: its frame   // 2.668.0: eaves, fascia, gutters
     }).filter(Boolean);
     A.slabs = (Array.isArray(o.slabs) ? o.slabs : []).map((x) => { if (!x || !Array.isArray(x.pts)) return null; const pts = x.pts.map(pt2).filter(Boolean); if (pts.length < 3) return null; if (area2(pts) < 0) pts.reverse(); return { id: id(x.id), pts, z: num(x.z, 0, -100, 1000), th: num(x.th, 0.2, 0.01, 5), col: hex(x.col, DEF.slab) }; }).filter(Boolean);
     A.stairs = (Array.isArray(o.stairs) ? o.stairs : []).map((x) => (x ? { id: id(x.id), x: num(x.x, 0, -1e5, 1e5), y: num(x.y, 0, -1e5, 1e5), ang: num(x.ang, 0, -720, 720), w: num(x.w, 1, 0.3, 10), len: num(x.len, 3.6, 0.3, 50), rise: num(x.rise, 2.7, 0.1, 20), z: num(x.z, 0, -100, 1000), col: hex(x.col, DEF.stair) } : null)).filter(Boolean);
@@ -187,6 +189,7 @@
     A.hide = [...new Set((Array.isArray(o.hide) ? o.hide : []).filter((k) => typeof k === "string" && /^[a-z]+:\d+(:[a-z]+(:\d+)?)?$/.test(k)))].slice(0, 5000);
     A.groups = (Array.isArray(o.groups) ? o.groups : []).map((g) => (g && typeof g === "object" ? { id: id(g.id), name: String(g.name || "Group").slice(0, 60), rooms: [...new Set((Array.isArray(g.rooms) ? g.rooms : []).map(Number).filter((r) => rid.has(r)))], hidden: !!g.hidden, open: g.open !== false } : null)).filter(Boolean);
     A.profiles = root.PPProfile ? root.PPProfile.cleanList(o.profiles) : (Array.isArray(o.profiles) ? o.profiles : []);   // 2.640.0: the profiles the model uses
+    A.lay = root.PPLayers ? root.PPLayers.clean(o.lay) : (o.lay && typeof o.lay === "object" ? JSON.parse(JSON.stringify(o.lay)) : null);   // 3.566.0: 🏗 the build layers
     A.tex = cleanTex(o.tex); A.bg = cleanBg(o.bg);
     A.proj = root.PPProject ? root.PPProject.clean(o.proj) : (Array.isArray(o.proj) ? JSON.parse(JSON.stringify(o.proj)) : []);   // 3.6.0: 📽 pictures projected from a view (ppproject.js)
     // 2.653.0 (Tim: "terrain elevation tools like contour lines and shape the ground to match the contours"): ⛰ the ground (ppterrain.js)
@@ -244,7 +247,7 @@
     if (closed && area2(p) < 0) p.reverse();
     const n = A.rooms.filter((R) => R.closed === closed).length + 1;
     const R = Object.assign({ id: nid(A), name: closed ? "Room " + n : "Wall " + n, pts: p, closed, z: 0, h: DEF.h, t: DEF.t, wall: DEF.wall, floor: DEF.floor, ceilCol: DEF.ceil, floorOn: true, ceilOn: true, ceil: "flat",
-      skirtOn: closed, skirtH: 0.1, corniceOn: closed, corniceH: 0.08, trim: DEF.trim, skirtP: "", cornP: "", skirtCol: DEF.trim, cornCol: DEF.trim, wcol: {}, wext: {}, gone: [], wkind: {}, jw: {} }, o || {}, { pts: p, closed });   // 2.639.0: a new room comes with skirting + cornice
+      skirtOn: closed, skirtH: 0.1, corniceOn: closed, corniceH: 0.08, trim: DEF.trim, skirtP: "", cornP: "", skirtCol: DEF.trim, cornCol: DEF.trim, wcol: {}, wext: {}, gone: [], wkind: {}, lb: {}, jw: {} }, o || {}, { pts: p, closed });   // 2.639.0: a new room comes with skirting + cornice
     A.rooms.push(R); return R;
   }
   function rectPts(a, b) { const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
@@ -412,6 +415,7 @@
     const E = edgesOf(R).filter((e) => e.L > EPS), n = E.length, h = -R.t / 2, out = [], hh = (e) => -tw(R, e.i) / 2;   // 2.661.0: each wall's own
     for (let k = 0; k < n; k++) {
       const e0 = E[(k - 1 + n) % n], e1 = E[k], h0 = hh(e0), h1 = hh(e1);
+      if (Math.abs(h0 - h1) > 1e-6 && Math.abs(crs(e0.u, e1.u)) < 0.02 && dot(e0.u, e1.u) > 0) { out.push(add(e1.a, mul(left(e1.u), h0)), add(e1.a, mul(left(e1.u), h1))); continue; }   // 3.566.0: straight on, another thickness: a step in the face, not a slant
       const x = lineX(add(e0.a, mul(left(e0.u), h0)), e0.u, add(e1.a, mul(left(e1.u), h1)), e1.u);
       out.push(x && len(sub(x, e1.a)) < 6 * -Math.min(h, h0, h1) + 1e-9 ? x : add(e1.a, mul(left(e1.u), h1)));
     }
@@ -422,10 +426,29 @@
     const E = edgesOf(R).filter((e) => e.L > EPS), n = E.length, h = R.t / 2, out = [], hh = (e) => (isGone(R, e.i) ? 0 : tw(R, e.i) / 2);   // 2.660.0: an open side - to the line; 2.661.0: each wall's own
     for (let k = 0; k < n; k++) {
       const e0 = E[(k - 1 + n) % n], e1 = E[k], h0 = hh(e0), h1 = hh(e1);
+      if (Math.abs(h0 - h1) > 1e-6 && Math.abs(crs(e0.u, e1.u)) < 0.02 && dot(e0.u, e1.u) > 0) { out.push(add(e1.a, mul(left(e1.u), h0)), add(e1.a, mul(left(e1.u), h1))); continue; }   // 3.566.0: straight on, another thickness: a step in the face, not a slant
       const x = lineX(add(e0.a, mul(left(e0.u), h0)), e0.u, add(e1.a, mul(left(e1.u), h1)), e1.u);
       out.push(x && len(sub(x, e1.a)) < 6 * Math.max(h, h0, h1) + 1e-9 ? x : add(e1.a, mul(left(e1.u), h1)));
     }
     return out;
+  }
+  /** 3.566.0 (Tim: "the built-in cupboard should be perpendicular to the front wall not angled in br4"): a room's inside faces, a
+   *  face that steps in or out by less than 15 cm half way (an inside wall that goes on as an outside one) taken as ONE, on the
+   *  side that stands furthest into the room -> [{a, b, u, L, n (into the room)}] - what cupboards stand against */
+  function wallFaces(R) {
+    const I = interior(R) || [], E = I.map((a, k) => { const b = I[(k + 1) % I.length], L = len(sub(b, a)); return L < 1e-6 ? null : { a, b, L, u: mul(sub(b, a), 1 / L) }; }).filter(Boolean), out = [];
+    const same = (p, q) => dot(p.u, q.u) > 0.999; let L = E.slice();
+    for (let again = true; again && L.length > 3;) {
+      again = false;
+      for (let k = 0; k < L.length; k++) {
+        const p = L[k], s = L[(k + 1) % L.length], q = L[(k + 2) % L.length], n = left(p.u);
+        if (same(p, s)) { L[k] = { a: p.a, b: s.b, u: p.u, L: p.L + s.L }; L.splice((k + 1) % L.length, 1); again = true; break; }
+        if (s.L > 0.15 || p.L < 0.15 || q.L < 0.15 || !same(p, q)) continue;
+        const off = dot(sub(q.a, p.a), n), m = mul(n, Math.max(0, off)), a = add(p.a, m), along = dot(sub(q.b, p.a), p.u); L[k] = { a, b: add(a, mul(p.u, along)), u: p.u, L: along };
+        const i1 = (k + 1) % L.length; L.splice(i1, 1); L.splice(i1 < k ? k % L.length : i1 % L.length, 1); again = true; break;
+      }
+    }
+    L.forEach((e) => out.push(Object.assign({}, e, { n: left(e.u) }))); return out;
   }
   /* ---------------- 2.624.0: the wall tops */
   function profile(R, i) { const P = R.tops && R.tops[i]; return P && P.length >= 2 ? P : [[0, R.h], [1, R.h]]; }
@@ -618,10 +641,11 @@
   function hiddenOf(A) {
     const S = new Set((A && A.hide) || []);
     ((A && A.groups) || []).forEach((g) => { if (g.hidden) g.rooms.forEach((r) => S.add("room:" + r)); });
-    if (!S.size) return () => false;
+    const lay = root.PPLayers ? root.PPLayers.gate(A) : null, noFit = lay && !lay("fit"), noLt = lay && !lay("lights");   // 3.566.0
+    if (!S.size && !noFit && !noLt) return () => false;
     const opOf = {}; ((A && A.ops) || []).forEach((o) => { opOf[o.id] = o; });
     return (key) => {
-      if (S.has(key)) return true;
+      if (S.has(key) || (noFit && key.startsWith("item:")) || (noLt && key.startsWith("light:"))) return true;
       const m = /^room:(\d+):(\w+)(?::(\d+))?$/.exec(key);
       if (m) return S.has("room:" + m[1]) || (m[2] === "wall" && S.has("room:" + m[1] + ":walls"));
       const o = /^op:(\d+)$/.exec(key), op = o && opOf[o[1]];
@@ -636,8 +660,8 @@
     const inn = interior(R); if (!inn) return;
     const E = edgesOf(R).filter((e) => e.L > EPS), n = inn.length, PF = root.PPProfile;
     const skirt = R.skirtOn && !hid("room:" + R.id + ":skirt"), corn = R.corniceOn && !hid("room:" + R.id + ":cornice") && R.ceilOn;
-    const gapsOf = (k, e, a, u, L) => A.ops.filter((o) => o.room === R.id && o.edge === e.i && (o.kind === "door" || o.kind === "opening") && o.sill < 0.05).map((o) => {
-      const I = opInfo(A, o); if (!I) return null; const c = add(e.a, mul(e.u, I.at)), sC = dot(sub(c, a), u), fw = frameWidth(A, o);    // the frame's width too
+    const gapsOf = (k, e, a, u, L) => A.ops.filter((o) => onLine(A, o, R, e) && (o.kind === "door" || o.kind === "opening") && o.sill < 0.05).map((o) => {
+      const I = opInfo(A, o); if (!I) return null; const c = I.c, sC = dot(sub(c, a), u), fw = frameWidth(A, o);    // the frame's width too
       return [Math.max(0, sC - o.w / 2 - fw), Math.min(L, sC + o.w / 2 + fw)];
     }).filter(Boolean).sort((x, y) => x[0] - y[0]);
     if (PF) {
@@ -752,31 +776,42 @@
   }
 
   /* ---------------- the geometry */
-  const STRUCT_H = { box: (...a) => box(...a), prism: (...a) => prism(...a), exterior: (R) => exterior(R), opInfo: (A, op) => opInfo(A, op), wallKind: (A, R, i) => wallKind(A, R, i), inPoly: (p, P) => inPoly(p, P), wallQuads: (R) => wallQuads(R), wallsAt: (R, k) => wallsAt(R, k), minTop: (R, i) => minTop(R, i), edgesOf: (R) => edgesOf(R), segDist: (p, a, b) => segDist(p, a, b), roofFrame: (A, rf) => roofFrame(A, rf), roofShape: (...a) => roofShape(...a) };   // 2.693.0: + the wall framing's   // 2.692.0: what PPStruct draws with
+  /** 3.566.0: is this opening in this wall - its own, or another room's wall on the same line (one wall, shared) */
+  function onLine(A, o, R, e) {
+    if (o.room === R.id) return o.edge === e.i;
+    const Q = room(A, o.room); if (!Q || Math.abs(Q.z - R.z) > 0.01 || !e || e.L < EPS) return false;
+    const I = opInfo(A, o); return !!(I && Math.abs(crs(I.u, e.u)) < 0.02 && segDist(I.c, e.a, e.b).d < 0.02);
+  }
+  /** 3.566.0: a room open all round (a porch, an outdoor room on posts), or without a floor and a ceiling (a pier, a void) is
+      outside: the house's wall beside it is an outside wall */
+  const outdoor = (R) => !!(R.closed && ((!R.floorOn && !R.ceilOn) || (R.gone && edgesOf(R).every((e) => e.L < EPS || isGone(R, e.i)))));
+  const STRUCT_H = { box: (...a) => box(...a), prism: (...a) => prism(...a), exterior: (R) => exterior(R), opInfo: (A, op) => opInfo(A, op), wallKind: (A, R, i) => wallKind(A, R, i), inPoly: (p, P) => inPoly(p, P), wallQuads: (R) => wallQuads(R), wallsAt: (R, k) => wallsAt(R, k), minTop: (R, i) => minTop(R, i), edgesOf: (R) => edgesOf(R), segDist: (p, a, b) => segDist(p, a, b), roofFrame: (A, rf) => roofFrame(A, rf), roofShape: (...a) => roofShape(...a), mitreQuads: (R) => mitreQuads(R), joints: (R) => joints(R), interior: (R) => interior(R), tw: (R, i) => tw(R, i), wallCol: (R, i) => wallCol(R, i), onLine: (A, o, R, e) => onLine(A, o, R, e), outdoor: (R) => outdoor(R) };   // 2.693.0: + the wall framing's   // 2.692.0: what PPStruct draws with
   function build(A, opt) {
     const out = { polys: [], lines: [], roofLines: [], lights: [] };
     if (!A) return out;
     const o = opt || {}, hid = hiddenOf(A);           // 2.639.0: what the outline docker hides is not built
     const w0 = out.polys.length;
-    walls(A, out, hid);
-    if (A.struct && A.struct.show) for (let i = w0; i < out.polys.length; i++) out.polys[i].alpha = 0.3;   // 2.692.0: 🪵 the framing seen through the walls
+    const LY = root.PPLayers || null, lay = LY ? LY.gate(A) : null;          // 3.566.0: 🏗 drawn in its layers
+    if (lay) { butts(A); LY.walls(A, out, hid, STRUCT_H); } else walls(A, out, hid);
+    if (LY) LY.mark(A, out, hid, STRUCT_H);
+    if (!lay && A.struct && A.struct.show) for (let i = w0; i < out.polys.length; i++) out.polys[i].alpha = 0.3;   // 2.692.0: 🪵 the framing seen through the walls
     A.rooms.forEach((R) => {
       if (!R.closed) return;
       const inn = interior(R); if (!inn || Math.abs(area2(inn)) < 1e-4) return;
-      trims(A, R, out, hid);
-      if (R.floorOn && !hid("room:" + R.id + ":floor")) out.polys.push({ rings: [inn.map((p) => [p[0], p[1], R.z + 0.002])], n: [0, 0, 1], col: R.floor, tag: { ak: "room", id: R.id, part: "floor" }, layer: "main" });
-      const ceilOn = R.ceilOn && !hid("room:" + R.id + ":ceil");
+      if (!lay || lay("trims")) trims(A, R, out, hid);
+      if (R.floorOn && (!lay || lay("floor")) && !hid("room:" + R.id + ":floor")) out.polys.push({ rings: [inn.map((p) => [p[0], p[1], R.z + 0.002])], n: [0, 0, 1], col: R.floor, tag: { ak: "room", id: R.id, part: "floor" }, layer: "main" });
+      const ceilOn = R.ceilOn && (!lay || lay("ceil")) && !hid("room:" + R.id + ":ceil");
       const fg = ceilOn && R.ceil === "follow" ? followGrid(R, false, 0) : null;          // 2.624.0: the walls' slope
       if (fg) gridPolys(fg.rows, -0.003, false, R.ceilCol, { ak: "room", id: R.id, part: "ceil" }, "ceil", out, null);
       else if (ceilOn) out.polys.push({ rings: [inn.map((p) => [p[0], p[1], R.z + R.h - 0.003]).reverse()], n: [0, 0, -1], col: R.ceilCol, tag: { ak: "room", id: R.id, part: "ceil" }, layer: "ceil" });
     });
-    A.ops.forEach((op) => { const I = opInfo(A, op); if (I && !hid("op:" + op.id)) { fixture(I, out); frames(A, I, out); } });
+    A.ops.forEach((op) => { const I = opInfo(A, op); if (I && !hid("op:" + op.id)) { if (!lay || lay("open")) fixture(I, out); if (!lay || lay("trims")) frames(A, I, out); } });
     const r0 = out.polys.length;
-    A.roofs.forEach((rf) => { if (!hid("roof:" + rf.id)) roof(A, rf, out); });
-    if (A.struct && A.struct.show) for (let i = r0; i < out.polys.length; i++) out.polys[i].alpha = 0.25;   // 2.694.0: the roof frame seen through the roof
-    A.slabs.forEach((s) => { if (!hid("slab:" + s.id)) prism(s.pts, s.z - s.th, s.z, s.col, { ak: "slab", id: s.id }, out); });
+    A.roofs.forEach((rf) => { if (!hid("roof:" + rf.id)) roof(A, rf, out, lay); });
+    if (!lay && A.struct && A.struct.show) for (let i = r0; i < out.polys.length; i++) out.polys[i].alpha = 0.25;   // 2.694.0: the roof frame seen through the roof
+    A.slabs.forEach((s) => { if (!hid("slab:" + s.id) && (!lay || lay("slab"))) prism(s.pts, s.z - s.th, s.z, s.col, { ak: "slab", id: s.id }, out); });
     if (root.PPStruct) root.PPStruct.build(A, out, hid, STRUCT_H);          // 2.692.0: floor systems + lintels
-    A.rooms.forEach((R) => { if (R.closed && R.slab && !(R.fs && R.fs.type && R.fs.type !== "none") && !hid("room:" + R.id + ":slab")) { const X = exterior(R); if (X) prism(X, R.z - 0.2, R.z, DEF.slab, { ak: "room", id: R.id, part: "slab" }, out); } });   // 2.631.0: the auto floor
+    A.rooms.forEach((R) => { if (R.closed && R.slab && (!lay || lay("slab")) && !(R.fs && R.fs.type && R.fs.type !== "none") && !hid("room:" + R.id + ":slab")) { const X = exterior(R); if (X) prism(X, R.z - 0.2, R.z, DEF.slab, { ak: "room", id: R.id, part: "slab" }, out); } });   // 2.631.0: the auto floor
     A.stairs.forEach((s) => { if (!hid("stair:" + s.id)) stair(s, out); });
     if (root.PPSite) { root.PPSite.build(A, out, hid); root.PPSite.buildDrives(A, out, hid); }
     if (root.PPRoads) root.PPRoads.build(A, out, hid);                     // 2.673.0: 🛤 roads, junctions, tunnels, bridges, signs   // 2.657.0: 🏊 the pools; 2.659.0: 🛣 the driveways
@@ -814,11 +849,11 @@
     A.rooms.forEach((R) => wallQuads(R).forEach((q) => { if (hid("room:" + R.id + ":wall:" + q.i)) return; const P = profile(R, q.i); if (P.length < 3) return; const [lS, lE, rE, rS] = q.quad;
       P.slice(1, -1).forEach(([t, h]) => { [[lS, lE], [rS, rE]].forEach(([A2, B2]) => { const x = A2[0] + (B2[0] - A2[0]) * t, y = A2[1] + (B2[1] - A2[1]) * t; out.lines.push([[x, y, R.z], [x, y, R.z + Math.min(h, minTop(R, q.i))]]); }); }); }));
     const underPiece = (p, q2, z) => pieces.some((pc) => Math.abs(pc.z - z) < 1e-6 && [p, q2, [(p[0] + q2[0]) / 2, (p[1] + q2[1]) / 2]].every((x) => inPoly(x, pc.quad) || segDistPoly(x, pc.quad) < 1e-4));
-    const inner = A.rooms.filter((R) => R.closed).map((R) => ({ R, P: interior(R) }));
+    const inner = A.rooms.filter((R) => R.closed && !outdoor(R)).map((R) => ({ R, P: interior(R) }));
     const faceCol = (R, m) => { if (!R.wcol || !Object.keys(R.wcol).length) return R.wall; let bi = 0, bd = Infinity; edgesOf(R).forEach((e) => { const d = segDist(m, e.a, e.b).d; if (d < bd) { bd = d; bi = e.i; } }); return wallCol(R, bi); };   // 2.640.0
     // 2.651.0: an OUTSIDE face's own wall - the room whose wall it is part of (just inside the face), that wall's outside material
     const extCol = (p, q, nO, z) => { const m = mul(add(p, q), 0.5), pin = sub(m, mul(nO, 0.03)), w = wallOwner(A, pin, z); if (w && w.R.wext && w.R.wext[w.i]) return w.R.wext[w.i];
-      if (w && w.R.wkind && w.R.wkind[w.i] === "int") return wallCol(w.R, w.i);   // 2.660.0: a wall set to interior - its inside colour both sides
+      if (w && (w.R.wkind && w.R.wkind[w.i] ? w.R.wkind[w.i] === "int" : w.R.wt && w.R.wt[w.i] && wallKind(A, w.R, w.i) === "int")) return wallCol(w.R, w.i);   // 3.566.0: + a typed wall that is an inside one (the sides of an opening in it were the house's brick)   // 2.660.0: a wall set to interior - its inside colour both sides
       const T = w && w.R.wt && w.R.wt[w.i] && root.PPWallType ? root.PPWallType.find(A, w.R.wt[w.i]) : null, oc = T && root.PPWallType.outerCol(T);   // 2.661.0: its type's outside layer
       return oc || A.ext; };
     // 2.661.0: a typed wall's layer seams on its top (a flat top)
@@ -862,6 +897,7 @@
   function fixture(I, out) {
     const op = I.op, tag = { ak: "op", id: op.id }, u = I.u, n = I.nl, o = I.o, x0 = I.x0, x1 = I.x1, z0 = I.z0, z1 = I.z1, T = I.T;
     if (op.kind === "opening") return;
+    if (root.PPOpStyles && root.PPOpStyles.draw(I, out, box)) return;      // 3.566.0: a panel lift door, an awning window
     if (op.kind === "door") {
       const fw = 0.05, d = T / 2 + 0.012, col = DEF.frame;
       box(o, u, n, x0, x0 + fw, -d, d, z0, z1, col, tag, out); box(o, u, n, x1 - fw, x1, -d, d, z0, z1, col, tag, out); box(o, u, n, x0, x1, -d, d, z1 - fw, z1, col, tag, out);
@@ -977,14 +1013,16 @@
     let W = u1 - u0, D = v1 - v0, o = add(mul(u, u0), mul(v, v0)), U = u, Vv = v;
     const along = rf.ridge === "u" ? true : rf.ridge === "v" ? false : W >= D;
     if (!along) { o = add(o, mul(u, W)); U = v; Vv = mul(u, -1); const k = W; W = D; D = k; }     // the ridge runs along U
-    return { o, U, V: Vv, W, D, top, t };
+    const F = { o, U, V: Vv, W, D, top, t };
+    if (rf.type === "hips" && root.PPHipRoof) F.ring = root.PPHipRoof.ring(A, rf, F, STRUCT_H);   // 3.566.0: the rooms' outline
+    return F;
   }
   /** 2.666.0: a roof type from what was saved / asked (skillion = shed ...); unknown = gable */
   function roofType(t) { const s = String(t || "").toLowerCase().trim(); return ROOFS.includes(s) ? s : ROOF_ALIAS[s] || "gable"; }
   /** 2.666.0: a roof's shape in its frame (x along the ridge 0..W, y across 0..D from the walls' outside, z up; top = the walls'
    *  top, tp = tan(pitch), ov = the overhang): {tops: planar polygons (the roof's underside), ups: [[profile (y, z) CCW, x0, x1]]
    *  - the gable ends / high sides walled up under it, extruded from x0 to x1}. Pure (scripts/test-roofs666.js). */
-  function roofShape(type, W, D, ov, top, tp, t, rf) {
+  function roofShape(type, W, D, ov, top, tp, t, rf, ring) {
     const H = D / 2, eave = top - ov * tp, o = rf || {}, kk = o.k != null ? o.k : ROOF_K[type];
     const c0 = [-ov, -ov, eave], c1 = [W + ov, -ov, eave], c2 = [W + ov, D + ov, eave], c3 = [-ov, D + ov, eave];
     const ends = (prof) => [[prof, 0, t], [prof, W - t, W]];
@@ -993,6 +1031,7 @@
       ups: ends([[0, top], [D, top], [D, top + D * tp]]).concat([[[[D - t, top], [D, top], [D, top + D * tp], [D - t, top + (D - t) * tp]], t, W - t]]) };
     if (type === "gable") { const rz = top + H * tp; return { tops: [[c0, c1, [W + ov, H, rz], [-ov, H, rz]], [[-ov, H, rz], [W + ov, H, rz], c2, c3]], ups: ends([[0, top], [D, top], [H, rz]]) }; }
     if (type === "hip") return hip();
+    if (type === "hips") { const T = ring && root.PPHipRoof ? root.PPHipRoof.shape(ring, ov, eave, tp) : null; return T ? { tops: T, ups: [], outline: true } : hip(); }
     if (type === "pyramid") { const ap = [W / 2, H, top + Math.min(W, D) / 2 * tp]; return { tops: [[c0, c1, ap], [c1, c2, ap], [c2, c3, ap], [c3, c0, ap]], ups: [] }; }
     if (type === "dutch") {                    // a hip up to the gablet's foot, a small gable above it at each end
       const yb = kk * H, s = ov + yb, xg1 = -ov + s, xg2 = W + ov - s, zb = top + yb * tp, rz = top + H * tp;
@@ -1042,7 +1081,7 @@
   const ICONS = new Map();
   function roofIcon(type, size) {
     const key = type + "|" + (size || 56); if (ICONS.has(key)) return ICONS.get(key);
-    const A = empty(), R = addRoom(A, rectPts([0, 0], [6, 4]), { h: 2.4 });
+    const A = empty(), R = addRoom(A, type === "hips" ? [[0, 0], [3.2, 0], [3.2, 1.6], [6.6, 1.6], [6.6, 4.6], [0, 4.6]] : rectPts([0, 0], [6, 4]), { h: 2.4 });
     addRoof(A, [R.id], { type: roofType(type), pitch: 32, over: 0.3, th: 0.12, pitch2: 64 });
     const B = build(A), V = [0.5, -0.8, 0.55], L = Math.hypot(V[0], V[1], V[2]); V[0] /= L; V[1] /= L; V[2] /= L;
     const U = [-V[1], V[0], 0], Ul = Math.hypot(U[0], U[1]); U[0] /= Ul; U[1] /= Ul;
@@ -1088,7 +1127,7 @@
     const d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], c3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const n3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
     const newell = (R) => { let x = 0, y = 0, z = 0; R.forEach((p, i) => { const q = R[(i + 1) % R.length]; x += (p[1] - q[1]) * (p[2] + q[2]); y += (p[2] - q[2]) * (p[0] + q[0]); z += (p[0] - q[0]) * (p[1] + q[1]); }); return n3([x, y, z]); };
-    const trim = rf.trimCol || DEF.trim, gcol = rf.gutterCol || "#d7d4cc", wood = "#9c7650";
+    const trim = rf.trimCol || DEF.trim, soff = rf.soffitCol || trim, gcol = rf.gutterCol || "#d7d4cc", wood = "#9c7650";
     const face = (R, col, part, nHint) => { let n = newell(R); if (nHint && d3(n, nHint) < 0) { R = R.slice().reverse(); n = m3(n, -1); } out.polys.push({ rings: [R], n, col, tag: Object.assign({}, tag0, { part }), layer: "roof" }); };
     /** a cross-section prof [[o, u] ...] (CCW) swept from A to B: o along side, u along up (both across the sweep) */
     const sweep = (A0, B0, side, up, prof, col, part) => {
@@ -1116,30 +1155,33 @@
     const keyP = (p) => p.map((c) => c.toFixed(5)).join(",");
     const ends = new Map(); eaves.forEach((e) => [e.p, e.q].forEach((x) => ends.set(keyP(x), (ends.get(keyP(x)) || 0) + 1)));
     const corner = (x) => (ends.get(keyP(x)) || 0) > 1;
+    // 3.566.0: an INSIDE corner (a valley's foot): the runs stop short there, the soffit reaches on
+    const far = (e, x) => { const k = keyP(x), o = eaves.find((q) => q !== e && (keyP(q.p) === k || keyP(q.q) === k)); return o ? (keyP(o.p) === k ? o.q : o.p) : null; }, spots = [];
     const ft = 0.025, fh = Math.max(dz + 0.01, rf.fasciaH || 0.2), ov = rf.over || 0, gw0 = 0.125, gd = 0.1;
     const roomsZ = rf.rooms.map((id) => room(A, id)).filter(Boolean).map((R) => R.z), ground = roomsZ.length ? Math.min(...roomsZ) : 0;
     eaves.forEach((e) => {
       const pw = P(e.p[0], e.p[1], e.p[2]), qw = P(e.q[0], e.q[1], e.q[2]), dW = n3(s3(qw, pw)), cw = P(e.c[0], e.c[1], e.p[2]);
       let oW = n3([dW[1], -dW[0], 0]); if (d3(oW, s3(cw, pw)) > 0) oW = m3(oW, -1);           // out = away from the face
       const L = Math.hypot(qw[0] - pw[0], qw[1] - pw[1]), cp = corner(e.p), cq = corner(e.q);
+      const turn = (x) => { const f = far(e, x); if (!f) return 1; const fw = P(f[0], f[1], f[2]), xw = P(x[0], x[1], x[2]); return d3(s3(fw, xw), oW) > 1e-6 ? -1 : 1; }, sp = cp ? turn(e.p) : 0, sq = cq ? turn(e.q) : 0;
       const hi = e.Q.reduce((b, r) => (r[2] > b[2] ? r : b), e.Q[0]), hw = P(hi[0], hi[1], hi[2]), run = Math.abs(d3(s3(hw, pw), oW)) || 1, tpe = (hw[2] - pw[2]) / run;   // its slope
-      const ext = (k) => [a3(pw, m3(dW, cp ? -k : 0)), a3(qw, m3(dW, cq ? k : 0))];
+      const ext = (k) => [a3(pw, m3(dW, -k * sp)), a3(qw, m3(dW, k * sq))];
       const Z = [0, 0, 1];
       if (fas) { const [A0, B0] = ext(ft); sweep(A0, B0, oW, Z, [[0, dz - fh], [ft, dz - fh], [ft, dz], [0, dz]], trim, "fascia"); }
-      const back = (k) => m3(oW, -k), inner = (x, end) => a3(a3(x, back(ov)), m3(dW, end === "p" ? (cp ? ov : 0) : (cq ? -ov : 0)));
+      const back = (k) => m3(oW, -k), inner = (x, end) => a3(a3(x, back(ov)), m3(dW, end === "p" ? ov * sp : -ov * sq));
       if (ov > 0.02 && eave === "boxed") {                           // a flat soffit at the fascia's bottom, back to the wall
         const zb = (fas ? dz - fh : -0.05);
-        slab([a3(pw, [0, 0, zb]), a3(qw, [0, 0, zb]), a3(inner(qw, "q"), [0, 0, zb]), a3(inner(pw, "p"), [0, 0, zb])], 0.012, trim, "soffit");
+        slab([a3(pw, [0, 0, zb]), a3(qw, [0, 0, zb]), a3(inner(qw, "q"), [0, 0, zb]), a3(inner(pw, "p"), [0, 0, zb])], 0.012, soff, "soffit");
       }
       if (ov > 0.02 && eave === "closed") {                          // a lining on the rafters' underside (on the slope)
         const zi = ov * tpe - 0.004;
-        slab([a3(pw, [0, 0, -0.004]), a3(qw, [0, 0, -0.004]), a3(inner(qw, "q"), [0, 0, zi]), a3(inner(pw, "p"), [0, 0, zi])], 0.012, trim, "soffit");
+        slab([a3(pw, [0, 0, -0.004]), a3(qw, [0, 0, -0.004]), a3(inner(qw, "q"), [0, 0, zi]), a3(inner(pw, "p"), [0, 0, zi])], 0.012, soff, "soffit");
       }
       if (ov > 0.02 && eave === "open") {                            // rafter tails, 600 mm apart, out to the fascia
         const n = Math.max(1, Math.floor((L - 0.1) / 0.6)), off = (L - (n - 1) * 0.6) / 2, ax = n3(a3(back(1), [0, 0, tpe]));
         let up = n3(c3(dW, ax)); if (up[2] < 0) up = m3(up, -1);
         for (let k = 0; k < n; k++) {
-          const t = off + k * 0.6; if ((cp && t < ov + 0.05) || (cq && t > L - ov - 0.05)) continue;
+          const t = off + k * 0.6; if ((sp > 0 && t < ov + 0.05) || (sq > 0 && t > L - ov - 0.05)) continue;
           const s0 = a3(a3(pw, m3(dW, t)), back(fas ? 0 : -0.02)), s1 = a3(a3(s0, back(ov)), [0, 0, ov * tpe]);
           sweep(s0, s1, dW, up, [[-0.0225, -0.09], [0.0225, -0.09], [0.0225, 0], [-0.0225, 0]], wood, "rafter");
         }
@@ -1151,7 +1193,12 @@
           : (() => { const r = gw / 2, c = [o0 + r, top], P0 = []; for (let i = 0; i <= 8; i++) { const a = Math.PI + Math.PI * i / 8; P0.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } for (let i = 8; i >= 0; i--) { const a = Math.PI + Math.PI * i / 8; P0.push([c[0] + (r - t) * Math.cos(a), c[1] + (r - t) * Math.sin(a)]); } return P0; })();
         sweep(A0, B0, oW, Z, prof, gcol, "gutter");
         if (rf.downpipes !== false) {                                // down the wall near the run's end, a pipe across to it
-          const at = a3(qw, m3(dW, -Math.min(0.35, L / 2))), wall = a3(at, back(ov - 0.05)), zt = at[2] + bot - 0.12, pr = [[-0.045, -0.03], [0.045, -0.03], [0.045, 0.03], [-0.045, 0.03]];
+          let along = L - Math.min(0.35, L / 2);
+          if (rf.type === "hips" && root.PPHipRoof) {                                    // 3.566.0: against a wall that is there, clear of openings, not at every step of the outline
+            const tr = [L - ov * sq - 0.2, ov * sp + 0.2, L - ov * sq - 0.6, ov * sp + 0.6, L / 2].filter((s) => s > 0.05 && s < L - 0.05), WP = (s) => { const p = a3(a3(pw, m3(dW, s)), back(ov - 0.05)); return [p[0], p[1]]; };
+            const spot = L > 1.8 && root.PPHipRoof.pipeSpot(A, STRUCT_H, tr.map(WP), spots); if (!spot) return; spots.push(spot); along = tr[tr.findIndex((s) => { const p = WP(s); return p[0] === spot[0] && p[1] === spot[1]; })];
+          }
+          const at = a3(pw, m3(dW, along)), wall = a3(at, back(ov - 0.05)), zt = at[2] + bot - 0.12, pr = [[-0.045, -0.03], [0.045, -0.03], [0.045, 0.03], [-0.045, 0.03]];
           if (zt > ground + 0.3) {
             sweep([wall[0], wall[1], ground], [wall[0], wall[1], zt], dW, oW, pr.map(([a, b]) => [a, b + 0.035]), gcol, "downpipe");
             const g0 = a3(at, [oW[0] * (o0 + gw / 2), oW[1] * (o0 + gw / 2), bot]), w0 = [wall[0] + oW[0] * 0.035, wall[1] + oW[1] * 0.035, zt];
@@ -1168,7 +1215,9 @@
       sweep(pw, qw, side, up, [[0, dz - fh], [ft, dz - fh], [ft, dz], [0, dz]], trim, "fascia");
     });
   }
-  function roof(A, rf, out) {
+  function roof(A, rf, out, lay) {
+    if (lay && !lay("eaves")) { if (!lay("roof")) return; rf = Object.assign({}, rf, { eave: "plain", fascia: false, gutter: "none" }); }
+    const p0 = out.polys.length, l0 = out.roofLines.length;
     if (rf.type === "follow") {       // 2.624.0: each rectangle room's walls' tops, out past them by the eaves
       const tag = { ak: "roof", id: rf.id };
       rf.rooms.map((id) => room(A, id)).filter(Boolean).forEach((R) => {
@@ -1183,18 +1232,19 @@
     }
     const F = roofFrame(A, rf); if (!F) return;
     let { o, V } = F; const { U, W, D, top, t } = F, ov = rf.over;
-    if (rf.flip) { o = add(o, mul(V, D)); V = mul(V, -1); }              // 2.666.0: the other side high (skillion / saltbox)
+    if (rf.flip && rf.type !== "hips") { o = add(o, mul(V, D)); V = mul(V, -1); }              // 2.666.0: the other side high (skillion / saltbox)
     const MT = root.PPStruct && root.PPStruct.roofMat(rf), tp = Math.tan(rf.pitch * Math.PI / 180), tag = { ak: "roof", id: rf.id }, col = MT && rf.col === DEF.roof ? MT.col : rf.col;   // 2.695.0: a covering's own colour until one is picked
     const P = (x, y, z) => [o[0] + U[0] * x + V[0] * y, o[1] + U[1] * x + V[1] * y, z];
     if (rf.type === "flat" || (tp < 1e-3 && rf.type !== "mansard" && rf.type !== "gambrel")) { const pts = [[-ov, -ov], [W + ov, -ov], [W + ov, D + ov], [-ov, D + ov]].map(([x, y]) => { const p = P(x, y, 0); return [p[0], p[1]]; }); prism(pts, top, top + rf.th, col, tag, out, "roof"); return; }
     const tl = rf.type === "gambrel" || rf.type === "mansard" ? Math.tan((rf.pitch2 != null ? rf.pitch2 : 60) * Math.PI / 180) : tp;
     const dz = rf.th / Math.cos(Math.atan(Math.max(tp, tl)));
-    const SH = roofShape(rf.type, W, D, ov, top, tp, t, rf), tops = SH.tops;   // 2.666.0: every type's shape (roofShape)
+    const SH = roofShape(rf.type, W, D, ov, top, tp, t, rf, F.ring), tops = SH.tops;   // 2.666.0: every type's shape (roofShape)
     if (MT) tops.forEach((Q) => root.PPStruct.roofPattern(Q, dz, rf.mat, P, out.roofLines));   // 2.695.0: ribs / tile courses on it
     const nrm = (Q) => { const a = Q[0], b = Q[1], c = Q[2], x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; const n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; return [n[0] / l, n[1] / l, n[2] / l]; };
     const W3 = (Q, k) => Q.map(([x, y, z]) => P(x, y, z + (k || 0)));   // Q = the underside (it sits on the walls' outer top edge); + dz = the top
     const keyOf = (p, q) => [p, q].map((x) => x.map((c) => c.toFixed(5)).join(",")).sort().join("|");
     const cnt = new Map(); tops.forEach((Q) => Q.forEach((p, i) => { const k = keyOf(p, Q[(i + 1) % Q.length]); cnt.set(k, (cnt.get(k) || 0) + 1); }));
+    if (SH.outline) { const ez = Math.min(...tops.flatMap((Q) => Q.map((p) => p[2]))) + 1e-4; tops.forEach((Q) => Q.forEach((p, i) => { const q = Q[(i + 1) % Q.length]; if (p[2] > ez || q[2] > ez) cnt.set(keyOf(p, q), 2); })); }   // 3.566.0: only the eaves are its border
     tops.forEach((Q) => {
       const a = W3(Q, dz), b = W3(Q), n = nrm(a);
       out.polys.push({ rings: [n[2] >= 0 ? a : a.slice().reverse()], n: n[2] >= 0 ? n : n.map((x) => -x), col, tag, layer: "roof" });
@@ -1209,6 +1259,7 @@
         out.roofLines.push([A3, B3], [A2, A3]);
       });
     });
+    if (lay && !lay("roof")) { out.polys.length = p0; out.roofLines.length = l0; }   // 3.566.0: the eaves without the roof
     eaveParts(A, rf, tops, cnt, keyOf, P, dz, out, tag);                  // 2.668.0: eaves, fascias, barge boards, gutters, downpipes
     // the gable ends (and a shed's high side) walled up under the roof, in the outside walls' colour
     const wallUp = (pts2, x0, x1) => { const Q = pts2; out.polys.push({ rings: [Q.map(([y, z]) => P(x0, y, z))], n: [-U[0], -U[1], 0], col: A.ext, tag, layer: "roof" }); out.polys.push({ rings: [Q.map(([y, z]) => P(x1, y, z)).reverse()], n: [U[0], U[1], 0], col: A.ext, tag, layer: "roof" });
@@ -1526,10 +1577,13 @@
   }
   function autoKind(A, R, i) {
     const e = edgesOf(R)[i]; if (!e) return "ext";
-    const m = mul(add(e.a, e.b), 0.5), n = left(e.u), d = tw(R, i) / 2 + 0.08, z = R.z + 0.5;
-    const probes = R.closed ? [sub(m, mul(n, d))] : [sub(m, mul(n, d)), add(m, mul(n, d))];
-    const inRoom = (p) => (A.rooms || []).some((Q) => Q !== R && Q.closed && z > Q.z - 0.05 && z < Q.z + Q.h && inPoly(p, interior(Q) || []));
-    return probes.some(inRoom) ? "int" : "ext";
+    const n = left(e.u), d = tw(R, i) / 2 + 0.08, z = R.z + 0.5;
+    const inRoom = (p) => (A.rooms || []).some((Q) => Q !== R && Q.closed && !outdoor(Q) && z > Q.z - 0.05 && z < Q.z + Q.h && inPoly(p, interior(Q) || []));
+    const inWall = (p) => (A.rooms || []).some((Q) => Q !== R && z > Q.z - 0.05 && z < Q.z + Q.h && wallQuads(Q).some((q) => inPoly(p, q.quad)));
+    // 3.566.0: what is beside its middle says it - when a wall stands exactly there (two rooms behind one long wall), what is beside the rest of it does
+    const side = (f) => { const m = add(e.a, mul(sub(e.b, e.a), f)), P = R.closed ? [sub(m, mul(n, d))] : [sub(m, mul(n, d)), add(m, mul(n, d))]; return P.some(inRoom) ? 1 : P.some(inWall) ? 0 : -1; };
+    let s = side(0.5); if (!s) s = [0.3, 0.7, 0.15, 0.85].reduce((k, f) => k + side(f), 0);
+    return s > 0 ? "int" : "ext";
   }
   /** set a wall interior / exterior (null / "auto": back to auto) */
   function setWallKind(A, id, i, k) {
@@ -1546,7 +1600,7 @@
       the half they are in; point-keyed records (jw) one on past it; the outline's hidden walls */
   function shiftEdges(A, R, i, s) {
     const up = (o, copy) => { if (!o || typeof o !== "object") return o; const out = {}; Object.keys(o).forEach((k) => { const j = +k; if (j < i) out[j] = o[k]; else if (j === i) { out[i] = o[k]; if (copy) out[i + 1] = JSON.parse(JSON.stringify(o[k])); } else out[j + 1] = o[k]; }); return out; };
-    ["wcol", "wext", "wkind", "wt", "tw"].forEach((k) => { if (R[k]) R[k] = up(R[k], true); });
+    ["wcol", "wext", "wkind", "lb", "wt", "tw"].forEach((k) => { if (R[k]) R[k] = up(R[k], true); });
     if (R.gone && R.gone.length) R.gone = R.gone.flatMap((j) => (j < i ? [j] : j === i ? [i, i + 1] : [j + 1]));
     if (R.tops && R.tops[i]) {
       const P0 = R.tops[i], hS = topAt(R, i, s), a = P0.filter((q) => q[0] < s - 1e-9).map((q) => [q[0] / s, q[1]]).concat([[1, hS]]), b = [[0, hS]].concat(P0.filter((q) => q[0] > s + 1e-9).map((q) => [(q[0] - s) / (1 - s), q[1]]));
@@ -1588,7 +1642,7 @@
   function setJoint(A, id, k, o) { const R = room(A, id); if (!R || !R.pts[k]) return false; R.jw = Object.assign({}, R.jw || {}); const q = Object.assign({}, R.jw[k] || {}, o || {}); Object.keys(q).forEach((x) => { if (q[x] == null) delete q[x]; }); if (Object.keys(q).length) R.jw[k] = cleanJw({ 0: q }, 1)[0]; else delete R.jw[k]; if (!R.jw[k]) delete R.jw[k]; return true; }
   const api = { frames, tw, isGone, setJoint, cleanJw, splitWall, openEnds, shiftEdges, joints, jointAt, mitreQuads, hull2, twinWalls, removeWall, restoreWalls, wallKind, autoKind, setWallKind, cleanGone, cleanKind, frameWidth, wallCol, setWallHeight, setWallLength, chainsBetween, exterior, opHandles, resizeOp, profile, topAt, flatTop, minTop, cutTop, moveTopPoint, moveTopSeg, removeTopPoint, removeTopSeg, topHit, topPoints, followGrid, slabEdges, snapToFloor, offsetOnFloor, moveEdge, moveEdgeBy, hiddenOf, trims, snapEdge, cleanTops,
     cleanCons, cleanLabels, DEF, OPS, STYLES, ROOFS, ROOF_LABELS, ROOF_K, roofType, roofShape, roofIcon, EAVES, GUTTERS, gutterProfile, eaveParts, LIGHTS, KELVIN, empty, of, has, clean, find, room, addRoom, rectPts, edgesOf, wallQuads, interior, opInfo, build, snapMove, moveRooms, rotateRoom, setRoom, resizeRect,
-    removeRoom, remove, duplicateRoom, roomSize, resizeRoom, selBox, moveMany, wallOwner, wallExt, cleanTex, cleanBg, roomAt, nearestWall, endNear, addJoins, applyJoins, joinsOf, butts, structH: STRUCT_H, addOp, addLight, lightSpot, addRoof, level, bbox, snapPoints, roofFrame, area2, inPoly, centroid, roomArea, segDist };
+    onLine, outdoor, wallFaces, removeRoom, remove, duplicateRoom, roomSize, resizeRoom, selBox, moveMany, wallOwner, wallExt, cleanTex, cleanBg, roomAt, nearestWall, endNear, addJoins, applyJoins, joinsOf, butts, structH: STRUCT_H, addOp, addLight, lightSpot, addRoof, level, bbox, snapPoints, roofFrame, area2, inPoly, centroid, roomArea, segDist };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPArch = api;
 })(typeof window !== "undefined" ? window : globalThis);

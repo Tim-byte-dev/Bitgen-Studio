@@ -55,7 +55,7 @@
   const cleanStruct = (s) => { const o = s && typeof s === "object" ? s : {}, st = o.stud && typeof o.stud === "object" ? o.stud : {};
     return { show: !!o.show, roof: o.roof === "tile" ? "tile" : "sheet", grade: GRADES[o.grade] ? o.grade : "MGP10",
       frame: FRAMES.some((f) => f[0] === o.frame) ? o.frame : "timber", stud: { D: Math.round(num(st.D, 90, 45, 300)), B: Math.round(num(st.B, 35, 25, 100)), grade: GRADES[st.grade] ? st.grade : "MGP10", at: num(st.at, 0.45, 0.3, 0.9) },
-      steel: STEEL.some((x) => x.id === o.steel) ? o.steel : "c89", plates: o.plates === 1 ? 1 : 2, nog: num(o.nog, 1.2, 0.6, 2), brace: o.brace !== false }; };
+      steel: STEEL.some((x) => x.id === o.steel) ? o.steel : "c89", plates: o.plates === 1 ? 1 : 2, nog: num(o.nog, 1.2, 0.6, 2), brace: o.brace !== false, bear: !!o.bear, planLayers: o.planLayers !== false, planRoof: !!o.planRoof }; };
   const studOf = (S) => (S.frame === "steel" ? STEEL.find((x) => x.id === S.steel) : { D: S.stud.D, B: S.stud.B, label: S.stud.D + " × " + S.stud.B + " " + S.stud.grade });
   const sizeName = (m) => (m.n > 1 ? m.n + "/" : "") + m.D + " × " + m.B + " " + m.grade;
 
@@ -198,22 +198,31 @@
   /** one room's walls framed -> [{R, i, parts [box descriptors {part, o, u, n, x0..z1, col} | {part, strap: [x0, z0, x1, z1], e, D}], n {...}}] */
   function wallFrames(A, R, H, S0) {
     const S = S0 || cleanStruct(A.struct); if (S.frame === "none" || R.noFrame) return [];
-    const sd = studOf(S), D = sd.D / 1000, B = sd.B / 1000, steel = S.frame === "steel", col = steel ? "#9aa0a6" : COL.timber, nTop = steel ? 1 : S.plates;
+    const sd = studOf(S), D0 = sd.D / 1000, B = sd.B / 1000, steel = S.frame === "steel", col = steel ? "#9aa0a6" : COL.timber, nTop = steel ? 1 : S.plates;
     const at = A.rooms.indexOf(R), out = [], np = R.pts.length;
     H.wallQuads(R).forEach((q) => {
-      const e = q, mid = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
-      // a wall two rooms share is framed once (by the first room)
-      if (A.rooms.slice(0, Math.max(0, at)).some((Q) => Math.abs(Q.z - R.z) < 0.01 && H.edgesOf(Q).some((f) => Math.abs(f.u[0] * e.u[1] - f.u[1] * e.u[0]) < 0.02 && H.segDist(mid, f.a, f.b).d < 0.01))) return;
-      const al = (p) => dot([p[0] - e.a[0], p[1] - e.a[1]], e.u);
+      const e = q, D = (root.PPLayers && root.PPLayers.frameDepth(A, R, q.i)) || D0;            // 3.566.0: a wall type's own frame depth (70 mm studs inside, 90 outside)
+      const al = (p) => dot([p[0] - e.a[0], p[1] - e.a[1]], e.u), offLine = (p) => Math.abs((p[0] - e.a[0]) * e.u[1] - (p[1] - e.a[1]) * e.u[0]);
+      // a wall two rooms share is framed once (by the first room) - 3.566.0: only the length that room's wall really takes
+      const done = A.rooms.slice(0, Math.max(0, at)).filter((Q) => Math.abs(Q.z - R.z) < 0.01 && !Q.noFrame).flatMap((Q) => H.edgesOf(Q).filter((f) => f.L > 1e-6 && !(Q.gone || []).includes(f.i) && Math.abs(f.u[0] * e.u[1] - f.u[1] * e.u[0]) < 0.02 && offLine(f.a) < 0.01 && offLine(f.b) < 0.01)
+        .map((f) => [Math.min(al(f.a), al(f.b)), Math.max(al(f.a), al(f.b))])).filter(([a, b]) => b > 0.02 && a < e.L - 0.02).sort((a, b) => a[0] - b[0]);
+      const free = []; { let x = 0; done.forEach(([a, b]) => { if (a - x > 0.02) free.push([x, a]); x = Math.max(x, b); }); if (e.L - x > 0.02) free.push([x, e.L]); }
+      // 3.566.0: a layered wall's frame stands where its frame layer is, not in the wall's middle
+      const LY = root.PPLayers, off = (i) => (LY ? LY.frameAt(A, R, i, H.tw(R, i), H.wallKind(A, R, i)) : 0), yc = off(e.i), red = LY && LY.shown(A) && LY.bearing(A, R, e.i, H);
+      const end = (k, v) => { const o = H.wallsAt(R, k).find((w) => w.i !== e.i), yo = o ? off(o.i) : 0; if (!o || (!yc && !yo)) return { p: v, s: al(v) }; const nl = [-e.u[1], e.u[0]], no = [-o.u[1], o.u[0]], p = [e.a[0] + nl[0] * yc, e.a[1] + nl[1] * yc], q = [o.a[0] + no[0] * yo, o.a[1] + no[1] * yo], den = e.u[0] * o.u[1] - e.u[1] * o.u[0];
+        if (Math.abs(den) < 0.05) return { p: [v[0] + nl[0] * yc, v[1] + nl[1] * yc], s: al(v) }; const t = ((q[0] - p[0]) * o.u[1] - (q[1] - p[1]) * o.u[0]) / den; return { p: [p[0] + e.u[0] * t, p[1] + e.u[1] * t], s: t }; };
+      const all = { parts: [], n: { studs: 0, jambs: 0, jacks: 0, studLen: 0, plate: 0, nog: 0, braces: 0 }, s0: Infinity, s1: -Infinity };
+      free.forEach(([fa, fb]) => {
       let s0 = Math.min(al(q.quad[0]), al(q.quad[3])), s1 = Math.max(al(q.quad[1]), al(q.quad[2]));
       const k0 = e.i, k1 = R.closed ? (e.i + 1) % np : e.i + 1, corners = [];
-      if (H.wallsAt(R, k0).length >= 2) { s0 += D / 2; corners.push(0); }
-      if (H.wallsAt(R, k1).length >= 2) { s1 -= D / 2; corners.push(1); }
+      const v0 = end(k0, e.a), v1 = end(k1, e.b);
+      if (fa > 0) s0 = fa + D / 2; else if (H.wallsAt(R, k0).length >= 2) { s0 = v0.s + D / 2; corners.push(0); }
+      if (fb < e.L) s1 = fb - D / 2; else if (H.wallsAt(R, k1).length >= 2) { s1 = v1.s - D / 2; corners.push(1); }
       if (s1 - s0 < 2 * B) return;
       const z0 = R.z, ztop = R.z + H.minTop(R, e.i), zs = z0 + B, zt = ztop - nTop * B, parts = [], n = { studs: 0, jambs: 0, jacks: 0, studLen: 0, plate: 0, nog: 0, braces: 0 };
-      const bx = (part, x0, x1, za, zb, c) => { if (x1 - x0 > 1e-4 && zb - za > 1e-4) parts.push({ part, o: e.a, u: e.u, n: e.nl, x0, x1, y0: -D / 2, y1: D / 2, z0: za, z1: zb, col: c || col }); };
-      const ops = (A.ops || []).filter((op) => op.room === R.id && op.edge === e.i).map((op) => { const I = H.opInfo(A, op); if (!I) return null; const L = lintel(A, op, H);
-        return { op, x0: I.x0, x1: I.x1, zb: op.kind === "door" ? z0 : I.z0, zh: I.z1, hd: L ? L.m.D / 1000 : D, win: op.kind !== "door" && I.z0 > z0 + 0.05, lint: !!L }; }).filter(Boolean);
+      const bx = (part, x0, x1, za, zb, c) => { if (x1 - x0 > 1e-4 && zb - za > 1e-4) parts.push({ part, o: e.a, u: e.u, n: e.nl, x0, x1, y0: yc - D / 2, y1: yc + D / 2, z0: za, z1: zb, col: c || (red ? LY.RED : col) }); };
+      const ops = (A.ops || []).filter((op) => H.onLine(A, op, R, e)).map((op) => { const I = H.opInfo(A, op); if (!I) return null; const L = lintel(A, op, H), xm = al(I.c); if (xm < s0 - op.w / 2 || xm > s1 + op.w / 2) return null;
+        return { op, x0: xm - op.w / 2, x1: xm + op.w / 2, zb: op.kind === "door" ? z0 : I.z0, zh: I.z1, hd: L ? L.m.D / 1000 : D, win: op.kind !== "door" && I.z0 > z0 + 0.05, lint: !!L }; }).filter(Boolean);
       // plates: the bottom one cut at doors
       let cuts = ops.filter((o) => !o.win && o.zb <= z0 + 1e-6).map((o) => [o.x0, o.x1]).sort((a, b) => a[0] - b[0]), x = s0;
       cuts.forEach(([a, b]) => { bx("bottom plate", x, Math.max(x, a), z0, zs); n.plate += Math.max(0, a - x); x = Math.max(x, b); }); bx("bottom plate", x, s1, z0, zs); n.plate += Math.max(0, s1 - x);
@@ -240,9 +249,11 @@
       }
       // a strap brace in each clear panel (no opening) 1.8 m or longer - nominal: the bracing design is AS 1684's / the engineer's
       if (S.brace) { let x3 = s0; const gaps = []; ops.map((o) => [o.x0 - B, o.x1 + B]).sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { gaps.push([x3, a]); x3 = Math.max(x3, b); }); gaps.push([x3, s1]);
-        gaps.forEach(([a, b]) => { if (b - a < 1.8) return; const run = Math.min(b - a - 0.1, (zt - zs) * 1.2); parts.push({ part: "strap brace", strap: [a + 0.05, zs, a + 0.05 + run, zt], e, D }); n.braces++; }); }
-      corners.filter((c) => c === 0).forEach((c) => { const v = e.a; parts.push({ part: "corner post", o: v, u: e.u, n: e.nl, x0: -D / 2, x1: D / 2, y0: -D / 2, y1: D / 2, z0: zs, z1: zt, col, post: k1 }); });
-      out.push({ R, i: e.i, parts, n, s0, s1 });
+        gaps.forEach(([a, b]) => { if (b - a < 1.8) return; const run = Math.min(b - a - 0.1, (zt - zs) * 1.2); parts.push({ part: "strap brace", strap: [a + 0.05, zs, a + 0.05 + run, zt], e, D, yc }); n.braces++; }); }
+      corners.filter((c) => c === 0).forEach((c) => { const v = v0.p; parts.push({ part: "corner post", o: v, u: e.u, n: e.nl, x0: -D / 2, x1: D / 2, y0: -D / 2, y1: D / 2, z0: zs, z1: zt, col: red ? LY.RED : col, post: k1 }); });
+      all.parts.push(...parts); Object.keys(n).forEach((k) => { all.n[k] += n[k]; }); all.s0 = Math.min(all.s0, s0); all.s1 = Math.max(all.s1, s1);
+      });
+      if (all.parts.length) out.push({ R, i: e.i, parts: all.parts, n: all.n, s0: all.s0, s1: all.s1 });
     });
     return out;
   }
@@ -312,10 +323,10 @@
     const fr = cleanRoofFr(rf.fr); if (fr.kind === "none" || rf.type === "follow" || rf.type === "flat") return null;
     const F = H.roofFrame(A, rf); if (!F) return null;
     let o = F.o, V = F.V; const { U, W, D, top, t } = F, ov = rf.over;
-    if (rf.flip) { o = [o[0] + V[0] * D, o[1] + V[1] * D]; V = [-V[0], -V[1]]; }
+    if (rf.flip && rf.type !== "hips") { o = [o[0] + V[0] * D, o[1] + V[1] * D]; V = [-V[0], -V[1]]; }
     const tp = Math.tan(rf.pitch * Math.PI / 180); if (tp < 1e-3) return null;
     const P = (x, y, z) => [o[0] + U[0] * x + V[0] * y, o[1] + U[1] * x + V[1] * y, z];
-    const tops = H.roofShape(rf.type, W, D, ov, top, tp, t, rf).tops;
+    const tops = H.roofShape(rf.type, W, D, ov, top, tp, t, rf, F.ring).tops;
     const planes = tops.map((Q) => { const n = unit(v3.crs(v3.sub(Q[1], Q[0]), v3.sub(Q[2], Q[0]))); return { Q, n: n[2] < 0 ? v3.mul(n, -1) : n, d0: Q[0] }; }).filter((p) => Math.abs(p.n[2]) > 1e-6);
     const zAt = (x, y) => { let z = null; planes.forEach((pl) => { if (!inPoly2([x, y], pl.Q)) return; const zz = pl.d0[2] - (pl.n[0] * (x - pl.d0[0]) + pl.n[1] * (y - pl.d0[1])) / pl.n[2]; if (z === null || zz > z) z = zz; }); return z; };
     const beams = [], n = { rafters: 0, rafterLen: 0, hips: 0, ridge: 0, cj: 0, cjLen: 0, purlinLen: 0, struts: 0, trusses: 0 };
@@ -354,14 +365,19 @@
         else { beam("hip / valley rafter", down(p), down(q), rb, rd + 0.05); n.hips++; } });
     } else {                                                                                             // trusses: the layout
       for (let x = 0.05; x <= W - 0.05 + 1e-6; x += fr.trussAt) {
-        const ys = []; for (let k = 0; k <= 24; k++) ys.push(-ov + (D + 2 * ov) * k / 24);
+       (F.ring && root.PPHipRoof ? root.PPHipRoof.spansX(F.ring, x) : [[0, D]]).forEach(([y0, y1]) => {       // 3.566.0: an L / T shaped house: a truss across each part
+        const S = y1 - y0, N = S > D * 0.99 ? 24 : Math.max(6, Math.ceil(24 * S / D)), ys = []; for (let k = 0; k <= N; k++) ys.push(y0 - ov + (S + 2 * ov) * k / N);
+        // 3.566.0: + where it crosses from one slope to the next (a chord straight over a valley came out through the roof)
+        tops.forEach((Q) => Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length]; if ((a[0] > x) !== (b[0] > x)) { const y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); if (y > y0 - ov + 0.01 && y < y1 + ov - 0.01) ys.push(y - 1e-4, y + 1e-4); } })); ys.sort((a, b) => a - b);
         const pts = ys.map((y) => { const z = zAt(x, y); return z === null ? null : [x, y, z - 0.05]; });
         let any = false; for (let k = 0; k + 1 < pts.length; k++) if (pts[k] && pts[k + 1]) { beam("truss top chord", pts[k], pts[k + 1], 0.035, 0.09); any = true; }
-        if (!any) continue;
-        beam("truss bottom chord", [x, 0, top + 0.045], [x, D, top + 0.045], 0.035, 0.09);
+        if (!any) return;
+        const heel = Math.min(S / 3, 0.16 / tp); if (Math.max(...pts.map((q) => (q ? q[2] : -Infinity))) < top + 0.12) return;       // 3.566.0: under the roof all the way (its ends came out through the sheets); a jack truss at a hip's end: its top chord alone
+        beam("truss bottom chord", [x, y0 + heel, top + 0.045], [x, y1 - heel, top + 0.045], 0.035, 0.09);
         const zy = (y) => { const z = zAt(x, y); return z === null ? null : z - 0.1; };
-        [[D / 4, D / 2], [3 * D / 4, D / 2], [D / 4, D / 4], [3 * D / 4, 3 * D / 4], [D / 2, D / 2]].forEach(([yb, yt]) => { const zt = zy(yt); if (zt !== null && zt > top + 0.12) beam("truss web", [x, yb, top + 0.09], [x, yt, zt], 0.035, 0.07); });
+        [[S / 4, S / 2], [3 * S / 4, S / 2], [S / 4, S / 4], [3 * S / 4, 3 * S / 4], [S / 2, S / 2]].forEach(([ya, yc]) => { const yb = y0 + ya, yt = y0 + yc; const zt = zy(yt); if (zt !== null && zt > top + 0.12 && [0.2, 0.4, 0.6, 0.8].every((f) => { const zr = zAt(x, yb + (yt - yb) * f); return zr !== null && top + 0.09 + (zt - top - 0.09) * f < zr - 0.04; })) beam("truss web", [x, yb, top + 0.09], [x, yt, zt], 0.035, 0.07); });
         n.trusses++;
+       });
       }
     }
     // the checks (rafters + ceiling joists): the sloped span between its supports
@@ -401,27 +417,37 @@
     return rows;
   }
   /** add the structure to pparch's build output (H = pparch's helpers) */
+  /** 3.566.0: rooms side by side on the same slab / raft / waffle, at one level = ONE slab with its edge beam round the outside
+   *  (not a beam under every inside wall) -> [{R (the first), X (the outline) | null}] */
+  function slabs(A, rooms, H) {
+    const by = new Map(), out = [], HR = root.PPHipRoof;
+    rooms.forEach((R) => { const fs = R.fs && clean(R.fs); if (!fs || !HR || !root.polygonClipping || !["slab", "raft", "waffle"].includes(fs.type)) { out.push({ R, X: null }); return; } const k = Math.round(R.z * 1000) + JSON.stringify(fs); if (!by.has(k)) by.set(k, []); by.get(k).push(R); });
+    by.forEach((L) => { if (L.length === 1) { out.push({ R: L[0], X: null }); return; } const rings = HR.outline(L, H); if (!rings.length) { L.forEach((R) => out.push({ R, X: null })); return; }
+      rings.forEach((X) => out.push({ R: L.find((R) => H.inPoly([(R.pts[0][0] + R.pts[1][0]) / 2, (R.pts[0][1] + R.pts[1][1]) / 2], X)) || L[0], X })); });
+    return out;
+  }
   function build(A, out, hid, H) {
-    (A.rooms || []).forEach((R) => {
-      if (!R.closed || hid("room:" + R.id + ":struct")) return;
-      plan(A, R, H).parts.forEach((p) => { const tag = { ak: "room", id: R.id, part: "struct" };
+    const LY = root.PPLayers, lay = LY ? LY.gate(A) : null;                  // 3.566.0: 🏗 the build layers
+    if (!lay || lay("slab")) slabs(A, (A.rooms || []).filter((R) => R.closed && !hid("room:" + R.id + ":struct")), H).forEach(({ R, X }) => {
+      plan(A, R, X ? Object.assign({}, H, { exterior: () => X }) : H).parts.forEach((p) => { const tag = { ak: "room", id: R.id, part: "struct" };
         if (p.prism) H.prism(p.prism, p.z0, p.z1, p.col, tag, out); else H.box(p.o, p.u, p.n, p.x0, p.x1, p.y0, p.y1, p.z0, p.z1, p.col, tag, out); });
     });
-    const S = cleanStruct(A.struct); if (!S.show) return;
-    (A.roofs || []).forEach((rf) => { if (hid("roof:" + rf.id)) return; const F = roofFrames(A, rf, H); if (!F) return; const tag = { ak: "roof", id: rf.id, part: "frame" };
+    const S = cleanStruct(A.struct); if (!S.show && !lay) return;
+    if (!lay || lay("rframe")) (A.roofs || []).forEach((rf) => { if (hid("roof:" + rf.id)) return; const F = roofFrames(A, rf, H); if (!F) return; const tag = { ak: "roof", id: rf.id, part: "frame" };
       F.beams.forEach((bm) => drawBeam(bm, ROOFCOL[bm.part] || "#c59a62", tag, out)); });
+    if (lay && !lay("frame")) return;
     if (S.frame !== "none") (A.rooms || []).forEach((R) => { if (hid("room:" + R.id) || hid("room:" + R.id + ":struct")) return;
       wallFrames(A, R, H, S).forEach((w) => { if (hid("room:" + R.id + ":wall:" + w.i)) return; const tag = { ak: "room", id: R.id, part: "frame", edge: w.i };
         w.parts.forEach((p) => {
           if (!p.strap) { H.box(p.o, p.u, p.n, p.x0, p.x1, p.y0, p.y1, p.z0, p.z1, p.col, tag, out); return; }
           const [xa, za, xb, zb] = p.strap, e = p.e, wd = 0.03;
-          [1, -1].forEach((sg) => { const y = sg * (p.D / 2 + 0.003), P = (x, z) => [e.a[0] + e.u[0] * x + e.nl[0] * y, e.a[1] + e.u[1] * x + e.nl[1] * y, z];
+          [1, -1].forEach((sg) => { const y = (p.yc || 0) + sg * (p.D / 2 + 0.003), P = (x, z) => [e.a[0] + e.u[0] * x + e.nl[0] * y, e.a[1] + e.u[1] * x + e.nl[1] * y, z];
             const rg = [P(xa, za), P(xa + wd, za), P(xb + wd, zb), P(xb, zb)]; out.polys.push({ rings: [sg > 0 ? rg : rg.slice().reverse()], n: [e.nl[0] * sg, e.nl[1] * sg, 0], col: "#6f747a", tag, layer: "main" }); });
         }); }); });
-    lintels(A, H).forEach((L) => { if (hid("op:" + L.op.id)) return; const I = L.I, D = L.m.D / 1000, w = L.m.B * L.m.n / 1000;
-      H.box(I.o, I.u, I.nl, I.x0 - 0.05, I.x1 + 0.05, -w / 2, w / 2, I.z1, I.z1 + D, L.check.ok ? COL.lintel : "#d0402b", { ak: "op", id: L.op.id, part: "lintel" }, out); });
+    lintels(A, H).forEach((L) => { if (hid("op:" + L.op.id)) return; const I = L.I, D = L.m.D / 1000, w = L.m.B * L.m.n / 1000, yc = LY ? LY.frameAt(A, I.R, L.op.edge, H.tw(I.R, L.op.edge), "ext") : 0;
+      H.box(I.o, I.u, I.nl, I.x0 - 0.05, I.x1 + 0.05, yc - w / 2, yc + w / 2, I.z1, I.z1 + D, L.check.ok ? COL.lintel : "#d0402b", { ak: "op", id: L.op.id, part: "lintel" }, out); });
   }
-  const api = { ROOFMATS, roofMat, roofLoadOf, roofPattern, ROOFFR, cleanRoofFr, roofFrames, drawBeam, STEEL, FRAMES, wallFrames, frameTotals, JOIST, GRADES, SIZES, FLOORS, SITES, PIERS, LOAD, LIMIT, clean, cleanLint, cleanStruct, cleanMember, check, choose, floorChecks, plan, lintel, lintels, schedule, build, sizeName, spans, stations };
+  const api = { slabs, ROOFMATS, roofMat, roofLoadOf, roofPattern, ROOFFR, cleanRoofFr, roofFrames, drawBeam, STEEL, FRAMES, wallFrames, frameTotals, JOIST, GRADES, SIZES, FLOORS, SITES, PIERS, LOAD, LIMIT, clean, cleanLint, cleanStruct, cleanMember, check, choose, floorChecks, plan, lintel, lintels, schedule, build, sizeName, spans, stations };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPStruct = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -131,19 +131,37 @@
     function furnAt(ev) {
       const A = AR(), q = planeAt(ev, 0); if (!q) return null;
       let z = floorAt(A, q), p = planeAt(ev, z) || q; z = floorAt(A, p);
-      if (O.furniture.type === "joinery" && root.PPJoinery) return joineryAt(A, p, z, O.furniture.spec, O.furniture.rot);   // 2.689.0
-      return root.PPFurn ? root.PPFurn.make(O.furniture.type, p, z, O.furniture.rot, O.furniture.color, O.furniture.pose) : null;
+      if (O.furniture.type === "joinery" && root.PPJoinery) return joineryAt(A, p, z, sized(O.furniture.spec), O.furniture.rot);   // 2.689.0
+      const it = root.PPFurn ? root.PPFurn.make(O.furniture.type, p, z, O.furniture.rot, O.furniture.color, O.furniture.pose) : null;
+      if (it && it.type !== "person") { if (O.furniture.pw > 0.01) it.w = O.furniture.pw; if (O.furniture.pd > 0.01) it.d = O.furniture.pd; }      // 3.566.0: its size, set before it goes down
+      return it ? mounted(A, it, p, z) : null;
+    }
+    /** a cupboard's design at the width / depth set for the next one */
+    function sized(spec) { const J = root.PPJoinery, s = J.clean(JSON.parse(JSON.stringify(spec || J.DEFAULT))); if (O.furniture.pw > 0.29) s.w = O.furniture.pw; if (O.furniture.pd > 0.14 && s.layout === "run") s.d = O.furniture.pd; return J.clean(s); }
+    /** 3.566.0: a switch, a power point, a meter box ...: its back on the nearest wall at its height (inside a room, or on the
+     *  outside of the house), a smoke alarm, a vent, a beam: up under the ceiling */
+    function mounted(A, it, p, z) {
+      const c = root.PPFurn.pieces().find((q) => q.type === it.type); if (!c || !c.mount) return it;
+      const R = P().roomAt(A, p, z);
+      if (c.mount === "ceil") { it.z = Math.round(((R ? R.z + R.h : z + 2.7) - it.h) * 1000) / 1000; return it; }
+      it.z = Math.round((z + c.up) * 1000) / 1000; let best = null;
+      const face = (a, b, n) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) return; const s = P().segDist(p, a, b); if (!best || s.d < best.d) best = { d: s.d, a, u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], L, n }; };
+      if (R && !P().outdoor(R)) P().wallFaces(R).forEach((f) => face(f.a, f.b, f.n));
+      else A.rooms.forEach((Q) => { if (Math.abs(Q.z - z) > 0.6) return; P().wallQuads(Q).forEach((q) => { if (P().wallKind(A, Q, q.i) !== "ext") return; const out = [-q.nl[0], -q.nl[1]]; face(q.quad[3], q.quad[2], out); }); });
+      if (!best || best.d > (c.free ? it.d / 2 + 0.35 : 1.2)) return it;
+      const t = Math.max(Math.min(it.w / 2, best.L / 2), Math.min(Math.max(best.L - it.w / 2, best.L / 2), (p[0] - best.a[0]) * best.u[0] + (p[1] - best.a[1]) * best.u[1]));
+      it.x = Math.round((best.a[0] + best.u[0] * t + best.n[0] * (it.d / 2 + 0.001)) * 1000) / 1000; it.y = Math.round((best.a[1] + best.u[1] * t + best.n[1] * (it.d / 2 + 0.001)) * 1000) / 1000;
+      it.rot = ((Math.round(Math.atan2(best.n[0], best.n[1]) * 180 / Math.PI) % 360) + 360) % 360; return it;
     }
     /** 2.689.0: a cupboard / shelving / walk-in robe put where the pointer is - inside a room its BACK goes against the nearest
      *  inside face of a wall, facing into the room, slid along it (flush with a corner within 15 cm); else free, turned as set */
     function jWallFor(A, p, z, D) {                                     // (wallFor(ev) is the doors' / lights' own, below)
       const R = P().roomAt(A, p, z), poly = R && P().interior(R); if (!poly || poly.length < 3) return null;
       let best = null;
-      for (let k = 0; k < poly.length; k++) {
-        const a = poly[k], b = poly[(k + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.2) continue;
-        const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], s0 = P().segDist(p, a, b);
+      P().wallFaces(R).forEach(({ a, b, u, L }, k) => {                  // 3.566.0: a step in a wall's face is one wall to a cupboard
+        if (L < 0.2) return; const s0 = P().segDist(p, a, b);
         if (!best || s0.d < best.d) best = { R, a, b, u, L, d: s0.d, k };
-      }
+      });
       return best && best.d <= Math.max(1.2, (D || 0) + 0.6) ? best : null;
     }
     /** 2.689.0: ↔ Fit the wall - the cupboard as wide as the wall behind it (L / U: as deep as the room), against it */
@@ -248,7 +266,7 @@
       if (tool === "door" || tool === "window") {
         const w = st.w || wallFor(ev); if (!w) { ctx.status("point at a wall - a " + tool + " goes in a wall"); return; }
         const b = before(), kind = tool === "door" && O.door.style === "opening" ? "opening" : tool;
-        const o = tool === "door" ? { w: O.door.w, h: O.door.h, sill: 0, style: kind === "opening" ? "plain" : O.door.style } : { w: O.window.w, h: O.window.h, sill: O.window.sill, style: O.window.style };
+        const o = tool === "door" ? { w: O.door.w, h: O.door.h, sill: 0, style: kind === "opening" ? "plain" : O.door.style, flip: !!O.door.flip, dir: swingAway(A, w) } : { w: O.window.w, h: O.window.h, sill: O.window.sill, style: O.window.style };
         const op = P().addOp(A, kind, w, o); st.last = op.id;
         done(kind, b); ctx.status((kind === "opening" ? "▯ an opening" : tool === "door" ? "🚪 a door" : "🪟 a window") + " in " + w.R.name + "'s wall - drag it along (Select), its size in the panel"); return;
       }
@@ -354,6 +372,9 @@
     }
     function up() { /* the tools are click-click */ }
     function dbl() { if (tool === "wall" && st.pts && st.pts.length >= 2) finishWall(false); }
+    /** 3.566.0 (Tim: "you have br3, br4 and the bathroom doors swinging the wrong way"): a door in a wall between two rooms opens into
+     *  the room on the pointer's side of it (it opened into whichever room was drawn first); an outside door opens in, as before */
+    const swingAway = (A, w) => !!(w && w.side < 0 && P().wallKind(A, w.R, w.edge) === "int");
     function wallFor(ev) {
       const H = hitAt(ev); if (!H) return null;
       const w = P().nearestWall(AR(), H.xy, 0.35, H.z); if (!w) return null;
@@ -1194,6 +1215,7 @@
         const pl = SS.plan(AR(), R, SH());
         pl.members.forEach((m) => box.appendChild(el("div", "pphint", "• " + m.kind + ": " + m.size + " - " + m.count + (m.len ? ", " + m.len.toFixed(1) + " m" : ""))));
         pl.notes.forEach((t) => { const d = el("div", "pphint", "⚠ " + t); d.dataset.ppnote = "1"; box.appendChild(d); });
+        btns([["⤢ The same under every room", ch(() => { const A2 = AR(), v = JSON.stringify(SS.clean(R.fs)); A2.rooms.forEach((Q) => { if (Q.closed && Math.abs(Q.z - R.z) < 0.01) Q.fs = JSON.parse(v); }); }), "Every room on this storey - side by side on one kind of slab they stand on ONE slab, its edge beams round the outside"]]);   // 3.566.0
         box.appendChild(el("div", "pphint", GUIDE));
       }
       function structOp(op) {
@@ -1250,6 +1272,11 @@
           const auto = P().autoKind(AR(), R, i), kin = (R.wkind && R.wkind[i]) || "auto";
           selIn("Interior / exterior", kin, [["auto", "Auto (" + (auto === "int" ? "interior" : "exterior") + ")"], ["int", "Interior"], ["ext", "Exterior"]], ch((v) => { P().setWallKind(AR(), id, i, v); }));
           if (R.wkind && R.wkind[i] === "int") box.appendChild(el("div", "pphint", "Interior: its outside face takes its inside colour (unless it has its own Outside colour)."));
+          const LY = root.PPLayers;                                        // 3.566.0: does it carry load
+          if (LY) { const own = R.lb ? R.lb[i] : null, ab = LY.autoBearing(AR(), R, i, SH());
+            selIn("Load-bearing", own == null ? "auto" : own ? "yes" : "no", [["auto", "Auto (" + (ab ? "yes" : "no") + ")"], ["yes", "Yes"], ["no", "No"]], ch((v) => { const Q = rm(AR()); Q.lb = Object.assign({}, Q.lb || {}); if (v === "auto") delete Q.lb[i]; else Q.lb[i] = v === "yes"; }));
+            chkIn("Show load-bearing walls in red", LY.shown(AR()), ch((v) => { AR().struct = Object.assign(SS.cleanStruct(AR().struct), { bear: v }); }));
+            box.appendChild(el("div", "pphint", "A guide from the roof frame and the storey above - before a wall comes out, ask an engineer.")); }
           shownIn("room:" + id + ":wall:" + i);
           const tw = P().twinWalls(AR(), R, i);
           btns([["🗑 Take this wall out", () => takeOut(id, i), "Just this wall - the floor and ceiling stay, the side open" + (tw.length ? " (" + tw.map((w) => w.R.name).join(", ") + "'s wall on the same line too)" : "") + " · Delete · Eraser"]]);
@@ -1325,8 +1352,10 @@
           if (tool === "room") { numIn("Width", o.w || 0, opt("w"), 0.05, 0, 500, "m"); numIn("Length", o.l || 0, opt("l"), 0.05, 0, 500, "m");   // 2.647.0
             box.appendChild(el("div", "pphint", fixedSize() ? "Width × Length set: one click puts the room there (its corner at the pointer). 0 = draw it with two clicks." : "Width and Length 0: draw the room with two corners - or set both for a room that size in one click.")); }
           box.appendChild(el("div", "pphint", "Drawn along a floor's (J) edge, the wall's outside face sits the offset in from it. Corners snap to floors' edges.")); }
-        if (tool === "door") { selIn("Style", o.style, [["single", "Single"], ["double", "Double"], ["sliding", "Sliding glass"], ["glass", "Glass panel"], ["opening", "An opening (no door)"]], opt("style")); numIn("Width", o.w, opt("w"), 0.05, 0.3, 10, "m"); numIn("Height", o.h, opt("h"), 0.05, 0.5, 10, "m"); }
-        if (tool === "window") { selIn("Style", o.style, [["single", "Single pane"], ["double", "Two panes"], ["slider", "Sliding"]], opt("style")); numIn("Width", o.w, opt("w"), 0.05, 0.2, 20, "m"); numIn("Height", o.h, opt("h"), 0.05, 0.2, 10, "m"); numIn("Elevation (height from floor)", o.sill, opt("sill"), 0.05, 0, 10, "m"); }
+        if (tool === "door") { selIn("Style", o.style, [["single", "Single"], ["double", "Double"], ["sliding", "Sliding glass"], ["glass", "Glass panel"], ["cavity", "Cavity slider"], ["panel", "Panel lift garage door"], ["opening", "An opening (no door)"]], opt("style")); numIn("Width", o.w, opt("w"), 0.05, 0.3, 10, "m"); numIn("Height", o.h, opt("h"), 0.05, 0.5, 10, "m");
+          if (o.style !== "opening" && o.style !== "sliding" && o.style !== "panel" && o.style !== "double") chkIn(o.style === "cavity" ? "Slides the other way" : "Hinged on the other side", !!o.flip, opt("flip"));
+          box.appendChild(el("div", "pphint", "Between two rooms it opens into the one on the side of the wall you click.")); }
+        if (tool === "window") { selIn("Style", o.style, [["single", "Single pane"], ["double", "Two panes"], ["slider", "Sliding"], ["awning", "Awning (top-hung)"]], opt("style")); numIn("Width", o.w, opt("w"), 0.05, 0.2, 20, "m"); numIn("Height", o.h, opt("h"), 0.05, 0.2, 10, "m"); numIn("Elevation (height from floor)", o.sill, opt("sill"), 0.05, 0, 10, "m"); }
         if (tool === "floor") { numIn("Top at", o.z, opt("z"), 0.05, -100, 1000, "m"); numIn("Thickness", o.th, opt("th"), 0.01, 0.01, 5, "m"); }
         if (tool === "roof") { roofFields(o, (k) => (k === "gutterSet" ? (v) => { if (v.pp && PL) PL.keep(AR(), v.pp); o.gutter = v.gutter; o.gutterP = v.gutterP; keepOpt(); props(); } : opt(k)));
           btns([["△ Roof the whole storey", () => roofAll(), "One roof over every room on the ground floor (or the picked room's floor)"]]); }
@@ -1339,6 +1368,8 @@
         }
         if (tool === "furniture" && root.PPFurn) {                       // 2.628.0: the House builder's library + the project's 3D models
           const F = root.PPFurn, cats = F.categories().concat(root.PPJoinery ? ["Cupboards & shelving"] : [], ["People", "3D models"]);       // 2.630.0: + 🧍 People; 2.689.0: + 🗄
+          const key = o.type === "joinery" ? "j:" + ((o.spec || {}).name || "") : o.type; if (o.pk !== key) { o.pk = key; o.pw = 0; o.pd = 0; }                                    // 3.566.0: another piece: its own size again
+          const sizeIn = () => { numIn("Width (0 = its own)", o.pw || 0, opt("pw"), 0.05, 0, 12, "m"); numIn("Depth (0 = its own)", o.pd || 0, opt("pd"), 0.05, 0, 12, "m"); };
           if (!cats.includes(o.cat)) o.cat = cats[0];
           selIn("Category", o.cat, cats.map((c) => [c, c]), (v) => { o.cat = v; const first = F.pieces().find((p) => p.cat === v); if (first) o.type = first.type; keepOpt(); props(); });
           if (o.cat === "Cupboards & shelving" && root.PPJoinery) {           // 2.689.0: built-in robes, walk-in robes, shelving
@@ -1356,6 +1387,7 @@
             const D = JJ.dims(o.spec);
             box.appendChild(el("div", "pphint", "🗄 " + o.spec.name + " · " + Math.round(D.w * 1000) + " × " + Math.round(D.d * 1000) + " × " + Math.round(D.h * 1000) + " mm · " + JJ.LAYOUTS[o.spec.layout]));
             btns([["🗄 Design / change…", () => { if (!root.PPJoineryDlg) return; root.PPJoineryDlg.open({ spec: o.spec, title: "🗄 Cupboards & shelving - the next one you put down", ok: "Use it", onOK: (sp) => { o.spec = sp; keepOpt(); props(); ctx.status("🗄 " + sp.name + " - click against a wall in a room to put it there"); } }); }, "Change its size, layout, bays, doors, handles, colours - and save it as your own template"]]);
+            sizeIn();
             numIn("Turn (free)", o.rot, (v) => { o.rot = ((Math.round(v) % 360) + 360) % 360; keepOpt(); props(); }, 15, -360, 360, "°");
             box.appendChild(el("div", "pphint", "In a room it goes with its back against the nearest wall, facing in, flush into a corner; outside a room it stands free, turned as set."));
           } else if (o.cat === "People") {
@@ -1371,6 +1403,7 @@
             const grid = el("div", "ppfurn"); grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:3px;margin:4px 0";
             list.forEach((p) => { const b = el("button", "ghost" + (p.type === o.type ? " on" : ""), p.label); b.type = "button"; b.dataset.type = p.type; b.title = p.w + " × " + p.d + " × " + p.h + " m"; b.style.cssText = "font-size:11px;padding:2px 4px;text-align:left" + (p.type === o.type ? ";outline:1px solid var(--tiger,#f59e2c)" : ""); b.onclick = () => { o.type = p.type; keepOpt(); props(); ctx.status("🛋 " + p.label + " - click on a floor"); }; grid.appendChild(b); });
             box.appendChild(grid);
+            sizeIn();
             numIn("Turn", o.rot, (v) => { o.rot = ((Math.round(v) % 360) + 360) % 360; keepOpt(); props(); }, 15, -360, 360, "°");
             chkIn("Own colour", !!o.color, (v) => { o.color = v ? "#8a8378" : ""; keepOpt(); props(); });
             if (o.color) colIn("Colour", o.color, (v) => { o.color = v; keepOpt(); });
@@ -1430,6 +1463,7 @@
         numIn("Floor level", R.z, ch((v) => P().setRoom(AR(), R.id, { z: v })), 0.05, -100, 1000, "m");
         matIn(R.closed ? "Walls inside" : "Wall", R.wall, ch((v) => { R.wall = v; }));
         if (R.closed) { matIn("Floor", R.floor, ch((v) => { R.floor = v; })); matIn("Ceiling", R.ceilCol, ch((v) => { R.ceilCol = v; })); chkIn("Has a floor", R.floorOn, ch((v) => { R.floorOn = v; })); selIn("Ceiling", !R.ceilOn ? "none" : R.ceil === "follow" ? "follow" : "flat", [["none", "None"], ["flat", "Flat"], ["follow", "Follows the walls' slope"]], ch((v) => { R.ceilOn = v !== "none"; R.ceil = v === "follow" ? "follow" : "flat"; })); }   // 2.624.0
+        if (R.closed) btns([["▦ This floor in every room", ch(() => { const A2 = AR(); A2.rooms.forEach((Q) => { if (Q.closed) Q.floor = R.floor; }); }), "Its tiles, timber, carpet … in the other rooms too"]]);   // 3.566.0
         if (R.closed) {                                                   // 2.631.0: the auto floor slab + the auto roof for this room
           chkIn("Floor slab under the walls", !!R.slab, ch((v) => { R.slab = v; }));
           structRoom(R);                                                  // 2.692.0: the floor system (piers, bearers, joists / slabs)
@@ -1440,8 +1474,12 @@
           const own = AR().roofs.find((rf) => rf.rooms.includes(R.id));
           chkIn("Roof", !!own, ch((v) => { const A2 = AR(); if (v && !A2.roofs.some((rf) => rf.rooms.includes(R.id))) P().addRoof(A2, [R.id], roofOpts()); if (!v) A2.roofs.forEach((rf) => { rf.rooms = rf.rooms.filter((q) => q !== R.id); }), A2.roofs = A2.roofs.filter((rf) => rf.rooms.length); }));
         }
-        if (R.gone && R.gone.length) btns([["↺ Put back " + (R.gone.length === 1 ? "wall " + (R.gone[0] + 1) : "its " + R.gone.length + " walls taken out"), ch(() => P().restoreWalls(AR(), R.id)), "The walls taken out of this room (Wall " + R.gone.map((k) => k + 1).join(", ") + ")"]]);   // 2.660.0
-        matIn("Outside walls (all)", AR().ext, ch((v) => { const A2 = AR(); A2.ext = v; A2.rooms.forEach((Q) => { Q.wext = {}; }); }));   // 2.651.0: every wall's own outside too
+        if (R.closed) chkIn("Open all round (a porch, an outdoor room on posts)", P().outdoor(R) && R.gone.length > 0, ch((v) => {   // 3.566.0: only this room's own walls - the house beside it keeps its wall, now an outside one
+          const Q = P().room(AR(), R.id); Q.gone = v ? Q.pts.map((_, i) => i) : []; if (v) { AR().ops = AR().ops.filter((o) => o.room !== Q.id); Q.skirtOn = Q.corniceOn = false; } }));
+        if (R.gone && R.gone.length && !P().outdoor(R)) btns([["↺ Put back " + (R.gone.length === 1 ? "wall " + (R.gone[0] + 1) : "its " + R.gone.length + " walls taken out"), ch(() => P().restoreWalls(AR(), R.id)), "The walls taken out of this room (Wall " + R.gone.map((k) => k + 1).join(", ") + ")"]]);   // 2.660.0
+        matIn("Outside walls (all)", AR().ext, ch((v) => { const A2 = AR(); A2.ext = v; A2.rooms.forEach((Q) => { Q.wext = {}; });
+          // 3.566.0: walls with a wall type show their outside layer - it takes the material too
+          const WT = root.PPWallType; if (WT) { const used = new Set(A2.rooms.flatMap((Q) => Object.keys(Q.wt || {}).filter((k) => P().wallKind(A2, Q, +k) === "ext").map((k) => Q.wt[k]))); (A2.wtypes || []).forEach((T) => { const L0 = T.layers[0]; if (used.has(T.id) && L0 && WT.LAYERS[L0.k] && WT.LAYERS[L0.k].finish) L0.col = v; }); } }));   // 2.651.0: every wall's own outside too
         btns([["⟳ 90°", ch(() => P().rotateRoom(AR(), R.id, 90)), "Turn it a quarter round its middle"], ["⧉ Duplicate", () => dupRoom(R.id), "A copy beside it, sharing its wall"],
           ["△ Roof", () => { const b = before(); const rf = P().addRoof(AR(), [R.id], roofOpts()); done("roof", b, { ak: "roof", id: rf.id }); }, "A roof over this room"], ["🗑 Delete", eraseSel, "Delete (its doors, windows and lights too)"]]);
         box.appendChild(el("div", "pphint", "Drag it (Select) - a wall near another room's wall snaps onto it and they share it. Shift keeps the drag straight."));
@@ -1453,13 +1491,13 @@
         const op = x, I = P().opInfo(AR(), op), R = P().room(AR(), op.room);
         head((op.kind === "door" ? "🚪 Door" : op.kind === "window" ? "🪟 Window" : "▯ Opening") + " · " + (R ? R.name : ""));
         selIn("Kind", op.kind, [["door", "Door"], ["window", "Window"], ["opening", "Opening"]], ch((v) => { const d = P().OPS[v]; op.kind = v; op.style = d.style; op.sill = d.sill; if (v === "window") { op.h = Math.min(op.h, d.h); op.col = P().DEF.frame; } else op.col = v === "door" ? P().DEF.door : P().DEF.frame; }));
-        if (op.kind !== "opening") selIn("Style", op.style, P().STYLES[op.kind].map((s) => [s, s[0].toUpperCase() + s.slice(1)]), ch((v) => { op.style = v; }));
+        if (op.kind !== "opening") selIn("Style", op.style, P().STYLES[op.kind].map((s) => [s, s === "panel" ? "Panel lift garage door" : s === "cavity" ? "Cavity slider" : s === "awning" ? "Awning (top-hung)" : s[0].toUpperCase() + s.slice(1)]), ch((v) => { op.style = v; }));
         numIn("Width", op.w, ch((v) => { op.w = v; }), 0.05, 0.2, 20, "m"); numIn("Height", op.h, ch((v) => { op.h = v; }), 0.05, 0.2, 20, "m");
         if (op.kind !== "door") numIn("Elevation (height from floor)", op.sill, ch((v) => { op.sill = Math.max(0, v); }), 0.05, 0, 20, "m");   // 2.625.0
         if (I) numIn("From the corner", Math.max(0, I.x0), ch((v) => { op.at = v + op.w / 2; }), 0.05, 0, 500, "m");
         if (op.kind !== "opening") matIn(op.kind === "door" ? "Door" : "Frame", op.col, ch((v) => { op.col = v; }));
         if (op.kind === "window" || op.style === "glass" || op.style === "sliding") matIn("Glass", op.glass || "#9ec5e8", ch((v) => { op.glass = v; }));   // 2.651.0
-        if (op.kind === "door") chkIn("Handle on the other side", op.flip, ch((v) => { op.flip = v; }));
+        if (op.kind === "door") chkIn(op.style === "cavity" ? "Slides the other way" : "Handle on the other side", op.flip, ch((v) => { op.flip = v; }));
         if (op.kind !== "opening") {                                     // 2.640.0: its frame (architrave) + a window's sill, as profiles
           const findOp = (A2) => A2.ops.find((q) => q.id === op.id);
           profRow(op.kind === "door" ? "Door frame" : "Window frame", op.kind === "door" ? "doorframe" : "windowframe", op.frameP, findOp, "frameP", true);
@@ -1469,8 +1507,9 @@
         if (op.kind !== "opening") {                                     // 2.631.0: how far it is open, which way
           numIn("Open", op.open || 0, ch((v) => { op.open = Math.max(0, Math.min(100, Math.round(v))); }), 5, 0, 100, "%");
           const sliding = op.style === "sliding" || op.style === "slider";
-          chkIn(sliding ? "The other pane slides" : op.kind === "door" ? "Opens outward" : "Opens inward", !!op.dir, ch((v) => { op.dir = v; }));
+          if (op.style !== "cavity") chkIn(sliding ? "The other pane slides" : op.kind === "door" ? "Opens outward" : "Opens inward", !!op.dir, ch((v) => { op.dir = v; }));
         }
+        if (op.kind !== "opening") btns([["🎨 Every other " + (op.kind === "door" ? "door" : "window") + " like this", ch(() => { AR().ops.forEach((q) => { if (q.id !== op.id && q.kind === op.kind && q.style !== "panel") Object.assign(q, { col: op.col, glass: op.glass, frameP: op.frameP, sillP: op.sillP, trimCol: op.trimCol }); }); }), "Its colour, glass, frame and sill on all of them (their sizes and styles stay)"]]);   // 3.566.0
         structOp(op);                                                     // 2.692.0: its lintel
         btns([["🗑 Delete", eraseSel]]);
         box.appendChild(el("div", "pphint", "Drag it (Select) along its wall, onto another wall" + (op.kind !== "door" ? ", or up / down (its elevation)" : "") + ". Drag a grip (the small squares on its sides, top" + (op.kind !== "door" ? " and bottom" : "") + ") to resize it."));
@@ -1493,7 +1532,7 @@
         numIn("Thickness", rf.th, ch((v) => { rf.th = v; }), 0.01, 0.02, 2, "m");
         selIn("Ridge", rf.ridge, [["auto", "Along the long side"], ["u", "Along the first wall"], ["v", "Across the first wall"]], ch((v) => { rf.ridge = v; }));
         matIn("Colour", rf.col, ch((v) => { rf.col = v; }));
-        if (rf.fascia || (rf.eave && rf.eave !== "plain")) matIn("Fascia / soffit colour", rf.trimCol, ch((v) => { rf.trimCol = v; }));   // 2.668.0
+        if (rf.fascia || (rf.eave && rf.eave !== "plain")) { matIn("Fascia / soffit colour", rf.trimCol, ch((v) => { rf.trimCol = v; })); matIn("Soffit (under the eaves)", rf.soffitCol || rf.trimCol, ch((v) => { rf.soffitCol = v; })); }   // 2.668.0
         if (rf.gutter && rf.gutter !== "none") matIn("Gutter colour", rf.gutterCol, ch((v) => { rf.gutterCol = v; }));
         structRoof(rf);                                                    // 2.694.0: its frame
         btns([["△ Over the whole storey", ch(() => { const R0 = P().room(AR(), rf.rooms[0]); rf.rooms = P().level(AR(), R0 ? R0.z : 0); }), "Every room on its floor under this roof"], ["🗑 Delete", eraseSel]]);
@@ -1563,7 +1602,7 @@
         boxed: wrap('<rect x="4" y="16" width="2.4" height="7" fill="#f2efe8" stroke="#2a2622" stroke-width=".5"/><rect x="4" y="22" width="22" height="1.6" fill="#f2efe8" stroke="#2a2622" stroke-width=".5"/>'),
         closed: wrap('<rect x="4" y="16" width="2.4" height="6" fill="#f2efe8" stroke="#2a2622" stroke-width=".5"/><path d="M6.4 20.2 L26 13.7 L26 15.3 L6.4 21.8 Z" fill="#f2efe8" stroke="#2a2622" stroke-width=".5"/>') };
     })();
-    const ROOF_SHORT = { gable: "Gable", hip: "Hip", shed: "Skillion", dutch: "Dutch gable", jerkin: "Clipped gable", gambrel: "Gambrel", mansard: "Mansard", saltbox: "Saltbox", pyramid: "Pyramid", butterfly: "Butterfly", flat: "Flat", follow: "Follow walls" };
+    const ROOF_SHORT = { gable: "Gable", hip: "Hip", hips: "Hip + valleys", shed: "Skillion", dutch: "Dutch gable", jerkin: "Clipped gable", gambrel: "Gambrel", mansard: "Mansard", saltbox: "Saltbox", pyramid: "Pyramid", butterfly: "Butterfly", flat: "Flat", follow: "Follow walls" };
     const K_LABEL = { dutch: "Hip part of the rise", jerkin: "Clipped part of the rise", gambrel: "Break - in from the walls", mansard: "Break - in from the walls", saltbox: "Ridge - from the front" };
     /** the Roof tool's options for a new roof (2.666.0: + its proportion, lower pitch, flip) */
     function roofOpts() { const r = O.roof; return { type: r.type, pitch: r.pitch, over: r.over, k: r.k != null && P().ROOF_K[r.type] != null ? r.k : null, pitch2: r.pitch2 != null ? r.pitch2 : 60, flip: !!r.flip,

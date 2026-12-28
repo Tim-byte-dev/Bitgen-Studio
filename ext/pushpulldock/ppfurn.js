@@ -11,7 +11,7 @@
   "use strict";
   const HG = () => root.H3HouseGeo || (typeof require === "function" ? require("../../static/housegeo.js") : null);
   const r3 = (x) => Math.round(x * 1000) / 1000;
-  function pieces() { const C = HG().CATALOGUE; return Object.keys(C).filter((k) => !C[k].hidden).map((k) => ({ type: k, label: C[k].label, cat: C[k].cat, w: C[k].w, d: C[k].d, h: C[k].h })); }
+  function pieces() { const C = HG().CATALOGUE; return Object.keys(C).filter((k) => !C[k].hidden).map((k) => ({ type: k, label: C[k].label, cat: C[k].cat, w: C[k].w, d: C[k].d, h: C[k].h, mount: C[k].mount || "", up: C[k].up || 0, free: !!C[k].free })); }
   function categories() { const out = []; pieces().forEach((p) => { if (!out.includes(p.cat)) out.push(p.cat); }); return out; }
   /* 2.630.0: 🧍 people (the House builder's mannequins - H3HouseGeo.POSES / personParts): type "person", pose, h, name */
   /* 2.664.0 (Tim: "can you use these models for our mannequins"): + "mannequin" - the female mannequin model by dimasalcalde and
@@ -58,9 +58,21 @@
   /* ---- three.js: the House builder's look (its materials + procedural textures - copied from static/housebuilder.js) */
   const TEX = {};
   function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  /** 3.566.0: a brick wall to scale - a metre of it: 4 stretchers by 12 courses (230 x 76 mm with a 10 mm joint is 240 x 86: near
+      enough to close at a metre), every brick its own shade, a pale joint */
+  const CLAY = { bricks_brown: [156, 116, 92], bricks_red: [146, 74, 54], bricks_grey: [122, 120, 117], bricks_cream: [214, 192, 152] };
+  function bricks(T, kind) {
+    const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), rnd = mulberry(kind.length * 104729), K = CLAY[kind] || CLAY.bricks_brown, R = 12, N = 4, bh = S / R, bw = S / N, j = 10.5;
+    x.fillStyle = "#b9b2a6"; x.fillRect(0, 0, S, S); for (let i = 0; i < 9000; i++) { x.fillStyle = "rgba(0,0,0," + rnd() * 0.12 + ")"; x.fillRect(rnd() * S, rnd() * S, 2, 2); }
+    for (let r = 0; r < R; r++) { const tone = []; for (let k = 0; k < N; k++) tone.push([rnd(), rnd()]); for (let k = -1; k < N; k++) { const q = tone[(k + N) % N], f = 0.72 + q[0] * 0.5, w = (q[1] - 0.5) * 22, px = k * bw + (r % 2) * bw / 2 + j / 2, py = r * bh + j / 2;
+      x.fillStyle = "rgb(" + K.map((v, m) => Math.max(0, Math.min(255, Math.round(v * f + (m === 0 ? w : m === 2 ? -w / 2 : 0))))).join() + ")"; x.fillRect(px, py, bw - j, bh - j); x.fillStyle = "rgba(255,255,255,.06)"; x.fillRect(px, py, bw - j, 3); x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(px, py + bh - j - 4, bw - j, 4); } }
+    for (let i = 0; i < 26000; i++) { x.fillStyle = rnd() < 0.6 ? "rgba(0,0,0," + rnd() * 0.16 + ")" : "rgba(255,240,220," + rnd() * 0.1 + ")"; x.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 3); }
+    const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; TEX[kind] = tex; return tex;
+  }
   function texture(T, kind) {
     if (!kind) return null;
     if (TEX[kind]) return TEX[kind];
+    if (/^bricks_/.test(kind)) return bricks(T, kind);
     var c = document.createElement("canvas"); c.width = c.height = 256; var x = c.getContext("2d"), rnd = mulberry(kind.length * 7919);
     x.fillStyle = "#ffffff"; x.fillRect(0, 0, 256, 256);
     var noise = function (n, a) { for (var i = 0; i < n; i++) { x.fillStyle = "rgba(0,0,0," + (rnd() * a) + ")"; x.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2); } };
@@ -142,7 +154,7 @@
     if (!isMat(col)) return { color: col, map: null, rough: 0.9 };
     if (isTex(col)) { const map = texOf(T, col.slice(4)); return { color: map ? "#ffffff" : hex(col), map, rough: 0.85 }; }
     const m = HG().MATERIALS[col.slice(4)] || {};
-    return { color: m.color || "#cccccc", map: m.tex ? texture(T, m.tex) : null, rough: m.rough != null ? m.rough : 0.9 };
+    return { color: m.painted && m.tex ? "#ffffff" : m.color || "#cccccc", map: m.tex ? texture(T, m.tex) : null, rough: m.rough != null ? m.rough : 0.9 };
   }
   /** metre UVs for flat triangles (positions xyz ...): each triangle projected on its own plane - one texture a metre */
   function uvs(pos) {

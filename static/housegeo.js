@@ -29,17 +29,22 @@
     plaster: { label: "Plaster", color: "#ece6dc", rough: 0.9, tex: "plaster" },
     paint: { label: "Paint", color: "#d9d4ca", rough: 0.85 },
     brick: { label: "Brick", color: "#a4573f", rough: 0.95, tex: "brick" },
+    // 3.566.0: painted = the pattern has its own colours (the colour here: what it averages to)
+    brick_brown: { label: "Brown brick", color: "#a07a63", rough: 0.95, tex: "bricks_brown", painted: true }, brick_red: { label: "Red brick", color: "#8d4a38", rough: 0.95, tex: "bricks_red", painted: true }, brick_grey: { label: "Grey brick", color: "#7d7b78", rough: 0.95, tex: "bricks_grey", painted: true }, brick_cream: { label: "Cream brick", color: "#cdb893", rough: 0.95, tex: "bricks_cream", painted: true },
     stone: { label: "Stone", color: "#9b968c", rough: 0.95, tex: "stone" },
     concrete: { label: "Concrete", color: "#a8a49d", rough: 0.95, tex: "concrete" },
     oak: { label: "Oak floor", color: "#b98a5a", rough: 0.6, tex: "planks" },
     walnut: { label: "Walnut floor", color: "#6e4a32", rough: 0.55, tex: "planks" },
     tile: { label: "Tiles", color: "#dcdcd6", rough: 0.35, tex: "tiles" },
+    tile_grey: { label: "Grey tiles (large)", color: "#b9b4ab", rough: 0.4, tex: "tiles" },
     tile_dark: { label: "Dark tiles", color: "#4a4a4c", rough: 0.35, tex: "tiles" },
     marble: { label: "Marble", color: "#eeeae4", rough: 0.2, tex: "marble" },
     carpet: { label: "Carpet", color: "#8a8378", rough: 1, tex: "carpet" },
+    carpet_beige: { label: "Beige carpet", color: "#b7a68e", rough: 1, tex: "carpet" },
     grass: { label: "Grass", color: "#5f8a3c", rough: 1, tex: "carpet" },
     wood: { label: "Wood", color: "#a07650", rough: 0.6, tex: "grain" },
     wood_dark: { label: "Dark wood", color: "#5a3d2a", rough: 0.55, tex: "grain" },
+    wood_oak: { label: "Oak", color: "#c09a68", rough: 0.55, tex: "grain" },
     fabric: { label: "Fabric", color: "#6f7480", rough: 1, tex: "carpet" },
     leather: { label: "Leather", color: "#5b3a26", rough: 0.5 },
     linen: { label: "Linen", color: "#f1ede6", rough: 1 },
@@ -103,6 +108,8 @@
     else { arm(-0.25 * k, 0, 0.8 * k, 1.42 * k); arm(0.25 * k, 0, 0.8 * k, 1.42 * k); }
     return P;
   }
+  /** 3.566.0: cupboard fronts: a gap between the doors (one for every half metre), a handle on each */
+  function fronts(w, y, z0, z1, low) { var n = Math.max(1, Math.round(w / 0.5)), P = []; for (var i = 0; i < n; i++) { var x = -w / 2 + (i + 0.5) * w / n; if (i) P.push(B(-w / 2 + i * w / n, y, z0 + 0.005, z1 - 0.005, 0.005, 0.004, "black")); P.push(B(x + (i % 2 ? -1 : 1) * (w / n / 2 - 0.1), y + 0.012, low ? z0 + 0.04 : z1 - 0.06, low ? z0 + 0.052 : z1 - 0.048, 0.13, 0.012, "metal")); } return P; }
   function legs(w, d, h, r, mat) { var x = w / 2 - r * 1.6, y = d / 2 - r * 1.6; return [C(-x, -y, 0, h, r, mat), C(x, -y, 0, h, r, mat), C(-x, y, 0, h, r, mat), C(x, y, 0, h, r, mat)]; }
   function bed(w, d) { return [B(0, 0, 0, 0.3, w, d, "wood"), B(0, 0.03, 0.3, 0.52, w - 0.06, d - 0.08, "linen"), B(0, -d / 2 + 0.04, 0, 1.05, w, 0.08, "wood_dark"),
     B(-w / 4 + 0.02, -d / 2 + 0.3, 0.52, 0.64, w / 2 - 0.14, 0.38, "linen"), B(w / 4 - 0.02, -d / 2 + 0.3, 0.52, 0.64, w / 2 - 0.14, 0.38, "linen"), B(0, d / 4, 0.52, 0.56, w - 0.04, d / 2, "fabric")]; }
@@ -111,13 +118,13 @@
   function table(w, d, h, mat) { return [B(0, 0, h - 0.04, h, w, d, mat)].concat(legs(w, d, h - 0.04, 0.03, mat)); }
   function chair(mat) { return [B(0, 0, 0.42, 0.46, 0.44, 0.44, mat), B(0, -0.2, 0.46, 0.9, 0.44, 0.04, mat)].concat(legs(0.44, 0.44, 0.42, 0.018, mat)); }
   var CATALOGUE = {
-    // living
+    // living   (3.566.0: mount "wall" + free = put down near a wall, its back goes against it; elsewhere it stands free, turned as set)
     sofa: { label: "Sofa (3 seats)", cat: "Living", w: 2.1, d: 0.92, h: 0.86, color: "#6f7480", parts: function (w, d) { return sofa(w, d, "fabric"); } },
     sofa_l: { label: "Corner sofa", cat: "Living", w: 2.6, d: 1.7, h: 0.86, color: "#8a8378", parts: function (w, d) { return sofa(w, 0.92, "fabric").map(function (p) { return Object.assign({}, p, { y: p.y - d / 2 + 0.46 }); }).concat([B(w / 2 - 0.46, 0.46, 0.08, 0.42, 0.92, d - 0.92, "fabric")]); } },
     armchair: { label: "Armchair", cat: "Living", w: 0.85, d: 0.85, h: 0.86, color: "#5b3a26", parts: function (w, d) { return sofa(w, d, "leather"); } },
     coffee_table: { label: "Coffee table", cat: "Living", w: 1.1, d: 0.6, h: 0.42, parts: function (w, d, h) { return table(w, d, h, "wood"); } },
-    tv_unit: { label: "TV + unit", cat: "Living", w: 1.8, d: 0.42, h: 1.3, parts: function (w, d) { return [B(0, 0, 0, 0.5, w, d, "wood_dark"), B(0, 0, 0.5, 0.56, 0.3, 0.2, "black"), B(0, 0, 0.56, 1.3, Math.min(1.45, w - 0.2), 0.05, "screen")]; } },
-    bookshelf: { label: "Bookshelf", cat: "Living", w: 0.9, d: 0.32, h: 1.9, parts: function (w, d, h) { var p = [B(-w / 2 + 0.02, 0, 0, h, 0.04, d, "wood"), B(w / 2 - 0.02, 0, 0, h, 0.04, d, "wood"), B(0, -d / 2 + 0.01, 0, h, w, 0.02, "wood")]; for (var i = 0; i <= 5; i++) p.push(B(0, 0, i * (h - 0.03) / 5, i * (h - 0.03) / 5 + 0.03, w, d, "wood")); for (var j = 0; j < 5; j++) p.push(B(-0.1 + (j % 2) * 0.12, 0.02, j * (h - 0.03) / 5 + 0.03, j * (h - 0.03) / 5 + 0.27, w * 0.55, d * 0.7, j % 2 ? "fabric" : "leather")); return p; } },
+    tv_unit: { label: "TV + unit", cat: "Living", w: 1.8, d: 0.42, h: 1.3, mount: "wall", free: true, parts: function (w, d) { return [B(0, 0, 0, 0.5, w, d, "wood_dark"), B(0, 0, 0.5, 0.56, 0.3, 0.2, "black"), B(0, 0, 0.56, 1.3, Math.min(1.45, w - 0.2), 0.05, "screen")]; } },
+    bookshelf: { label: "Bookshelf", cat: "Living", w: 0.9, d: 0.32, h: 1.9, mount: "wall", free: true, parts: function (w, d, h) { var p = [B(-w / 2 + 0.02, 0, 0, h, 0.04, d, "wood"), B(w / 2 - 0.02, 0, 0, h, 0.04, d, "wood"), B(0, -d / 2 + 0.01, 0, h, w, 0.02, "wood")]; for (var i = 0; i <= 5; i++) p.push(B(0, 0, i * (h - 0.03) / 5, i * (h - 0.03) / 5 + 0.03, w, d, "wood")); for (var j = 0; j < 5; j++) p.push(B(-0.1 + (j % 2) * 0.12, 0.02, j * (h - 0.03) / 5 + 0.03, j * (h - 0.03) / 5 + 0.27, w * 0.55, d * 0.7, j % 2 ? "fabric" : "leather")); return p; } },
     rug: { label: "Rug", cat: "Living", w: 2.0, d: 1.4, h: 0.01, color: "#9a6d5c", parts: function (w, d) { return [B(0, 0, 0, 0.012, w, d, "carpet")]; } },
     fireplace: { label: "Fireplace", cat: "Living", w: 1.5, d: 0.4, h: 1.15, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "stone"), B(0, 0.05, 0.12, 0.72, w * 0.5, d - 0.08, "black"), B(0, 0.1, 0.12, 0.3, w * 0.3, 0.1, "light")]; } },
     piano: { label: "Piano", cat: "Living", w: 1.5, d: 0.6, h: 1.25, parts: function (w, d, h) { return [B(0, -0.1, 0, h, w, d - 0.2, "black"), B(0, 0.18, 0.72, 0.78, w - 0.1, 0.24, "black"), B(0, 0.22, 0.78, 0.8, w - 0.2, 0.16, "ceramic")]; } },
@@ -127,27 +134,27 @@
     round_table: { label: "Round table", cat: "Dining", w: 1.1, d: 1.1, h: 0.75, parts: function (w, d, h) { return [C(0, 0, h - 0.04, h, w / 2, "wood"), C(0, 0, 0.03, h - 0.04, 0.05, "wood"), C(0, 0, 0, 0.03, w / 4, "wood")]; } },
     chair: { label: "Chair", cat: "Dining", w: 0.45, d: 0.48, h: 0.9, parts: function () { return chair("wood"); } },
     stool: { label: "Bar stool", cat: "Dining", w: 0.4, d: 0.4, h: 0.75, parts: function (w, d, h) { return [C(0, 0, h - 0.05, h, w / 2, "leather"), C(0, 0, 0.02, h - 0.05, 0.03, "chrome"), C(0, 0, 0, 0.02, w / 2 - 0.02, "chrome")]; } },
-    kitchen_base: { label: "Kitchen bench", cat: "Kitchen", w: 1.8, d: 0.62, h: 0.92, parts: function (w, d, h) { return [B(0, -0.01, 0.1, h - 0.04, w, d - 0.04, "frame"), B(0, -0.02, 0, 0.1, w, d - 0.08, "black"), B(0, 0, h - 0.04, h, w + 0.02, d, "marble")]; } },
-    kitchen_wall: { label: "Wall cupboards", cat: "Kitchen", w: 1.8, d: 0.35, h: 0.7, parts: function (w, d, h) { return [B(0, 0, 1.45, 1.45 + h, w, d, "frame")]; } },
-    island: { label: "Kitchen island", cat: "Kitchen", w: 2.0, d: 0.95, h: 0.92, parts: function (w, d, h) { return [B(0, 0, 0, h - 0.04, w - 0.1, d - 0.2, "wood_dark"), B(0, 0, h - 0.04, h, w, d, "marble")]; } },
-    sink: { label: "Sink bench", cat: "Kitchen", w: 0.9, d: 0.62, h: 0.92, parts: function (w, d, h) { return [B(0, -0.01, 0, h - 0.04, w, d - 0.04, "frame"), B(0, 0, h - 0.04, h, w + 0.02, d, "marble"), B(0, 0.03, h - 0.035, h + 0.002, w * 0.6, d * 0.6, "chrome"), C(0, -d / 2 + 0.08, h, h + 0.3, 0.02, "chrome")]; } },
-    stove: { label: "Cooktop + oven", cat: "Kitchen", w: 0.6, d: 0.62, h: 0.92, parts: function (w, d, h) { return [B(0, -0.01, 0, h - 0.04, w, d - 0.04, "metal"), B(0, 0, h - 0.04, h, w, d, "black"), B(0, d / 2 - 0.02, 0.15, 0.7, w - 0.08, 0.02, "screen")]; } },
-    fridge: { label: "Fridge", cat: "Kitchen", w: 0.75, d: 0.7, h: 1.85, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "metal"), B(w / 2 - 0.06, d / 2 + 0.01, 0.9, 1.6, 0.03, 0.03, "chrome")]; } },
+    kitchen_base: { label: "Kitchen bench", cat: "Kitchen", w: 1.8, d: 0.62, h: 0.92, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, -0.01, 0.1, h - 0.04, w, d - 0.04, "frame"), B(0, -0.02, 0, 0.1, w, d - 0.08, "black"), B(0, 0, h - 0.04, h, w + 0.02, d, "marble")].concat(fronts(w, d / 2 - 0.028, 0.1, h - 0.04)); } },
+    kitchen_wall: { label: "Wall cupboards", cat: "Kitchen", w: 1.8, d: 0.35, h: 0.7, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 1.45, 1.45 + h, w, d, "frame")].concat(fronts(w, d / 2 + 0.002, 1.45, 1.45 + h, true)); } },
+    island: { label: "Kitchen island", cat: "Kitchen", w: 2.0, d: 0.95, h: 0.92, parts: function (w, d, h) { return [B(0, 0, 0, h - 0.04, w - 0.1, d - 0.2, "wood_dark"), B(0, 0, h - 0.04, h, w, d, "marble")].concat(fronts(w - 0.1, d / 2 - 0.098, 0.06, h - 0.04), [B(-0.12, 0.02, h - 0.001, h + 0.004, 0.78, 0.46, "metal"), B(-0.3, 0.02, h, h + 0.006, 0.3, 0.36, "black"), B(0.06, 0.02, h, h + 0.006, 0.3, 0.36, "black"), C(-0.12, -0.17, h, h + 0.24, 0.014, "chrome"), B(-0.12, -0.08, h + 0.22, h + 0.24, 0.024, 0.2, "chrome")]); } },
+    sink: { label: "Sink bench", cat: "Kitchen", w: 0.9, d: 0.62, h: 0.92, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, -0.01, 0, h - 0.04, w, d - 0.04, "frame"), B(0, 0, h - 0.04, h, w + 0.02, d, "marble"), B(0, 0.03, h - 0.035, h + 0.002, w * 0.6, d * 0.6, "chrome"), C(0, -d / 2 + 0.08, h, h + 0.3, 0.02, "chrome")]; } },
+    stove: { label: "Cooktop + oven", cat: "Kitchen", w: 0.6, d: 0.62, h: 0.92, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, -0.01, 0, h - 0.04, w, d - 0.04, "metal"), B(0, 0, h - 0.04, h, w, d, "black"), B(0, d / 2 - 0.02, 0.15, 0.7, w - 0.08, 0.02, "screen")]; } },
+    fridge: { label: "Fridge", cat: "Kitchen", w: 0.75, d: 0.7, h: 1.85, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "metal"), B(w / 2 - 0.06, d / 2 + 0.01, 0.9, 1.6, 0.03, 0.03, "chrome")]; } },
     // bedroom
     bed_single: { label: "Single bed", cat: "Bedroom", w: 0.95, d: 2.05, h: 1.05, parts: function (w, d) { return bed(w, d); } },
     bed_double: { label: "Double bed", cat: "Bedroom", w: 1.4, d: 2.05, h: 1.05, parts: function (w, d) { return bed(w, d); } },
     bed_queen: { label: "Queen bed", cat: "Bedroom", w: 1.6, d: 2.1, h: 1.05, parts: function (w, d) { return bed(w, d); } },
     bed_king: { label: "King bed", cat: "Bedroom", w: 1.9, d: 2.1, h: 1.05, parts: function (w, d) { return bed(w, d); } },
     bedside: { label: "Bedside table", cat: "Bedroom", w: 0.45, d: 0.4, h: 0.5, parts: function (w, d, h) { return [B(0, 0, 0.05, h, w, d, "wood"), B(0, d / 2, 0.3, 0.32, w * 0.4, 0.02, "chrome")]; } },
-    wardrobe: { label: "Wardrobe", cat: "Bedroom", w: 1.2, d: 0.6, h: 2.1, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "wood"), B(0, d / 2 + 0.005, 0.05, h - 0.05, 0.01, 0.01, "black")]; } },
+    wardrobe: { label: "Wardrobe", cat: "Bedroom", w: 1.2, d: 0.6, h: 2.1, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "wood"), B(0, d / 2 + 0.005, 0.05, h - 0.05, 0.01, 0.01, "black")]; } },
     desk: { label: "Desk", cat: "Bedroom", w: 1.4, d: 0.7, h: 0.75, parts: function (w, d, h) { return table(w, d, h, "wood").concat([B(w / 2 - 0.25, 0, 0.1, h - 0.04, 0.42, d - 0.06, "wood")]); } },
     office_chair: { label: "Office chair", cat: "Bedroom", w: 0.6, d: 0.6, h: 1.05, parts: function () { return [C(0, 0, 0, 0.06, 0.3, "black"), C(0, 0, 0.06, 0.44, 0.03, "chrome"), B(0, 0, 0.44, 0.52, 0.5, 0.5, "fabric"), B(0, -0.24, 0.55, 1.05, 0.46, 0.06, "fabric")]; } },
     // bathroom
-    bathtub: { label: "Bath", cat: "Bathroom", w: 1.7, d: 0.75, h: 0.56, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "ceramic"), B(0, 0, h - 0.08, h - 0.02, w - 0.16, d - 0.16, "glass")]; } },
-    shower: { label: "Shower", cat: "Bathroom", w: 0.9, d: 0.9, h: 2.0, parts: function (w, d, h) { return [B(0, 0, 0, 0.05, w, d, "ceramic"), B(0, d / 2 - 0.01, 0.05, h, w, 0.02, "glass"), B(w / 2 - 0.01, 0, 0.05, h, 0.02, d, "glass"), C(-w / 2 + 0.12, -d / 2 + 0.12, 1.9, 1.95, 0.1, "chrome")]; } },
-    toilet: { label: "Toilet", cat: "Bathroom", w: 0.4, d: 0.68, h: 0.8, parts: function (w, d) { return [B(0, -d / 2 + 0.1, 0.35, 0.8, w, 0.2, "ceramic"), C(0, 0.06, 0, 0.4, 0.19, "ceramic"), C(0, 0.06, 0.4, 0.43, 0.2, "ceramic")]; } },
-    vanity: { label: "Basin vanity", cat: "Bathroom", w: 0.8, d: 0.46, h: 0.86, parts: function (w, d, h) { return [B(0, 0, 0.15, h - 0.04, w, d, "wood"), B(0, 0, h - 0.04, h, w + 0.02, d + 0.02, "marble"), C(0, 0.02, h, h + 0.12, 0.18, "ceramic"), B(0, -d / 2 + 0.01, h + 0.3, h + 1.0, w * 0.9, 0.02, "glass")]; } },
-    washer: { label: "Washing machine", cat: "Bathroom", w: 0.6, d: 0.6, h: 0.85, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "ceramic"), C(0, d / 2, 0.25, 0.27, 0.18, "black", { face: true })]; } },
+    bathtub: { label: "Bath", cat: "Bathroom", w: 1.7, d: 0.75, h: 0.56, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "ceramic"), B(0, 0, h - 0.08, h - 0.02, w - 0.16, d - 0.16, "glass")]; } },
+    shower: { label: "Shower", cat: "Bathroom", w: 0.9, d: 0.9, h: 2.0, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0, 0.05, w, d, "ceramic"), B(0, d / 2 - 0.01, 0.05, h, w, 0.02, "glass"), B(w / 2 - 0.01, 0, 0.05, h, 0.02, d, "glass"), C(-w / 2 + 0.12, -d / 2 + 0.12, 1.9, 1.95, 0.1, "chrome")]; } },
+    toilet: { label: "Toilet", cat: "Bathroom", w: 0.4, d: 0.68, h: 0.8, mount: "wall", free: true, parts: function (w, d) { return [B(0, -d / 2 + 0.1, 0.35, 0.8, w, 0.2, "ceramic"), C(0, 0.06, 0, 0.4, 0.19, "ceramic"), C(0, 0.06, 0.4, 0.43, 0.2, "ceramic")]; } },
+    vanity: { label: "Basin vanity", cat: "Bathroom", w: 0.8, d: 0.46, h: 0.86, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0.15, h - 0.04, w, d, "wood"), B(0, 0, h - 0.04, h, w + 0.02, d + 0.02, "marble"), C(0, 0.02, h, h + 0.12, 0.18, "ceramic"), B(0, -d / 2 + 0.01, h + 0.3, h + 1.0, w * 0.9, 0.02, "glass")].concat(fronts(w, d / 2 + 0.002, 0.15, h - 0.04)); } },
+    washer: { label: "Washing machine", cat: "Bathroom", w: 0.6, d: 0.6, h: 0.85, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "ceramic"), C(0, d / 2, 0.25, 0.27, 0.18, "black", { face: true })]; } },
     // lights
     ceiling_light: { label: "Ceiling light", cat: "Lights", w: 0.45, d: 0.45, h: 0.12, light: { z: -0.15, top: true, intensity: 1 }, parts: function (w, d, h) { return [C(0, 0, -h, 0, w / 2, "light", { top: true })]; } },
     pendant: { label: "Pendant light", cat: "Lights", w: 0.4, d: 0.4, h: 0.9, light: { z: -0.8, top: true, intensity: 0.9 }, parts: function (w, d, h) { return [C(0, 0, -h, -h + 0.25, w / 2, "black", { top: true }), C(0, 0, -h - 0.01, -h + 0.02, w / 2 - 0.03, "light", { top: true }), C(0, 0, -h + 0.25, 0, 0.006, "black", { top: true })]; } },
@@ -158,6 +165,22 @@
       C(-w / 2 + 0.12, -d / 2 + 0.8, 0, 0.66, 0.33, "rubber", { axis: "x", len: 0.24 }), C(w / 2 - 0.12, -d / 2 + 0.8, 0, 0.66, 0.33, "rubber", { axis: "x", len: 0.24 }),
       C(-w / 2 + 0.12, d / 2 - 0.8, 0, 0.66, 0.33, "rubber", { axis: "x", len: 0.24 }), C(w / 2 - 0.12, d / 2 - 0.8, 0, 0.66, 0.33, "rubber", { axis: "x", len: 0.24 })]; } },
     box: { label: "Box / block", cat: "Outside", w: 1, d: 1, h: 1, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "concrete")]; } },
+    // 3.566.0: what a house's walls and ceilings carry (Tim: "light switches, downlights, garage door motors ..."). mount "wall": its back
+    // goes against the wall `up` metres over the floor; "ceil": under the ceiling. Heights are the usual ones - your electrician's rule
+    light_switch: { label: "Light switch", cat: "Electrical", w: 0.075, d: 0.014, h: 0.118, mount: "wall", up: 1.0, parts: function (w, d, h) { return [B(0, -0.003, 0, h, w, d - 0.006, "frame"), B(0, d / 2 - 0.004, h * 0.3, h * 0.7, 0.022, 0.008, "ceramic")]; } },
+    power_point: { label: "Power point (double)", cat: "Electrical", w: 0.118, d: 0.014, h: 0.075, mount: "wall", up: 0.26, parts: function (w, d, h) { return [B(0, -0.003, 0, h, w, d - 0.006, "frame")].concat([-0.03, 0.03].reduce(function (L, x) { return L.concat([B(x, d / 2 - 0.006, 0.016, 0.03, 0.004, 0.003, "black"), B(x - 0.008, d / 2 - 0.006, 0.034, 0.044, 0.004, 0.003, "black"), B(x + 0.008, d / 2 - 0.006, 0.034, 0.044, 0.004, 0.003, "black"), B(x, d / 2 - 0.004, 0.053, 0.064, 0.014, 0.006, "ceramic")]); }, [])); } },
+    smoke_alarm: { label: "Smoke alarm", cat: "Electrical", w: 0.13, d: 0.13, h: 0.04, mount: "ceil", parts: function (w, d, h) { return [C(0, 0, 0.012, h, w / 2, "frame"), C(0, 0, 0, 0.012, w / 3, "ceramic")]; } },
+    exhaust_fan: { label: "Exhaust fan", cat: "Electrical", w: 0.29, d: 0.29, h: 0.02, mount: "ceil", parts: function (w, d, h) { return [B(0, 0, 0.008, h, w, d, "frame"), C(0, 0, 0, 0.008, w * 0.4, "metal"), C(0, 0, -0.002, 0.002, w * 0.12, "frame")]; } },
+    air_vent: { label: "Air conditioning vent", cat: "Electrical", w: 0.4, d: 0.2, h: 0.02, mount: "ceil", parts: function (w, d, h) { return [B(0, 0, 0.01, h, w, d, "frame")].concat([-2, -1, 0, 1, 2].map(function (k) { return B(0, k * d / 6, 0, 0.01, w - 0.04, 0.012, "metal"); })); } },
+    meter_box: { label: "Meter box", cat: "Services", w: 0.6, d: 0.22, h: 0.65, mount: "wall", up: 1.0, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "metal"), B(0, d / 2 + 0.004, 0.02, h - 0.02, w - 0.04, 0.008, "frame"), B(w * 0.1, d / 2 + 0.01, h * 0.45, h * 0.75, 0.2, 0.006, "glass")]; } },
+    hot_water: { label: "Hot water unit (gas)", cat: "Services", w: 0.47, d: 0.24, h: 0.6, mount: "wall", up: 1.1, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "ceramic"), B(0, d / 2 + 0.004, h * 0.8, h * 0.9, 0.16, 0.008, "black"), C(-0.12, 0, -0.9, 0, 0.012, "chrome"), C(0, 0, -0.9, 0, 0.012, "chrome"), C(0.12, 0, -0.9, 0, 0.012, "chrome")]; } },
+    ac_unit: { label: "Air conditioner (outside)", cat: "Services", w: 0.95, d: 0.36, h: 0.98, mount: "wall", free: true, parts: function (w, d, h) { return [B(0, 0, 0.05, h, w, d, "ceramic"), C(-w * 0.12, d / 2, h * 0.5 - 0.02, h * 0.5 + 0.02, 0.33, "black", { face: true }), B(-w / 3, 0, 0, 0.05, 0.08, d, "black"), B(w / 3, 0, 0, 0.05, 0.08, d, "black")]; } },
+    gas_bottles: { label: "Gas bottles (two)", cat: "Services", w: 0.8, d: 0.38, h: 1.25, mount: "wall", free: true, parts: function (w, d, h) { return [C(-0.2, 0, 0, h - 0.12, 0.18, "metal"), C(0.2, 0, 0, h - 0.12, 0.18, "metal"), C(-0.2, 0, h - 0.12, h, 0.09, "metal"), C(0.2, 0, h - 0.12, h, 0.09, "metal")]; } },
+    rangehood: { label: "Rangehood", cat: "Kitchen", w: 0.6, d: 0.48, h: 0.7, mount: "wall", up: 1.55, parts: function (w, d, h) { return [B(0, 0, 0, 0.06, w, d, "metal"), B(0, -d / 4, 0.06, h, 0.26, d / 2 - 0.02, "metal")]; } },
+    laundry_tub: { label: "Laundry tub", cat: "Bathroom", w: 0.6, d: 0.55, h: 0.9, mount: "wall", up: 0, parts: function (w, d, h) { return [B(0, 0, 0, h - 0.03, w, d, "frame"), B(0, 0, h - 0.03, h, w + 0.01, d + 0.01, "metal"), B(0, 0.02, h, h + 0.002, w - 0.14, d - 0.16, "black"), C(0, -d / 2 + 0.05, h, h + 0.22, 0.012, "chrome"), B(0, -d / 2 + 0.12, h + 0.2, h + 0.22, 0.024, 0.16, "chrome")]; } },
+    mirror: { label: "Mirror", cat: "Bathroom", w: 0.85, d: 0.02, h: 0.9, mount: "wall", up: 1.05, parts: function (w, d, h) { return [B(0, 0, 0, h, w, d - 0.006, "chrome"), B(0, d / 2 - 0.004, 0.01, h - 0.01, w - 0.02, 0.006, "glass")]; } },
+    post: { label: "Post", cat: "Structure", w: 0.135, d: 0.135, h: 2.4, parts: function (w, d, h) { return [B(0, 0, 0.06, h, w, d, "wood"), B(0, 0, 0, 0.06, w * 0.5, d * 0.5, "metal")]; } },
+    beam: { label: "Beam", cat: "Structure", w: 3.6, d: 0.14, h: 0.29, mount: "ceil", parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "wood")]; } },
     // 2.579.0: a 3D model sent in (the 📐 SolidCraft docker's "Send to House builder") - its mesh (MODELS[item.model]),
     // a box of its size until that is loaded; never in the furniture list or the ✨ furnisher (hidden)
     model: { label: "3D model", cat: "Imported", hidden: true, w: 1, d: 1, h: 1, color: "#b4bcc8", parts: function (w, d, h) { return [B(0, 0, 0, h, w, d, "paint")]; } },
@@ -514,7 +537,7 @@
   var CNAMES = [["white", "#f4f4f2"], ["warm white", "#ece6dc"], ["cream", "#efe3c8"], ["beige", "#d8c3a0"], ["light grey", "#c8c8c8"], ["grey", "#8a8a8a"], ["charcoal", "#3a3a3c"], ["black", "#151515"],
     ["navy", "#24345c"], ["blue", "#3d6db5"], ["sky blue", "#9cc7e6"], ["teal", "#2f7f7c"], ["sage green", "#9caf88"], ["green", "#4f8a3c"], ["olive", "#7a7a3c"], ["mustard", "#d4a93c"],
     ["terracotta", "#c06a45"], ["red", "#b8352e"], ["burgundy", "#6e2230"], ["pink", "#e2a5b4"], ["lavender", "#b8a8d8"], ["brown", "#6e4a32"], ["tan", "#b98a5a"]];
-  var FLOORWORD = { tile: "tiled", tile_dark: "dark tiled", carpet: "carpeted", oak: "oak", walnut: "walnut", marble: "marble", concrete: "polished concrete", stone: "stone", grass: "grass", wood: "timber", wood_dark: "dark timber" };
+  var FLOORWORD = { tile_grey: "large grey tiled", carpet_beige: "beige carpeted", tile: "tiled", tile_dark: "dark tiled", carpet: "carpeted", oak: "oak", walnut: "walnut", marble: "marble", concrete: "polished concrete", stone: "stone", grass: "grass", wood: "timber", wood_dark: "dark timber" };
   function colourName(hex) {
     var h = String(hex || ""); if (!/^#[0-9a-f]{6}$/i.test(h)) return "";
     var v = [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }), best = "", bd = Infinity;
