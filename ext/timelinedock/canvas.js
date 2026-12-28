@@ -435,20 +435,23 @@
     var picP = c.text && c.text.fx && window.H3TextFx
       ? H3TextFx.full(fxSpec(c.text), c.text.fx).then(function (r) { return r ? r.canvas : renderText(c.text); }, function () { return renderText(c.text); })
       : Promise.resolve(renderText(c.text));
-    if (!(c.text && c.text.fx)) uploadWhite(c);                // a preset draws its own colours: no white twin to tint
-    return picP.then(function (pic) { return new Promise(function (ok) {
+    // a preset draws its own colours: no white twin to tint. 3.567.0: the twin is waited for as well - an older one landed after a newer
+    // one, and a pasted text whose words were changed was compiled with the old words
+    var twin = c.text && c.text.fx ? Promise.resolve(true) : uploadWhite(c);
+    var main = picP.then(function (pic) { return new Promise(function (ok) {
       pic.toBlob(function (blob) {
         if (!blob) return ok(false);
         fetch("/api/tlcanvas/text?id=" + encodeURIComponent(c.tid), { method: "POST", headers: { "Content-Type": "image/png" }, body: blob })
           .then(function (r) { return r.json(); })
           .then(function (j) {
             if (j && j.error) say("the text picture was not saved: " + j.error);
-            else { clearTimeout(S.thumbT); S.thumbT = setTimeout(function () { if (typeof renderTimeline === "function") renderTimeline(); }, 120); }
+            else { (window.TlTextV = window.TlTextV || {})[c.name] = Date.now(); clearTimeout(S.thumbT); S.thumbT = setTimeout(function () { if (typeof renderTimeline === "function") renderTimeline(); }, 120); }
             ok(!(j && j.error));
           })
           .catch(function () { say("the text picture was not saved - is the app server running?"); ok(false); });
       }, "image/png");
     }); });
+    return Promise.all([main, twin]).then(function (r) { return r[0]; });
   }
   function saveTextPng(c) {
     if (!c || !c.text) return;
@@ -1576,6 +1579,13 @@
     b.addEventListener("blur", function () { finish(true); });
     b.addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
   }
+  /* 3.567.0 (found making the promo in it): a click on a clip IN THE TIMELINE picked it, but its Properties stayed empty until it was clicked
+     again on the picture or in the layers list. The clip's own listener (clipSelect) has run by now; no re-render - the double-click needs the element */
+  if ($("tlinner")) $("tlinner").addEventListener("click", function (e) {
+    var el = e.target.closest && e.target.closest(".clip"); if (!el || !el._clip || e.target.closest(".cx, .kfd")) return;
+    try { if (tlSelClip !== el._clip) return; } catch (x) { return; }
+    paintLayers(); paintProps(); mark();
+  });
   $("tlLayerList").addEventListener("dblclick", function (e) {
     var row = e.target.closest(".tll-row[data-i]"); if (!row || e.target.closest("button")) return;
     var Ly = rows()[+row.getAttribute("data-i")]; if (!Ly || S.renaming) return;
@@ -1630,7 +1640,7 @@
       + (!base ? '<button class="ghost" id="tlpReset" title="Back to the centre, 100%, no rotation">Reset</button>' : "") + "</div>";
     if (t) {
       h += '<textarea id="tlpText" rows="3" placeholder="Type the text" title="The text (Enter = a new line)">' + esc(t.content) + "</textarea>"
-        + '<div class="tlp-row"><select id="tlpFont" title="Font">' + FONTS.map(function (f) { return '<option' + (f === t.font ? " selected" : "") + ">" + esc(f) + "</option>"; }).join("") + "</select>"
+        + '<div class="tlp-row"><select id="tlpFont" title="Font">' + (t.font && FONTS.indexOf(t.font) < 0 ? [t.font] : []).concat(FONTS).map(function (f) { return '<option' + (f === t.font ? " selected" : "") + ">" + esc(f) + "</option>"; }).join("") + "</select>"
         + '<input type="number" id="tlpSize" min="4" max="1000" value="' + t.size + '" title="Size (px)" style="width:62px">'
         + '<input type="color" id="tlpColor" value="' + esc(KF.value(c.kf, S.t - (c.start || 0), "color", t.color)) + '" title="Colour (keyframed once a ◆ holds a colour)"></div>'
         + '<div class="tlp-row"><label><input type="checkbox" id="tlpBold"' + (t.bold ? " checked" : "") + "><b>B</b></label>"
@@ -1649,7 +1659,8 @@
     var touch = function () { tlSave(); mark(); if (typeof renderTimeline === "function") renderTimeline(); paintLayers(); };
     var tfIn = function (id, key, conv) {
       var el = $(id); if (!el) return;
-      el.addEventListener("input", function () { var v = Number(el.value); if (!Number.isFinite(v)) return; var o = {}; o[key] = conv ? conv(v) : v; writeTf(c, o); mark(); });
+      el.addEventListener("input", function () { var v = Number(el.value); if (el.value === "" || !Number.isFinite(v)) return; var o = {};   // 3.567.0: an emptied box is not 0 (the scale went to 1 %)
+        o[key] = conv ? conv(v) : v; writeTf(c, o); mark(); });
       el.addEventListener("change", function () { tlSave(); if (c.kf && typeof renderTimeline === "function") renderTimeline(); });
     };
     tfIn("tlpX", "x"); tfIn("tlpY", "y"); tfIn("tlpR", "rot");

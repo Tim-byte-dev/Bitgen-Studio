@@ -30,6 +30,9 @@ $("tlAddVideo").onclick = async () => {
     if (!r.ok) throw new Error("HTTP " + r.status);
     files = await r.json();
   } catch (e) { alert("Could not read the gallery: " + e.message); return; }
+  // 3.567.0: the videos in Assets too (only the Gallery's were offered: "No videos in project" with four of them in the Assets dock)
+  files = files.map((f) => Object.assign({ from: "output" }, f));
+  try { const a = await (await fetch("/api/passets")).json(), have = new Set(files.map((f) => f.name)); (a.video || []).forEach((f) => { if (!have.has(f.name)) files.push({ name: f.name, duration: f.duration, from: "video" }); }); } catch { /* the Gallery's */ }
   if (!files.length) {
     let w = null;
     try { w = await (await fetch("/api/outputs/where")).json(); } catch {}
@@ -42,8 +45,8 @@ $("tlAddVideo").onclick = async () => {
     files.map((f) => f.name));
   // 3.524.0: the list gives back the NAME since it became buttons - it was read as a number, so nothing was ever added
   const f = files.find((x) => x.name === name); if (!name) return;
-  if (!f) { appNote(`There is no video "${name}" in the Gallery.`, "Timeline"); return; }
-  tl.video.push({ name: f.name, dur: f.duration || 5, in: 0, out: f.duration || 5, opacity: 1, start: fsnap(tlVideoLen()), src: "output" });
+  if (!f) { appNote(`There is no video "${name}" in this project.`, "Timeline"); return; }
+  tl.video.push({ name: f.name, dur: f.duration || 5, in: 0, out: f.duration || 5, opacity: 1, start: fsnap(tlVideoLen()), src: f.from });
   tlSave(); renderTimeline();
 };
 

@@ -34,6 +34,12 @@
       if ((nh && nh.c) !== (hover && hover.c)) { hover = nh; C.mark(); }
     });
     cv.addEventListener("pointerleave", function () { if (hover) { hover = null; C.mark(); } });
+    /** 3.567.0: does it cover the whole picture? (a full-frame film on V2: a title could not be put on it - every click picked it) */
+    function fills(h) {
+      var b = C.box(h.c, h.Ly.kind); if (!b || Math.abs(Math.sin((b.rot || 0) * Math.PI / 180)) > 0.01) return false;
+      var e = S.W * 0.005;
+      return b.cx - b.w / 2 <= e && b.cy - b.h / 2 <= e && b.cx + b.w / 2 >= S.W - e && b.cy + b.h / 2 >= S.H - e;
+    }
     var press = null;
     cv.addEventListener("pointerdown", function (ev) {
       if (hover) { hover = null; C.mark(); }
@@ -41,6 +47,7 @@
       if (ev.button !== 0 || S.spaceHand) return;
       var h = null; try { h = C.hit(toComp(ev)); } catch (e) { h = null; }
       if (h && h.Ly.kind === "v1") h = null;
+      if (S.tool === "text" && h && !h.c.text && fills(h)) h = null;   // 3.567.0: a layer that fills the picture is the background, as V1 is
       if (S.tool === "text" && h) {                      // the Text tool on an object: picked, the Move tool (no new text)
         ev.stopImmediatePropagation(); ev.preventDefault();
         pick(h); return;

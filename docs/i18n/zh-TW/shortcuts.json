@@ -966,7 +966,7 @@
       ]
     },
     {
-      "en": "31f3acc8075e",
+      "en": "01ca72f18ff5",
       "title": "Sketcher - 滑鼠位於面板上方時",
       "rows": [
         [
@@ -1064,6 +1064,10 @@
         [
           "Ctrl+Z / Ctrl+Y / Ctrl+S",
           "復原 / 重做 / 儲存"
+        ],
+        [
+          "Ctrl+O",
+          "開啟 Sketcher 模型（.bgs）"
         ],
         [
           "Double-click a picked camera",

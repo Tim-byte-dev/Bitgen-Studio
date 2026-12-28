@@ -186,7 +186,7 @@
       var h = '<div class="tlp-t" style="margin-top:8px">🧊 3D</div>';
       if (m.type === "text") {
         h += '<textarea id="tlp3Text" rows="2" title="The 3D text">' + esc(m.text) + "</textarea>"
-          + '<div class="tlp-row"><select id="tlp3Font" title="Font (this computer\'s fonts)">' + FONTS.map(function (f) { return "<option" + (f === m.font ? " selected" : "") + ">" + esc(f) + "</option>"; }).join("") + "</select>"
+          + '<div class="tlp-row"><select id="tlp3Font" title="Font (this computer\'s fonts)">' + (m.font && FONTS.indexOf(m.font) < 0 ? [m.font] : []).concat(FONTS).map(function (f) { return "<option" + (f === m.font ? " selected" : "") + ">" + esc(f) + "</option>"; }).join("") + "</select>"
           + '<label><input type="checkbox" id="tlp3Bold"' + (m.bold ? " checked" : "") + "><b>B</b></label>"
           + '<label><input type="checkbox" id="tlp3Ital"' + (m.italic ? " checked" : "") + "><i>I</i></label></div>"
           + '<div class="tlp-row"><label>Depth <input type="number" id="tlp3Depth" min="0" max="5" step="0.05" value="' + num(m.depth, 0.25) + '" style="width:58px"></label>'

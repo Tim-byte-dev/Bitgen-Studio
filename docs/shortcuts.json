@@ -1047,6 +1047,10 @@
           "Undo / redo / save"
         ],
         [
+          "Ctrl+O",
+          "Open a Sketcher model (.bgs)"
+        ],
+        [
           "Double-click a picked camera",
           "Move arrows ⇄ rotate rings"
         ],

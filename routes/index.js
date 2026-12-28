@@ -339,6 +339,7 @@ function mount(app) {
   require("./imgconvert").mount(app);
   require("./subject").mount(app);
   require("./ppExamples").mount(app);  // 3.556.0: the 📏 Sketcher's ready-made models (lib/ppExamples.js)
+  require("./sketchFile").mount(app);  // 3.567.0: its models as .bgs files (lib/sketchFile.js)
   require("./pushPull").mount(app);    // 2.619.0: the 📏 PushPull docker's models (lib/pushPull.js)
   require("./ppProfiles").mount(app);  // 2.640.0: the Sketcher's own profiles - skirting, cornice, frames, sills (lib/ppProfiles.js)
   require("./ppJoinery").mount(app);   // 2.689.0: the Sketcher's cupboard / shelving templates (lib/ppJoinery.js)

@@ -44,7 +44,7 @@ const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error"].concat(
     ff(["-f", "lavfi", "-i", "sine=frequency=500:duration=40", path.join(pd, "sound", "mk_song.wav")]);
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => window.TlCanvas && typeof dsReady !== "undefined" && dsReady, null, { timeout: 30000 });
-    await p.waitForTimeout(800);
+    await p.waitForTimeout(5000);   // 3.567.0: the saved timeline is read a few seconds after the page
     await p.evaluate(() => {
       const d = document.getElementById("timelinedock");
       if (/collapsed|dockgone/.test(d.className) && typeof toggleCollapse === "function") toggleCollapse("timelinedock");
@@ -121,7 +121,7 @@ const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error"].concat(
     for (let k = 1; k <= 8; k++) await p.mouse.move(ph2.x + (xAt(30) - ph2.x) * k / 8, ph2.y);
     await p.waitForTimeout(400);
     const during = await p.evaluate(() => { const r = document.getElementById("playhead").getBoundingClientRect(); return { left: r.left, playing: TlCanvas.state.playing }; });
-    await p.mouse.up(); await p.waitForTimeout(800);
+    await p.mouse.up(); await p.waitForTimeout(5000);   // 3.567.0: the saved timeline is read a few seconds after the page
     const st3 = await p.evaluate(() => ({ ph: playhead, playing: TlCanvas.state.playing, t: TlCanvas.state.t }));
     check("playing: the marker stays under the pointer while dragged (playback carries on)", during.playing && Math.abs(during.left - xAt(30)) < 6, [during, xAt(30)]);
     check("...dropped at 30 s: playback CONTINUES from 30 s", st3.playing && st3.t > 30.2 && st3.t < 32, st3);

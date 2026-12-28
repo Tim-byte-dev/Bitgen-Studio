@@ -105,6 +105,8 @@
       .then((j) => { if (S.rev === rev) S.dirty = false; try { root.localStorage.setItem("pp.last", S.name); } catch (e) { /* fine */ } if (!quiet) msg("💾 " + j.name + " saved in the project"); test("pp_saved", j.name); return j; })
       .catch((e) => { msg("not saved: " + e.message); return null; });
   }
+  /** 3.567.0: 💾 / Ctrl+S - the model's own .bgs file (ppsketchfile.js); the project has its copy as before */
+  const fileSave = () => (root.PPSketchFile ? root.PPSketchFile.save() : save(false));
   function soon() { clearTimeout(S.saveT); S.saveT = setTimeout(() => save(true), 1500); }
   /** 3.516.0: before another model is taken: this one's last change is in its file - drop = it is being deleted (a save still waiting, or on
    *  its way, brought the deleted model back) */
@@ -520,7 +522,7 @@
     try { await api("/api/pushpull/" + encodeURIComponent(r.name), { method: "POST", headers: { "Content-Type": "application/json" }, body: r.body }); if (L && !(L.models || []).some((x) => x.name === r.name) && JSON.parse(r.body).project === S.project) L.models = [{ name: r.name }].concat(L.models || []); } catch (e) { /* its project is gone */ }
   }
   function wire() {
-    $("ppSave").onclick = () => save(false);
+    $("ppSave").onclick = () => fileSave();
     $("ppToIE").onclick = () => guard("→ Image editor", () => toEditor(true));   // 2.989.0 (Tim): a TRANSPARENT background to the image editor
     $("ppToTL").onclick = () => guard("→ Timeline", toTimeline);
     $("ppNight").onclick = () => { if (!S.A) return; S.A.setNight(!S.A.isNight); $("ppNight").classList.toggle("on", S.A.isNight); $("ppNight").textContent = S.A.isNight ? "☀ Day" : "🌙 Night"; msg(S.A.isNight ? "🌙 night - the rooms' lights light them (💡 X puts lights in)" : "☀ day"); };
@@ -578,7 +580,8 @@
       const done = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
       if (ctl && (k === "z" || k === "Z")) { done(); if (e.shiftKey) redo(); else undo(); return; }
       if (ctl && (k === "y" || k === "Y")) { done(); redo(); return; }
-      if (ctl && (k === "s" || k === "S")) { done(); save(false); return; }
+      if (ctl && (k === "s" || k === "S")) { done(); fileSave(); return; }
+      if (ctl && !e.shiftKey && !e.altKey && (k === "o" || k === "O") && root.PPSketchFile) { done(); root.PPSketchFile.open(); return; }   // 3.567.0
       if (ctl && (k === "a" || k === "A")) { done(); const hg = G().hiddenGroups(S.M, S.group), s = { f: S.M.f.filter((F) => (!S.group || F.grp === S.group) && !G().isHidden(S.M, F, hg)).map((F) => F.id), e: S.M.e.filter((E) => (!S.group || E.grp === S.group) && !G().isHidden(S.M, E, hg)).map((E) => E.id), k: [] }; S.sel = s; S.V.setSel(s); info(); return; }
       if (!ctl && k === "Z" && e.shiftKey) { done(); S.V.extents(); return; }
       if (!ctl && (k === "g" || k === "G") && !e.altKey) { done(); groupBtn(); return; }
@@ -601,7 +604,7 @@
     });
   }
   wire();
-  root.H3PushPull = { state: S, open, save, newModel, undo, redo, toProject, toTimeline, toEditor, importModel, enterGroup, erase, separate, tool: (n) => S.T && S.T.use(n), boot, setColor,
+  root.H3PushPull = { state: S, open, save, fileSave, viewOut, newModel, undo, redo, toProject, toTimeline, toEditor, importModel, enterGroup, erase, separate, tool: (n) => S.T && S.T.use(n), boot, setColor,
     setSel: (s) => { S.sel = Object.assign({ f: [], e: [], k: [], p: [] }, s || {}); if (S.V) S.V.setSel(S.sel); info(); },   // 2.667.0: the objects panel picks a shape
     touched: changed, zoomSel, settle, remove, mayReplace, freeName, menu, msg, api, nameNow, glbOut, openMenu, exportMenu, importMenu, sendMenu, guard, info, download, meshes, lightsOut, commit, snapshot, leavePlan: () => { if (S.P && S.P.on()) setPlan(false, true); } };   // 2.663.0: + leavePlan (ppplane.js ⊥ Look at)   // 2.639.0: + commit / snapshot (ppoutline.js)
 })(typeof window !== "undefined" ? window : globalThis);

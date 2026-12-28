@@ -70,6 +70,7 @@
     "ppspine.js",
     "ppdepthmap.js",
     "ppimport.js",
+    "ppsketchfile.js",
     "ppframe.js",
     "ppoutline.js",
     "ppbrowser.js",

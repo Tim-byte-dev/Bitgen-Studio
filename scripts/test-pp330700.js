@@ -111,6 +111,6 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   check("🧵 a STEP solid's spine: none - said in words (no history to follow)", !SPN.ok && /⤒ STEP solid has no spine \(no history to follow\)/.test(SPN.why), SPN);
   const EX = JSON.parse(read("ext/pushpulldock/ext.json")), FR = read("ext/pushpulldock/ppframe.js");
   check("ppstep.js loaded right after ppparams.js", EX.scripts.indexOf("ppstep.js") === EX.scripts.indexOf("ppparams.js") + 1);
-  check("☰ File ▸ 🧊 A STEP solid… and ⤒ From this computer takes .step / .stp", /label: "🧊 A STEP solid… \(\.step · \.stp - faces to push \/ fillet\)", run: \(\) => root\.PPStep && root\.PPStep\.menu\(at\)/.test(FR) && /i\.accept = "\.pp3d,\.json,\.glb,\.gltf,\.obj,\.step,\.stp"/.test(FR) && /root\.PPStep\.bringFile\(f\)/.test(FR));
+  check("☰ File ▸ 🧊 A STEP solid… and ⤒ From this computer takes .step / .stp", /label: "🧊 A STEP solid… \(\.step · \.stp - faces to push \/ fillet\)", run: \(\) => root\.PPStep && root\.PPStep\.menu\(at\)/.test(FR) && /i\.accept = "(\.bgs,)?\.pp3d,\.json,\.glb,\.gltf,\.obj,\.step,\.stp"/.test(FR) && /root\.PPStep\.bringFile\(f\)/.test(FR));
   done();
 })().catch((e) => { fail++; console.log("FAIL: threw " + (e.stack || e.message)); done(); });

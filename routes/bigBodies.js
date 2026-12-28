@@ -10,7 +10,7 @@ const LIMIT = "64mb";
 // 3.168.0: OWN  route families with a limit of their own, parsed here too because their routes mount AFTER the global
 //   100 KB parser - 📏 the Sketcher's models (POST /api/pushpull/<name>: solids + sweeps + paths) past 100 KB were refused
 //   ("not saved: the request is too big") before routes/pushPull.js's 33 MB parser ran
-const OWN = [["/api/pushpull", "97mb"]];
+const OWN = [["/api/pushpull", "97mb"], ["/api/sketchfile", "97mb"]];   // 3.567.0: + its .bgs files
 function mount(app) {
   app.use(PATHS, require("express").json({ limit: LIMIT }));
   OWN.forEach(([p, l]) => app.use(p, require("express").json({ limit: l })));

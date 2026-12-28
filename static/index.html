@@ -657,7 +657,7 @@
   #tlbar .chk { margin: 0; font-size: .72rem; }
   #tlscroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: #0f0d0a; }
   #tlinner { position: relative; min-width: 100%; }
-  .tlruler { position: sticky; top: 0; height: 16px; background: var(--panel-2); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: .58rem; color: var(--dim); z-index: 2; }
+  .tlruler { position: sticky; top: 0; height: 16px; background: var(--panel-2); border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: .58rem; color: var(--dim); z-index: 10; }   /* 3.567.0: over the clips and the layer headers that scroll under it */
   .tlruler span { position: absolute; top: 1px; border-left: 1px solid var(--line); padding-left: 2px; height: 14px; }
   .tltrack { position: relative; height: 44px; border-bottom: 1px solid var(--line); }
   /* ---- After Effects style layer header: fixed width, identical on every
@@ -668,7 +668,7 @@
     position: sticky; left: 0; top: 0; height: 100%; width: var(--labw);
     display: inline-flex; align-items: center; gap: 2px; padding: 0 3px;
     background: var(--panel-2); border-right: 1px solid var(--line);
-    z-index: 5; font-family: var(--mono); font-size: .62rem; color: var(--dim);
+    z-index: 9; font-family: var(--mono); font-size: .62rem; color: var(--dim);   /* 3.567.0: over a scrolled clip's ✕ (6) and ◆ (7), which stood on it */
     box-sizing: border-box;
   }
   .tlab .grip { cursor: grab; color: var(--dim); font-size: .8rem; padding: 0 1px; flex: 0 0 auto; }
@@ -738,7 +738,7 @@
   #player.vr360hide { visibility: hidden; }
   #pv360.on { background: var(--tiger); color: #000; }
   #pv360.equirect { outline: 1px solid var(--tiger); }
-  #playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); z-index: 6; pointer-events: none; }
+  #playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); z-index: 11; pointer-events: none; }
   #playhead::after { content: ""; position: absolute; top: var(--phtop, 0px); left: -4px; border: 5px solid transparent; border-top-color: var(--bad); }
   /* 2.311.0 (Tim: "make the timeline marker grabbable even when the
      timeline is scrolled down"): --phtop = the scroll box's scrollTop, set
@@ -12780,7 +12780,7 @@ function renderTimelineBody() {
       el.className = "clip img";
       el.style.left = (LABW + c.start * PXS) + "px";
       el.style.width = Math.max(34, c.len * PXS) + "px";
-      el.innerHTML = `<div class="strip"><img src="/passets/images/${encodeURIComponent(c.name)}"></div>
+      el.innerHTML = `<div class="strip"><img src="/passets/images/${encodeURIComponent(c.name)}${c.text && window.TlTextV && TlTextV[c.name] ? "?v=" + TlTextV[c.name] : ""}"></div>
         <div class="cn">${Math.round(c.opacity * 100)}%</div><span class="cx">✕</span><span class="h l"></span><span class="h r"></span>`;
       el.title = `image · starts ${c.start.toFixed(2)}s +${c.len.toFixed(1)}s · opacity ${Math.round(c.opacity * 100)}% — click to select, double-click to set its start time (or add a ◆ keyframe), right edge = duration`;
       wireRemove(el, () => track.splice(ci, 1));

@@ -182,11 +182,11 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await p.click("#ppFile"); await p.waitForTimeout(150);
     const items = await ev(() => [...document.querySelectorAll(".ppmenu div")].map((d) => d.textContent));
     check("☰ File: New, Open, Save, Save as, Rename, import (project / this computer), Export, → image editor / timeline, Send, Dock (2.624.0: was Restore), Delete, Close",
-      ["＋ New", "📂 Open…", "💾 Save as…", "✎ Rename…", "⤒ A 3D model of the project…", "⤓ Export…", "🖼 → the image editor", "🎞 → the timeline", "⇲ Dock - back in its place", "🗑 Delete this model…", "✕ Close the docker"].every((t) => items.some((x) => x.startsWith(t))), items);
-    await ev(() => [...document.querySelectorAll(".ppmenu div")].find((d) => d.textContent.startsWith("💾 Save as…")).click()); await p.waitForTimeout(200);
+      ["＋ New", "📂 Open…", "💾 Save as…", "⧉ A copy in the project…", "✎ Rename…", "⤒ A 3D model of the project…", "⤓ Export…", "🖼 → the image editor", "🎞 → the timeline", "⇲ Dock - back in its place", "🗑 Delete this model…", "✕ Close the docker"].every((t) => items.some((x) => x.startsWith(t))), items);
+    await ev(() => [...document.querySelectorAll(".ppmenu div")].find((d) => d.textContent.startsWith("⧉ A copy in the project…")).click()); await p.waitForTimeout(200);
     await p.fill(".ppask input", "House A"); await p.keyboard.press("Enter"); await p.waitForTimeout(600);
     let list = await api("/api/pushpull"), saved = await api("/api/pushpull/" + encodeURIComponent("House A"));
-    check("…Save as: its own question box (no browser prompt) - \"House A\" kept in the project WITH the building", (list.models || []).some((x) => x.name === "House A") && saved.model.arch && saved.model.arch.rooms.length === 3 && saved.model.arch.lights.length === 2, list);
+    check("…⧉ A copy in the project (3.567.0; Save as… is a .bgs file now): its own question box (no browser prompt) - \"House A\" kept in the project WITH the building", (list.models || []).some((x) => x.name === "House A") && saved.model.arch && saved.model.arch.rooms.length === 3 && saved.model.arch.lights.length === 2, list);
     await p.click("#ppFile"); await ev(() => [...document.querySelectorAll(".ppmenu div")].find((d) => d.textContent.startsWith("✎ Rename…")).click()); await p.waitForTimeout(200);
     await p.fill(".ppask input", "House B"); await p.keyboard.press("Enter"); await p.waitForTimeout(700);
     list = await api("/api/pushpull");

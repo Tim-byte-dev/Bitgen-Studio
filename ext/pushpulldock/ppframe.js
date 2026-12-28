@@ -4,7 +4,7 @@
  * editor button and send to time line button - this goes in our new sketchup docker"
  *   ⛶ / ✕ in its title bar (2.624.0: ⛶ reads "⇲ Dock" while maximized; ✕ closes it) - the usual maximize (toggleMax) -> #pushpulldock.maxed is fixed over the whole window under the title
  *     bar (--pp-top = the title bar's bottom; none in a browser = the very top); 🗗 / Esc (nothing else to cancel) restores
- *   ☰ File ▾  New · Open… · Save (Ctrl+S) · Save as… · Rename… · Import (a project 3D model / from this computer: .pp3d .glb
+ *   ☰ File ▾  New · Open… (.bgs - ppsketchfile.js) · The project's models · Save (Ctrl+S) · Save as… · A copy in the project · Rename… · Import (a project 3D model / from this computer: .pp3d .glb
  *     .gltf .obj) · Export… · 🖼 → the image editor · 🎞 → the timeline · ➜ Send to… · Delete… · Maximize / Restore · Close
  *   the 🖼 / 🎞 buttons on the bar are wired in ppdock.js */
 (function (root) {
@@ -44,7 +44,7 @@
     if (!(await h.mayReplace(n, old))) { h.msg("not renamed - \"" + n + "\" is another model"); return; }
     // 3.516.0: the file itself is renamed (a copy saved, then the old one deleted: on Windows "house" -> "House" deleted both)
     await h.settle(); await h.save(true);
-    try { const j = await h.api("/api/pushpull/" + encodeURIComponent(old) + "/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: n, over: true }) }); $("ppName").value = h.state.name = j.name; try { root.localStorage.setItem("pp.last", j.name); } catch (e) { /* fine */ } h.msg("✎ renamed to " + j.name); }
+    try { const j = await h.api("/api/pushpull/" + encodeURIComponent(old) + "/rename", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: n, over: true }) }); $("ppName").value = h.state.name = j.name; root.PPSketchFile.renamed(old, j.name); try { root.localStorage.setItem("pp.last", j.name); } catch (e) { /* fine */ } h.msg("✎ renamed to " + j.name); }
     catch (e) { h.msg("not renamed: " + e.message); }
   }
   async function del() {
@@ -52,11 +52,12 @@
     await h.remove(n);
   }
   function fromComputer() {
-    const i = doc.createElement("input"); i.type = "file"; i.accept = ".pp3d,.json,.glb,.gltf,.obj,.step,.stp";
+    const i = doc.createElement("input"); i.type = "file"; i.accept = ".bgs,.pp3d,.json,.glb,.gltf,.obj,.step,.stp";
     i.onchange = async () => {
       const f = i.files && i.files[0], h = H(); if (!f) return;
       try {
         if (/\.(step|stp)$/i.test(f.name) && root.PPStep) { await root.PPStep.bringFile(f); return; }   // 3.307.0: ⤒ a STEP file = a solid (ppstep.js)
+        if (/\.bgs$/i.test(f.name)) { await root.PPSketchFile.take(f); return; }   // 3.567.0
         if (/\.(pp3d|json)$/i.test(f.name)) {
           const j = JSON.parse(await f.text()), model = j && (j.model || (Array.isArray(j.v) ? j : null)); if (!model) throw new Error("that is not a Sketcher model");
           const name = await h.freeName(safe(f.name.replace(/\.(pp3d|json)$/i, "")) || "imported");   // 3.516.0: never over a model of that name
@@ -121,7 +122,9 @@
     h.menu(at, [
       { head: "The model - \"" + h.nameNow() + "\"" },
       { label: "＋ New", run: () => h.newModel() },
-      { label: "📂 Open…", run: () => h.openMenu(at) },
+      // 3.567.0 (Tim, 28 Dec: "when user clicks open in sketcher show an open dialog for .bgs files. add save to file menu, save sketcher work as .bgs")
+      { label: "📂 Open…   (Ctrl+O)", title: "A Sketcher model from your computer (.bgs)", run: () => root.PPSketchFile.open() },
+      { label: "🗂 The project's models…", title: "What this project keeps by itself, newest first", run: () => h.openMenu(at) },
       // 3.559.0 (Tim, 27 Dec: "add new menu item in file->examples and move examples to that menu flyout")
       { label: "🎁 Examples", title: "Ready-made models to look into: each opens as a copy in your project", sub: [
         { label: "✈ The A310 airliner", title: "46.66 m long, drawn with the Sketcher's own tools: cockpit, fuel tanks, wheel bays and lights in it", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
@@ -129,12 +132,13 @@
         { label: "💺 The A310 cockpit seat", title: "A pilot's seat by itself: 📥 Bring in a model puts it into yours, ⧉ on its row shows it again somewhere else", run: g("Example", () => example("a310seat")) },   // 3.560.0
         { label: "🏝 The Tobago TB10 (✈ Aerospace - it flies)", title: "Calculated, with sliders: ▶ Fly flies it", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
       ] },
-      { label: "💾 Save   (Ctrl+S)", run: () => h.save(false) },
-      { label: "💾 Save as…", run: g("Save as", saveAs) },
+      { label: "💾 Save   (Ctrl+S)", title: root.PPSketchFile.fileOf() || "Into a .bgs file - the first time it asks where", run: () => root.PPSketchFile.save() },
+      { label: "💾 Save as…", title: "Another .bgs file: a copy, worked on from now on", run: () => root.PPSketchFile.saveAs() },
+      { label: "⧉ A copy in the project…", run: g("Copy", saveAs) },
       { label: "✎ Rename…", run: g("Rename", rename) },
       { head: "Bring in" },
       { label: "⤒ A 3D model of the project…", run: () => h.state.V && h.importMenu(at) },
-      { label: "⤒ From this computer… (.pp3d · .glb · .gltf · .obj · .step)", run: fromComputer },
+      { label: "⤒ From this computer… (.bgs · .pp3d · .glb · .gltf · .obj · .step)", run: fromComputer },
       { label: "🧩 Another Sketcher model of the project… (as a component)", run: g("Bring in", () => root.PPBring && root.PPBring.menu(at)) },   // 3.559.0 (ppbring.js)
       { label: "🧊 A STEP solid… (.step · .stp - faces to push / fillet)", run: () => root.PPStep && root.PPStep.menu(at) },   // 3.307.0 (ppstep.js)
       { label: "🏠 A house from the House builder…", run: () => houseMenu(at) },

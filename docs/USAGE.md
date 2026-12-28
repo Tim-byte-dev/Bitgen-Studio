@@ -16987,6 +16987,21 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 💾 The Sketcher's own file: .bgs (3.567.0)
+
+- **💾 Save** (☰ File, 💾 on the bar, Ctrl+S) writes the model into a `.bgs` file. The first time it asks where; after that it is the same file without a question. **Save as…** always asks, and you work on the new file from then on.
+- **📂 Open…** (Ctrl+O) shows the Open dialog for `.bgs` files. A double-click opens one; it is in your project then. You can also drop a `.bgs` onto the view.
+- The pictures a model uses (a reference picture, a livery, a wallpaper) are in the file, so it opens the same on another computer.
+- The project still keeps every model by itself, a moment after each change: **🗂 The project's models…**. Opening a file never writes over one of them: when it differs, it opens beside it ("house 2").
+- The ▦ Spreadsheet's workbooks end in `.bgs` too. bitGen looks inside: the Sketcher neither opens a workbook nor saves over one.
+
+### 🎬 Timeline: a title that slams in (3.567.0)
+
+1. Put the marker where the title starts, press **T** and click the picture. A film that fills the picture is the background: the text goes over it. A smaller thing under the pointer is picked instead.
+2. Type the words, choose the font, the size and the length in *Properties*.
+3. Scale 210 and opacity 0, then **◇ Key**. Five frames later: scale 100, opacity 100, **◇ Key**. Near the end, a third key that holds the opacity, and a last one with opacity 0.
+4. **Ctrl+C**, move the marker, **Ctrl+V**: the copy brings its keyframes. Only the words are left to change.
+
 ## 🏠 A house in the Sketcher, from the floor plan to the last switch (3.566.0)
 
 **📏 Sketcher ▸ 🏛 Architecture.** What a house needs that the Sketcher did not have yet.
