@@ -38,6 +38,7 @@
   /** the board that belongs to this aircraft. 3.550.0: with a constant speed propeller also the blue lever and the manifold pressure */
   function standard(S, flat) {
     if (!flat && S && S.kind === "tb10" && PANELS.tobago) return make("tobago");   // 3.554.0: its own cockpit; flat = the board under the views from outside
+    if (!flat && S && S.drawn && S.kind === "a310" && PANELS.a310) return make("a310");   // 3.568.0: the drawn one
     var p = make(kindFor(S)), M = typeof module !== "undefined" && module.exports ? { U: require("./ppaerocsu.js"), B: require("./ppaerobuild.js") } : { U: root.PPAeroCsu, B: root.PPAeroBuild }, at = function (k) { return p.items.filter(function (i) { return i.k === k; })[0]; }, to = function (k, x, y, w, h) { var i = at(k); if (i) { i.x = x; i.y = y; if (w) i.w = w; if (h) i.h = h; } };
     if (!M.U || !M.B || !M.U.on(S, M.B.engineOf(S))) return p;
     if (p.kind === "six") { p.items.push(it("mp", 815, 20), it("proplever", 1058, 30, 62, 220)); to("clock", 910, 350, 80, 60); to("throttle", 990, 30, 62); to("flaplever", 1126, 30, 64); to("trimwheel", 1128, 240); to("flapind", 820, 195); to("trimind", 900, 195); }
@@ -47,7 +48,7 @@
   }
   function clean(p) {
     if (!p || typeof p !== "object" || !Array.isArray(p.items)) return null; var pit = p.pit && Object.prototype.hasOwnProperty.call(PITS, p.pit) ? p.pit : null, n = function (v, d, a, b) { v = +v; return isFinite(v) ? clamp(v, a, b) : d; }, h = n(p.h, 400, 90, 900);
-    var out = { kind: String(p.kind || "own").replace(/[^a-z]/g, "").slice(0, 12), h: h, theme: THEMES[p.theme] ? p.theme : "classic", items: p.items.slice(0, 80).filter(function (i) { return i && Object.prototype.hasOwnProperty.call(KINDS, i.k); }).map(function (i) { var K = KINDS[i.k], w = n(i.w, K.w, 36, 1200), hh = n(i.h, K.h, 36, 900), q = { k: i.k, x: n(i.x, 0, -20, 1180), y: n(i.y, 0, -20, 880), w: w, h: hh }; if (K.units) q.u = K.units[i.u] ? i.u : K.u; if (i.label) q.label = String(i.label).slice(0, 24); if (K.n) q.n = clamp(Math.round(+i.n || 1), 1, K.n); return q; }) }; if (pit) { out.pit = pit; out.h = PANELS[pit].h; } return out;
+    var out = { kind: String(p.kind || "own").replace(/[^a-z0-9]/g, "").slice(0, 12), h: h, theme: THEMES[p.theme] ? p.theme : "classic", items: p.items.slice(0, 80).filter(function (i) { return i && Object.prototype.hasOwnProperty.call(KINDS, i.k); }).map(function (i) { var K = KINDS[i.k], w = n(i.w, K.w, 36, 1200), hh = n(i.h, K.h, 36, 900), q = { k: i.k, x: n(i.x, 0, -20, 1180), y: n(i.y, 0, -20, 880), w: w, h: hh }; if (K.units) q.u = K.units[i.u] ? i.u : K.u; if (i.label) q.label = String(i.label).slice(0, 24); if (K.n) q.n = clamp(Math.round(+i.n || 1), 1, K.n); return q; }) }; if (pit) { out.pit = pit; out.h = PANELS[pit].h; } return out;
   }
   /* ---------------- pieces */
   var font = function (g, s, b) { g.font = (b ? "700 " : "600 ") + s + "px 'Segoe UI', Roboto, Arial, sans-serif"; }, text = function (g, t, x, y, s, c, al, b) { font(g, s, b); g.fillStyle = c; g.textAlign = al || "center"; g.textBaseline = "middle"; g.fillText(t, x, y); };
@@ -115,5 +116,5 @@
   function demo(t, S) { var v = { vs0: 23, vs1: 26, va: 48, vfe: 44, vno: 62, vne: 73, vy: 40 }; if (S && S.speeds) v = S.speeds; var a = t || 0, sp = v.vs1 * 2.05 + Math.sin(a * 0.3) * v.vs1 * 0.1; return { ias: sp, tas: sp, gs: sp, alt: 610 + a * 1.2, vs: 1.2 + Math.sin(a * 0.5) * 0.6, pitch: 0.05 + Math.sin(a * 0.5) * 0.03, bank: Math.sin(a * 0.35) * 0.28, hdg: (0.7 + a * 0.01) % 6.283, turn: Math.sin(a * 0.35) * 0.05, slip: Math.sin(a * 0.9) * 0.01, aoa: 0.05, g: 1.02, warn: false, rpm: 0.86 * 2700, rpmmax: 2700, jet: false, engine: true, map: null, prop: 0.7, power: 0.7, fuel: 0.72, fuelkg: 68, flow: 25, battery: false, flap: 0, flapmax: 40, gear: 1, retract: false, trim: 0.1, throttle: 0.72, brake: 0, t: a, speeds: v, stick: [Math.sin(a * 0.35) * 0.3, 0.1, 0], home: { brg: 2.4, dist: 5200 } }; }
   var api = { KINDS: KINDS, THEMES: THEMES, PANELS: PANELS, kindFor: kindFor, make: make, standard: standard, clean: clean, one: one, draw: draw, hit: hit, value: value, demo: demo, item: it, PITS: PITS, add: add, pieces: { text: text, rr: rr, round: round, rose: rose, planeMark: planeMark, scale: scale, arc: arc, needle: needle, hub: hub, clamp: clamp } };
   if (typeof module !== "undefined" && module.exports) module.exports = api; if (root && typeof root === "object") root.PPGauges = api;
-  if (typeof module !== "undefined" && module.exports) require("./ppradios.js");
+  if (typeof module !== "undefined" && module.exports) { require("./ppradios.js"); require("./ppairliner.js"); }
 })(typeof window !== "undefined" ? window : this);

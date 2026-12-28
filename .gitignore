@@ -57,6 +57,8 @@ output/
 styles/
 # 3.381.0: 📅 the calendars (lib/calendarStore.js) - your own events, never in the repo
 calendar/
+# 3.568.0: ✈ aircraft projects built for the flight simulator on this PC (lib/flightSim.js) - your aircraft, never in the repo
+flightsim/
 # 3.391.0: 🏠 your Home inventory + shopping list (lib/inventory.js) - never in the repo
 /home/
 # 3.398.0: 📱 where your phones have been (lib/phoneFind.js) - this computer only, never in the repo

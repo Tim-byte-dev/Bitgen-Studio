@@ -19,7 +19,7 @@
     const f = P().finsOf(S), mid = f.find((v) => v.y === 0), q = S.fin, tipX = (v) => v.x + q.root / 4 + q.h * Math.tan(q.sweep * RAD), end = P().bodyAt(S, b.len);
     if (S.eng.type === "rear" && f.length) f.forEach((v, i) => add("tail" + i, "nav", "Nav light, back" + (f.length > 1 ? (v.y < 0 ? ", left" : ", right") : ""), WHITE, [tipX(v) + 0.74 * q.tip, v.y, v.z + q.h * 0.985], [1, 0, 0], 70, 0.03)); else add("tail", "nav", "Nav light, back", WHITE, [b.len + 0.006 * k, 0, end.mid], [1, 0, 0], 70, 0.032);
     add("beacon", "beacon", "Beacon", RED, mid ? [tipX(mid), 0, mid.z + q.h + 0.02 * k + (S.tail.type === "t" ? 0.05 : 0)] : [0.5 * b.len, 0, P().topAt(S, 0.5 * b.len) + 0.02 * k], [0, 0, 1], 180, 0.052);
-    [-1, 1].forEach((s) => [0.33, 0.67].forEach((u, i) => add("land" + (s < 0 ? "L" : "R") + (i + 1), "land", "Landing light, " + (s < 0 ? "left" : "right"), WHITE, tipAt(S, s * lerp(E0, E1, u), 0.004), [-Math.cos(3.5 * RAD), 0, -Math.sin(3.5 * RAD)], 26, 0.045))); return L;
+    const DR = S.drawn && rq("ppaerodrawn", "PPAeroDrawn"); [-1, 1].forEach((s) => [0.33, 0.67].forEach((u, i) => add("land" + (s < 0 ? "L" : "R") + (i + 1), "land", "Landing light, " + (s < 0 ? "left" : "right"), WHITE, tipAt(S, s * lerp(E0, E1, u), 0.004), [-Math.cos(3.5 * RAD), 0, -Math.sin(3.5 * RAD)], 26, 0.045))); return DR ? DR.lights(S, L) : L;
   }
   function parts(out, S, t) {
     const L = list(S); if (!L.length) return; const k = unit(S), w = S.wing, f = F.get(w.foil);

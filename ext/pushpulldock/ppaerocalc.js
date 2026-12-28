@@ -43,7 +43,7 @@
   function rest(S, A, V) {
     const b = S.body, n = 40, out = {}; let wet = 0, vol = 0, prev = null, xw = 0; for (let i = 0; i <= n; i++) { const x = b.len * i / n, q = P.bodyAt(S, x), per = Math.PI * (q.w + q.h) * 1.02, ar = Math.PI * q.w * q.h; if (prev) { const d = b.len / n; wet += (per + prev.per) / 2 * d; vol += (ar + prev.ar) / 2 * d; xw += (ar + prev.ar) / 2 * d * (x - d / 2); } prev = { per, ar }; }
     const Re = Math.max(1e4, V * b.len / A.nu), lam = clamp(1 - (Math.log10(Re) - 5) / 1.5, 0.05, 0.9), cf = lam * 1.328 / Math.sqrt(Re) + (1 - lam) * 0.455 / Math.pow(Math.log10(Re), 2.58), fr = b.len / Math.sqrt(b.w * b.h), ff = 1 + 60 / (fr * fr * fr) + fr / 400;
-    const fin = P.FINISH[S.finish] || P.FINISH.normal; out.body = wet * cf * clamp(ff, 1, 2.2) * (S.eng.type === "none" ? 1.05 : fin.skin) + (b.cabin ? 0.035 * b.w * b.h * 0.4 : 0) + (S.eng.type === "jets" || S.eng.type === "wing" ? 2 * 0.09 * Math.PI * sq(S.eng.dia / 2) : S.eng.type === "nose" ? fin.cool * b.w * b.h : 0);
+    const fin = P.FINISH[S.finish] || P.FINISH.normal; out.body = wet * cf * clamp(ff, 1, 2.2) * (S.eng.type === "none" ? 1.05 : fin.skin) + (b.cabin ? 0.035 * b.w * b.h * 0.4 : 0) + (P.isJet(S) || S.eng.type === "wing" ? 2 * 0.09 * Math.PI * sq(S.eng.dia / 2) : S.eng.type === "nose" ? fin.cool * b.w * b.h : 0);
     const g = S.gear, d = g.wheel, wh = d * d * 0.32, leg = g.h * d * 0.14, one = g.fair ? 0.13 * wh * 1.8 + 0.12 * leg : 0.28 * wh * 1.4 + 0.9 * leg, cnt = g.type === "none" ? 0 : g.type === "tri" ? 2.75 : g.track > 0.01 ? 2.2 : 1.2, open = g.up > 0.02 && g.up < 0.98 ? 1.25 : 1;
     out.gear = cnt * one * (1 - g.up) * open; out.vol = vol; out.xb = xw / (vol || 1); out.wet = wet; return out;
   }
@@ -179,7 +179,7 @@
   const SEATS = {
     trainer: [["Camera or cargo", 1, 0.33, 0.4], ["Battery", 1, 0.25, 0.4, 1]], fwing: [["Camera or cargo", 1, 0.05, 0.3], ["Battery", 1, 0.1, 0.4, 1]],
     light: [["Front seats", 0.674, 2.2, 220], ["Back seats", 0.261, 2.9, 200], ["Baggage", 0.065, 3.5, 54], ["Wing tanks", 1, 2.4, 155, 1]], tb10: [["Front seats", 0.6, 2.415, 220], ["Back seats", 0.32, 3.345, 206], ["Baggage", 0.08, 3.85, 65], ["Wing tanks", 1, 2.325, 147, 1]], glider: [["Pilot", 1, 1, 115]],
-    canard: [["Pilot", 0.5, 1.3, 110], ["Back seat", 0.41, 1.8, 110], ["Baggage", 0.09, 1.8, 30], ["Tanks", 1, 3, 95, 1]], bush: [["Front seats", 0.89, 2.13, 220], ["Cargo", 0.11, 3.2, 180], ["Wing tanks", 1, 2.25, 105, 1]],
+    canard: [["Pilot", 0.5, 1.3, 110], ["Back seat", 0.41, 1.8, 110], ["Baggage", 0.09, 1.8, 30], ["Tanks", 1, 3, 95, 1]], a310: [["Pilots", 0.0085, 3.3, 300], ["Front cabin", 0.38, 12, 10600], ["Rear cabin", 0.38, 25, 10600], ["Front hold", 0.14, 11.5, 11500], ["Rear hold", 0.0915, 28, 9500], ["Inner tanks", 0.72, 20.6, 22320, 1], ["Outer tanks", 0.28, 24.2, 5920, 1], ["Centre tank", 0, 18.75, 15712, 1], ["Trim tank", 0, 42.5, 4920, 1]], bush: [["Front seats", 0.89, 2.13, 220], ["Cargo", 0.11, 3.2, 180], ["Wing tanks", 1, 2.25, 105, 1]],
     aero: [["Pilot", 1, 3.1, 120], ["Tank", 1, 1.8, 65, 1]], jet: [["Pilots", 0.28, 2.4, 220], ["Front seats", 0.27, 4, 330], ["Back seats", 0.27, 5.1, 330], ["Baggage", 0.18, 4.8, 250], ["Wing tanks", 1, 6.55, 2300, 1]] };
   function wbOf(S) {
     if (S.wb) return S.wb; const m = S.mass, little = S.wing.span < 4, T = SEATS[S.kind] || [["People and cargo", 1, m.loadx, 0], ["Battery or fuel", 1, m.fuelx, 0, 1]], mean = (f) => { const Q = T.filter((t) => !!t[4] === f); return Q.reduce((s, t) => s + t[1] * t[2], 0) / (Q.reduce((s, t) => s + t[1], 0) || 1); }, dl = m.loadx - mean(false), df = m.fuelx - mean(true), r = (v) => (little ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10);
@@ -203,7 +203,7 @@
     const g = S.gear; if (g.type === "tri" && g.main > g.nose) out.nose = (g.main - W.x) / (g.main - g.nose) * 100; else if (g.type === "tail" && g.nose > g.main) out.tail = (W.x - g.main) / (g.nose - g.main) * 100;
     // time and distance: 0.3 kg of petrol a kWh, 0.08 kg an hour for each newton of jet thrust, 0.16 kWh in a kg of battery; a propeller hands on 75 %, a small electric drive half
     const kg = tanks.reduce((s, i) => s + i.kg, 0) * (1 - w.used), mid = withLoad(S, { used: w.kind === "fuel" ? w.used + (1 - w.used) / 2 : w.used }), t = kg > 0 && S.eng.type !== "none" ? trimmed(mid, weights(mid), A) : null;
-    if (t && t.solved) { const kw = t.drag * S.speed / 1000, bf = BD() && w.kind === "fuel" ? BD().burnFor(mid, t.drag, S.speed, S.height) : null, h = bf ? kg / bf : w.kind === "battery" ? kg * 0.16 * 0.8 / (kw / 0.5) : S.eng.type === "jets" ? kg / (t.drag * 0.08) : kg / (kw / 0.75 * 0.3); out.hours = h; out.km = h * S.speed * 3.6; out.fuelkg = kg; }
+    if (t && t.solved) { const kw = t.drag * S.speed / 1000, bf = BD() && w.kind === "fuel" ? BD().burnFor(mid, t.drag, S.speed, S.height) : null, h = bf ? kg / bf : w.kind === "battery" ? kg * 0.16 * 0.8 / (kw / 0.5) : P.isJet(S) ? kg / (t.drag * 0.08) : kg / (kw / 0.75 * 0.3); out.hours = h; out.km = h * S.speed * 3.6; out.fuelkg = kg; }
     return out;
   }
   /** the nose after a gust turned it by 2 degrees, hands off: the quick swing only (seconds), not the slow climb and dive that can follow */

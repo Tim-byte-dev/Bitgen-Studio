@@ -85,6 +85,13 @@
       wing: { foil: "naca23012", span: 14, root: 2.9, tip: 1.05, sweep: 22, dih: 3, dih2: 3, brk: 0.4, twist: -3, inc: 1.5, x: 5.1, pos: 0 }, ail: { type: "diff", from: 0.68, to: 0.95, c: 0.24, max: 20, ratio: 1.5 }, flap: { on: true, type: "fowler", from: 0.12, to: 0.66, c: 0.26, max: 35 },
       tail: { type: "t", foil: "naca0009", span: 5, root: 1.45, tip: 0.8, sweep: 25, x: 13.3, inc: 0, c: 0.32 }, fin: { h: 2.1, root: 2.9, tip: 1.75, sweep: 40, x: 11.1, c: 0.3 }, body: { len: 14, w: 1.75, h: 1.9, nose: 0.22, tail: 0.4, shape: 0.5 }, eng: { type: "jets", dia: 0.8 },
       gear: { type: "tri", retract: true, up: 0, nose: 1.9, main: 7.7, track: 3, wheel: 0.6, h: 0.75, shock: "oleo", stroke: 0.25 }, mass: { wing: 790, body: 1260, tail: 190, eng: 608, engx: 10, gear: 280, fuel: 1300, fuelx: 6.7, load: 500, loadx: 4.4 }, spar: { mat: "al2024", shape: "box", at: 0.35, w: 0.5, wall: 0.009, taper: 0.4 } } },
+    // 3.568.0 (Tim: "can you make the a310 flyable in ms flightsim 2024"): sizes read off the drawing he had made (file ▸ examples), span, areas, sweep, weights, tanks, thrust and
+    // limits as published (EASA.A.172; Airbus). Its wing section is not published: a NACA one of the same thickness. The straight wing here has the drawn one's area and middle
+    { id: "a310", icon: "🛫", name: "A310 airliner", hint: "Two fans under a swept wing, Fowler flaps, slats, ten wheels", gross: 150000, o: { finish: "smooth", speed: 130, alpha: 3, height: 0, load: 2.5,
+      wing: { foil: "naca2412", span: 43.9, root: 8.2, tip: 1.78, sweep: 28, dih: 6.5, dih2: 5.5, brk: 0.39, twist: -4, inc: 3, x: 14.07, pos: 0 }, ail: { type: "plain", from: 0.345, to: 0.43, c: 0.27, max: 25, mid: true, roll: true }, flap: { on: true, type: "fowler", from: 0.13, to: 0.84, c: 0.26, max: 40, slat: true },
+      tail: { foil: "naca0010", span: 16.26, root: 5.27, tip: 2.42, sweep: 34, dih: 6, x: 38.28, inc: 0.7, c: 0.28, max: 25 }, fin: { foil: "naca0010", h: 8.1, root: 7.35, tip: 2.8, sweep: 40, x: 34.85, c: 0.3, max: 30 }, body: { len: 46.6, w: 5.64, h: 5.64, nose: 0.18, tail: 0.36, shape: 0.6, cabin: false }, eng: { type: "pods", dia: 2.9 },
+      gear: { type: "tri", retract: true, up: 0, nose: 6.6, main: 22.2, track: 9.6, wheel: 1.16, h: 1.37, shock: "oleo", stroke: 0.42 }, mass: { wing: 21000, body: 33500, tail: 4200, eng: 13600, engx: 16.4, gear: 7700, fuel: 24000, fuelx: 20.6, load: 24000, loadx: 18.7 }, spar: { mat: "al2024", shape: "box", at: 0.38, w: 3.0, wall: 0.03, taper: 0.4 },
+      limits: { vmo: 185.2, mmo: 0.84, vfe: 92.6, vle: 138.9, vref: 69.5, mlw: 123000, flaps: [[15, 107.9], [20, 100.3], [40, 92.6]] } } },
     { id: "bush", icon: "🏔", name: "Bush plane", hint: "Thick wing, big flaps, tail wheel: off the ground at walking pace", o: { finish: "rough", speed: 40, alpha: 3,
       wing: { foil: "naca4415", span: 10.8, root: 1.6, tip: 1.6, sweep: 0, dih: 1, dih2: 1, brk: 0.5, twist: -2, inc: 1, x: 1.75, pos: 1 }, ail: { type: "flaperon", from: 0.55, to: 0.98, c: 0.25, max: 20 }, flap: { on: true, type: "slotted", from: 0.08, to: 0.54, c: 0.3, max: 45 },
       tail: { foil: "naca0009", span: 3.3, root: 1.1, tip: 0.8, sweep: 8, x: 5.6, inc: -2, c: 0.45 }, fin: { h: 1.35, root: 1.2, tip: 0.6, sweep: 25, x: 5.5, c: 0.45 }, body: { len: 6.8, w: 0.85, h: 1.15, nose: 0.18, tail: 0.6, shape: 0.8, style: "cabin" }, eng: { type: "nose", dia: 2.1 },
@@ -107,12 +114,12 @@
     const a = S.ail; bool(a, "on"); pick(a, "type", AIL, "plain"); n(a, "from", 0.05, 0.95); n(a, "to", 0.1, 1); if (a.to < a.from + 0.03) a.to = Math.min(1, a.from + 0.03); n(a, "c", 0.08, 0.5); n(a, "max", 1, 45); n(a, "ratio", 1, 5); n(a, "stick", -1, 1); n(a, "tab", -20, 20);
     // 3.555.0: tabs a mechanic bends on the ground, the tab along an all-moving tail, the seats. A Tobago from before gets them
     { const tb = S.kind === "tb10", o0 = (k) => o[k] || {}; [["ail", a], ["fin", S.fin]].forEach(([k, q]) => { if (o0(k).bend == null && !tb) delete q.bend; else q.bend = num(o0(k).bend, 0, -20, 20); }); S.tail.anti = num(o0("tail").anti, tb ? 0.13 : 0, 0, 0.35); const CB = typeof module !== "undefined" && module.exports ? require("./ppaerocabin.js") : root.PPAeroCabin; if (S.body.form) S.body.trim = CB && CB.LEATHER[o0("body").trim] ? o0("body").trim : "beige"; else delete S.body.trim; }
-    const f = S.flap; bool(f, "on"); pick(f, "type", FLAP, "plain"); n(f, "from", 0, 0.9); n(f, "to", 0.05, 1); if (S.ail.on && f.to > a.from) f.to = a.from; if (f.from > f.to - 0.03) f.from = Math.max(0, f.to - 0.03); n(f, "c", 0.08, 0.5); n(f, "max", 1, 60); n(f, "d", 0, 60); f.d = Math.min(f.d, f.max);
+    const f = S.flap; bool(f, "on"); pick(f, "type", FLAP, "plain"); n(f, "from", 0, 0.9); n(f, "to", 0.05, 1); if (a.mid && !(a.on && f.on && a.from > f.from + 0.03 && a.to < f.to - 0.03)) delete a.mid; if (a.mid) a.mid = true; if (!a.roll) delete a.roll; else a.roll = true; if (S.ail.on && !a.mid && f.to > a.from) f.to = a.from; if (f.from > f.to - 0.03) f.from = Math.max(0, f.to - 0.03); n(f, "c", 0.08, 0.5); n(f, "max", 1, 60); n(f, "d", 0, 60); f.d = Math.min(f.d, f.max); if (f.slat) f.slat = true; else delete f.slat;
     const c = S.canard; bool(c, "on"); foil(c, "naca0012"); n(c, "span", 0.02, big); n(c, "root", 0.005, 20); n(c, "tip", 0.005, 20); n(c, "sweep", -45, 65); n(c, "dih", -30, 45); n(c, "inc", -10, 15); n(c, "x", -5, big); n(c, "z", -20, 20); bool(c, "elev"); n(c, "c", 0.08, 1); n(c, "max", 1, 45);
     const t = S.tail; pick(t, "type", TAIL, "conv"); foil(t, "naca0009"); n(t, "span", 0.02, big); n(t, "root", 0.005, 20); n(t, "tip", 0.005, 20); n(t, "sweep", -45, 65); n(t, "dih", -30, 60); n(t, "inc", -10, 10); n(t, "x", -5, big); bool(t, "all"); n(t, "c", 0.08, 0.6); n(t, "max", 1, 45); n(t, "d", -45, 45); t.d = clamp(t.d, -t.max, t.max); bool(t, "tab"); n(t, "tabc", 0.08, 0.6); n(t, "tabd", -25, 25);
     const v = S.fin; v.n = [0, 1, 2].includes(+v.n) ? +v.n : 1; foil(v, "naca0009"); n(v, "h", 0.01, 40); n(v, "root", 0.005, 30); n(v, "tip", 0.005, 30); n(v, "sweep", -30, 65); n(v, "x", -5, big); if (!["body", "tips", "tail"].includes(v.at)) v.at = "body"; n(v, "c", 0.08, 0.6); n(v, "max", 1, 45); n(v, "d", -45, 45); v.d = clamp(v.d, -v.max, v.max); bool(v, "tab"); n(v, "tabc", 0.08, 0.6); n(v, "tabd", -25, 25);
     const b = S.body; n(b, "len", 0.02, big); n(b, "w", 0.005, 20); n(b, "h", 0.005, 20); n(b, "nose", 0.02, 0.6); n(b, "tail", 0.05, 0.75); if (b.nose + b.tail > 0.95) b.tail = 0.95 - b.nose; n(b, "shape", 0, 1); bool(b, "cabin"); pick(b, "style", CABIN, "bubble"); pick(b, "form", FM.FORMS, "");
-    const e = S.eng; if (!["nose", "rear", "jets", "wing", "none"].includes(e.type)) e.type = "none"; n(e, "dia", 0.01, 10); e.blades = Math.round(num(e.blades, 2, 2, 6)); pick(e, "prop", PROP, "cs"); pick(S, "finish", FINISH, "normal");
+    const e = S.eng; if (!["nose", "rear", "jets", "pods", "wing", "none"].includes(e.type)) e.type = "none"; n(e, "dia", 0.01, 10); e.blades = Math.round(num(e.blades, 2, 2, 6)); pick(e, "prop", PROP, "cs"); pick(S, "finish", FINISH, "normal");
     const g = S.gear; pick(g, "type", GEAR, "none"); bool(g, "retract"); n(g, "up", 0, 1); if (!g.retract) g.up = 0; delete g.ext; bool(g, "fair"); n(g, "nose", -5, big); n(g, "main", -5, big); n(g, "track", 0, 40); n(g, "wheel", 0.005, 4); n(g, "h", 0.005, 10);
     // 3.550.0: what springs the wheels. An aircraft drawn before that keeps its springy legs, a Tobago gets what the real one has
     if (!Object.prototype.hasOwnProperty.call(SHOCK, (o.gear || {}).shock)) { const t = S.kind === "tb10"; g.shock = t ? "oleo" : "spring"; g.link = t ? "trail" : "straight"; } pick(g, "link", LINK, "straight"); g.stroke = num(g.stroke, 0, 0, 3); if (g.shock === "oleo") { if (!(g.stroke > 0)) g.stroke = +(0.3 * g.h).toFixed(4); g.stroke = clamp(g.stroke, 0.08 * g.h, 0.6 * g.h); }
@@ -128,6 +135,9 @@
     S.lights = o.lights == null ? w.span >= 4 && S.eng.type !== "none" : !!o.lights;   // 3.553.0 (ppaerolight.js)
     // 3.551.0: the paint (ppaeropaint.js) and the liveries that were kept
     { const Q = PT(); if (Q) { S.paint = Q.clean(o.paint, S.kind, !!o.paint); const L = Q.cleanList(o.liveries, S.kind); if (L.length) S.liveries = L; else delete S.liveries; } }
+    // 3.568.0: `drawn` = the drawing it belongs to is the aircraft (ppaerodrawn.js); `limits` = what its maker gives, where it is known (m/s, Mach): the highest speeds and the approach speed vref at the landing weight mlw
+    if (S.drawn) S.drawn = true; else delete S.drawn;
+    if (S.limits && typeof S.limits === "object") { const q = S.limits, L = {}; ["vmo", "vfe", "vle", "vref", "mlw"].forEach((k) => { if (q[k] > 0) L[k] = num(q[k], 100, 5, k === "mlw" ? 1e6 : 400); }); if (q.mmo > 0) L.mmo = num(q.mmo, 0.8, 0.1, 0.95); if (Array.isArray(q.flaps)) L.flaps = q.flaps.slice(0, 6).filter((f) => Array.isArray(f) && f.length >= 2 && f.every(Number.isFinite)).map((f) => f.slice(0, 3)); S.limits = L; } else delete S.limits;
     const s = S.spar; pick(s, "mat", MATS, "spruce"); pick(s, "shape", SPAR, "solid"); n(s, "at", 0.1, 0.7); n(s, "w", 0.0005, 3); n(s, "wall", 0.0001, 0.2); n(s, "taper", 0.1, 1); n(s, "depth", 0.2, 1);
     return S;
   }
@@ -148,23 +158,27 @@
   }
   /** 3.555.0: the tab along an all-moving tail goes the same way as the tail, about half as far (type certificate A51EU: 0 to 15 degrees up with the tail all the way over) */
   const antiOf = (S) => (S.tail.all && S.tail.anti > 0 ? 0.47 * S.tail.d : 0);
+  /** 3.568.0: is there a flap here? An airliner's aileron may sit in the middle of the flaps, behind the engine (ail.mid) */
+  const flapAt = (S, m) => S.flap.on && m > S.flap.from && m < S.flap.to && !(S.ail.mid && m > S.ail.from && m < S.ail.to);
+  const ROLL = [0.5, 0.8];   // ail.roll: plates on top of the outer wing that open on the side that goes down, with the aileron
   function deflections(S) {
     const a = S.ail, u = a.stick, m = a.max, big = Math.abs(u) * m, small = a.type === "diff" ? big / a.ratio : a.type === "frise" ? big / 1.3 : big, f = S.flap.on ? S.flap.d : 0;
     // stick to the right (+): the right aileron goes up (-), the left one down (+)
     let R = u >= 0 ? -big : small, L = u >= 0 ? small : -big, spR = 0, spL = 0; if (a.type === "flaperon") { R += f * 0.4; L += f * 0.4; }
     if (a.type === "elevon") { const e = S.tail.d; R += e; L += e; } if (a.type === "spoileron") { spR = u > 0 ? big : 0; spL = u < 0 ? big : 0; R = L = 0; }
+    if (a.roll && a.type !== "spoileron") { spR = u > 0 ? big * 1.2 : 0; spL = u < 0 ? big * 1.2 : 0; }
     if (!a.on) R = L = spR = spL = 0; const z = (v) => (v === 0 ? 0 : v);
     return { ailR: z(R), ailL: z(L), spR, spL, flap: f, elev: S.tail.d, rud: S.fin.d };
   }
   /** all strips: {surf, side, e0, e1, a (inner place), b (outer place), foil, ctl {kind, c, d, tab {c, d}}} */
   function surfaces(S) {
     const out = [], D = deflections(S), w = S.wing, zw = wingZ(S), cut = (L, n) => { const Q = [...new Set(L.map((v) => +clamp(v, 0, 1).toFixed(4)))].sort((a, b) => a - b), R = [0]; for (let i = 1; i < Q.length; i++) { const d = Q[i] - Q[i - 1]; if (d < 0.004) continue; const k = Math.max(1, Math.round(d * n)); for (let j = 1; j <= k; j++) R.push(Q[i - 1] + d * j / k); } return R; };
-    const B = [0, w.brk, 1]; if (S.ail.on) B.push(S.ail.from, S.ail.to); if (S.flap.on) B.push(S.flap.from, S.flap.to);
+    const B = [0, w.brk, 1]; if (S.ail.on) B.push(S.ail.from, S.ail.to); if (S.flap.on) B.push(S.flap.from, S.flap.to); if (S.ail.roll) B.push(...ROLL);
     const E = cut(B, 14), put = (surf, side, e0, e1, P, foil, ctl, q) => out.push(Object.assign({ surf, side, e0, e1, a: P(e0), b: P(e1 > 0.9999 ? e1 - 0.25 * (e1 - e0) : e1), foil, ctl }, q));   // the last vortex a quarter strip in from the tip (Hough): the lift ends softly there, as it does in air
     const PW = (sg) => (e) => { const p = place(w, e, zw, w.brk, w.dih, w.dih2, w.twist, w.inc); return Object.assign(p, { y: p.y * sg }); };
     for (const sg of [1, -1]) for (let i = 1; i < E.length; i++) {
       const m = (E[i] + E[i - 1]) / 2; let ctl = null;
-      if (S.flap.on && m > S.flap.from && m < S.flap.to) ctl = { kind: "flap", c: S.flap.c, d: D.flap, type: S.flap.type };
+      if (flapAt(S, m)) { ctl = { kind: "flap", c: S.flap.c, d: D.flap, type: S.flap.type }; if (S.ail.roll && m > ROLL[0] && m < ROLL[1]) ctl.rs = sg > 0 ? D.spR : D.spL; }
       else if (S.flap.on && m <= S.flap.from && m * w.span / 2 < S.body.w * 0.6) ctl = { kind: "flap", c: S.flap.c, d: D.flap * 0.8, type: S.flap.type, through: true };   // between the flaps is the body: it carries most of their lift across
       else if (S.ail.on && m > S.ail.from && m < S.ail.to) ctl = S.ail.type === "spoileron" ? { kind: "spoiler", c: 0.3, d: 0, sp: sg > 0 ? D.spR : D.spL } : { kind: "ail", c: S.ail.c, d: sg > 0 ? D.ailR : D.ailL, tab: S.ail.tab && sg > 0 ? { c: 0.2, d: S.ail.tab } : null };
       put("wing", sg, E[i - 1], E[i], PW(sg), w.foil, ctl);
@@ -229,7 +243,7 @@
   const effect = (d) => { const a = Math.abs(d); return a <= 12 ? 0.85 : a <= 40 ? 0.85 - 0.35 * (a - 12) / 28 : 0.5 - 0.1 * clamp((a - 40) / 20, 0, 1); };
   /** the lattice kept while only angles, loads or speeds change (its big matrix depends on the shape alone) */
   const kept = [];
-  const shapeKey = (S) => JSON.stringify([S.wing.span, S.wing.root, S.wing.tip, S.wing.sweep, S.wing.dih, S.wing.dih2, S.wing.brk, S.wing.twist, S.wing.inc, S.wing.x, S.wing.pos, S.wing.foil, S.ail.on, S.ail.type, S.ail.from, S.ail.to, S.ail.c, !!S.ail.tab, S.flap.on, S.flap.from, S.flap.to, S.flap.c,
+  const shapeKey = (S) => JSON.stringify([S.wing.span, S.wing.root, S.wing.tip, S.wing.sweep, S.wing.dih, S.wing.dih2, S.wing.brk, S.wing.twist, S.wing.inc, S.wing.x, S.wing.pos, S.wing.foil, S.ail.on, S.ail.type, S.ail.from, S.ail.to, S.ail.c, !!S.ail.tab, !!S.ail.mid, !!S.ail.roll, S.flap.on, S.flap.from, S.flap.to, S.flap.c,
     S.canard.on && [S.canard.foil, S.canard.span, S.canard.root, S.canard.tip, S.canard.sweep, S.canard.dih, S.canard.inc, S.canard.x, S.canard.z, S.canard.elev, S.canard.c], S.tail.type !== "none" && [S.tail.type, S.tail.foil, S.tail.span, S.tail.root, S.tail.tip, S.tail.sweep, S.tail.dih, S.tail.inc, S.tail.x, S.tail.all, S.tail.c, S.tail.tab, S.tail.tabc],
     S.fin.n && [S.fin.n, S.fin.foil, S.fin.h, S.fin.root, S.fin.tip, S.fin.sweep, S.fin.x, S.fin.at, S.fin.c, S.fin.tab, S.fin.tabc], S.body, S.eng.type]);
   function lattice(S) {
@@ -268,14 +282,14 @@
     let a = q.tw - Math.atan(q.slope); const c = s.ctl; if (!c || !c.c) return a; const d = o && o.ctl ? o.ctl(s) : null, dd = d && d.d != null ? d.d : c.d, td = d && d.t != null ? d.t : c.tab ? c.tab.d : 0, ty = c.type ? FLAP[c.type].eta : c.kind === "ail" ? 0.85 : 1;   // an aileron works less than the lattice says: the air slips through its gaps, and its cables give
    
     if (c.sp) return q.k >= 1 ? a - c.sp * RAD * 0.35 : a;                // an open spoiler: the air over the back of the wing is thrown off, as if the back edge went up
-    if (q.k >= 1) a += dd * RAD * effect(dd) * ty; if (q.k === 2 && td) a += td * RAD * 0.8; return a;
+    if (q.k >= 1) a += dd * RAD * effect(dd) * ty - (c.rs || 0) * RAD * 0.35; if (q.k === 2 && td) a += td * RAD * 0.8; return a;
   };
   /** the lattice's answer: how = {alpha, beta (degrees), p (roll rate x half span / speed), ctl(strip) -> {d, t} other deflections, flat (no stall), cg} */
   function run(L, how) {
     const h = Object.assign({ alpha: 0, beta: 0, p: 0 }, how), a = h.alpha * RAD, b = h.beta * RAD, V = [Math.cos(a) * Math.cos(b), -Math.sin(b), Math.sin(a) * Math.cos(b)], n = L.n, { T, Q, m } = L, rhs = new Float64Array(n), dec = new Float64Array(m), hs = L.span / 2;
     const base = Q.map((q) => { const s = T[q.s]; const vx = V[0], vy = V[1], wy = h.p / hs * (-(q.P[2])), wz = h.p / hs * q.P[1]; return -((vy + wy) * s.up[1] + (V[2] + wz) * s.up[2]) - vx * (angleOf(s, q, h)); });
     // p > 0 = the right wing goes down: the air meets it from below
-    const pol = T.map((s) => { const c = Math.max(0.2, Math.cos(s.swp)); return { P: F.polar(s.foil, h.re ? h.re * s.c : 1e6), up: upOf(s, h), c }; });
+    const sl = slatOf(L.S), pol = T.map((s) => { const c = Math.max(0.2, Math.cos(s.swp)), P0 = F.polar(s.foil, h.re ? h.re * s.c : 1e6); return { P: sl && s.surf === "wing" ? Object.assign({}, P0, { clmax: P0.clmax + sl }) : P0, up: upOf(s, h), c }; });
     let g = null, cl = new Float64Array(m), st = new Float64Array(m);
     const N = h.flat ? 1 : 60;
     for (let it = 0; it < N; it++) {
@@ -288,6 +302,14 @@
     }
     return { h, V, g, cl, st, dec, pol };
   }
+  /** 3.568.0: slats - the wing's front edge slides forward and down with the first bit of flap and the air stays on the wing to a steeper angle: 0.4 x the longer chord more
+   *  highest lift for the section (the design books' figure; the chord grows by about 15 %), nothing at the same angle */
+  const SLAT = 0.46, slatOf = (S) => (S && S.flap.on && S.flap.slat ? SLAT * clamp(S.flap.d / Math.max(1, 0.3 * S.flap.max), 0, 1) : 0);
+  /** 3.568.0: near the speed of sound a shock stands on the wing and costs drag: Korn's rule for where that begins, Lock's fourth power for how much (coefficient on the wing's area) */
+  function wave(S, mach, cl) { const w = S.wing, k = Math.cos(w.sweep * RAD), t = F.get(w.foil).t, dd = 0.92 / k - t / (k * k) - Math.max(0, cl) / (10 * k * k * k), cr = dd - Math.cbrt(0.1 / 80); return mach > cr ? 20 * Math.pow(mach - cr, 4) : 0; }
+  /** where the right one of two fans under the wing hangs: its front, its middle line, its length */
+  function podAt(S) { const w = S.wing, d = S.eng.dia, L = 2.35 * d, p = place(w, clamp((S.body.w / 2 + 1.72 * d) / (w.span / 2), 0.15, 0.6), wingZ(S), w.brk, w.dih, w.dih2, 0, 0); return { x: p.x - 0.25 * p.c - 0.72 * L, y: p.y, z: p.z - 0.3 * d, L, wing: p }; }
+  const isJet = (S) => S.eng.type === "jets" || S.eng.type === "pods";
   /** what the flap or control at a strip adds to its highest lift */
   function upOf(s, h) { const c = s.ctl; if (!c || !c.c) return 0; const o = h && h.ctl ? h.ctl(s) : null, d = o && o.d != null ? o.d : c.d, t = c.type ? FLAP[c.type] : { up: 0.8 }, k = clamp(Math.abs(d) / 45, 0, 1); return Math.sign(d) * t.up * Math.sin(Math.PI / 2 * k) * clamp(c.c / 0.28, 0.4, 1.25) * (c.type === "fowler" ? 1 + 0.6 * c.c * k : 1); }
   /** the air behind the wing and the body is slower: a tail in it works with about nine tenths of the pressure (the usual share; a T-tail is out of it) */
@@ -321,7 +343,7 @@
   }
   /** how many points a ring of the drawn body has */
   const ringOf = (S) => (FM.on(S) || cabinOf(S) ? 56 : 28);
-  const api = { antiOf, FORMS: FM.FORMS, ringOf, PLANES, AIL, FLAP, TAIL, GEAR, SHOCK, LINK, MATS, SPAR, FINISH, PROP, CABIN, cabinOf, topAt, BASE, start, clean, mix, copy, RAD, G0, num, shoe, run, loads, lattice, surfaces, place, bodyAt, finsOf, tailZ, finTop, wingZ, deflections, area, macOf, chordAt, effect };
+  const api = { flapAt, ROLL, isJet, podAt, wave, slatOf, antiOf, FORMS: FM.FORMS, ringOf, PLANES, AIL, FLAP, TAIL, GEAR, SHOCK, LINK, MATS, SPAR, FINISH, PROP, CABIN, cabinOf, topAt, BASE, start, clean, mix, copy, RAD, G0, num, shoe, run, loads, lattice, surfaces, place, bodyAt, finsOf, tailZ, finTop, wingZ, deflections, area, macOf, chordAt, effect };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPAero = api;
 })(typeof window !== "undefined" ? window : globalThis);

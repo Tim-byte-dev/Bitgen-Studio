@@ -4,14 +4,15 @@
  *   open()      ☰ File ▸ 📂 Open… / Ctrl+O: the Open dialog (static/filedialog.js) for .bgs files - the model is in the project then
  *   save()      ☰ File ▸ 💾 Save / Ctrl+S / 💾 on the bar: into the .bgs it came from or was saved as; the first time it asks where
  *   saveAs()    ☰ File ▸ 💾 Save as…: always asks. Another name = a copy that is worked on from now on, the one before stays as it is
- *   take(file)  a .bgs dropped on the view (or picked on a phone)
+ *   take(file)  a .bgs or .pp3d dropped on the view (or picked on a phone)
  * The project keeps its working copy by itself as before (a moment after each change) - 💾 also writes the file. Which file a model belongs to is
  * remembered on this computer (localStorage pp.files: "<project>/<model>" -> path). A page that is not on this computer gets a download. */
 (function (root) {
   "use strict";
   const doc = root.document, H = () => root.H3PushPull, $ = (id) => doc.getElementById(id); if (!doc) return;
   const local = () => { const F = root.FileDialog; return !!(F && F.open && (F.isLocalPage ? F.isLocalPage() : F.local)); };
-  const KIND = [{ label: "Sketcher model (*.bgs)", exts: ["bgs"] }], ALL = KIND.concat([{ label: "Every Sketcher file (*.bgs, *.pp3d)", exts: ["bgs", "pp3d"] }]);
+  const KIND = [{ label: "Sketcher model", exts: [".bgs"] }], ALL = [{ label: "Sketcher models", exts: [".bgs", ".pp3d"] }].concat(KIND);   // 3.568.0: both at once - a .pp3d was not in the list and could not be found
+  const during = (what, fn) => (root.PPBusy ? root.PPBusy.during(what, fn) : fn());
   const stemOf = (p) => String(p).split(/[\\/]/).pop().replace(/\.(bgs|pp3d|json)$/i, ""), baseOf = (p) => String(p).split(/[\\/]/).pop();
   const clean = (n) => String(n || "").replace(/[^\w .()-]+/g, "_").replace(/^[.\s_]+/, "").slice(0, 80).trim() || "model";
   const map = () => { try { return JSON.parse(root.localStorage.getItem("pp.files") || "{}") || {}; } catch (e) { return {}; } };
@@ -54,16 +55,16 @@
     const h = H(); await h.open(j.name); link(j.name, j.path); at(j.path); if (root.PPSlide && root.PPSlide.list(h.state.M).length) root.PPSlide.open();
     h.msg("📂 " + (j.path || j.name) + (j.path && stemOf(j.path) !== j.name ? " - in the project as \"" + j.name + "\"" : "")); return j;
   }
-  async function openPath(p) { await H().settle(); return opened(await post("/api/sketchfile/open", { path: p })); }
+  async function openPath(p) { await H().settle(); return during("Opening " + baseOf(p), async () => opened(await post("/api/sketchfile/open", { path: p }))); }
   async function open() {
     const h = H(); if (!local()) return pick();
-    const r = await root.FileDialog.open({ mode: "file", title: "Open a Sketcher model (.bgs)", okLabel: "Open", key: "sketch", start: at(), filters: ALL }); if (!r || !r.path) return null;
+    const r = await root.FileDialog.open({ mode: "file", title: "Open a Sketcher model (.bgs, .pp3d)", okLabel: "Open", key: "sketch", start: at(), filters: ALL }); if (!r || !r.path) return null;
     return openPath(r.path);
   }
   function pick() { return new Promise((ok) => { const i = doc.createElement("input"); i.type = "file"; i.accept = ".bgs,.pp3d"; i.onchange = () => ok(i.files && i.files[0] ? take(i.files[0]) : null); i.oncancel = () => ok(null); i.click(); }); }
   async function take(f) {
-    await H().settle(); const r = await fetch("/api/sketchfile/upload?name=" + encodeURIComponent(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f }), j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-    return opened(j);
+    await H().settle(); return during("Opening " + f.name, async () => { const r = await fetch("/api/sketchfile/upload?name=" + encodeURIComponent(f.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: f }), j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+    return opened(j); });
   }
   /** a renamed model keeps its file */
   function renamed(old, name) { const p = fileOf(old); if (p) { link(old, null); link(name, p); } }
@@ -71,7 +72,7 @@
   root.PPSketchFile = api;
 
   const v = $("ppView");   // a .bgs dropped on the view
-  if (v) { const has = (e) => e.dataTransfer && [...(e.dataTransfer.files || [])].find((f) => /\.bgs$/i.test(f.name));
+  if (v) { const has = (e) => e.dataTransfer && [...(e.dataTransfer.files || [])].find((f) => /\.(bgs|pp3d)$/i.test(f.name));
     v.addEventListener("drop", (e) => { const f = has(e); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); api.take(f); }, true);
     v.addEventListener("dragover", (e) => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) e.preventDefault(); }); }
 })(typeof window !== "undefined" ? window : globalThis);

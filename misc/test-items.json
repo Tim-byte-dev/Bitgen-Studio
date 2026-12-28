@@ -1,6 +1,7 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.568.0": [{"id": "a310-push", "text": "📏 Sketcher ▸ 🎁 Examples ▸ the A310 ▸ ✈ Aerospace ▸ A310 airliner ▸ ▶ Fly. Then ✈ Push to Flight Simulator 2024 (Windows, the simulator, its free SDK): does it build, is it in Free Flight under bitGen, do the wheels, flaps and screens work there?"}, {"id": "fsim-folder", "text": "⚙ Settings ▸ General ▸ Microsoft Flight Simulator 2024: is the folder found by itself, and does 📁 take the one you pick?"}],
     "3.567.0": [{"id": "sketch-file", "text": "📏 Sketcher ▸ ☰ File ▸ 💾 Save: pick a folder, change something, Ctrl+S, then ＋ New and 📂 Open… - is everything back? Send a .bgs with a painted model to another computer: is its paint there?"}],
     "3.566.3": [{"id": "section-livery", "text": "📏 Sketcher ▸ 🎁 Examples ▸ the A310 ▸ ✂ Section, drag the slider down (Z), then X and Y: is the painted fuselage cut with the wings, and do you see the cabin and the cockpit?"}],
     "3.566.2": [{"id": "plans-house", "text": "📏 Sketcher ▸ a whole house with a corrugated roof ▸ 📄 Plans ▸ One view per page ▸ Save PDF: six pages, the walls' millimetres below the overall size?"}],

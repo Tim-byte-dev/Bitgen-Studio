@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.568.0", "a310-push", "test-a310fly568, test-flightsim568, test-flightsim568-ui (a pretended simulator and a pretended SDK) - the real simulator is for a person to try");
+  M("3.568.0", "fsim-folder", "test-flightsim568, test-flightsim568-ui (folders laid out as the real ones) - a real installation is for a person to try");
   M("3.567.0", "sketch-file", "test-sketchfile567, test-sketchfile567-ui, test-tltext567-ui (the dialogs with mouse and keys; the painted airliner saved and opened again) - Windows is for a person to try");
   M("3.566.3", "section-livery", "test-livery561-ui (the A310, every painted skin and the picture itself)");
   M("3.566.2", "plans-house", "test-pp331700 (a page of 40,000 lines); a whole four-bedroom house saved from the dialog");

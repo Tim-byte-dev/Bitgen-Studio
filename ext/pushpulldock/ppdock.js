@@ -126,14 +126,17 @@
     try { await api("/api/pushpull/" + encodeURIComponent(name), { method: "DELETE" }); } catch (e) { msg("not deleted: " + e.message); return; }
     await newModel(); msg("🗑 " + name + " deleted - in the project's recycle bin");
   }
+  /** 3.568.0: with the loading card over the view (ppbusy.js) - the airliner is 40 MB, and nothing said that it was coming */
+  const busy = (what, fn) => (root.PPBusy ? root.PPBusy.during(what, fn) : fn()), stage = (t) => (root.PPBusy ? root.PPBusy.step(t) : Promise.resolve());
   async function open(name) {
     await settle();
-    return api("/api/pushpull/" + encodeURIComponent(name)).then((j) => {
+    return busy("Opening " + name, () => api("/api/pushpull/" + encodeURIComponent(name)).then((j) => stage("building the 3D…").then(() => j)).then((j) => {
       S.name = name; $("ppName").value = name; S.undo = []; S.redo = []; S.group = null; paintGroup();
       setModel(G().fromJson(j.model)); if (S.T && S.T.arch) S.T.arch.setSel(null); if (j.view && S.V) S.V.restore(j.view); else if (S.V) S.V.extents(); if (root.PPScale) root.PPScale.restore(j.view && j.view.make);
       try { root.localStorage.setItem("pp.last", name); } catch (e) { /* fine */ }
       msg("📂 " + name); test("pp_opened", name);
-    }).catch((e) => msg("not opened: " + e.message));
+      return stage("drawing it…");
+    }).catch((e) => msg("not opened: " + e.message)));
   }
   function freshName(list) { let n = 1; const names = new Set((list || []).map((x) => x.name)); while (names.has("model " + n)) n++; return "model " + n; }
   async function newModel() {

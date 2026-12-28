@@ -36,17 +36,19 @@
     o235: E("Lycoming O-235, 115 hp", 86, 111, 2800, 0.3, "avgas"), o320: E("Lycoming O-320, 160 hp", 119, 111, 2700, 0.3, "avgas"), o360: E("Lycoming O-360, 180 hp", 134, 117, 2700, 0.3, "avgas"), io360: E("Lycoming IO-360, 200 hp", 149, 150, 2700, 0.285, "avgas"), io390: E("Lycoming IO-390, 210 hp", 157, 140, 2700, 0.28, "avgas"), io540: E("Lycoming IO-540, 300 hp", 224, 199, 2700, 0.285, "avgas"),
     ae300: E("Austro AE300 diesel, 168 hp", 123.5, 186, 2300, 0.225, "jet", { top: 3000 }), pt6: E("Pratt & Whitney PT6A-135, 750 hp turboprop", 559, 157, 1900, 0.4, "jet"),
     fj1: E("Williams FJ44-1AP jet, 9.3 kN", 9.34, 212, 0, 0.07, "jet", { jet: true }), fj3: E("Williams FJ44-3 jet, 13.3 kN", 13.34, 234, 0, 0.07, "jet", { jet: true }), fj4: E("Williams FJ44-4 jet, 16 kN", 16.01, 303, 0, 0.07, "jet", { jet: true }),
+    // 3.568.0: airliners' fans. Thrust: the take-off rating of the type certificate (233.4 kN, EASA.A.172); weight and use at cruise are usual published values
+    cf6: E("General Electric CF6-80C2 turbofan, 233 kN", 233.4, 4300, 0, 0.0585, "jet", { jet: true, big: true }), cfm56: E("CFM56-5B turbofan, 120 kN", 120, 2380, 0, 0.0575, "jet", { jet: true, big: true }),
   };
   const KIND = {   // what the ready-made aircraft are made of: wing and tail skin, body skin (mm), rib spacing (m), equipment (kg), engine, slowest stall allowed (m/s)
     trainer: ["film", 0.05, "balsa", 2.5, 0.08, 0.08, "e300", 9], light: ["al2024", 0.5, "al2024", 0.8, 0.4, 125, "o320", 31.4], tb10: ["al2024", 0.6, "al2024", 0.8, 0.4, 145, "o360", 31.4, 2.15], glider: ["glassfoam", 0.8, "glass", 1.4, 0.8, 38, "", 24], canard: ["glassfoam", 0.75, "glassfoam", 0.8, 0.6, 38, "r914", 31.4], fwing: ["epp", 0.12, "epp", 0.2, 0.3, 0.04, "e300", 9],
-    jet: ["al2024", 1.8, "al2024", 1.5, 0.45, 690, "fj3", 52], bush: ["fabric", 0.15, "fabric", 0.15, 0.3, 72, "r916", 23], aero: ["carbonfoam", 0.55, "carbon", 1.2, 0.5, 70, "o360", 31.4] };
+    jet: ["al2024", 1.8, "al2024", 1.5, 0.45, 690, "fj3", 52], bush: ["fabric", 0.15, "fabric", 0.15, 0.3, 72, "r916", 23], aero: ["carbonfoam", 0.55, "carbon", 1.2, 0.5, 70, "o360", 31.4], a310: ["al2024", 4, "al2024", 2, 0.65, 24000, "cf6", 84] };
   const little = (S) => S.wing.span < 4;
   /** the aircraft's build sheet; made up from its kind or size when it has none yet */
   function buildOf(S) {
-    if (S.build) return S.build; const k = KIND[S.kind] || (little(S) ? KIND.trainer : KIND.light), jet = S.eng.type === "jets", e = S.eng.type === "none" ? "" : jet ? (ENGINES[k[6]] && ENGINES[k[6]].jet ? k[6] : "fj3") : ENGINES[k[6]] && !ENGINES[k[6]].jet ? k[6] : little(S) ? "e600" : "o320";
+    if (S.build) return S.build; const k = KIND[S.kind] || (little(S) ? KIND.trainer : KIND.light), jet = P.isJet(S), e = S.eng.type === "none" ? "" : jet ? (ENGINES[k[6]] && ENGINES[k[6]].jet ? k[6] : "fj3") : ENGINES[k[6]] && !ENGINES[k[6]].jet ? k[6] : little(S) ? "e600" : "o320";
     return { auto: false, skin: k[0], t: k[1], body: k[2], bt: k[3], ribs: k[4], sys: k[5], engine: e, stall: k[7], ...(k[8] ? { sysx: k[8] } : {}) };
   }
-  const count = (S) => (S.eng.type === "none" ? 0 : S.eng.type === "jets" || S.eng.type === "wing" ? 2 : 1), engineOf = (S) => { const e = ENGINES[buildOf(S).engine]; return e && S.eng.type !== "none" ? e : null; };
+  const count = (S) => (S.eng.type === "none" ? 0 : P.isJet(S) || S.eng.type === "wing" ? 2 : 1), engineOf = (S) => { const e = ENGINES[buildOf(S).engine]; return e && S.eng.type !== "none" ? e : null; };
   /** an engine as it sits in the aircraft: with propeller, mount, exhaust, oil (the usual formula of the design books: 2.575 W^0.922 in pounds) */
   const installed = (e) => (e.jet ? e.kg * 1.3 : e.little ? e.kg * 1.6 + 0.08 : 2.575 * Math.pow(e.kg / LB, 0.922) * LB);
   const areal = (id, t) => { const s = SKINS[id] || SKINS.al2024; return ((s.area != null ? s.area : s.rho * t / 1000 * (s.core ? 1 : 1)) * (s.core ? 2 : 1) + (s.core || 0)) * (1 + s.fix); };   // kg for each m² of surface
@@ -67,14 +69,14 @@
   function sparKg(S) { const m = P.MATS[S.spar.mat], f = F.get(S.wing.foil), tc = Math.max(0.005, f.up(S.spar.at) - f.lo(S.spar.at)), n = 24; let a = 0; for (let i = 0; i < n; i++) a += C.section(S, (i + 0.5) / n, tc).A / n; return a * S.wing.span * m.rho; }
   function apply(S) { if (!S.build || !S.build.auto) return S; const L = parts(S, sparKg(S)), r = (v) => (little(S) ? Math.round(v * 1e4) / 1e4 : Math.round(v * 10) / 10); ["wing", "body", "tail", "gear", "eng"].forEach((k) => { S.mass[k] = r(sum(L, k)); }); return S; }
   /** a ready-made aircraft as it is first shown: built of its own materials, its engine, its tanks where such aircraft have them */
-  const TANKS = { light: [0.12, 0.42, 0.1, 0.28], tb10: [0.14, 0.492, 0.07, 0.37], bush: [0.1, 0.4, 0.08, 0.26], jet: [0.06, 0.92, 0.1, 0.33] };
+  const TANKS = { light: [0.12, 0.42, 0.1, 0.28], tb10: [0.14, 0.492, 0.07, 0.37], bush: [0.1, 0.4, 0.08, 0.26], jet: [0.06, 0.92, 0.1, 0.33], a310: [[0.1, 0.525, 0.15, 0.53], [0.525, 0.88, 0.15, 0.483]] };
   function fit(S) {
-    S.build = Object.assign({}, buildOf(S), { auto: true }); S.wb = P.copy(C.wbOf(S)); const t = TANKS[S.kind], i = S.wb.items.find((q) => q.fuel); if (t && i) i.tank = { in: "wing", from: t[0], to: t[1], c0: t[2], c1: t[3] }; settle(S); for (let k = 0; k < 2; k++) { apply(S); const all = C.weights(S).kg, st = little(S) ? 0.05 : all < 2000 ? 10 : 50; S.wb.gross = Math.round(Math.ceil(all * 1.06 / st) * st * 1000) / 1000; } const p = P.PLANES.find((q) => q.id === S.kind); if (p && p.gross) S.wb.gross = p.gross; return S;
+    S.build = Object.assign({}, buildOf(S), { auto: true }); S.wb = P.copy(C.wbOf(S)); const t = TANKS[S.kind], fu = S.wb.items.filter((q) => q.fuel); if (t) (Array.isArray(t[0]) ? t : [t]).forEach((v, k) => { if (fu[k]) fu[k].tank = { in: "wing", from: v[0], to: v[1], c0: v[2], c1: v[3] }; }); settle(S); for (let k = 0; k < 2; k++) { apply(S); const all = C.weights(S).kg, st = little(S) ? 0.05 : all < 2000 ? 10 : 50; S.wb.gross = Math.round(Math.ceil(all * 1.06 / st) * st * 1000) / 1000; } const p = P.PLANES.find((q) => q.id === S.kind); if (p && p.gross) S.wb.gross = p.gross; return S;
   }
   /** a propeller that suits an engine: as big as its power wants, no tip faster than 0.8 of sound */
   const propFor = (e) => { if (!e || e.jet) return null; const d = Math.min((e.little ? 0.33 : 0.6) * Math.pow(e.kw, 0.25), 0.8 * 340 * 60 / (Math.PI * e.rpm)); return Math.round(d * 100) / 100; };
   /** the engines that can sit where this one does */
-  const choices = (S) => Object.keys(ENGINES).filter((k) => { const e = ENGINES[k]; return S.eng.type === "jets" ? !!e.jet : !e.jet && !!e.little === little(S); });
+  const choices = (S) => Object.keys(ENGINES).filter((k) => { const e = ENGINES[k]; return P.isJet(S) ? !!e.jet && !!e.big === S.wing.span > 25 : !e.jet && !!e.little === little(S); });
   /** the spar thinned (or thickened) until it holds the load asked with 1.5 in hand, at the most the aircraft may weigh */
   function size(S, X) {
     const N = P.copy(S), s = N.spar, gross = C.wbOf(S).gross || X.w.kg, load = S.load * Math.max(1, gross / X.w.kg), sf = () => C.strength(N, X, load).sf, solid = s.shape === "solid"; const key = solid ? "w" : "wall", min = little(S) ? (solid ? 0.001 : 0.0003) : solid ? 0.01 : 0.0008; let grown = 0;
@@ -102,7 +104,7 @@
   const fuelOf = (S) => { const e = engineOf(S), w = S.wb; if (w && w.kind === "battery") return "battery"; return e ? (e.fuel === "battery" ? "mogas" : e.fuel) : little(S) ? "mogas" : "avgas"; };
   /** the tanks put right after a change of the wing: their place, the most they hold */
   function settle(S) { if (!S.wb) return S; S.wb.items.forEach((i) => { if (!i.fuel || !i.tank || i.tank.in === "body") return; const q = tank(S, i); i.x = Math.round(q.x * 1000) / 1000; if (i.tank.in === "wing") { i.max = little(S) ? Math.round(q.max * 1000) / 1000 : Math.round(q.max * 10) / 10; i.kg = Math.min(i.kg, i.max); } }); return S; }
-  function tankWords(S) { const L = [], w = S.wb; if (!w) return L; w.items.forEach((i) => { const t = i.tank; if (!i.fuel || !t || t.in !== "wing") return; if (S.ail.on && t.to > S.ail.from && t.c1 > 1 - S.ail.c || S.flap.on && t.to > S.flap.from && t.from < S.flap.to && t.c1 > 1 - S.flap.c) L.push(i.name + " runs into the " + (S.flap.on && t.from < S.flap.to && t.c1 > 1 - S.flap.c ? "flaps" : "ailerons") + ": end it further forward."); if (t.c0 < S.spar.at - 0.01 && t.c1 > S.spar.at + 0.01) L.push(i.name + " goes through the spar: two tanks, one in front and one behind it, keep the spar whole."); }); return L; }
+  function tankWords(S) { const L = [], w = S.wb; if (!w) return L; w.items.forEach((i) => { const t = i.tank; if (!i.fuel || !t || t.in !== "wing") return; if (S.ail.on && t.to > S.ail.from && t.c1 > 1 - S.ail.c || S.flap.on && t.to > S.flap.from && t.from < S.flap.to && t.c1 > 1 - S.flap.c) L.push(i.name + " runs into the " + (S.flap.on && t.from < S.flap.to && t.c1 > 1 - S.flap.c ? "flaps" : "ailerons") + ": end it further forward."); if (S.wing.span <= 25 && t.c0 < S.spar.at - 0.01 && t.c1 > S.spar.at + 0.01) L.push(i.name + " goes through the spar: two tanks, one in front and one behind it, keep the spar whole."); }); return L; }
   /* ---------------- the engine at work */
   const powerAt = (e, h) => { const r = C.air(h).rho / 1.225; return e.top ? (h <= e.top ? 1 : C.air(h).rho / C.air(e.top).rho) : clamp(1.132 * r - 0.132, 0, 1); };
   /** newtons at a speed, at full power (share < 1 = throttled) */

@@ -16987,6 +16987,36 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🛫 The A310 flies, and ✈ Push to Flight Simulator 2024 (3.568.0)
+
+📏 Sketcher ▸ ☰ File ▸ 🎁 Examples ▸ the A310, then ✈ Aerospace ▸ **A310 airliner - This drawing**.
+
+- **▶ Fly** flies the drawing itself: its flaps, slats, ailerons, spoilers, elevators and rudder are cut out of the drawn wings and tail, the wheels and their doors
+  go by its own landing-gear slider, the fans turn, the livery is on it, and you sit in the drawn cockpit with live screens. Lift off at about 150 knots with the first
+  flaps, come in at about 135.
+- The numbers on the left are how it flies. Changing them does not change the drawing. Span, wing area, weights, tanks, thrust and speed limits are the published ones;
+  what is not published (its wing section, how fast the flaps add lift) is worked out so that the approach speed comes out right. It is not a trainer for the real one.
+- Another A310 of your own, or this one with changes, works the same as long as the solids *Fuselage*, *Wings*, *Tailplane* and *Fin* keep their names.
+- **A310 airliner** in any other model gives a calculated one, like the other ready-made aircraft.
+
+**✈ Push to Flight Simulator 2024** (the wide button in the Aerospace panel, also on the Cockpit page and under ⋯) works for every aircraft with a span of 4 m or more:
+
+1. bitGen looks for the simulator by itself. When it is not found, a folder window asks for it: the folder with `FlightSimulator2024.exe`, its packages folder, or
+   Community. **⚙ Settings ▸ General ▸ Microsoft Flight Simulator 2024** has the same folder, with a 📁 button.
+2. The simulator only takes aircraft its own free building kit (the SDK) has made. When the kit is missing, the window says how to get it. Once is enough.
+3. Close the simulator, press **✈ Push it**. The simulator starts by itself for a minute or more to build; the lines of its tool run in the window.
+4. Start the simulator, Free Flight, manufacturer **bitGen**. Push again after a change; **Take it out of the simulator** removes it.
+
+bitGen only puts a link into the simulator's Community folder and never touches a folder it did not make. **💾 As a project…** still saves the .zip, for another computer.
+**No aircraft from bitGen has been flown in the real simulator by its makers yet.** The first build is the real test: 📋 copies the lines for a bug report.
+
+Not in it: sound, an autopilot, switches to click, engine doors for the reverse thrust. Wheels, flaps and brakes need no hydraulics there.
+
+### ⏳ Opening a big model (3.568.0)
+
+A card over the view says what is going on while a model is opened: reading the file, building the 3D, drawing it, and for how long. **📂 Open…** lists `.pp3d` files (a
+model as the project keeps it) beside `.bgs`, and both can be dropped onto the view.
+
 ## 💾 The Sketcher's own file: .bgs (3.567.0)
 
 - **💾 Save** (☰ File, 💾 on the bar, Ctrl+S) writes the model into a `.bgs` file. The first time it asks where; after that it is the same file without a question. **Save as…** always asks, and you work on the new file from then on.
@@ -17321,7 +17351,7 @@ Sketcher and in ▶ Fly, and it goes along to Microsoft Flight Simulator 2024 as
 **Paint it yourself.** ⬇ *Paint map (.png)* saves the whole skin as one flat picture, every part named and outlined. Paint over it in the Image Editor or any other program, keep the
 size, and put it on with ⬆ *My painted map…*. Seams, gloss and dirt are added on top. A later change of the aircraft's shape moves the parts on the map, so finish the shape first.
 
-**In Flight Simulator 2024.** *Cockpit ▸ ✈ To Flight Simulator 2024…* packs the paint you see, and each kept livery as one more livery to choose there. Air traffic control calls the
+**In Flight Simulator 2024.** *Cockpit ▸ 💾 As a project…* (or ✈ Push) packs the paint you see, and each kept livery as one more livery to choose there. Air traffic control calls the
 aircraft by its registration. Keep the project folder and you can paint over the `_ALBD.PNG` picture later and build again. It is not tried in the simulator yet: your first build is
 the test.
 
@@ -17386,7 +17416,7 @@ New to set: **Build ▸ Outside** (smooth, ordinary, rough), **Build ▸ Seats, 
 
 ## ✈ Your aircraft in Microsoft Flight Simulator 2024 (3.548.0)
 
-📏 Sketcher ▸ ✈ Aerospace ▸ Cockpit ▸ **✈ To Flight Simulator 2024…** (also under ⋯).
+📏 Sketcher ▸ ✈ Aerospace ▸ Cockpit ▸ **💾 As a project…** (also under ⋯). Since 3.568.0 **✈ Push to Flight Simulator 2024** does all of it on this computer.
 
 It saves a project (.zip) that the simulator's own tool builds into an aircraft you can pick: the shape with its moving ailerons, elevators, rudder, flaps and wheels, the
 weights, tanks, lift, drag, stall and engine of your design, and the instruments you arranged, live in the cockpit.

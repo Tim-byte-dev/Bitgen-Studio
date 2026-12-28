@@ -8,6 +8,7 @@
 <script src="/static/updatecache.js"></script>  <!-- 3.257.0: after an update the cache is cleared once (settings/last_update.json 0 -> 1) and the page loads fresh - before anything else -->
 <script src="/static/safelayout.js"></script>  <!-- 2.891.0: ?safe-layout=1 = the dockers + storage reset with a backup (first, before anything reads them); tells the desktop app it booted -->
 <script src="/static/settingskeep.js"></script>  <!-- 3.247.0: your settings, theme and layout kept in settings\kept - a cleared storage gets them back before anything reads it -->
+<script src="/static/flightsimset.js"></script>  <!-- 3.568.0: Settings ▸ General ▸ Microsoft Flight Simulator 2024 -->
 <script src="/static/asks.js"></script>  <!-- 3.410.0: H3Ask.ok / H3Ask.text - the in-page "are you sure?" / "type a name" every docker uses (never window.prompt / confirm) -->
 <script src="/static/themes.js"></script>  <!-- 2.432.0: Settings ▸ Themes - the kept theme on <html> before the page paints (H3Theme) -->
 <script src="/static/safetheme.js"></script>  <!-- 2.636.0: Ctrl+Alt+S = Settings; bitGen Default (Ctrl+Alt+Shift+T, ?theme=default) -->
@@ -2136,6 +2137,13 @@
       Hide the splash screen</label>
     <p class="hint help" style="margin-top:4px">The desktop app opens straight to the studio, without the start-up film. Saved
       immediately; it counts from the next start.</p>
+    <!-- 3.568.0 (Tim: "add an input in settings->general with an icon only folder select button for ms flightsim 2024"): static/flightsimset.js -->
+    <label class="f" style="margin-top:14px" for="s_fsim">Microsoft Flight Simulator 2024</label>
+    <div class="pickrow">
+      <input type="text" id="s_fsim" spellcheck="false" autocomplete="off" placeholder="The folder with FlightSimulator2024.exe, or its packages folder">
+      <button class="ghost pick" id="s_fsimpick" type="button" title="Select the simulator's folder" aria-label="Select the simulator's folder">📁</button>
+    </div>
+    <div id="s_fsimnote" class="hint" aria-live="polite" style="margin-top:4px"></div>
     <!-- 2.223.15 (by instruction): confirm delete / recycle bin -->
     <label class="f" style="margin-top:14px">Deleting gallery files</label>
     <label class="chk" style="margin-top:4px"><input type="checkbox" id="s_confirmdel">

@@ -1,0 +1,40 @@
+/* bitGen Studio — ext/pushpulldock/ppsimpush.js (3.568.0): ✈ PUSH TO FLIGHT SIMULATOR 2024 (window.PPSimPush): one button from the drawing into the simulator on this computer.
+ * Tim (29 Dec, verbatim): "Add a button in Aerospace panel -> push to ms FlightSim 2024. if install path is unknown show folder select to select install folder for ms flightsim"
+ *   open(S)    asks for the simulator's folder when it is not known (the app's folder window), says what is missing (its building kit, or it is running), puts the project
+ *              together (ppaerosimdlg.js make), and has it built and linked (lib/flightSim.js) with the tool's own lines on the screen
+ *   pick(what) the folder window for "dir" (the simulator) or "sdk" -> the new state or null; Settings ▸ General uses it too (static/flightsimset.js) */
+(function (root) {
+  "use strict";
+  const doc = root.document; if (!doc) return; let W = null;
+  const el = (t, c, x) => { const e = doc.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }, test = (k, v) => { try { if (root.H3TestEvent) root.H3TestEvent(k, v); } catch (e) { /* fine */ } };
+  async function api(p, body, raw) { const r = await fetch("/api/flightsim" + p, body == null ? {} : { method: "POST", headers: { "Content-Type": raw ? "application/zip" : "application/json" }, body: raw ? body : JSON.stringify(body) }), j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "HTTP " + r.status), { status: r.status }); return j; }
+  const TITLE = { dir: "Where is Microsoft Flight Simulator 2024?", sdk: "Where is the simulator's SDK? (its folder has Tools in it)" };
+  /** asks until the folder is right or the person gives up; no() hears what was wrong */
+  async function pick(what, start, no) { for (let at = start || ""; ;) { const r = await root.FileDialog.open({ mode: "dir", title: TITLE[what], okLabel: "This one", key: "flightsim-" + what, start: at }), p = r && (r.path || r.dir); if (!p) return null; try { return await api("", { [what]: p }); } catch (e) { at = p; if (no) no(e.message); } } }
+  function close() { if (!W) return; clearTimeout(W.t); root.removeEventListener("keydown", W.key, true); W.w.remove(); W = null; }
+  async function open(S) {
+    if (W || !S) return; const no = root.PPAeroSim.why(S); root.PPAeroSimDlg.css(); const w = el("div"), h = el("div", "ph"), b = el("div", "bd"), btn = (t, f, id, on) => { const q = el("button", "ghost" + (on ? " on" : ""), t); q.type = "button"; q.onclick = f; if (id) q.id = id; return q; }; w.id = "ppSimWin"; w.dataset.push = "1"; w.tabIndex = -1; w.setAttribute("role", "dialog"); w.setAttribute("aria-label", "Push to Flight Simulator 2024");
+    h.append(el("b", "", "✈ Push " + S.name + " to Flight Simulator 2024"), btn("✕", close)); w.append(h, b); doc.body.append(w); W = { w, key: (e) => { if (!W || doc.querySelector("dialog[open]")) return; if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopPropagation(); } }; root.addEventListener("keydown", W.key, true); w.focus({ preventScroll: true });
+    const mine = () => W && W.w === w, put = (...q) => { b.replaceChildren(...q); }, row = (...q) => { const r = el("div", "go2"); r.append(...q); return r; }, list = (tag, L) => { const u = el(tag); L.forEach((t) => u.append(el("li", "", t))); return u; }, note = (t) => el("div", "wn", t), zip = () => btn("💾 The project as a .zip instead…", () => { close(); root.PPAeroSimDlg.open(S); });
+    if (no) { put(el("div", "", no)); return; }
+    async function check() {
+      put(el("div", "", "Looking for the simulator…")); let st; try { st = await api(""); } catch (e) { put(note("✖ " + e.message), row(btn("Try again", check))); return; } if (!mine()) return; W.st = st;
+      if (st.job && !st.job.done) { follow(); return; }
+      if (!st.windows) { put(note("The simulator runs on Windows only, and bitGen is not running on Windows here. Save the project and build it on the computer with the simulator."), row(zip())); return; }
+      if (!st.sim.ok) { const e = el("div", "", st.sim.error), go = async () => { const s = await pick("dir", st.set.dir, (t) => { e.textContent = "✖ " + t; }); if (s && mine()) check(); }; put(e, row(btn("📁 Pick the simulator's folder…", go, "ppPushPick", true), zip())); if (!W.asked) { W.asked = true; go(); } return; }
+      if (!st.sdk.ok) { put(el("div", "", "The simulator is in " + st.sim.community + "."), el("h4", "", "One thing is missing: its SDK"), el("div", "", "The simulator only takes aircraft that its own free building kit has made. Once:"), list("ol", ["Start the simulator: Options, General, Developers, switch Developer Mode on.", "In the menu that appears at the top: Help, SDK Installer. Run what it downloads.", "Close the simulator and come back here."]), row(btn("I have it now: check again", check, "ppPushAgain", true), btn("📁 It is in another folder…", async () => { if (await pick("sdk", st.set.sdk, (t) => root.H3PushPull.msg("✖ " + t)) && mine()) check(); }), zip())); return; }
+      if (st.running) { put(note("The simulator is running. Close it first: its own tool has to start it to build the aircraft."), row(btn("It is closed: go on", check, "ppPushAgain", true))); return; }
+      const had = st.pushed.find((p) => p.pack === "bitgen-aircraft-" + root.PPAeroSim.slugOf(S.name)); put(el("div", "", "Into " + st.sim.community), note("This is built with the simulator's own tool, but bitGen's makers have not flown it in the simulator yet. If something is wrong with it, the lines that show up here are what a bug report needs."), row(btn(had ? "✈ Push it again" : "✈ Push it", go, "ppPushGo", true), ...(had ? [btn("Take it out of the simulator", async () => { try { await api("/remove", { pack: had.pack }); root.H3PushPull.msg("✈ taken out of the simulator; the project is still on this computer"); check(); } catch (e) { root.H3PushPull.msg("✖ " + e.message); } }, "ppPushOut")] : []), zip()));
+    }
+    async function go() {
+      const say = el("div", "", "Putting it together…"); say.id = "ppPushSay"; put(say); try { const R = await root.PPAeroSimDlg.make(S, (t) => { say.textContent = t; }, mine); if (!R || !mine()) return; say.textContent = "Sending it…"; const z = await root.BgZip.zipAsync(R.q.files.map((f) => ({ name: f.name, data: f.data, deflate: !/\.(png|jpg|bin)$/i.test(f.name) }))); await api("/push?title=" + encodeURIComponent(R.q.title), z, true); test("aero_push", R.q.slug); if (mine()) follow(); } catch (e) { if (mine()) put(note("✖ " + e.message), row(btn("Check again", check, "ppPushAgain", true), zip())); }
+    }
+    const STAGE = { write: "Writing the project…", build: "Building: the simulator starts by itself for a minute or more. Leave it alone.", link: "Putting it into the simulator…", done: "" };
+    function follow() {
+      const say = el("div"), log = el("pre", "log"), foot = row(); say.id = "ppPushSay"; log.id = "ppPushLog"; put(say, log, foot); const tick = async () => { let j; try { j = (await api("/job")).job; } catch (e) { say.textContent = "✖ " + e.message; return; } if (!mine() || !j) return; const low = log.scrollTop + log.clientHeight > log.scrollHeight - 30; log.textContent = j.lines.join("\n"); if (low) log.scrollTop = log.scrollHeight; if (!j.done) { say.textContent = STAGE[j.stage] || "…"; W.t = setTimeout(tick, 700); return; }
+        say.textContent = j.ok ? "✓ Done. Start the simulator, Free Flight, and look for “" + j.title + "” (manufacturer bitGen)." : "✖ " + j.error; foot.replaceChildren(btn("📋 Copy the lines", async () => { try { await root.navigator.clipboard.writeText(j.lines.join("\n")); root.H3PushPull.msg("📋 copied"); } catch (e) { root.H3PushPull.msg("✖ " + e.message); } }), ...(j.ok ? [] : [btn("Try again", check, "ppPushAgain", true)]), btn("Close", close)); test("aero_push_done", j.ok ? "1" : "0"); }; tick();
+    }
+    check();
+  }
+  root.PPSimPush = { open, close, pick, isOpen: () => !!W };
+})(typeof window !== "undefined" ? window : globalThis);

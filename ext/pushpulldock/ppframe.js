@@ -57,13 +57,13 @@
       const f = i.files && i.files[0], h = H(); if (!f) return;
       try {
         if (/\.(step|stp)$/i.test(f.name) && root.PPStep) { await root.PPStep.bringFile(f); return; }   // 3.307.0: ⤒ a STEP file = a solid (ppstep.js)
-        if (/\.bgs$/i.test(f.name)) { await root.PPSketchFile.take(f); return; }   // 3.567.0
+        if (/\.(bgs|pp3d)$/i.test(f.name)) { await root.PPSketchFile.take(f); return; }   // 3.567.0; 3.568.0: .pp3d the same way
         if (/\.(pp3d|json)$/i.test(f.name)) {
           const j = JSON.parse(await f.text()), model = j && (j.model || (Array.isArray(j.v) ? j : null)); if (!model) throw new Error("that is not a Sketcher model");
           const name = await h.freeName(safe(f.name.replace(/\.(pp3d|json)$/i, "")) || "imported");   // 3.516.0: never over a model of that name
           await h.api("/api/pushpull/" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, view: j.view || null }) });
           await h.open(name); h.msg("📂 " + name + " - from this computer, now kept in the project");
-        } else { const u = URL.createObjectURL(f); try { await h.importModel(f.name, u); } finally { setTimeout(() => URL.revokeObjectURL(u), 30000); } }
+        } else { const u = URL.createObjectURL(f); try { await (root.PPBusy ? root.PPBusy.during("Bringing in " + f.name, () => h.importModel(f.name, u)) : h.importModel(f.name, u)); } finally { setTimeout(() => URL.revokeObjectURL(u), 30000); } }
       } catch (e) { h.msg("not imported: " + (e.message || e)); }
     };
     i.click();
@@ -105,8 +105,8 @@
   }
   function close() { if (maxed()) toggleMaxed(false); if (typeof root.toggleDockGone === "function") root.toggleDockGone("pushpulldock", "tX_pushpulldock"); }
   async function example(id) {
-    const r = await fetch("/api/ppexamples/" + id, { method: "POST" }), j = await r.json(); if (!r.ok) throw new Error(j.error || "not opened");
-    await H().open(j.name); if (root.PPSlide && root.PPSlide.list(H().state.M).length) root.PPSlide.open();   // 3.560.0: the A310's 🎚 Landing gear
+    const go = async () => { const r = await fetch("/api/ppexamples/" + id, { method: "POST" }), j = await r.json(); if (!r.ok) throw new Error(j.error || "not opened"); await H().open(j.name); };
+    await (root.PPBusy ? root.PPBusy.during("Opening the example", go) : go()); if (root.PPSlide && root.PPSlide.list(H().state.M).length) root.PPSlide.open();   // 3.560.0: the A310's 🎚 Landing gear
   }
   /** 3.557.0: the Tobago is an ✈ Aerospace aircraft (calculated, it flies), not a drawing - a new model with it in, the Aerospace panel open */
   async function tobago() {

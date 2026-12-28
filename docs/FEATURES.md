@@ -1902,6 +1902,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🎨 Paint a model in the image editor** — the view opens as a picture with a paint layer over it; what you paint goes back onto the model. *Where:* 📏 Sketcher ▸ 📽 ▸ 🎨 Paint this view. *Since:* 3.561.0
 - **🖨 Scale models and panels to make** — type a scale and the model is cut into pieces that fit your 3D printer, with pin holes; a board becomes a drawing for the laser cutter. *Where:* 📏 Sketcher ▸ Scale 1 : n, 🖨; ⤓ Export ▸ ✂ A panel. *Since:* 3.558.0
 - **✈ Fly what you designed** — a cockpit with the instruments you arrange, night and lights, a joystick if you have one - and a project for Microsoft Flight Simulator 2024 to build. *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.547.0
+- **✈ Push to Flight Simulator 2024** — an aircraft from the Sketcher, the drawn A310 with its cockpit and livery included, built with the simulator's own kit and put into the simulator on this computer. *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ Design an aircraft** — aerofoils, wings, tails, control surfaces and landing gear with a wind tunnel, the lift and drag, the centre of gravity, the strength of the spar, engines, tanks and loading. *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
 
 ### Laser cutting and engraving

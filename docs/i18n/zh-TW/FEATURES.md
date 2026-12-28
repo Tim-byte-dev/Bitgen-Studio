@@ -1902,6 +1902,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **🎨 在圖像編輯器中給模型上色** — 目前視圖作為圖片開啟，上面有一個繪畫圖層；你畫的內容會回到模型上。 *Where:* 📏 Sketcher ▸ 📽 ▸ 🎨 Paint this view. *Since:* 3.561.0
 - **🖨 比例模型與可製作的面板** — 輸入比例，模型就按你的 3D 列印機切成帶銷孔的零件；一塊板可變成雷射切割圖。 *Where:* 📏 Sketcher ▸ Scale 1 : n、🖨；⤓ Export ▸ ✂ A panel. *Since:* 3.558.0
 - **✈ 駕駛你設計的飛機** — 由你排布儀表的駕駛艙、夜間與燈光、支援搖桿 - 還能匯出供 Microsoft Flight Simulator 2024 建置的專案。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.547.0
+- **✈ 送入 Flight Simulator 2024** — 用模擬器自帶的工具包建置 Sketcher 裡的飛機（包括連駕駛艙和塗裝都畫好的 A310），並放進本機的模擬器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ 設計飛機** — 翼型、機翼、尾翼、操縱面和起落架，帶風洞、升力與阻力、重心、翼梁強度、引擎、油箱和裝載。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
 
 ### 雷射切割和雕刻
