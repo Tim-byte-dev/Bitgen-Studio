@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.576.0", "aero-tests", "test-aerotests576 and -ui (every test against sums made by hand, the lines, the colours) - whether it is clear is for a person");
+  M("3.576.0", "aero-break", "test-aerotests576 and -ui (the bend, where it breaks, whole again) - how it looks on a real card is for a person");
+  M("3.576.0", "a310-land", "test-steady569 and -aerotests576 (the approach and the touchdown flown by a program) - how it feels in the hand is for a person");
   M("3.575.0", "mosaic-film", "test-mosaicfilm575-ui (bitGen's own folder chooser, the film and its stop) - how fast it is needs your computer");
   M("3.575.0", "sel-feather", "test-mosaicfilm575 and -ui (the selection's edge measured) - whether it looks right is for a person");
   M("3.574.0", "head-shape", "test-head3d574 (against the makers' own code), test-head3d574-ui (every step with the mouse) - how smooth it is needs your card");

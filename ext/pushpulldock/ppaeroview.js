@@ -71,15 +71,19 @@
     function arrow(p, d, len, color, r) {
       const g = new T.Group(), m = () => new T.MeshBasicMaterial({ color, depthTest: false, transparent: true }), L = Math.max(1e-6, Math.abs(len)), head = Math.min(L * 0.4, r * 7), a = new T.Mesh(new T.CylinderGeometry(r, r, L - head, 10), m()), b = new T.Mesh(new T.ConeGeometry(r * 2.8, head, 14), m()); a.position.y = (L - head) / 2; b.position.y = L - head / 2; g.add(a, b); g.position.set(...p); g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...d).multiplyScalar(len < 0 ? -1 : 1).normalize()); [a, b].forEach((o) => { o.renderOrder = 18; o.raycast = () => {}; }); over.add(g); return g;
     }
-    function show(S, B) { A.S = S; A.B = B || (S ? GE.build(S) : null); }
+    function show(S, B) { over.visible = true; A.S = S; A.B = B || (S ? GE.build(S) : null); }
     /** mode: plain | pressure | stress;  q = {markers, arrows, smoke, tilt} */
     function look(mode, X, st, q) {
-      clear(body); clear(over); clear(smoke); G.rotation.set(0, 0, 0); G.position.set(0, 0, 0); A.tilt = null; G.visible = !!(A.S && A.S.show); if (!A.S || !A.S.show) { V.draw(); return; }
+      clear(body); clear(over); clear(smoke); G.rotation.set(0, 0, 0); G.position.set(0, 0, 0); A.tilt = null; A.bent = null;
+      // 3.576.0: an aircraft that is a drawing of yours: the drawing itself takes the colours (ppaerotint.js), and stands aside for them
+      const TI = root.PPAeroTint, own = !!(A.S && !A.S.show && TI && TI.on(A.S) && (mode !== "plain" || (q && (q.markers || q.load || q.arrows || q.smoke)))); if (V.away && own !== !!V.isAway) V.away(own);
+      G.visible = !!(A.S && (A.S.show || own)); if (!G.visible) { V.draw(); return; }
       const S = A.S, B = A.B, W = GE.toWorld(S, B.up), span = S.wing.span, L = Math.max(span, S.body.len);
-      if (mode === "pressure" && X) { const cp = pressures(X), vel = C.velocity(X), o = [0, 0, 0], q0 = { }; B.parts.forEach((p) => { if (p.ref) { const f = p.k === "ctl" && /Spoiler/.test(p.name); add(p, (r) => (f ? PUSH : cpColor(cp(r[0], r[1], r[2], clamp(r[3], 0.004, 0.99), r[4])))); } else if (p.name === "Body") add(p, (r, i, s) => { const x = s.pos[i * 3 + 1] - S.at[1], y = -(s.pos[i * 3] - S.at[0]), z = s.pos[i * 3 + 2] - S.at[2] - B.up, k = Math.round(x * 1e4) + "_" + Math.round(y * 1e4) + "_" + Math.round(z * 1e4); if (!q0[k]) { const u = P.bodyAt(S, x), g = 1.06; vel(x, y * g, u.mid + (z - u.mid) * g, o); const a = Math.hypot(...o); q0[k] = cpColor(clamp(1 - a * a, -1.2, 1) * 0.8); } return q0[k]; }); else add(p); }); }
+      if (own) { const u = mode === "stress" && st ? (A.useOf && A.useOf.st === st ? A.useOf : (A.useOf = Object.assign((e) => F.interp(st.st.map((r) => r.e), st.st.map((r) => r.use), e), { st }))) : null; body.add(TI.mesh(T, S, q && q.load ? "plain" : mode === "stress" && !st ? "plain" : mode === "pressure" && !X && !(q && q.was) ? "plain" : mode, X, u, q && q.body, q && q.load ? 0.3 : 1)); }
+      else if (mode === "pressure" && X) { const cp = pressures(X), vel = C.velocity(X), o = [0, 0, 0], q0 = { }; B.parts.forEach((p) => { if (p.ref) { const f = p.k === "ctl" && /Spoiler/.test(p.name); add(p, (r) => (f ? PUSH : cpColor(cp(r[0], r[1], r[2], clamp(r[3], 0.004, 0.99), r[4])))); } else if (p.name === "Body") add(p, (r, i, s) => { const x = s.pos[i * 3 + 1] - S.at[1], y = -(s.pos[i * 3] - S.at[0]), z = s.pos[i * 3 + 2] - S.at[2] - B.up, k = Math.round(x * 1e4) + "_" + Math.round(y * 1e4) + "_" + Math.round(z * 1e4); if (!q0[k]) { const u = P.bodyAt(S, x), g = 1.06; vel(x, y * g, u.mid + (z - u.mid) * g, o); const a = Math.hypot(...o); q0[k] = cpColor(clamp(1 - a * a, -1.2, 1) * 0.8); } return q0[k]; }); else add(p); }); }
       else if (mode === "stress" && st) { const Y = st.st.map((r) => r.e), U = st.st.map((r) => r.use), use = (e) => F.interp(Y, U, e); B.parts.forEach((p) => (p.k === "wing" || ((p.k === "ctl" || p.k === "flap" || p.k === "tab") && p.ref && p.ref[0][0] === "wing") ? add(p, (r) => mixc(CALM, useColor(use(r[2])), 0.75), { alpha: 0.42 }) : add(p, null, { alpha: 0.35 }))); const foil = F.get(S.wing.foil); add(GE.spar(S, C.section, foil.up(S.spar.at) - foil.lo(S.spar.at)), (r) => useColor(use(r[2]))); }
       else if (S.paint && S.paint.on && root.PPAeroPaint && !(q && q.load)) painted(S, B);
-      else B.parts.forEach((p) => add(p, null, q && q.load && (p.k === "body" || p.k === "wing") ? { alpha: 0.32 } : { open: !(q && q.load) })); if (!(mode === "pressure" && X) && !(mode === "stress" && st) && !(q && q.load) && !(S.paint && S.paint.on)) inside(S, B);
+      else B.parts.forEach((p) => add(p, null, q && q.load && (p.k === "body" || p.k === "wing") ? { alpha: 0.32 } : { open: !(q && q.load) })); if (!(mode === "pressure" && X) && !(mode === "stress" && st) && !(q && q.load) && !(S.paint && S.paint.on) && !own) inside(S, B);
       const at = (x, z) => W([x, 0, z]), wz = P.wingZ(S);
       if (X && q && q.markers) {
         const c = at(X.cg, X.w.z); sprite(c, 0.03, cv(64, DOT.cg)); label(c, "Centre of gravity", 0.5, 2.1);
@@ -93,6 +97,11 @@
       if (X && q && q.smoke) wind3(X, W, L);
       if (q && q.tilt) { const rise = 0.16 * L; lean(S.alpha, W([X ? X.cg : S.wing.x, 0, 0]), rise); A.tilt = { rise }; }
       V.draw();
+    }
+    /** 3.576.0: the wings at n times the weight (K = PPAeroTests.breaks), fold = degrees they have folded where they broke */
+    function bend(K, n, fold) {
+      if (!A.S || !A.B || !root.PPAeroTint) return; const S = A.S, o = root.PPAeroGeo.toWorld(S, A.B.up)([0, 0, 0]), v = { x: o[0], y: o[1], z: o[2] }; if (!A.bent) { A.bent = []; body.traverse((m) => { if (m.isMesh && m.geometry && m.geometry.attributes.position && !m.parent.userData.spin) { const base = m.userData.base || m.geometry.attributes.position.array.slice(), H = root.PPAeroTint.hang(base, S, K, v); if (H.I.length) A.bent.push([m, base, H]); } }); }
+      A.bent.forEach(([m, base, H]) => { const p = m.geometry.attributes.position; root.PPAeroTint.bend(p.array, base, S, K, n, fold, H); p.needsUpdate = true; }); over.visible = !(n > 1 || fold); V.draw();
     }
     /** the nose up by so many degrees, about a point */
     function lean(deg, c, rise) { const a = -deg * RAD, s = Math.sin(a), k = Math.cos(a); G.rotation.x = a; G.position.set(0, c[1] - (c[1] * k - c[2] * s), c[2] - (c[1] * s + c[2] * k) + (rise || 0)); }
@@ -133,8 +142,8 @@
     function wind(on) {
       A.on = !!on; if (A.raf || !on) return; let last = 0; const step = (t) => { if (!A.on) { A.raf = 0; return; } A.raf = root.requestAnimationFrame(step); if (t - last < 32 || root.document.hidden || !V.canvas.offsetParent) return; const dt = Math.min(0.1, (t - last) / 1000); last = t; A.t += dt; body.children.forEach((c) => { if (c.userData.spin) c.rotation.y += dt * 14; }); V.draw(); }; A.raf = root.requestAnimationFrame(step);
     }
-    function box() { if (!A.S || !A.S.show || !A.B) return null; const b = A.B.box, up = A.tilt ? A.tilt.rise : 0; return { min: [b.min[0], b.min[1], b.min[2] + up], max: [b.max[0], b.max[1], b.max[2] + up] }; }
-    return Object.assign(A, { show, look, pitch, wind, box, group: G, body, over, smoke });
+    function box() { if (!A.S || !(A.S.show || V.isAway) || !A.B) return null; const b = A.B.box, up = A.tilt ? A.tilt.rise : 0; return { min: [b.min[0], b.min[1], b.min[2] + up], max: [b.max[0], b.max[1], b.max[2] + up] }; }
+    return Object.assign(A, { show, look, bend, pitch, wind, box, group: G, body, over, smoke });
   }
   root.PPAeroView = Object.assign({ attach }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

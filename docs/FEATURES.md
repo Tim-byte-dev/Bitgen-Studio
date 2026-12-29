@@ -1914,6 +1914,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🕊 Steady hands** — soft controls for flying with the keyboard: let go, and the aircraft stays as you left it. *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ Push to Flight Simulator 2024** — an aircraft from the Sketcher, the drawn A310 with its cockpit and livery included, built with the simulator's own kit and put into the simulator on this computer. *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ Design an aircraft** — aerofoils, wings, tails, control surfaces and landing gear with a wind tunnel, the lift and drag, the centre of gravity, the strength of the spar, engines, tanks and loading. *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
+- **✈ The tests before the first flight** — about twenty tests in the air and of the strength against the rules real aircraft are certified by, a whole flight by itself, and the wing bent until it breaks; the colours are on the aircraft, drawn ones too. *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ Tests. *Since:* 3.576.0
 
 ### Laser cutting and engraving
 

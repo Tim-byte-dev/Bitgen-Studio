@@ -518,7 +518,8 @@
     let last = null; try { last = root.localStorage.getItem("pp.last"); } catch (e) { last = null; }
     const L = await api("/api/pushpull").catch(() => ({ models: [] })); S.project = L.project || "";
     await rescue(L);
-    if (last && (L.models || []).some((x) => x.name === last)) await open(last);
+    if (asked) { /* 3.576.0: ＋ New or a model asked for while the Sketcher was still starting - the last model does not come over it */ }
+    else if (last && (L.models || []).some((x) => x.name === last)) await open(last);
     else if ((L.models || []).length) await open(L.models[0].name);
     else { S.name = freshName([]); $("ppName").value = S.name; msg("draw a rectangle (R) on the ground, then Push/Pull (P) it up - type exact sizes any time (the box on the right)"); }
     test("pp_ready", "1");

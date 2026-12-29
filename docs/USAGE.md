@@ -16998,6 +16998,48 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ The tests before the first flight (3.576.0)
+
+📏 Sketcher ▸ **✈ Aerospace** ▸ **Tests** ▸ **▶ Run the tests**. It takes a few seconds and changes nothing of the aircraft: no ↶ step, the numbers and the drawing
+stay as they are. It works for every aircraft, the drawn A310 included (🎁 Examples ▸ *The A310 airliner* ▸ ✈ Aerospace ▸ *A310 airliner*).
+
+At the top stands the answer in one sentence. Under it every test has a line: ✓ passed, ⚠ look at it, ✖ not passed, the figure that came out, and what was asked for.
+**Click a line** to see it on the aircraft: the air's pressure for the tests in the air, the stress for the tests of the strength, with the weakest place marked.
+
+What is asked comes from the rules a real aircraft of that size is certified by: CS-25 for large aeroplanes, CS-23 for light ones, CS-22 for gliders, and plain model
+flying practice for models. Each test uses the worst loading: full, without fuel, or at the landing weight.
+
+| In the air | Strength |
+|---|---|
+| Stall and approach speed | What it has to carry: the pilot's pull and a sudden gust (V-n picture) |
+| Where the air lets go of the wing first | The wing pulled up, pushed down, and pulled while rolling |
+| Steady in pitch, however it is loaded | The wing twisted in a dive, and whether the air could twist it off |
+| Flies level from slow to fast | Bent until it breaks |
+| Comes back from a side gust, side wind for landing | The body bent with the cabin under pressure |
+| One engine out: held straight, still climbs | The cabin's skin under pressure |
+| Runway, cruise, fastest speed | A hard landing on the struts |
+
+**A flight by itself.** After that a program takes the aircraft once round: take-off, climb, a quarter turn with its height held, a stall and out of it again, the
+landing, and the stop. It flies with the same model as ▶ Fly. A glider is not flown: it needs a tow.
+
+**⤴ Bend the wing until it breaks.** The load goes up slowly and the wing bends as far as the sums say, not more for show. Fans under the wing go along. The spar gives
+way where it is weakest; ↺ *Whole again* puts it back.
+
+**⤓ Report** saves everything as a text file.
+
+**The A310's own result** (3.576.0): 18 of 21 passed, 3 to look at, and the whole circuit flown. The three: the sums give an approach speed of 153 knots where 135 is
+published (real slotted flaps lift more than this wind tunnel knows; ▶ Fly and the simulator use the published figure); with the flaps in, the stall begins near the tips;
+and the sums need less runway than published, because the published length leaves room to stop after an engine failure. It has to carry 2.8 g, and its wing breaks at a
+little over 7 g.
+
+**What it does not say.** Flutter, buckling, rivets and joints, fatigue, shaking near the speed of sound, and systems are not in it, and the spar and the skins are
+bitGen's estimates, not the maker's drawings. It says whether an aircraft is ready for ▶ Fly. It is not a certificate, and nobody should build or fly in anything because
+of this page without an aircraft engineer.
+
+Also new in the ✈ panel: **Tunnel** and **Strength** now put their colours on a drawn aircraft (before, a drawn one had only the numbers), the drag near the speed of
+sound is counted, fans hanging under a wing take load off its root, *Strength* has the cabin's pressure, and flaps no longer push an airliner's nose down on the approach.
+
+
 ## ✨ Photo names only what you see, ✂ Section through a house, and the A310's cabin (3.570.0)
 
 **✨ Photo** and the prompt docker's **✏ Edit (Sketcher)** tell the image model what the camera sees of a building, and nothing else. Before, everything in the house was

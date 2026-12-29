@@ -1,6 +1,11 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.576.0": [
+      {"id": "aero-tests", "text": "✈ 🎁 Examples ▸ The A310 airliner ▸ ✈ Aerospace ▸ A310 airliner ▸ Tests ▸ ▶ Run the tests. Is it clear what each line says? Click some of them (the wing pulled up, the cruise, the gust): do the colours on the aircraft help, is it smooth on your card?"},
+      {"id": "aero-break", "text": "✈ The same page ▸ ⤴ Bend the wing until it breaks, seen from the front and from the side. Then an aircraft of your own (Wing ▸ make it longer, Strength ▸ a thin spar): what does it fail, and does the page tell you what to change?"},
+      {"id": "a310-land", "text": "✈ The A310 ▸ ▶ Fly ▸ fly an approach with full flaps at about 140 knots: the nose should be a little up now, and the main wheels touch first. Does it land better than before?"}
+    ],
     "3.575.0": [
       {"id": "mosaic-film", "text": "🧩 Image editor ▸ Image ▸ 🧩 Photo Mosaic… ▸ 📁 a folder of your own photos (with folders inside it) ▸ ✔ 🎬 Save a film of it being made ▸ Make the mosaic. Does the film land in the Gallery ▸ Video, how long did it take on your card?"},
       {"id": "sel-feather", "text": "▭ Image editor ▸ Rectangular Marquee with Feather 60 ▸ draw one on a new layer ▸ Edit ▸ Fill…: does the edge fade out softly all round, with no line in it?"}

@@ -1914,6 +1914,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🕊 平稳操纵** — 用键盘也能柔和地飞行：松开按键，飞机就保持原来的姿态。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ 送入 Flight Simulator 2024** — 用模拟器自带的工具包构建 Sketcher 里的飞机（包括连驾驶舱和涂装都画好的 A310），并放进本机的模拟器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ 设计飞机** — 翼型、机翼、尾翼、操纵面和起落架，带风洞、升力与阻力、重心、翼梁强度、发动机、油箱和装载。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
+- **✈ 首飞之前的测试** — 按真实飞机的适航规则做约二十项空中与强度测试，自动飞完一圈，并把机翼一直弯到断裂；颜色直接显示在飞机上，手绘的飞机也一样。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ Tests. *Since:* 3.576.0
 
 ### 激光切割和雕刻
 

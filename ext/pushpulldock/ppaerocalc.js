@@ -76,8 +76,10 @@
   }
   function analyse(S, o) {
     const A = air(S.height), W = weights(S), q = 0.5 * A.rho * sq(S.speed), sr = P.area(S.wing), M = macLE(S.wing), X = { air: A, w: W, q, sref: sr, mac: M.c, macx: M.x, AR: sq(S.wing.span) / sr, re: S.speed * M.c / A.nu, mach: S.speed / A.a, wload: W.kg / sr };
-    const now = point(S, W, A), c = now.c; X.now = now; X.c = c; X.lift = c.CL * q * sr; X.drag = c.CD * q * sr; X.LD = c.CD > 0 ? c.CL / c.CD : 0; X.n = X.lift / W.N;
-    X.parts = [["Making lift", c.CDi], ["Wing and tail skin", c.CDp], ["Body", c.CDb], ["Wheels", c.CDg], ["Gaps and joints", c.CDx]].map(([n, v]) => ({ name: n, cd: v, N: v * q * sr }));
+    const now = point(S, W, A), c = now.c; X.now = now; X.c = c;
+    // 3.576.0: near the speed of sound the air over the wing goes faster than sound in places, and that costs drag (▶ Fly had it, this page not)
+    X.wave = P.wave(S, X.mach, Math.max(0, c.CL)); c.CD += X.wave; X.lift = c.CL * q * sr; X.drag = c.CD * q * sr; X.LD = c.CD > 0 ? c.CL / c.CD : 0; X.n = X.lift / W.N;
+    X.parts = [["Making lift", c.CDi], ["Wing and tail skin", c.CDp], ["Body", c.CDb], ["Wheels", c.CDg], ["Gaps and joints", c.CDx], ...(X.wave > 1e-5 ? [["Near the speed of sound", X.wave]] : [])].map(([n, v]) => ({ name: n, cd: v, N: v * q * sr }));
     X.cg = W.x; X.cgp = (W.x - M.x) / M.c * 100; X.cp = Math.abs(c.CZ) > 0.03 ? W.x - c.Cm * M.c / c.CZ : null; X.cpp = X.cp == null ? null : (X.cp - M.x) / M.c * 100;
     // the wing's own centre of pressure (the one that wanders with the angle)
     { let z = 0, m = 0; const L = now.L; L.T.forEach((s) => { if (s.surf !== "wing") return; for (let i = s.i0; i < s.i0 + s.nc; i++) { const p = L.Q[i], f = now.R.g[i] * Math.abs(p.B[1] - p.A[1]); z += f; m += f * (p.A[0] + p.B[0]) / 2; } }); X.wcp = Math.abs(z) > 1e-3 * sr ? m / z : null; X.wcpp = X.wcp == null ? null : (X.wcp - M.x) / M.c * 100; }
@@ -142,8 +144,10 @@
     // the shape of the load comes from the tunnel, its size from the load factor: the whole aircraft carries n times its weight
     const total = c.CL * X.sref, k = Math.abs(total) > 1e-6 * X.sref ? n * X.w.N / total : 0, weight = S.mass.wing * G0 * n / X.sref, T = [], st = [], WF = wingFuel(S);
     let V = 0, M = 0; const ys = Q.map((q) => ({ y: q.e * half, len: q.len, e: q.e, f: q.n * k - weight * q.c - WF(q.e - q.len / half / 2, q.e + q.len / half / 2) * G0 * n / q.len }));
+    // 3.576.0: fans under the wing hang where the lift pulls up, as the fuel does
+    const pod = S.eng.type === "pods" ? { y: Math.abs(P.podAt(S).y), N: S.mass.eng / 2 * G0 * n } : null;
     const N = ys.length, V1 = new Array(N + 1).fill(0), M1 = new Array(N + 1).fill(0), Y1 = []; for (let i = 0; i <= N; i++) Y1.push(i < N ? ys[i].y - (i ? (ys[i].y - ys[i - 1].y) / 2 : ys[i].y) : half);
-    for (let i = N - 1; i >= 0; i--) { const d = Y1[i + 1] - Y1[i]; V1[i] = V1[i + 1] + ys[i].f * d; M1[i] = M1[i + 1] + V1[i + 1] * d + ys[i].f * d * d / 2; }
+    for (let i = N - 1; i >= 0; i--) { const d = Y1[i + 1] - Y1[i]; V1[i] = V1[i + 1] + ys[i].f * d; M1[i] = M1[i + 1] + V1[i + 1] * d + ys[i].f * d * d / 2; if (pod && pod.y >= Y1[i] && pod.y < Y1[i + 1]) { V1[i] -= pod.N; M1[i] -= pod.N * (pod.y - Y1[i]); } }
     const E = m.E * 1e9; let sl = 0, w = 0, mass = 0, prev = null, worst = null, fits = true;
     for (let i = 0; i <= N; i++) {
       const e = Y1[i] / half, z = section(S, e, tc), sig = Math.abs(M1[i]) * z.h / 2 / z.I / 1e6, tau = 1.0 * Math.abs(V1[i]) / z.aw / 1e6, use = Math.max(sig / m.s, tau / m.tau), cur = M1[i] / (E * z.I); fits = fits && z.fits;
@@ -233,7 +237,7 @@
     if (X.yawBeta < 0.0002) put("bad", "The nose does not turn back into the wind: it needs more fin, or the fin further back."); else put("ok", "The fin keeps the nose into the wind.");
     if (X.lost > 0.12) put("bad", "Stalled: at this angle the air has let go of " + pct(X.lost * 100) + " of the wing. Lower the nose."); if (X.roll && !X.roll.stalled) { const r = X.roll; if (r.ratio > 0.12) put("warn", "Turning right, the nose swings left first (adverse yaw): use rudder with the ailerons, or try differential or Frise ailerons."); else if (r.ratio < -0.01) put("ok", "The ailerons pull the nose into the turn."); if (Math.abs(r.helix) < 0.04) put("warn", "Rolls slowly. Longer or wider ailerons, or more angle."); }
     if (B) { if (!B.fits) put("warn", "The spar's tube is thicker than the wing there; it is counted as thick as fits."); if (B.sf < 1) put("bad", "The spar breaks at this load: it holds " + B.nmax.toFixed(1) + " g and you asked for " + Math.abs(B.load) + " g."); else if (B.sf < 1.5) put("warn", "The spar holds, but with less than 1.5 times in reserve."); if (B.tipp > 15) put("warn", "The wing bends a lot: the tip moves " + pct(B.tipp) + " of the half span."); }
-    if (X.mach > 0.45) put("warn", "Mach " + X.mach.toFixed(2) + ": the air is squeezed at this speed and these numbers do not count that. Good up to about Mach 0.45."); if (S.wing.foil === "diamond") put("warn", "A diamond aerofoil is for flight faster than sound. This tunnel is a slow one, so here it only shows how badly it does at low speed.");
+    if (X.mach > 0.45) put("warn", "Mach " + X.mach.toFixed(2) + ": the air is squeezed at this speed. The extra drag is counted (roughly), the change in lift is not: more for each degree, and the wing lets go earlier."); if (S.wing.foil === "diamond") put("warn", "A diamond aerofoil is for flight faster than sound. This tunnel is a slow one, so here it only shows how badly it does at low speed.");
     if (S.gear.type === "tri" && X.cg > S.gear.main) put("bad", "On the ground it sits on its tail: the main wheels must be behind the centre of gravity."); if (S.gear.type === "tail" && X.cg < S.gear.main) put("bad", "On the ground it tips onto its nose: with a tail wheel the main wheels must be in front of the centre of gravity.");
     return L;
   }

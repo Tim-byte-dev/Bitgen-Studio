@@ -85,6 +85,8 @@
     });
     const ground = new T.Mesh(new T.PlaneGeometry(400, 400), new T.ShadowMaterial({ opacity: 0.18 })); ground.receiveShadow = true; ground.position.z = -0.001; ground.visible = false; scene.add(ground);
     const model = new T.Group(); scene.add(model);
+    /** 3.576.0: the drawing out of sight while something else stands in its place (the coloured one of the Aerospace tests); nothing of the model changes */
+    V.away = (off) => { const pj = root.PPProject && root.PPProject.state ? root.PPProject.state().group : null; model.visible = !off; over.visible = !off; if (pj) pj.visible = !off; V.isAway = !!off; };
     const over = new T.Group(); scene.add(over);              // selection / hover
     const prev = new T.Group(); prev.name = "pp-preview"; scene.add(prev);              // the tool's rubber band
     const tip = document.createElement("div");
@@ -619,10 +621,12 @@
       else { const d = controls.target.clone(); toP(controls.target); cam.position.add(controls.target.clone().sub(d)); }
       controls.update(); draw();
     }
-    function extents(fixed) {
-      const { c, r } = fixed || fitBox(), dir = G().v3.norm(G().v3.sub([cam.position.x, cam.position.y, cam.position.z], [controls.target.x, controls.target.y, controls.target.z]));
+    /** left = pixels of the view a panel covers on its left: the model is put into the middle of what is free (3.576.0) */
+    function extents(fixed, left) {
+      let { c, r } = fixed || fitBox(); const dir = G().v3.norm(G().v3.sub([cam.position.x, cam.position.y, cam.position.z], [controls.target.x, controls.target.y, controls.target.z]));
       const vf = persp.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * persp.aspect);   // a narrow docker: its width decides
-      const D = r / Math.sin(Math.min(vf, hf) / 2) * 1.15;
+      let D = r / Math.sin(Math.min(vf, hf) / 2) * 1.15; const vw = (V.canvas && V.canvas.clientWidth) || 0, in0 = left > 0 && vw > 0 ? Math.min(left, 0.6 * vw) : 0;
+      if (in0) { const fr = 1 - in0 / vw, hf1 = 2 * Math.atan(Math.tan(hf / 2) * fr); D = r / Math.sin(Math.min(vf, hf1) / 2) * 1.02; const n = Math.hypot(dir[0], dir[1]) || 1, off = Math.tan(hf / 2) * D * in0 / vw; if (Math.hypot(dir[0], dir[1]) > 1e-3) c = [c[0] + dir[1] / n * off, c[1] - dir[0] / n * off, c[2]]; }
       controls.target.set(c[0], c[1], c[2]);
       [persp, ortho].forEach((k) => k.position.set(c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D));
       ortho.userData.k = r * 1.2 / Math.min(1, persp.aspect); ortho.zoom = 1; size(); controls.update(); draw();
@@ -779,7 +783,7 @@
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, archSeen, reclip, pose, draw3: draw, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
-      ray, screen, pick, snap, levelPlane, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
+      ray, screen, pick, snap, levelPlane, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: (f, left) => extents(f, left), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });
     size(); view("iso");
     return V;
