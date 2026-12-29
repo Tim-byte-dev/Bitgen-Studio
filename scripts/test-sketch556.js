@@ -84,7 +84,7 @@ const tri = (M, x, grp, t) => { const f = { id: M.n++, loops: [[G.vNew ? 0 : 0]]
 { // the ready-made model
   const fs = require("fs"), os = require("os"), X = require("../lib/ppExamples.js"), P = require("../lib/pushPull.js"), d = fs.mkdtempSync(path.join(os.tmpdir(), "ppex-")); P.setDir(d);
   const a = X.put("a310"), b = X.put("a310"), M = G.fromJson(P.read(a.name).model); check("the example goes into the project under a free name", a.name === "A310" && b.name === "A310 2", [a.name, b.name]);
-  const box = G.bbox(M, M.v.map((_, i) => i)); check("... 46.66 m long and 43.9 m wide, solids with their steps, no pictures of others in it", Math.abs(box.size[0] - 46.66) < 0.5 && Math.abs(box.size[1] - 43.9) < 0.3 && M.solids.length >= 25 && M.solids.every((s) => s.body.features.length || s.sheet) && !M.canvases, { size: box.size, n: M.solids.length });
+  const box = G.bbox(M, M.v.map((_, i) => i)); check("... 46.66 m long and 43.9 m wide, solids with their steps, no pictures of others in it", Math.abs(box.size[0] - 46.66) < 0.5 && Math.abs(box.size[1] - 43.9) < 0.3 && M.solids.length >= 25 && M.solids.every((s) => s.body.features.length || s.sheet || /^(Yoke|Control columns|Column )/.test(s.name)) && !M.canvases, { size: box.size, n: M.solids.length });
   let e = null; try { X.put("nothing"); } catch (x) { e = x; } check("an unknown one is refused", !!e && e.status === 404); fs.readdirSync(d).forEach((f) => fs.unlinkSync(path.join(d, f))); fs.rmdirSync(d);
 }
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

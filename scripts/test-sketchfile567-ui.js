@@ -40,7 +40,7 @@ let pass = 0, fail = 0; const check = (n, c, got) => { if (c) { pass++; console.
     const f3 = path.join(T, "Airliner.bgs"); await line("💾 Save as…"); await typed(f3); await p.waitForFunction(() => /Airliner\.bgs/.test(document.getElementById("ppMsg").textContent), null, { timeout: 60000 }); made.push(await name()); const m3 = await msg();
     check("the painted airliner: one file with its four pictures", /with 4 pictures/.test(m3) && fs.statSync(f3).size > 1e6, [m3, fs.statSync(f3).size]);
     await line("＋ New"); await W(900); made.push(await name()); await line("📂 Open…"); await typed(f3); await p.waitForFunction(() => (H3PushPull.state.M.solids || []).length > 200, null, { timeout: 90000 }); await W(2500);
-    const pj = await ev(() => ({ n: PPProject.state().group.children.length, ok: H3PushPull.state.M.arch.proj.every((x) => /^\/passets\/images\//.test(x.src)) })); check("...opened again: painted, 399 solids", pj.n > 5 && pj.ok && (await ev(() => H3PushPull.state.M.solids.length)) === 399, pj);
+    const pj = await ev(() => ({ n: PPProject.state().group.children.length, ok: H3PushPull.state.M.arch.proj.every((x) => /^\/passets\/images\//.test(x.src)) })); check("...opened again: painted, 409 solids", pj.n > 5 && pj.ok && (await ev(() => H3PushPull.state.M.solids.length)) === 409, pj);
     check("no errors in the page", !errs.length, errs);
   } catch (e) { check("the whole run", false, [e.stack || String(e), await msg().catch(() => "")]); }
   try { for (const n of [...new Set(made)]) await ev((n) => fetch("/api/pushpull/" + encodeURIComponent(n), { method: "DELETE" }), n); await ev(() => { H3PushPull.state.dirty = false; localStorage.removeItem("pp.files"); }); } catch (e) { /* fine */ }

@@ -17038,6 +17038,10 @@ bumps and with flaps, wheels and power changing. It keeps the ball in the middle
 you pull into a stall. Off, the stick moves the surfaces directly, for loops and rolls. How the aircraft itself flies is the same either way. **Hold** works the same soft way and
 may be pressed straight after take-off.
 
+**The A310's control wheels** (3.571.0): thick round horns, a hub with a chart plate, roller and clip knob, a switch block with the trim rockers and the red disconnect button on the outer horn, a broad
+column with a boot at the floor. They turn and pull in ▶ Fly, and take hold of the mouse. The buttons are for show. They are closed bodies, so a 3D printer can make them (the cockpit by itself:
+🎁 Examples ▸ The A310 cockpit). An A310 saved before keeps its old ones.
+
 **The A310's cockpit** has its trims: ceiling and wall linings with their seams, window surrounds, a padded glareshield, side panels with pockets and air outlets, sills,
 footwells with pedals, a shroud round the overhead panel, sun visors, a standby compass. They are solids in the drawing (named *Trim: …* in the Outline), so you see them in the
 Sketcher, in ▶ Fly and in the simulator. An A310 saved before 3.569.0 keeps its old cockpit: take a new one from 🎁 Examples.

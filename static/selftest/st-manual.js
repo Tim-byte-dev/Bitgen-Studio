@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.571.0", "yoke", "test-yoke571 (closed parts, mirror images, turning about their hub, the displays free) - whether they look like the photos is for a person");
   M("3.570.0", "seen", "test-seen570, test-section570-ui (what the camera sees is what is named; the depth picture from inside a room) - what the image model makes of it is for a person with a graphics card");
   M("3.570.0", "house-section", "test-section570-ui (the slider, cut walls filled, clicks, ↺) - how smooth it is on a graphics card is for a person");
   M("3.570.0", "a310-cabin", "test-cabin570 (seats, bins, logos, both aisles free to walk) - how it looks and how fast it is on a graphics card is for a person");

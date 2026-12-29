@@ -94,7 +94,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("... or one click on an edge: the whole edge is the hinge", S[0].max[2] - S[0].min[2] > 0.6 && near(S[0].max[1], 1, 0.1), S); await p.keyboard.press("Escape"); await p.keyboard.press("Escape");
     /* ---- the cockpit in the File menu */
     const ck = await file("✈ The A310 cockpit", "🎁 Examples"); await p.waitForFunction(() => window.PPSolid.solids(H3PushPull.state.M).length > 100, null, { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1500); const n = (await solids()).length, nm = await ev(() => document.getElementById("ppName").value);
-    check("File ▸ Examples ▸ ✈ The A310 cockpit opens as a model of the project, 155 solids", ck && n === 155 && /^A310 cockpit/.test(nm), { n, nm }); await p.screenshot({ path: path.join(process.env.SHOTS || "/tmp", "panel557-cockpit.png") });
+    check("File ▸ Examples ▸ ✈ The A310 cockpit opens as a model of the project, 165 solids", ck && n === 165 && /^A310 cockpit/.test(nm), { n, nm }); await p.screenshot({ path: path.join(process.env.SHOTS || "/tmp", "panel557-cockpit.png") });
     /* ---- the Tobago in the File menu */
     const tb = await file("🏝 The Tobago", "🎁 Examples"); await p.waitForTimeout(2500); const T10 = await ev(() => ({ n: document.getElementById("ppName").value, a: H3PushPull.state.M.aero && H3PushPull.state.M.aero.kind, open: !!document.getElementById("ppAeroBox"), fly: !!document.getElementById("ppAeroFly") }));
     check("File ▸ Examples ▸ 🏝 The Tobago TB10 - a new model with it in, the Aerospace panel open, ▶ Fly there", tb && /^Tobago TB10/.test(T10.n) && T10.a === "tb10" && T10.open && T10.fly, T10);
