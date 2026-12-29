@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.573.0", "skm-train", "test-sketcherset573 (the examples, built again), test-sketchermodel573-ui (the job in the trainer) - the training itself needs a graphics card");
+  M("3.573.0", "skm-exam", "test-sketcherset573 (the exam marks two stand-ins) - what a real model gets is for a person with one");
   M("3.572.0", "rob-add", "test-rob572, test-rob572-ui, test-build572-ui (steps, checks, rounds, undo, what is kept - with a stand-in LLM) - how well a real LLM writes the steps is for a person with one");
   M("3.572.0", "rob-own", "test-rob572-ui (a change, by hand and rebuilt; mending) - whether it is what you meant is for a person");
   M("3.572.0", "rob-onto", "test-rob572-ui (pegs and a hole on a solid of your own) - with a real LLM for a person");

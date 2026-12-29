@@ -524,7 +524,7 @@
     var n = S.chat.length, turns = S.chat.reduce(function (a, c) { return a + c.messages.filter(function (m) { return m.role === "assistant"; }).length; }, 0);
     if ($("ltChatInfo")) $("ltChatInfo").textContent = n + " examples · " + turns + " answers";
     paintPrefInfo();
-    if ($("ltChatDl")) $("ltChatDl").href = "data:application/x-ndjson;charset=utf-8," + encodeURIComponent(chatToJsonl(S.chat));
+    if ($("ltChatDl")) $("ltChatDl").href = S.chat.length > 1500 && S.job ? "/api/loratrain/chat/" + E(S.job) + "?file=1" : "data:application/x-ndjson;charset=utf-8," + encodeURIComponent(chatToJsonl(S.chat));
   }
   function saveChat() {
     clearTimeout(S.chatT);
@@ -776,7 +776,7 @@
       + '<label for="ltUse" class="lnote">by</label><select id="ltUse" title="Which model looks at each picture and writes its caption"></select><button type="button" class="ghost" id="ltEyes" style="display:none"></button><span class="lnote" id="ltDsInfo"></span></div>'
       + '<div class="lpick" id="ltPick" style="display:none"></div><div class="lgrid" id="ltDsGrid"></div></div>'
       // 2.521.0: an LLM job's examples - chats (user / assistant turns), typed here or imported
-      + '<div id="ltDsChat" style="display:none"><div class="lbar"><button type="button" id="ltChatAdd">＋ Example</button><button type="button" class="ghost" id="ltChatImp" title="JSONL / JSON ({messages}, ShareGPT conversations, instruction / output, prompt / completion, question / answer) or a CSV with a header row">⤒ Import…</button>'
+      + '<div id="ltDsChat" style="display:none"><div class="lbar"><button type="button" id="ltChatAdd">＋ Example</button><button type="button" class="ghost" id="ltChatImp" title="JSONL / JSON ({messages}, ShareGPT conversations, instruction / output, prompt / completion, question / answer) or a CSV with a header row">⤒ Import…</button><button type="button" class="ghost" id="ltSkm" title="A small model that only builds in the 📏 Sketcher: its examples come with bitGen">🧰 Sketcher model…</button>'
       + '<input type="file" id="ltChatFile" accept=".jsonl,.json,.csv,.txt" hidden><label class="lnote"><input type="checkbox" id="ltChatRep"> replace what is here</label>'
       + '<a class="ghost" id="ltChatDl" download="chat.jsonl" style="text-decoration:none;padding:3px 8px;border:1px solid var(--line,#444);border-radius:5px;color:inherit">⤓ chat.jsonl</a><span class="lnote" id="ltChatInfo"></span></div>'
       // 2.585.0: the preference pairs (DPO / ORPO) - 🔁 Compare LLMs: the reply picked vs each one not picked
@@ -804,6 +804,7 @@
       else if (e.target.hasAttribute("data-befrm")) jsend("POST", "/api/trainsets/before/drop", { ref: S.ref, file: im.dataset.file, slot: +sl.dataset.slot }).then(loadDs);
       else if (sl && e.target.tagName === "IMG") viewOne(e.target.src, "before - " + im.dataset.file);
     });
+    $("ltSkm").onclick = function () { if (root.H3SketcherModel) root.H3SketcherModel.open(); };   // 3.573.0
     $("ltEyes").onclick = getEyes;
     $("ltCap").onclick = function () { autoCaption(false); };
     $("ltCapAll").onclick = function () { autoCaption(true); };

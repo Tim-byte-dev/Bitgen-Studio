@@ -92,7 +92,7 @@ function mount(app) {
   app.post("/api/loratrain/aitk", wrap((req, res) => res.json(require("../lib/aitkFind").setDir((req.body || {}).dir))));
   app.post("/api/loratrain/aitk/recheck", wrap((_req, res) => res.json(require("../lib/aitkFind").recheck())));
   app.post("/api/loratrain/install", wrap((req, res) => res.json(LT.install(String((req.body || {}).engine || "")))));
-  app.get("/api/loratrain/chat/:name", wrap((req, res) => res.json(FTM.readChat(LT.jobDir(req.params.name)))));
+  app.get("/api/loratrain/chat/:name", wrap((req, res) => (req.query.file ? res.type("application/x-ndjson").sendFile(FTM.chatFile(LT.jobDir(req.params.name)), { dotfiles: "allow" }) : res.json(FTM.readChat(LT.jobDir(req.params.name))))));
   app.post("/api/loratrain/chat/:name", express.json({ limit: "64mb" }), wrap((req, res) => {
     const d = LT.jobDir(req.params.name); if (!fs.existsSync(d)) return res.status(404).json({ error: "no such job" });
     res.json({ ok: true, examples: FTM.writeChat(d, Array.isArray(req.body) ? req.body : (req.body || {}).chats) });

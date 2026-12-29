@@ -17780,6 +17780,21 @@ Sketcher specialist (Rob Kosmalski)…**, then give him a 🧠 LLM (right-click 
     T = table w=1400 d=800 h=740             ready-made: table, chair, stool, shelf, box_with_lid, enclosure, l_bracket, mount_plate, knob, wheel, hook, lamp, vase, mug …
     expect size T = 1400,800,740             checked after it is built
 
+### 🧰 A small model of your own that only builds in the Sketcher (3.573.0)
+
+A big LLM knows a little about everything. This one is trained on one thing: writing Rob's building steps. Rob keeps talking on his own LLM and the small one writes the steps. Open it with a
+right-click on your Sketcher specialist ▸ **🧰 Sketcher model…**, or from the 🎓 trainer: an LLM job ▸ Dataset ▸ **🧰 Sketcher model…**
+
+1. **The examples come with bitGen.** They are requests in many wordings with their building steps, changes ("make it 90 wide"), repairs (steps with a fault, what the checks said, and the right
+   ones) and parts put onto something that is there. Each one was built with OpenCascade and measured before it went in. bitGen's own makers wrote them all, nothing is copied from anyone.
+2. **Train it.** Pick a base (start with **Qwen3.5 4B**; **Gemma 4 12B** if that is too weak) and press **🎓 Make the training job**. The job opens in the trainer with the examples and the settings
+   in it. If Unsloth isn't there yet, press **⚙ Install Unsloth** once, then **▶ Start**. Training takes hours and needs the graphics card, so let it run overnight.
+3. **The exam.** 100 requests that are not in the examples - a quarter of them things it has never seen, a quarter everyday requests. Every answer is built, measured and marked by a script. Let your
+   big LLM sit the same exam, then you see whether the small one is worth using. **Right at once** = the first try; **Right in the end** = after it was told what the checks found.
+
+The finished model lands in your LLM folder as bitgen_sketcher_…gguf and is used by itself. Under **Who writes the steps** you can turn it off or pick another file. When two rounds are not right,
+Rob's own LLM takes over. Don't chat with the small one: it only knows building steps.
+
 ## 🎬 Jesse Paul, your music video scriptwriter (3.533.0)
 
 **Jesse Paul** writes the script of a music video: the idea, who is in it, what they wear, and every scene - the place, what happens, the light and the
