@@ -110,6 +110,8 @@
       B.lights.forEach((L) => fixture(L));
       layers(); paintSel();
     }
+    /** 3.569.0: a few pieces by themselves (a door that swings while somebody walks through, ppwalk.js) */
+    function piece(out) { const G3 = new T.Group(), by = new Map(); out.polys.forEach((pl) => { const k = pl.col + "|" + (pl.alpha || 1); if (!by.has(k)) by.set(k, { col: pl.col, alpha: pl.alpha || 1, pos: [] }); triPoly(pl).forEach((t) => t.forEach((p) => by.get(k).pos.push(p[0], p[1], p[2]))); }); by.forEach((b) => { if (!b.pos.length) return; const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); g.computeVertexNormals(); if (root.PPFurn && root.PPFurn.isMat(b.col)) g.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2)); const m = new T.Mesh(g, mat(b.col, b.alpha)); m.castShadow = b.alpha >= 1; m.receiveShadow = true; m.renderOrder = b.alpha < 1 ? 2 : 0; G3.add(m); }); return G3; }
     /* ---- the lights: a fixture + a three.js light each */
     function fixture(L) {
       const g = new T.Group(), tag = { ak: "light", id: L.id }, on = L.on, col = L.col;
@@ -364,7 +366,7 @@
       });
     }
     function box() { const Ar = V.M && V.M.arch; return Ar && P().has(Ar) ? P().bbox(Ar) : null; }
-    Object.assign(A, { setThrough, setGizmo, setAxisHot, rebuild, pick, resolve, setSel, setMore, setHover, setNight, cut, exportMeshes, exportLights, camsShown, box, layers, group: geo, fixtures: fix });
+    Object.assign(A, { piece, setThrough, setGizmo, setAxisHot, rebuild, pick, resolve, setSel, setMore, setHover, setNight, cut, exportMeshes, exportLights, camsShown, box, layers, group: geo, fixtures: fix });
     return A;
   }
   root.PPArchView = { attach, loadPC, CD };

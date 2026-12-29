@@ -983,6 +983,10 @@
           "Pan · zoom in / out · everything in view / zoom to what is picked (Shift: bigger steps)"
         ],
         [
+          "🚶 Walk: ↑ ↓ ← → · Shift+arrows · Ctrl+↑ / ↓",
+          "Walk · look round · higher / lower. Also R run, Space jump, X through walls, L torch, M mouse look, ? the keys, Esc leaves"
+        ],
+        [
           "→ ← ↑ / ↓",
           "A tool half-way: keep the red / green / blue axis / let it go (Shift: the axis shown)"
         ],

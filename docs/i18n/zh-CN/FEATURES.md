@@ -1715,6 +1715,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **屋檐、封檐板和檐沟** — 每个屋顶的檐口可设为 Simple、Open（外露椽尾）、Boxed（平底檐口板）或 Closed（沿坡面衬板），配封檐板 + 山墙封檐板，带落水管的方形或半圆形檐沟，各有自己的颜色。 *Where:* Sketcher ▸ △ Roof / 选中的屋顶。 *Since:* 2.668.0
 - **对象面板：形状、构造、重命名** — Sketcher 的对象面板列出每个形状（实体、形状、线、组；点击即可选取，拖动面可推 / 拉——组的面也可以），Construction 标题下列出平面（沿用草图平面，或地面 / 正面 / 侧面）和构造线（Tape measure + Ctrl，可被吸附），双击任意一行即可重命名。 *Where:* Sketcher ▸ 🗂 Outline。 *Since:* 2.667.0
 - **屋顶类型** — 人字、四坡、单坡、荷兰式人字、截角人字（jerkinhead）、复折式、孟莎式、盐盒式、四角攒尖、蝶形、平屋顶以及随墙屋顶，通过图片选择，每种都有各自的坡度 / 比例 / 翻转设置。 *Where:* Sketcher ▸ △ Roof (Y) 或选中屋顶的面板。 *Since:* 2.666.0
+- **🚶 在模型里行走** — 站进自己画的东西里，像在游戏中一样走动：方向键行走，Shift + 方向键环顾，Ctrl + ↑ / ↓ 升高和降低。墙会挡住你，楼梯带你上楼，门会打开。 *Where:* 📏 Sketcher ▸ 🚶 Walk. *Since:* 3.569.0
 - **Sketcher 自己的文件（.bgs）** — 把模型保存到任意位置，并可在另一台电脑上打开：它用到的图片（涂装、参考图）都在文件里。Ctrl+S 保存，Ctrl+O 打开，也可以把文件拖到视图上. *Where:* Sketcher ▸ ☰ File ▸ 📂 Open… / 💾 Save. *Since:* 3.567.0
 - **整栋房子一个四坡屋顶** — 沿着房间的外轮廓：每道檐口一个坡面，阳角为斜脊，阴角为天沟，并带檐沟、落水管和各部分的桁架. *Where:* Sketcher ▸ △ Roof ▸ Hip + valleys. *Since:* 3.566.0
 - **🏗 建造层** — 按建造顺序显示房子：地基与基脚、带横撑和过梁的墙架、桁架、屋面、防水膜、砖、保温棉、石膏板、内装，各有开关；承重墙显示为红色（仅供参考，不是结构计算）. *Where:* Sketcher ▸ 🏛 Architecture ▸ 🏗 Build layers. *Since:* 3.566.0
@@ -1902,6 +1903,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🎨 在图像编辑器中给模型上色** — 当前视图作为图片打开，上面有一个绘画图层；你画的内容会回到模型上。 *Where:* 📏 Sketcher ▸ 📽 ▸ 🎨 Paint this view. *Since:* 3.561.0
 - **🖨 比例模型与可制作的面板** — 输入比例，模型就按你的 3D 打印机切成带销孔的零件；一块板可变成激光切割图。 *Where:* 📏 Sketcher ▸ Scale 1 : n、🖨；⤓ Export ▸ ✂ A panel. *Since:* 3.558.0
 - **✈ 驾驶你设计的飞机** — 由你排布仪表的驾驶舱、夜间与灯光、支持摇杆 - 还能导出供 Microsoft Flight Simulator 2024 构建的项目。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.547.0
+- **🕊 平稳操纵** — 用键盘也能柔和地飞行：松开按键，飞机就保持原来的姿态。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ 送入 Flight Simulator 2024** — 用模拟器自带的工具包构建 Sketcher 里的飞机（包括连驾驶舱和涂装都画好的 A310），并放进本机的模拟器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ 设计飞机** — 翼型、机翼、尾翼、操纵面和起落架，带风洞、升力与阻力、重心、翼梁强度、发动机、油箱和装载。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
 

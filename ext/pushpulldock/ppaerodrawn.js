@@ -31,8 +31,8 @@
     const by = new Map(), out = new Map(), comp = new Map(); M.f.forEach((F) => { if (F.hid || F.loops.length !== 1 || F.loops[0].length !== 3) return; let L = by.get(F.grp); if (!L) by.set(F.grp, L = []); L.push(F); });
     (M.comps || []).forEach((c) => (c.solids || []).forEach((id) => comp.set(id, c.id))); const pj = PJ().live(M.arch), eye = seen(M);
     M.solids.forEach((s) => {
-      const L = by.get(s.gid) || [], N = NM().turned(M, L, s), T = L.map((F) => ({ p: F.loops[0].map((i) => M.v[i]), n: N ? N.get(F.id) : null, c: hex(F.mat, s.col && hex(s.col)), t: -1 }));
-      pj.forEach((q, k) => { if (!q.parts.includes("s:" + s.id)) return; const cam = PJ().movedCam(q.cam, q.at && q.at[s.id], s.fr && { o: s.fr.o, R: s.fr.R }), pos = new Float64Array(T.length * 9); T.forEach((t, i) => t.p.forEach((v, j) => v.forEach((x, m) => { pos[i * 9 + j * 3 + m] = x; }))); PJ().skinOf(cam, pos).forEach((h) => { if (h.all) { T[h.i].t = k; T[h.i].cam = cam; } }); });
+      const L = by.get(s.gid) || [], N = NM().turned(M, L, s), T = L.map((F) => ({ p: F.loops[0].map((i) => M.v[i]), n: N ? N.get(F.id) : null, c: hex(F.mat, s.col && hex(s.col)), t: -1, np: !!F.np }));
+      pj.forEach((q, k) => { if (!q.parts.includes("s:" + s.id)) return; const cam = PJ().movedCam(q.cam, q.at && q.at[s.id], s.fr && { o: s.fr.o, R: s.fr.R }), pos = new Float64Array(T.length * 9); T.forEach((t, i) => t.p.forEach((v, j) => v.forEach((x, m) => { pos[i * 9 + j * 3 + m] = x; }))); PJ().skinOf(cam, pos).forEach((h) => { if (h.all && !T[h.i].np) { T[h.i].t = k; T[h.i].cam = cam; } }); });
       T.forEach((t) => { if (t.t >= 0) { t.uv = t.p.map((v) => PJ().uvOf(t.cam, v)); delete t.cam; } t.p = t.p.map((v) => [v[0], v[1], v[2] - z0]); });
       out.set(s.name, { s, T, comp: comp.get(s.id), hidden: !eye(s) });
     });

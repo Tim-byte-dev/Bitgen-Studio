@@ -16987,6 +16987,37 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🚶 Walk round your model, and 🕊 Steady hands in ▶ Fly (3.569.0)
+
+**📏 Sketcher ▸ 🚶 Walk** (on the bar beside ⬛ Persp, also in the View list) puts you into the model as a person. You begin where you were looking from: inside a room you
+stand on its floor, from far away you stand on the ground in front of it.
+
+| Keys | |
+| --- | --- |
+| ↑ ↓ ← → (or W S A D) | walk |
+| Shift + arrows, or drag with the mouse | look left, right, up, down |
+| Ctrl + ↑ / ↓ (or E / Q) | higher, lower. You stay up there; down again until your feet are on something. Ctrl + ↓ pressed again on a floor takes you to the storey below |
+| double-click | go there |
+| R · Space · X | run · jump · walls stop you or not |
+| L · M · ? · Esc | torch · the mouse turns your head without a button · these keys · leave |
+
+- Walls, furniture and railings stop you, steps up to about 42 cm are climbed, over an edge you fall. Doors swing open when you come near and close behind you; that is only
+  in this view, the model's doors stay as they were.
+- **Your height** is in metres. Beside something small it starts small: 0.1 m looks at a model aeroplane as a mouse would.
+- **🌤 Sky and ground** off shows the Sketcher's own background and grid. **📌 Stay here** leaves the walk but keeps the view, for a picture. A gamepad works too.
+- Rooms are named at the bottom left. Corners and ledges get soft shadows when the computer has a graphics card.
+- 🎁 Examples ▸ the A310: walk up to it, Ctrl + ↑ to its door height, through the wall with X, and along the cabin into the cockpit.
+
+**🕊 Steady** in ▶ Fly is on from the start. The keys ask for a turn that suits the size of the aircraft, softly; let go, and the nose and the wings stay as they are, in
+bumps and with flaps, wheels and power changing. It keeps the ball in the middle, does not bank further than suits the size and speed (33° for an airliner), and does not let
+you pull into a stall. Off, the stick moves the surfaces directly, for loops and rolls. How the aircraft itself flies is the same either way. **Hold** works the same soft way and
+may be pressed straight after take-off.
+
+**The A310's cockpit** has its trims: ceiling and wall linings with their seams, window surrounds, a padded glareshield, side panels with pockets and air outlets, sills,
+footwells with pedals, a shroud round the overhead panel, sun visors, a standby compass. They are solids in the drawing (named *Trim: …* in the Outline), so you see them in the
+Sketcher, in ▶ Fly and in the simulator. An A310 saved before 3.569.0 keeps its old cockpit: take a new one from 🎁 Examples.
+They are surfaces to look at: what is made for a 3D printer (.stl, .3mf, 🖨) leaves them out.
+
 ## 🛫 The A310 flies, and ✈ Push to Flight Simulator 2024 (3.568.0)
 
 📏 Sketcher ▸ ☰ File ▸ 🎁 Examples ▸ the A310, then ✈ Aerospace ▸ **A310 airliner - This drawing**.

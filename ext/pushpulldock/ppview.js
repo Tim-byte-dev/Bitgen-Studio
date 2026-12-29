@@ -198,7 +198,7 @@
       if (raf) return;
       raf = root.requestAnimationFrame(() => {
         raf = 0;
-        try { safeCam(); setNear(); setLamp(); R.render(scene, cam); }
+        try { safeCam(); setNear(); setLamp(); if (V.soft) V.soft(scene, cam); else R.render(scene, cam); }
         catch (e) { diag("could not draw - " + String((e && e.message) || e).slice(0, 200)); }
       });
     }

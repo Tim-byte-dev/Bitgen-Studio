@@ -29,7 +29,7 @@ const q = (a, b, c, d) => [[a, b, c], [a, c, d]], box = (x, y, zz, w, d, h) => {
 /* ---- the A310 at 1:72 on a 320 mm printer */
 {
   const M = JSON.parse(z.gunzipSync(fs.readFileSync(path.join(D, "examples", "a310.pp3d.gz")))).model, by = new Map(); M.f.forEach((F) => { if (!by.has(F.grp)) by.set(F.grp, []); by.get(F.grp).push(F.loops[0].map((i) => M.v[i])); });
-  const L = S.bodies(M.solids.map((s) => ({ name: s.name, col: s.col, gid: s.gid, tris: by.get(s.gid) || [] })), 1000 / 72), b = S.boxOf(L); check("the airliner at 1:72: 647 × 611 mm, " + L.length + " closed bodies", near(b.max[0] - b.min[0], 647.2, 1) && L.every((x) => !x.open || x.name === "Overhead plates"));
+  const L = S.bodies(M.solids.filter((s) => !s.sheet).map((s) => ({ name: s.name, col: s.col, gid: s.gid, tris: by.get(s.gid) || [] })), 1000 / 72), b = S.boxOf(L); check("the airliner at 1:72: 647 × 611 mm, " + L.length + " closed bodies", near(b.max[0] - b.min[0], 647.2, 1) && L.every((x) => !x.open || x.name === "Overhead plates"));
   const r = S.split(L, { bed: [320, 320, 320], pin: 2, deep: 6 }), v0 = L.reduce((s, x) => s + S.volume(x), 0), v1 = r.pieces.reduce((s, p) => s + p.parts.reduce((t, x) => t + S.volume(x), 0), 0);
   check("six pieces, each fits, every body in them closed, pins in the wings and the body", r.pieces.length === 6 && r.pins >= 6 && r.bad === 0 && r.pieces.every((p) => p.box.max.every((x, k) => x - p.box.min[k] <= 320.01) && p.parts.every((x) => S.leaks(x) === 0 || x.name === "Overhead plates")), r.pieces.map((p) => p.parts.length));
   check("no plastic lost: the pieces add up to the whole, less the pin holes", v0 - v1 >= 0 && v0 - v1 < r.pins * 2 * 20, [v0, v1]);

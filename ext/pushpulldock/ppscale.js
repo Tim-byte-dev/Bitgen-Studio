@@ -20,7 +20,9 @@
   function fewer(size, n, bed) { const c = count(size, bed); if (c < 2) return null; const up = n >= 20 ? 1 : n >= 5 ? 0.5 : 0.1; let best = null; for (let m = Math.floor(n / up) * up + up; m <= n * 1.12 + 1e-9; m += up) { const k = count(size.map((x) => x * n / m), bed); if (k < c && (!best || k < best.pieces)) best = { n: +m.toFixed(2), pieces: k }; } return best; }
   /** the parts (by name) thinner than `lim` mm as made -> [{name, t, n}] thinnest first; bodies = ppsplit's, already in made size */
   function thinOnes(bodies, lim) { const by = new Map(); bodies.forEach((b) => { const t = SP().thick(b); if (t >= lim) return; const o = by.get(b.name) || { name: b.name, t, n: 0 }; o.t = Math.min(o.t, t); o.n++; by.set(b.name, o); }); return [...by.values()].sort((a, b) => a.t - b.t); }
-  const pure = { parse, word, tag, apply, fewer, thinOnes, sizeText, count };
+  /** 3.569.0: the solids that are a surface to look at and no body to print (sheet: true - the A310's cockpit trims) -> their groups */
+  const sheets = (M) => new Set((M.solids || []).filter((s) => s.sheet).map((s) => s.gid));
+  const pure = { sheets, parse, word, tag, apply, fewer, thinOnes, sizeText, count };
 
   /* ================================ the page ================================ */
   const doc = root.document;
@@ -30,7 +32,7 @@
   /** the model's triangles by solid / group (what is hidden stays out), the building and the aircraft too -> ppsplit's items */
   function items(only) {
     const S = P().state, M = S.M, V = S.V, out = new Map(); if (!M || !V) return []; const name = new Map((M.g || []).map((g) => [g.id, g.name])), hid = root.PPGeo.hiddenGroups(M), col = new Map(); (M.solids || []).forEach((s) => { name.set(s.gid, s.name); col.set(s.gid, s.col); });
-    M.f.forEach((F) => { if (F.hid || root.PPGeo.isHidden(M, F, hid)) return; const k = F.grp == null ? 0 : F.grp; if (!out.has(k)) out.set(k, { name: name.get(k) || (k ? "group " + k : "loose faces"), gid: k, col: col.get(k) || F.mat || null, tris: [] }); const t = V.tri(F), o = out.get(k); for (const q of t) o.tris.push(q); });
+    const sh = sheets(M); M.f.forEach((F) => { if (F.hid || sh.has(F.grp) || root.PPGeo.isHidden(M, F, hid)) return; const k = F.grp == null ? 0 : F.grp; if (!out.has(k)) out.set(k, { name: name.get(k) || (k ? "group " + k : "loose faces"), gid: k, col: col.get(k) || F.mat || null, tris: [] }); const t = V.tri(F), o = out.get(k); for (const q of t) o.tris.push(q); });
     const L = [...out.values()].concat(root.PPInst ? root.PPInst.items() : []); if (only === "model") return L;
     (S.A ? S.A.exportMeshes() : []).map((g) => ["building", g]).concat((root.PPAeroDock ? root.PPAeroDock.exportMeshes() : []).map((g) => ["aircraft", g])).forEach(([nm, g]) => { const t = [], p = (i) => [g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]]; for (let i = 0; i < g.idx.length; i += 3) t.push([p(g.idx[i]), p(g.idx[i + 1]), p(g.idx[i + 2])]); L.push({ name: g.name || nm, gid: nm, col: g.color, tris: t }); });
     return L;

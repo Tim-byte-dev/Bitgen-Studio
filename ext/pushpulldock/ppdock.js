@@ -187,7 +187,7 @@
   }
 
   /* ---------------- the model out: .glb / .obj / .stl, the project's 3D models, the other dockers */
-  function meshes() { return O().meshes(S.M, (F) => S.V.tri(F)).concat(root.PPInst ? root.PPInst.meshes() : [], S.A ? S.A.exportMeshes() : [], aeroOut()); }
+  function meshes(print) { const sh = print && root.PPScale ? root.PPScale.sheets(S.M) : null; return O().meshes(sh && sh.size ? Object.assign({}, S.M, { f: S.M.f.filter((F) => !sh.has(F.grp)) }) : S.M, (F) => S.V.tri(F)).concat(root.PPInst ? root.PPInst.meshes() : [], S.A ? S.A.exportMeshes() : [], aeroOut()); }
   const aeroOut = () => (root.PPAeroDock ? root.PPAeroDock.exportMeshes() : []);   // 3.544.0: ✈ the aircraft
   const lightsOut = () => (S.A ? S.A.exportLights() : []);
   /** 3.224.0 (Tim: "quads on export - yes"): the model welded + its triangles joined into quads (ppquads.js) -> {obj, mtl, r} */
@@ -270,7 +270,7 @@
   }
 
   function exportMenu(at) {
-    const SC = root.PPScale, sn = SC ? SC.n() : 1, sw = sn === 1 ? "" : ", at " + SC.word(sn), sg = SC ? SC.tag(sn) : "", small = () => (SC ? SC.apply(meshes(), sn) : meshes());   // 3.558.0: Scale 1 : n
+    const SC = root.PPScale, sn = SC ? SC.n() : 1, sw = sn === 1 ? "" : ", at " + SC.word(sn), sg = SC ? SC.tag(sn) : "", small = () => (SC ? SC.apply(meshes(true), sn) : meshes(true));   // 3.558.0: Scale 1 : n
     menu(anc(at, "ppExport"), [
       { head: "Into the project's 3D models" },
       { label: ".glb (the timeline, Blender, Unreal)", run: () => guard("Export", () => toProject("glb").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },

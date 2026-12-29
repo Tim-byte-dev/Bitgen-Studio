@@ -350,8 +350,10 @@
       const cam = movedCam(p.cam, p.at && p.at[id], so.fr), key = p.id + "|" + id, sig = ms.map((m) => m.geometry.uuid).join() + JSON.stringify(cam); used.add(key); let e = PJ.geos.get(key);
       if (!e || e.sig !== sig) {
         if (e && e.geo) e.geo.dispose(); const pos = [], uv = [], nor = [], bud = { n: 0 }, tris = [];
+        const bare = new Set(V.M.f.filter((F) => F.np).map((F) => F.id)), off = new Set(); if (bare.size) { let o = 0; ms.forEach((m) => { const f = m.userData.tri2f || [], n = m.geometry.getAttribute("position").count / 3; for (let i = 0; i < n; i++) if (bare.has(f[i])) off.add(o + i); o += n; }); }   // 3.569.0: a face that takes no picture (np): the cut edges of a window in a painted hull
         const all = []; ms.forEach((m) => { const a = m.geometry.getAttribute("position").array, n = m.geometry.getAttribute("normal").array; for (let i = 0; i < a.length; i++) all.push(a[i]); for (let i = 0; i < n.length; i++) nor.push(n[i]); });
         const N = []; skinOf(cam, all).forEach(({ i, all: whole }) => {
+          if (off.has(i)) return;
           const t = [0, 1, 2].map((c) => [all[i * 9 + c * 3], all[i * 9 + c * 3 + 1], all[i * 9 + c * 3 + 2]]), nt = [0, 1, 2].map((c) => [nor[i * 9 + c * 3], nor[i * 9 + c * 3 + 1], nor[i * 9 + c * 3 + 2]]); tris.push(t);
           if (whole) { t.forEach((q, c) => { const w = uvOf(cam, q); pos.push(q[0], q[1], q[2]); uv.push(w[0], w[1]); N.push(nt[c][0], nt[c][1], nt[c][2]); }); return; }
           const D = sub(t[1], t[0]), E = sub(t[2], t[0]), dd = dot(D, D), de = dot(D, E), ee = dot(E, E), det = dd * ee - de * de || 1;   // a cut piece: the light goes on over it
