@@ -53,7 +53,8 @@
       const all = pl.rings.flat();
       return tr.map((t) => { const a = all[t[0]], b = all[t[1]], c = all[t[2]]; const nn = g.v3.cross(g.v3.sub(b, a), g.v3.sub(c, a)); return g.v3.dot(nn, n) >= 0 ? [a, b, c] : [a, c, b]; });
     }
-    function rebuild() {
+    function rebuild() { rebuildAll(); if (V.reclip) V.reclip(); if (root.PPSection && root.PPSection.again) root.PPSection.again(V); }   // 3.570.0: the section cuts what is new as well
+    function rebuildAll() {
       clear(geo); clear(fix); A.meshes = []; A.tags = [];
       if (root.PPFurn && root.PPFurn.setTex && V.M && V.M.arch) root.PPFurn.setTex(V.M.arch.tex);   // 2.651.0: the picture materials
       if (A.onBg) try { A.onBg(); } catch (e) { /* fine */ }              // 2.651.0: the background (ppmatpick.js)
@@ -95,7 +96,7 @@
         if (!b.pos.length) return;
         const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); g.computeVertexNormals();
         if (root.PPFurn && root.PPFurn.isMat(b.col)) g.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2));   // 2.629.0: a material's texture
-        const mesh = new T.Mesh(g, mat(b.col, b.alpha)); mesh.userData = { t2: b.t2, layer: b.layer, alpha: b.alpha };
+        const mesh = new T.Mesh(g, mat(b.col, b.alpha)); mesh.userData = { t2: b.t2, layer: b.layer, alpha: b.alpha, col: b.col };
         mesh.castShadow = b.alpha >= 1; mesh.receiveShadow = true; mesh.visible = sty !== "wire"; mesh.renderOrder = b.alpha < 1 ? 2 : 0;
         geo.add(mesh); A.meshes.push(mesh);
       });
@@ -181,6 +182,7 @@
       const firstTag = hits.length ? tagOf(hits[0]) : null;
       if (firstTag && (firstTag.ak === "roof" || firstTag.part === "ceil")) { const it = hits.find((h) => { const t = tagOf(h); return t && t.ak === "item"; }); if (it) hits = [it].concat(hits); }
       const ch = hits.find((h) => { const t = tagOf(h); return t && t.ak === "cam"; }); if (ch) hits = [ch].concat(hits);   // 2.632.0: a camera is always on top
+      if (V.clip) hits = hits.filter((h) => V.kept([h.point.x, h.point.y, h.point.z]));   // 3.570.0: what the section cut away is not there to be clicked
       for (const h of hits) {
         let tag = null;
         if (h.object.userData && h.object.userData.t2) tag = A.tags[h.object.userData.t2[h.faceIndex]];

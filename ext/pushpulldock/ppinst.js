@@ -45,7 +45,7 @@
   /** is it to be seen: its own 👁, and the component it stands in (the component it shows may be hidden: the instance is still there) */
   function shown(M, I) { if (I.hidden) return false; const c = I.in ? C().chain(M, I.in) : []; return !c.some((x) => x.hidden || C().hidden(M, x.id)); }
   /** its faces as a small model of its own (exports, 🖨): {v, f, g} */
-  function faces(M, I) { const g = gids(M, I), D = placeOf(M, I), v = [], ix = new Map(), f = []; if (!D) return { v, f, g: [] }; const nv = (i) => { let j = ix.get(i); if (j == null) { j = v.length; v.push(at(D, M.v[i])); ix.set(i, j); } return j; }; M.f.forEach((F) => { if (g.has(F.grp) && !F.hid) f.push(Object.assign({}, F, { loops: F.loops.map((l) => l.map(nv)) })); }); return { v, f, g: M.g.filter((x) => g.has(x.id)).map((x) => { const q = Object.assign({}, x); delete q.hidden; return q; }) }; }
+  function faces(M, I, skip) { const g = gids(M, I), D = placeOf(M, I), v = [], ix = new Map(), f = []; if (skip) skip.forEach((x) => g.delete(x)); if (!D || !g.size) return { v, f, g: [] }; const nv = (i) => { let j = ix.get(i); if (j == null) { j = v.length; v.push(at(D, M.v[i])); ix.set(i, j); } return j; }; M.f.forEach((F) => { if (g.has(F.grp) && !F.hid) f.push(Object.assign({}, F, { loops: F.loops.map((l) => l.map(nv)) })); }); return { v, f, g: M.g.filter((x) => g.has(x.id)).map((x) => { const q = Object.assign({}, x); delete q.hidden; return q; }) }; }
   /** made real: solids, faces and a component of its own; the instance goes -> the component */
   function real(M, id) {
     const I = byId(M, id), D = I && placeOf(M, I); if (!D) return null; const src = C().solidsOf(M, I.of, true); let n = Math.max(+M.n || 1, ...src.map((s) => Math.max(s.id, s.gid)), ...M.g.map((g) => g.id)) + 1; const made = [], nid = () => n++;
@@ -123,8 +123,9 @@
   }
   const tools = () => '<button data-act="imove" title="Move it (x, y, z)">✥</button><button data-act="iturn" title="Turn it round its middle">⟳</button><button data-act="ireal" title="Give it solids of its own (it no longer follows)">◇</button><button data-act="idel" title="Take it away">🗑</button>';
   /** for the exports: the instances as meshes, by colour, as PPOut.meshes gives them */
-  function meshes(tri) { const M = P().state.M; return list(M).filter((I) => shown(M, I)).flatMap((I) => { const m = faces(M, I); return root.PPOut.meshes(m, (F) => (F.loops.length === 1 && F.loops[0].length === 3 ? [F.loops[0].map((i) => m.v[i])] : tri ? tri(F, m) : [])); }); }
-  function items() { const M = P().state.M, nm = new Map((M.solids || []).map((s) => [s.gid, s])); return list(M).filter((I) => shown(M, I)).flatMap((I) => { const m = faces(M, I), by = new Map(); m.f.forEach((F) => { if (F.loops.length !== 1 || F.loops[0].length !== 3) return; if (!by.has(F.grp)) by.set(F.grp, { name: (nm.get(F.grp) || {}).name || I.name, gid: "i" + I.id + "_" + F.grp, col: (nm.get(F.grp) || {}).col || F.mat || null, tris: [] }); by.get(F.grp).tris.push(F.loops[0].map((i) => m.v[i])); }); return [...by.values()]; }); }
+  function meshes(tri, skip) { const M = P().state.M; return list(M).filter((I) => shown(M, I)).flatMap((I) => { const m = faces(M, I, skip); return root.PPOut.meshes(m, (F) => (F.loops.length === 1 && F.loops[0].length === 3 ? [F.loops[0].map((i) => m.v[i])] : tri ? tri(F, m) : [])); }); }
+  /** 3.570.0: skip = groups that are left out (open sheets, for a 3D printer) */
+  function items(skip) { const M = P().state.M, nm = new Map((M.solids || []).map((s) => [s.gid, s])); return list(M).filter((I) => shown(M, I)).flatMap((I) => { const m = faces(M, I, skip), by = new Map(); m.f.forEach((F) => { if (F.loops.length !== 1 || F.loops[0].length !== 3) return; if (!by.has(F.grp)) by.set(F.grp, { name: (nm.get(F.grp) || {}).name || I.name, gid: "i" + I.id + "_" + F.grp, col: (nm.get(F.grp) || {}).col || F.mat || null, tris: [] }); by.get(F.grp).tris.push(F.loops[0].map((i) => m.v[i])); }); return [...by.values()]; }); }
   root.PPInst = Object.assign({}, pure, { draw, add, row, tools, meshes, items, pick, sel: () => U.sel });
   install();
 })(typeof window !== "undefined" ? window : globalThis);

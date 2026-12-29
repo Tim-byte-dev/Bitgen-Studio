@@ -152,7 +152,10 @@
     /** 3.566.3 (Tim: "in the a310 model, i think the shell caused issues with sketchers section slider"): the pictures laid over the
      *  model (ppproject.js - a livery is a skin of its own) are cut with it; they stood there whole */
     function clipSkins() { const pj = root.PPProject && root.PPProject.state ? root.PPProject.state().group : null; if (pj) clipMats(pj); }
-    function setClip(planes) { V.clip = planes && planes.length ? planes : null; clipMats(model); clipMats(over); clipSkins(); draw(); }
+    /** 3.570.0 (Tim: "can we section view the house like we can with the plane?"): the building, its fittings and furniture are cut too, and light falls in where it was cut */
+    const buildings = () => scene.children.filter((g) => /^pp-(arch|fixtures|furniture)$/.test(g.name));
+    function reclip() { buildings().forEach((g) => { clipMats(g); g.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.clipShadows = !!V.clip; }); }); }); }
+    function setClip(planes) { V.clip = planes && planes.length ? planes : null; clipMats(model); clipMats(over); clipSkins(); reclip(); draw(); }
 
     function size() {
       const w = Math.max(10, host.clientWidth), h = Math.max(10, host.clientHeight);
@@ -657,6 +660,21 @@
       for (let i = 0; i < px.length; i += 4) { const n = px[i] + 256 * px[i + 1]; if (px[i + 3] && n) { const g = ids[n - 1]; out.set(g, (out.get(g) || 0) + 1); } }
       return out;
     }
+    /** 3.570.0 (Tim: "is there a way to prompt the image editor with only what's visible … it is putting random unwanted furniture that is not in the drawings into the generated image"): what of the
+     *  building is to be seen from here -> {n: Map("item:12" / "op:3" / "room:2:floor" … -> pixels of a 512-wide picture), cols: Map(colour or material -> pixels), all}. Window glass counts as closed:
+     *  what stands behind it is not named. The section's cut is taken into account */
+    function archSeen() {
+      const A = V.archView, B = A && A.meshes, out = { n: new Map(), cols: new Map(), all: 0 }; if (!B || !B.length) return out;
+      const ids = [], ix = new Map(), S2 = new T.Scene(), W = 512, H = Math.max(16, Math.round(W * (R.domElement.height || 9) / (R.domElement.width || 16))), own = [], geos = [], idOf = (key, col) => { const k = key + "\n" + (col || ""); if (!ix.has(k)) { ids.push([key, col]); ix.set(k, ids.length); } return ix.get(k); };
+      const mk = (one) => { const m = new T.ShaderMaterial({ side: T.DoubleSide, clipping: true, clippingPlanes: V.clip || null, uniforms: { one: { value: one ? new T.Vector3((one & 255) / 255, (one >> 8) / 255, 0) : new T.Vector3(-1, 0, 0) } }, vertexShader: "#include <clipping_planes_pars_vertex>\nattribute vec3 who; varying vec3 vW; void main(){ vW = who; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;\n#include <clipping_planes_vertex>\n}", fragmentShader: "#include <clipping_planes_pars_fragment>\nuniform vec3 one; varying vec3 vW; void main(){\n#include <clipping_planes_fragment>\ngl_FragColor = vec4(one.x < 0.0 ? vW : one, 1.0); }" }); own.push(m); return m; };
+      const all = mk(0), put = (geo, mt, mx) => { const x = new T.Mesh(geo, mt); x.frustumCulled = false; x.matrixAutoUpdate = false; x.matrix.copy(mx); S2.add(x); };
+      B.forEach((m) => { if (!m.visible) return; const t2 = m.userData.t2, who = new Float32Array(t2.length * 9); t2.forEach((t, i) => { const g = A.tags[t] || {}, n = idOf([g.ak, g.ak === "wall" ? g.room : g.id, g.part].filter((x) => x != null).join(":"), m.userData.col); for (let k = 0; k < 9; k += 3) { who[9 * i + k] = (n & 255) / 255; who[9 * i + k + 1] = (n >> 8) / 255; } }); const g2 = new T.BufferGeometry(); g2.setAttribute("position", m.geometry.getAttribute("position")); g2.setAttribute("who", new T.BufferAttribute(who, 3)); geos.push(g2); put(g2, all, m.matrixWorld); });
+      buildings().forEach((g) => { if (g.name === "pp-arch") return; g.children.forEach((c) => { const t = c.userData.tag; if (!t || !c.visible) return; const mt = mk(idOf(t.ak + ":" + t.id, "")); c.updateMatrixWorld(true); c.traverse((o) => { if (o.isMesh && o.visible && o.geometry && !o.isInstancedMesh) put(o.geometry, mt, o.matrixWorld); }); }); });
+      faceMeshes.forEach((m) => { if (m.visible) put(m.geometry, mk(idOf("shape", "")), m.matrixWorld); });
+      const rt = new T.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), was = R.getRenderTarget(), cc = R.getClearColor(new T.Color()), ca = R.getClearAlpha();
+      try { setNear(); R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(S2, cam); R.readRenderTargetPixels(rt, 0, 0, W, H, px); } finally { R.setRenderTarget(was); R.setClearColor(cc, ca); rt.dispose(); own.forEach((m) => m.dispose()); geos.forEach((g) => { g.deleteAttribute("position"); g.dispose(); }); draw(); }
+      for (let i = 0; i < px.length; i += 4) { const n = px[i] + 256 * px[i + 1]; if (!px[i + 3] || !n || !ids[n - 1]) continue; const [k, c] = ids[n - 1]; out.all++; out.n.set(k, (out.n.get(k) || 0) + 1); if (c) out.cols.set(c, (out.cols.get(c) || 0) + 1); } return out;
+    }
     function shot(w, h, o) {
       o = o || {};
       const keep = new T.Vector2(); R.getSize(keep);
@@ -684,7 +702,9 @@
       const { c: bc, r: br } = fitBox();
       if (o.depth) {
         ground.visible = false; R.setClearColor(0x000000, 1);
-        if (o.camera) scene.overrideMaterial = new T.ShaderMaterial({ uniforms: { near: { value: 0.3 }, far: { value: Math.max(8, br * 2.4) } }, side: T.DoubleSide,
+        // 3.570.0: standing in or close to the model the depth picture was black all over (a perspective's depth from 1 cm on is all "far"): the same straight-line depth as a camera's then
+        const dc = cam.position.distanceTo(new T.Vector3(bc[0], bc[1], bc[2])), close = !o.camera && cam === persp && dc < br * 2;
+        if (o.camera || close) scene.overrideMaterial = new T.ShaderMaterial({ uniforms: { near: { value: close ? Math.max(0.3, dc - br) : 0.3 }, far: { value: close ? dc + br : Math.max(8, br * 2.4) } }, side: T.DoubleSide,
           vertexShader: "#include <common>\n#include <morphtarget_pars_vertex>\n#include <skinning_pars_vertex>\nvarying float vZ; void main(){\n#include <skinbase_vertex>\n#include <morphinstance_vertex>\n#include <begin_vertex>\n#include <morphtarget_vertex>\n#include <skinning_vertex>\n#include <project_vertex>\nvZ = -mvPosition.z; }",   // 2.985.0: posed (skinned) DAZ characters too
           fragmentShader: "uniform float near; uniform float far; varying float vZ; void main(){ float d = clamp((vZ - near) / (far - near), 0.0, 1.0); float v = 1.0 - pow(d, 0.6); gl_FragColor = vec4(vec3(v), 1.0); }" });
         else {
@@ -698,7 +718,9 @@
       // "transparent" clear came back opaque black; the model's coverage now comes from this, never from the drawing buffer's alpha
       const gr0 = ground.visible;
       if (o.mask) { ground.visible = false; R.setClearColor(0x000000, 1); scene.overrideMaterial = new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide }); }
-      R.render(scene, C);
+      // 3.570.0: a cut model is cut in its depth, normals and outline as well (they showed it whole); the filled faces are the picture's alone
+      const over1 = scene.overrideMaterial, secG = over1 ? scene.children.filter((x) => x.name === "pp-section" && x.visible) : []; if (over1 && V.clip) { over1.clippingPlanes = V.clip; if (over1.isShaderMaterial && !over1.clipping) { over1.clipping = true; over1.vertexShader = over1.vertexShader.replace("varying float vZ;", "#include <clipping_planes_pars_vertex>\nvarying float vZ;").replace("vZ = -mvPosition.z;", "\n#include <clipping_planes_vertex>\nvZ = -mvPosition.z;"); over1.fragmentShader = "#include <clipping_planes_pars_fragment>\n" + over1.fragmentShader.replace("void main(){", "void main(){\n#include <clipping_planes_fragment>\n"); } secG.forEach((x) => { x.visible = false; }); }
+      R.render(scene, C); if (V.clip) secG.forEach((x) => { x.visible = true; });
       if (tr0) { scene.background = tr0.bg; ground.visible = tr0.gr; }
       if (fill0) { scene.background = fill0.bg; ground.visible = fill0.gr; }
       if (o.depth || o.normal || o.mask) { if (scene.overrideMaterial && scene.overrideMaterial.dispose) scene.overrideMaterial.dispose(); scene.overrideMaterial = null; persp.near = fit.near; persp.far = fit.far; persp.updateProjectionMatrix(); ground.visible = R.shadowMap.enabled; }
@@ -755,7 +777,7 @@
     V.parts = { model, over, prev, ground, axes, grid };   // 3.562.0: what the ray tracer leaves out (pprayrender.js)
     Object.assign(V, {
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
-      setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, pose, draw3: draw, setHover(h) { V.hover = h; paintSel(); draw(); },
+      setModel(M) { V.M = M; refitAll(); rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, inView, archSeen, reclip, pose, draw3: draw, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
       ray, screen, pick, snap, levelPlane, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });

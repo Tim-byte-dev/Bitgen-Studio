@@ -55,12 +55,41 @@
     if (!nm && !parts.length) return "";
     return (nm ? nm + ", the real thing in full size" : "one real object") + (parts.length ? " - its parts: " + listOf(parts) : "");
   }
+  /** 3.570.0 (Tim: "is there a way to prompt the image editor with only what's visible … it is putting random unwanted furniture that is not in the drawings into the generated image"): only what the
+   *  camera sees of a building, in words (pure). seen = ppview.archSeen() {n: Map(key -> pixels), cols: Map, all} + {inside: the room the camera is in | null, cut: the section is on, night}. The house's
+   *  toilets, basins and washing machine were named from the front lawn, so the edit model put them somewhere */
+  function seenWords(A, seen, d, mat) {
+    const parts = [], least = Math.max(10, 0.0003 * seen.all), sum = (rx) => { let k = 0; seen.n.forEach((v, key) => { if (rx.test(key)) k += v; }); return k; };
+    const px = (ak, id) => sum(new RegExp("^" + ak + ":" + id + (ak === "roof" ? "(:(?!downpipe|gutter|fascia)|$)" : "(:|$)"))), on = (ak, L) => (L || []).map((x) => ({ x, k: px(ak, x.id) })).filter((q) => q.k >= least).sort((a, b) => b.k - a.k).map((q) => q.x);
+    const named = (R) => { const t = String((R && R.name) || "").trim(); return t && !/^(room|wall|garage \d|\W)*\s*\d*$/i.test(t) ? t.toLowerCase() : ""; };
+    const rooms = on("room", A.rooms).filter((R) => R.closed !== false), roofs = on("roof", A.roofs), inside = seen.inside, view = inside ? "in" : seen.cut || (!roofs.length && rooms.length) ? "cut" : "out";
+    if (view === "in") { const o = rooms.filter((R) => R.id !== inside.id).map(named).filter(Boolean).slice(0, 3); parts.push("the inside of a home" + (named(inside) ? ", standing in the " + named(inside) : "") + (o.length ? " with a view into the " + listOf(o) : "")); }
+    else if (view === "cut") { const o = rooms.map(named).filter(Boolean).slice(0, 8); parts.push((seen.cut ? "a building cut open like an architect's section model" : "a building without its roof, seen from above like an architect's model") + (rooms.length ? " showing " + (o.length === rooms.length && o.length ? "its " + listOf(o) : n(rooms.length, "room")) : "")); }
+    else parts.push(rooms.length || roofs.length || on("op", A.ops).length ? "a building seen from the outside" : "a building's walls seen from the outside");
+    const ops = on("op", A.ops), out = view === "out", shutD = (o) => !(+o.open > 3);
+    const gar = ops.filter((o) => o.kind === "door" && o.style === "panel"), door = ops.filter((o) => o.kind === "door" && o.style !== "panel"), win = ops.filter((o) => o.kind === "window"), gap = ops.filter((o) => o.kind !== "door" && o.kind !== "window");
+    const both = (L, one, many) => { const c = L.filter(shutD).length, o = L.length - c; if (c) parts.push(c === 1 ? "a closed " + one : c + " closed " + many); if (o) parts.push(o === 1 ? "an open " + one : o + " open " + many); };
+    both(gar, "garage door", "garage doors"); both(door, "door", "doors"); if (win.length) parts.push(n(win.length, "window")); if (gap.length && !out) parts.push(n(gap.length, "open doorway"));
+    const RM = root.PPStruct && root.PPStruct.ROOFMATS; if (roofs.length) { const ty = [...new Set(roofs.map((q) => q.type || "gable"))], mw = RM ? [...new Set(roofs.map((q) => RM[q.mat] && RM[q.mat].words).filter(Boolean))] : []; parts.push((roofs.length === 1 ? "a " + (ty[0] === "hips" ? "hipped" : ty[0]) + " roof" : roofs.length + " roofs (" + ty.join(", ") + ")") + (mw.length ? " of " + mw.join(" and ") : "")); }
+    [["stair", A.stairs, "staircase"], ["slab", A.slabs, "floor slab"], ["pool", A.pools, "swimming pool"], ["drive", A.drives, "driveway"], ["road", A.roads, "road"]].forEach(([ak, L, w]) => { const k = on(ak, L).length; if (k) parts.push(n(k, w)); });
+    const items = on("item", (A.items || []).filter((x) => x.hidden !== true)), by = new Map(); items.filter((it) => it.type !== "person").forEach((it) => { const L = String((d.furn ? d.furn(it.type) : it.type) || it.type).toLowerCase(); by.set(L, (by.get(L) || 0) + 1); });
+    parts.push(...[...by.entries()].slice(0, 12).map(([L, k]) => n(k, L, /(boards|cupboards|shelves|stairs|taps|drawers)$/.test(L) ? L : /s$|sh$|ch$/.test(L) ? L + "es" : /[^aeiou]y$/.test(L) ? L.slice(0, -1) + "ies" : L + "s")));
+    const li = on("light", A.lights).length; if (li) parts.push(n(li, "light fitting")); if (A.terrain) parts.push("the ground it stands on");
+    seen.cols.forEach((k, c) => { if (k >= 4 * least) mat(c); });
+    const notes = []; if (out) { if (gar.length + door.length && [...gar, ...door].every(shutD)) notes.push(gar.length + door.length === 1 ? "The door is shut." : "All the doors are shut."); if (win.length && !seen.night) notes.push("The window glass is dark and reflects the sky."); }
+    return { parts, glass: win.length > 0 || door.some((o) => /glass|slid/i.test(String(o.style || ""))), folk: items.filter((it) => it.type === "person").length, view, notes };
+  }
   /** what is in the model, in words (pure) -> {parts: [...], materials: [...], building: bool, any: bool}
    *  deps = {furn(type) -> label, mat(key) -> label} (the page: PPFurn / H3HouseGeo; tests pass their own) */
   function sceneWords(A0, faces, deps) {
     const A = A0 || {}, d = deps || {}, parts = [], mats = new Set(), shown = (x) => x && x.hidden !== true;
     const PM = d.pm || root.PPMaterials;   // 3.322.0: a ◈ solid material in its own words ("brushed aluminium", "blue walnut wood")
     const mat = (v) => { const w = PM && PM.wordsOf ? PM.wordsOf(v) : null; if (w) { mats.add(w.toLowerCase()); return; } if (typeof v !== "string" || !v.startsWith("mat:")) return; const k = v.slice(4), L = (d.mat ? d.mat(k) : k) || k; mats.add(String(L).toLowerCase()); };
+    if (d.seen && d.seen.all && ((A.rooms || []).length || (A.roofs || []).length)) {   // 3.570.0: what the camera sees, no more
+      const q = seenWords(A, d.seen, d, mat), folk = q.folk + (+d.daz || 0); parts.push(...q.parts); if (folk) parts.push(folk === 1 ? "a person" : folk + " people"); if (d.aero) parts.push("a real aircraft" + (d.aero.name ? ", the " + d.aero.name : ""));
+      (faces || []).forEach((F) => mat(F && F.mat)); if (q.glass) mats.add("glass");
+      return { parts, materials: [...mats], building: true, view: q.view, notes: q.notes, any: true, made: !!d.aero, people: +d.daz || 0 };
+    }
     const rooms = (A.rooms || []).filter(shown), closed = rooms.filter((R) => R.closed !== false), free = rooms.filter((R) => R.closed === false);
     if (closed.length) parts.push(n(closed.length, "room") + " with walls" + (closed.some((R) => R.floorOn !== false) ? " and floors" : ""));
     if (free.length) parts.push(n(free.length, "free-standing wall"));
@@ -70,12 +99,12 @@
     if (gap.length) parts.push(n(gap.length, "open doorway"));
     const roofs = A.roofs || [];
     if (roofs.length) { const ty = [...new Set(roofs.map((r) => r.type || "gable"))]; const RM = root.PPStruct && root.PPStruct.ROOFMATS, mw = RM ? [...new Set(roofs.map((r) => RM[r.mat] && RM[r.mat].words).filter(Boolean))] : [];   // 2.695.0: + its covering
-      parts.push((roofs.length === 1 ? "a " + ty[0] + " roof" : roofs.length + " roofs (" + ty.join(", ") + ")") + (mw.length ? " of " + mw.join(" and ") : "")); }
+      parts.push((roofs.length === 1 ? "a " + (ty[0] === "hips" ? "hipped" : ty[0]) + " roof" : roofs.length + " roofs (" + ty.join(", ") + ")") + (mw.length ? " of " + mw.join(" and ") : "")); }
     if ((A.stairs || []).length) parts.push(n(A.stairs.length, "staircase"));
     if ((A.slabs || []).length) parts.push(n(A.slabs.length, "floor slab"));
     const items = (A.items || []).filter(shown), people = items.filter((it) => it.type === "person"), furn = items.filter((it) => it.type !== "person");
     const byName = new Map(); furn.forEach((it) => { const L = String((d.furn ? d.furn(it.type) : it.type) || it.type).toLowerCase(); byName.set(L, (byName.get(L) || 0) + 1); });
-    const fl = [...byName.entries()].slice(0, 12).map(([L, k]) => n(k, L, /s$|sh$|ch$/.test(L) ? L + "es" : L + "s"));
+    const fl = [...byName.entries()].slice(0, 12).map(([L, k]) => n(k, L, /(boards|cupboards|shelves|stairs|taps|drawers)$/.test(L) ? L : /s$|sh$|ch$/.test(L) ? L + "es" : /[^aeiou]y$/.test(L) ? L.slice(0, -1) + "ies" : L + "s"));
     parts.push(...fl);
     // 2.985.0: + the DAZ characters standing in the scene (d.daz = how many are shown)
     const folk = people.length + (+d.daz || 0);
@@ -100,10 +129,11 @@
   /** the lead written from the model (pure) */
   function leadFor(w) {
     if (!w || !w.any) return LEAD;
-    const what = w.building ? "a building with " + listOf(w.parts) : listOf(w.parts);
+    const what = w.view ? w.parts[0] + (w.parts.length > 1 ? ", with " + listOf(w.parts.slice(1)) : "") : w.building ? "a building with " + listOf(w.parts) : listOf(w.parts);
     return "Convert {img1}: Turn this 3D render into a photorealistic photograph of " + what + "."
       + (w.materials.length ? " Real materials: " + listOf(w.materials) + "." : w.made ? " Everything in the materials the real thing is made of: paint, metal, glass, rubber, fabric where they belong." : " Real, natural materials.")
       + (w.people ? " Each person is a real person in exactly the same pose, body shape, hair and clothes, with real skin." : "")   // 2.985.0
+      + ((w.notes || []).length ? " " + w.notes.join(" ") : "")   // 3.570.0
       + " Show only what is in the render and add nothing else. Natural daylight, soft shadows, no outlines, DSLR photo.";   // naming what NOT to add would prompt it
   }
   /* 2.989.0 - 2.995.0 asked ONE edit job to make the model real AND replace the grey with the prompt's place, gave it the
@@ -385,7 +415,7 @@
     });
     return c;
   }
-  const api = { thingOf, unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
+  const api = { thingOf, unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, archLook, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   const doc = root.document; if (!doc) return;
   const $ = (id) => doc.getElementById(id);
@@ -563,12 +593,22 @@
       return best ? best.a : null;
     } catch (e) { return null; }
   }
+  /** 3.570.0: what of the building the camera sees, and where it stands (null = no building, or it could not be read: then the whole model is named, as before) */
+  function archLook(V, M) {
+    const A = M && M.arch; if (!A || !V.archSeen || !((A.rooms || []).length || (A.roofs || []).length)) return null;
+    try {
+      const s = V.archSeen(); if (!s.all) return null; const c = V.cam(), q = c.position, R = c.isPerspectiveCamera && root.PPArch ? root.PPArch.roomAt(A, [q.x, q.y], q.z) : null;
+      s.inside = R && q.z < R.z + R.h && R.floorOn !== false && ((s.n.get("wall:" + R.id) || 0) + (s.n.get("room:" + R.id + ":floor") || 0) + (s.n.get("room:" + R.id + ":ceil") || 0)) > 0 ? R : null;
+      s.cut = !!V.clip; s.night = !!V.nightOn; return s;
+    } catch (e) { return null; }
+  }
   /** 2.995.0: everything a photo needs, taken AT THE CLICK (the view, its shots, the prompt docker's references, the name) - so
    *  the next click can turn the view and queue another while this one is still being made */
   function capture(text) {
     const P = PP(), V = P && P.state && P.state.V; if (!V || !P.state.M) return null;
     const cv = V.canvas, sz = shotSize(cv.clientWidth, cv.clientHeight, 1024), w = sz.w, h = sz.h;
-    const used = usedPictures(P.state.M.arch, P.state.M.f);
+    const seen = archLook(V, P.state.M), used = usedPictures(P.state.M.arch, P.state.M.f);
+    if (seen) { const own = new Set(P.state.M.f.map((F) => F.mat)); used.tiles = used.tiles.filter((t) => t.id == null || seen.cols.has("tex:" + t.id) || own.has("tex:" + t.id)); }   // 3.570.0: no board tile of a room behind the wall
     const all = refTiles((() => { try { return typeof refs !== "undefined" ? refs : root.refs; } catch (e) { return root.refs; } })());   // eslint-disable-line no-undef - the prompt docker's (index.html's top-level `refs`)
     const p = plan(text, !!used.bg, all);
     p.faceAngle = headAngle(V);                                                                    // 2.999.0: the face's angle to the camera
@@ -584,7 +624,7 @@
     } finally { V.setSel(P.state.sel); }
     const md = model.getContext("2d").getImageData(0, 0, w, h).data, alpha = new Uint8Array(w * h);
     for (let i = 0; i < alpha.length; i++) alpha[i] = md[i * 4 + 3];
-    const M0 = P.state.M, sees = V.inView && (M0.solids || []).length ? V.inView() : null, scene = sceneWords(M0.arch, sees ? M0.f.filter((F) => F.grp == null || sees.get(F.grp) >= 8) : M0.f, { thing: thingOf(M0, P.nameNow ? P.nameNow() : "", sees), aero: M0.aero && M0.aero.show !== false ? { name: M0.aero.name } : null, furn: (t) => { try { const pc = root.PPFurn && root.PPFurn.pieces().find((x) => x.type === t); return pc ? pc.label : t; } catch (e) { return t; } },
+    const M0 = P.state.M, sees = V.inView && (M0.solids || []).length ? V.inView() : null, scene = sceneWords(M0.arch, sees ? M0.f.filter((F) => F.grp == null || sees.get(F.grp) >= 8) : M0.f, { seen, thing: thingOf(M0, P.nameNow ? P.nameNow() : "", sees), aero: M0.aero && M0.aero.show !== false ? { name: M0.aero.name } : null, furn: (t) => { try { const pc = root.PPFurn && root.PPFurn.pieces().find((x) => x.type === t); return pc ? pc.label : t; } catch (e) { return t; } },
       mat: (k) => { try { const m = root.H3HouseGeo && root.H3HouseGeo.MATERIALS[k]; return m ? m.label || k : k; } catch (e) { return k; } },
       daz: (() => { try { const D = root.H3DazScene; return D ? D.list().filter((id) => { const r = D.rig(id); return r && r.outer.visible; }).length : 0; } catch (e) { return 0; } })() });
     const name = realName(P.nameNow ? P.nameNow() : (($("ppName") || {}).value || "model"));
@@ -648,7 +688,7 @@
     // ---- STEP 2: the place
     let out = best.d, fill = null, step2 = "none";
     if (p.mode !== "own") {
-      const what = scene && scene.any ? (scene.building ? "a building with " : "") + listOf(scene.parts) : "";
+      const what = scene && scene.any ? scene.view ? scene.parts[0] : (scene.building ? "a building with " : "") + listOf(scene.parts) : "";
       try {
         if (p.mode === "place") {   // the model cut out onto the environment picture, only its edge band blended
           const env = await coverData(p.env.src, w, h); if (!env) throw new Error("the environment picture could not be read");

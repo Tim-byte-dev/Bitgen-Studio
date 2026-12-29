@@ -11461,6 +11461,8 @@ On the right of the 📏 Sketcher's view sits a **✂ Section** tab. Click it an
 - The handles **snap to the model's levels** - where its flat faces sit (floors, a solid's top, a step); hold **Shift** to
   move freely. Click a handle and **↑ / ↓** step it to the next level; double-click a handle to send it back to its end.
 - What is cut away cannot be clicked or snapped to, so you can work on what you see.
+- **A house is cut too** (3.570.0): walls, roof, doors, furniture and lights. **Z** pulled down to about 1.3 m shows the rooms as on a plan, **X** and **Y** show a side view through
+  the rooms and the roof. Cut walls, slabs and roofs are filled dark, as on an architect's section.
 - **↺** brings the whole model back. Folded with a cut on, the tab turns orange (**✂ Section ‹**) so you know the model is cut.
 
 ### ◇ Pick a solid's faces, edges and corners (3.165.0)
@@ -16986,6 +16988,29 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
   the same and they send you to Kevin.
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
+
+## ✨ Photo names only what you see, ✂ Section through a house, and the A310's cabin (3.570.0)
+
+**✨ Photo** and the prompt docker's **✏ Edit (Sketcher)** tell the image model what the camera sees of a building, and nothing else. Before, everything in the house was
+named - and a toilet that is named gets painted somewhere, even into the garage.
+
+- **From outside**: "a building seen from the outside" with the doors, windows, roof and posts in view; which doors are shut (0 % open in the door's panel) and which are
+  open; only the materials in view. What stands behind a window is not named.
+- **From inside a room**: that room by its name, the rooms you look into, what stands there. Give your rooms names, they help.
+- **Cut open with ✂ Section**: an architect's section model, with the rooms and what is in them.
+- What you type in the prompt docker is still added. Something you do not want is best left out of your words altogether.
+- The depth picture that goes along was black when the camera stood inside or close to the model. It is right now, so rooms keep their shape better.
+
+**✂ Section** cuts houses as it cuts solids: see *✂ Section* further on in this guide.
+
+**The A310's cabin**: 🎁 Examples ▸ The A310 airliner has 206 seats now - 24 in business (2 + 2 + 2), 182 in economy (2 + 4 + 2, and 2 + 3 + 2 in the last two rows, where the hull gets
+narrow) - with overhead bins, lights, service units, side panels with window shades, galleys, lavatories, curtains and partitions. bitGen's butterfly is on every seat and bin.
+
+- Walk through it: 🚶 Walk from the cockpit door down either aisle to the last galley.
+- A row of seats is drawn once; the others are ⧉ instances. Change the first one (🗂 Outline ▸ 🧩 Components ▸ Cabin ▸ *Economy seats, two* …), its colour for example, and all of them change.
+  ◇ makes one of them real, 🗑 takes it away.
+- 🗂 Outline ▸ *Cabin* ▸ 👁 hides all of it, which makes the drawing quicker on an old computer. ▶ Fly, the simulator and a 3D printer are not given it: it is behind the cockpit door.
+- An A310 saved before 3.570.0 keeps its empty cabin: take a new one from 🎁 Examples.
 
 ## 🚶 Walk round your model, and 🕊 Steady hands in ▶ Fly (3.569.0)
 

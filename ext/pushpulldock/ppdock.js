@@ -128,9 +128,12 @@
   }
   /** 3.568.0: with the loading card over the view (ppbusy.js) - the airliner is 40 MB, and nothing said that it was coming */
   const busy = (what, fn) => (root.PPBusy ? root.PPBusy.during(what, fn) : fn()), stage = (t) => (root.PPBusy ? root.PPBusy.step(t) : Promise.resolve());
+  /** 3.570.0: the last thing asked for wins. The airliner takes some seconds to come: ＋ New or another model asked for meanwhile was written over by it, with what had been drawn there */
+  let asked = 0;
   async function open(name) {
-    await settle();
+    const my = ++asked; await settle(); if (my !== asked) return;
     return busy("Opening " + name, () => api("/api/pushpull/" + encodeURIComponent(name)).then((j) => stage("building the 3D…").then(() => j)).then((j) => {
+      if (my !== asked) return;
       S.name = name; $("ppName").value = name; S.undo = []; S.redo = []; S.group = null; paintGroup();
       setModel(G().fromJson(j.model)); if (S.T && S.T.arch) S.T.arch.setSel(null); if (j.view && S.V) S.V.restore(j.view); else if (S.V) S.V.extents(); if (root.PPScale) root.PPScale.restore(j.view && j.view.make);
       try { root.localStorage.setItem("pp.last", name); } catch (e) { /* fine */ }
@@ -140,8 +143,9 @@
   }
   function freshName(list) { let n = 1; const names = new Set((list || []).map((x) => x.name)); while (names.has("model " + n)) n++; return "model " + n; }
   async function newModel() {
-    await settle();
+    const my = ++asked; await settle();
     return api("/api/pushpull").then((j) => {
+      if (my !== asked) return;
       S.project = j.project || S.project;
       S.name = freshName(j.models); $("ppName").value = S.name; S.undo = []; S.redo = []; S.group = null; paintGroup();
       setModel(G().newModel()); if (root.PPScale) root.PPScale.restore(null); if (S.T && S.T.arch) S.T.arch.setSel(null); if (S.V) S.V.view("iso"); msg("＋ a new model - draw a rectangle (R) on the ground, then Push/Pull (P) it");
@@ -187,7 +191,7 @@
   }
 
   /* ---------------- the model out: .glb / .obj / .stl, the project's 3D models, the other dockers */
-  function meshes(print) { const sh = print && root.PPScale ? root.PPScale.sheets(S.M) : null; return O().meshes(sh && sh.size ? Object.assign({}, S.M, { f: S.M.f.filter((F) => !sh.has(F.grp)) }) : S.M, (F) => S.V.tri(F)).concat(root.PPInst ? root.PPInst.meshes() : [], S.A ? S.A.exportMeshes() : [], aeroOut()); }
+  function meshes(print) { const sh = print && root.PPScale ? root.PPScale.sheets(S.M) : null; return O().meshes(sh && sh.size ? Object.assign({}, S.M, { f: S.M.f.filter((F) => !sh.has(F.grp)) }) : S.M, (F) => S.V.tri(F)).concat(root.PPInst ? root.PPInst.meshes(undefined, sh) : [], S.A ? S.A.exportMeshes() : [], aeroOut()); }
   const aeroOut = () => (root.PPAeroDock ? root.PPAeroDock.exportMeshes() : []);   // 3.544.0: ✈ the aircraft
   const lightsOut = () => (S.A ? S.A.exportLights() : []);
   /** 3.224.0 (Tim: "quads on export - yes"): the model welded + its triangles joined into quads (ppquads.js) -> {obj, mtl, r} */

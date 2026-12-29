@@ -128,18 +128,25 @@
   function model() {
     const st = ST(), V = SEC.V; if (!st || !V || !st.M) return null;
     const M = st.M;
-    const ok = V.only ? [...V.only].join() : "";
-    if (SEC.cache && SEC.cache.M === M && SEC.cache.n === M.f.length && SEC.cache.only === ok) return SEC.cache;
+    const ok = V.only ? [...V.only].join() : "", A = !V.only && st.A && st.A.built ? st.A : null, bd = A && A.built;   // 3.570.0: + the building
+    if (SEC.cache && SEC.cache.M === M && SEC.cache.n === M.f.length && SEC.cache.only === ok && SEC.cache.bd === bd) return SEC.cache;
     const g = G(), hg = g.hiddenGroups ? g.hiddenGroups(M, null) : new Set(), gone = (x) => (g.isHidden ? g.isHidden(M, x, hg) : false);
     const faces = M.f.filter((F) => !gone(F) && !(V.only && !V.only.has(F.grp)));   // 3.167.0: 👁 isolated - only that solid is cut / measured
     const used = new Set(); faces.forEach((F) => F.loops.forEach((l) => l.forEach((i) => used.add(i)))); M.e.forEach((E) => { if (!gone(E) && !(V.only && !V.only.has(E.grp))) { used.add(E.a); used.add(E.b); } });
     const pts = [...used].map((i) => M.v[i]);
     const info = faces.map((F) => { const pl = g.facePlane(M, F); return { id: F.id, grp: F.grp, n: pl.n, p: pl.p, edges: F.loops.flatMap((l) => g.loopEdges(l).map(([a, b]) => g.edgeKey(a, b))) }; });
-    const closedIds = new Set(closedSets(info).flat());
+    const thin = new Set((M.solids || []).filter((x) => x.sheet).map((x) => x.gid)), closedIds = new Set(closedSets(thin.size ? info.filter((q) => !thin.has(q.grp)) : info).flat());   // 3.570.0: linings, seats and trims are skins: cut, not filled (one row of seats was, the others not)
     const all = [], shut = [];
     faces.forEach((F) => { let t; try { t = V.tri(F); } catch (e) { t = []; } const into = closedIds.has(F.id); t.forEach((tr) => tr.forEach((p) => { all.push(p[0], p[1], p[2]); if (into) shut.push(p[0], p[1], p[2]); })); });
-    SEC.cache = { M, n: M.f.length, only: ok, pts, info, all: new Float32Array(all), shut: new Float32Array(shut) };
+    const lev = [], house = A ? buildingTris(A) : []; if (bd) bd.polys.forEach((pl) => { pl.rings[0].forEach((p) => pts.push(p)); if (/^(wall|room|roof|slab|op)$/.test((pl.tag || {}).ak) && !/skirt|cornice|frame|gutter|downpipe/.test((pl.tag || {}).part || "") && areaOf(pl.rings[0]) > 0.25) lev.push({ n: pl.n, p: pl.rings[0][0] }); });
+    for (const v of house) all.push(v);
+    SEC.cache = { M, n: M.f.length, only: ok, bd, pts, info, lev: info.concat(lev), all: new Float32Array(all), shut: new Float32Array(shut), house: house.length ? new Float32Array(house) : null };
     return SEC.cache;
+  }
+  const areaOf = (r) => { const v = [0, 0, 0]; r.forEach((a, i) => { const b = r[(i + 1) % r.length]; v[0] += a[1] * b[2] - a[2] * b[1]; v[1] += a[2] * b[0] - a[0] * b[2]; v[2] += a[0] * b[1] - a[1] * b[0]; }); return Math.hypot(v[0], v[1], v[2]) / 2; };
+  /** 3.570.0: the building's closed bodies as triangles (walls, doors, frames, roof, slabs …). A room's floor and ceiling are sheets: cut, but nothing to fill */
+  function buildingTris(A) {
+    const out = []; (A.meshes || []).forEach((m) => { if (!m.visible || m.userData.alpha < 1) return; const p = m.geometry.getAttribute("position").array, t2 = m.userData.t2; for (let i = 0; i < t2.length; i++) { const t = A.tags[t2[i]] || {}; if (t.ak === "room" && (t.part === "floor" || t.part === "ceil")) continue; for (let k = i * 9; k < i * 9 + 9; k++) out.push(p[k]); } }); return out;
   }
   /** the directions in use: one way = one, box = three */
   function dirs() {
@@ -153,7 +160,7 @@
     const c = model(); if (!c) return [];
     return dirs().map((d) => {
       const ext = extentAlong(c.pts, d.dir) || [0, 0], r = SEC.mode === "box" ? SEC.box[d.key] : [SEC.one.lo, SEC.one.hi];
-      return { axis: d.key, dir: d.dir, ext, lo: r[0], hi: r[1], levels: levelsAlong(c.info, d.dir, ext) };
+      return { axis: d.key, dir: d.dir, ext, lo: r[0], hi: r[1], levels: levelsAlong(c.lev, d.dir, ext) };
     });
   }
   const active = () => !uncut() && planesFor(cuts()).length > 0;
@@ -168,6 +175,9 @@
     const c = planes.length ? model() : null;
     if (planes.length && c) {
       const g = new T.Group(); g.name = "pp-section"; SEC.group = g;
+      /* 3.570.0: the building's cut faces. Looking into a cut wall one sees its other faces from behind: those are drawn in one plain dark tone, so that the wall is filled, as on an architect's section.
+         (The solids' way - counting in the stencil - needs one closed body after another; a house has hundreds that touch.) */
+      if (c.house && capsOf(SEC.caps) !== "none") { const hg = c.houseGeo || (c.houseGeo = (() => { const x = new T.BufferGeometry(); x.setAttribute("position", new T.BufferAttribute(c.house, 3)); return x; })()); const f = new T.Mesh(hg, new T.MeshBasicMaterial({ color: V.nightOn ? 0x15181b : 0x33383d, side: T.BackSide, clippingPlanes: planes, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); f.renderOrder = 1; f.raycast = () => {}; f.userData.house = true; g.add(f); }
       const accent = new T.Color(V.theme && V.theme.accent ? V.theme.accent : "#f59e2c");
       const shut = c.shut.length ? (c.shutGeo || (c.shutGeo = (() => { const x = new T.BufferGeometry(); x.setAttribute("position", new T.BufferAttribute(c.shut, 3)); return x; })())) : null;
       let size = 10; if (c.pts.length) { const e = ["x", "y", "z"].map((k) => extentAlong(c.pts, AXES[k])); size = Math.max(1, Math.hypot(...e.map((x) => x[1] - x[0]))) * 3; }
@@ -331,7 +341,8 @@
   }
 
   /* ---------------- wiring: wait for the view, follow the model */
-  function hook() { const old = SEC.cache; SEC.cache = null; apply(); if (old && old.shutGeo) old.shutGeo.dispose(); }
+  function hook() { const old = SEC.cache; SEC.cache = null; apply(); if (old && old.shutGeo) old.shutGeo.dispose(); if (old && old.houseGeo) old.houseGeo.dispose(); }
+  function again(V) { if (V && V === SEC.V) hook(); }
   function boot() {
     const st = ST(), V = st && st.V;
     if (V && V !== SEC.V && V.setClip) { SEC.V = V; SEC.group = null; V.hooks.push(hook); apply(); }
@@ -343,5 +354,5 @@
     if (!a || !a._key || !a.closest || !a.closest("#ppSection") || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
     ev.preventDefault(); a._key(ev);
   }, true);
-  root.PPSection = Object.assign({}, pure, { state: SEC, capsRow, set, reset, apply, open: setOpen, paint, active, cuts: () => cuts(), planes: () => planesFor(cuts()) });
+  root.PPSection = Object.assign({}, pure, { state: SEC, capsRow, set, reset, apply, again, open: setOpen, paint, active, cuts: () => cuts(), planes: () => planesFor(cuts()) });
 })(typeof window !== "undefined" ? window : globalThis);

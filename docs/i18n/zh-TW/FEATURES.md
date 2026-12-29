@@ -1715,6 +1715,8 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **屋簷、封簷板和簷溝** — 每個屋頂的簷口可設為 Simple、Open（外露椽尾）、Boxed（平底簷口板）或 Closed（沿坡面襯板），配封簷板 + 山牆封簷板，帶落水管的方形或半圓形簷溝，各有自己的顏色。 *Where:* Sketcher ▸ △ Roof / 選取的屋頂。 *Since:* 2.668.0
 - **物件面板：形狀、構造、重新命名** — Sketcher 的物件面板列出每個形狀（實體、形狀、線、組；點選即可選取，拖曳面可推 / 拉——組的面也可以），Construction 標題下列出平面（沿用草圖平面，或地面 / 正面 / 側面）和構造線（Tape measure + Ctrl，可被吸附），雙擊任意一行即可重新命名。 *Where:* Sketcher ▸ 🗂 Outline。 *Since:* 2.667.0
 - **屋頂類型** — 人字、四坡、單坡、荷蘭式人字、截角人字（jerkinhead）、復折式、孟莎式、鹽盒式、四角攢尖、蝶形、平屋頂以及隨牆屋頂，通過圖片選擇，每種都有各自的坡度 / 比例 / 翻轉設定。 *Where:* Sketcher ▸ △ Roof (Y) 或選取屋頂的面板。 *Since:* 2.666.0
+- **✂ 房屋剖切** — 在任意高度或方向切開建築，像建築剖面圖一樣看到房間、牆、屋頂和家具，切開的牆會填實。 *Where:* 📏 Sketcher ▸ ✂ Section. *Since:* 3.570.0
+- **✨ 照片只說看得見的東西** — 只告訴影像模型鏡頭裡看到的建築、哪些門關著、你站在哪個房間，不提牆後面的家具。 *Where:* 📏 Sketcher ▸ ✨ Photo. *Since:* 3.570.0
 - **🚶 在模型裡行走** — 站進自己畫的東西裡，像在遊戲中一樣走動：方向鍵行走，Shift + 方向鍵環顧，Ctrl + ↑ / ↓ 升高和降低。牆會擋住你，樓梯帶你上樓，門會打開。 *Where:* 📏 Sketcher ▸ 🚶 Walk. *Since:* 3.569.0
 - **Sketcher 自己的檔案（.bgs）** — 把模型儲存到任意位置，並可在另一台電腦上開啟：它用到的圖片（塗裝、參考圖）都在檔案裡。Ctrl+S 儲存，Ctrl+O 開啟，也可以把檔案拖到檢視上. *Where:* Sketcher ▸ ☰ File ▸ 📂 Open… / 💾 Save. *Since:* 3.567.0
 - **整棟房子一個四坡屋頂** — 沿著房間的外輪廓：每道簷口一個坡面，陽角為斜脊，陰角為天溝，並帶簷溝、落水管和各部分的桁架. *Where:* Sketcher ▸ △ Roof ▸ Hip + valleys. *Since:* 3.566.0
@@ -1903,6 +1905,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **🎨 在圖像編輯器中給模型上色** — 目前視圖作為圖片開啟，上面有一個繪畫圖層；你畫的內容會回到模型上。 *Where:* 📏 Sketcher ▸ 📽 ▸ 🎨 Paint this view. *Since:* 3.561.0
 - **🖨 比例模型與可製作的面板** — 輸入比例，模型就按你的 3D 列印機切成帶銷孔的零件；一塊板可變成雷射切割圖。 *Where:* 📏 Sketcher ▸ Scale 1 : n、🖨；⤓ Export ▸ ✂ A panel. *Since:* 3.558.0
 - **✈ 駕駛你設計的飛機** — 由你排布儀表的駕駛艙、夜間與燈光、支援搖桿 - 還能匯出供 Microsoft Flight Simulator 2024 建置的專案。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.547.0
+- **可以走進去的客機客艙** — A310 範例有 206 個座位、行李架、燈光和廚房；座椅只畫一次，改一個，全部跟著變。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Examples. *Since:* 3.570.0
 - **🕊 平穩操縱** — 用鍵盤也能柔和地飛行：放開按鍵，飛機就保持原來的姿態。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ 送入 Flight Simulator 2024** — 用模擬器自帶的工具包建置 Sketcher 裡的飛機（包括連駕駛艙和塗裝都畫好的 A310），並放進本機的模擬器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ 設計飛機** — 翼型、機翼、尾翼、操縱面和起落架，帶風洞、升力與阻力、重心、翼梁強度、引擎、油箱和裝載。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
