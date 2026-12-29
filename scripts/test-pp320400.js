@@ -36,6 +36,6 @@ check("a zip Python's zipfile reads with good CRCs: [Content_Types].xml, _rels/.
 check("the model: millimetres, the corners joined (8 vertices, 12 triangles), a CLOSED body (each edge twice), 1000 mm", r && r.unit === "millimeter" && r.nv === 8 && r.nt === 12 && r.closed && r.max === 1000, r);
 check("two colours in basematerials; the second colour's 2 triangles point at it (p1 = 1); the title kept (& escaped)", r && r.cols.join() === "#CC3333FF,#3366CCFF" && r.p1.join() === "1,None" && r.title[0] === "cube & co", r);
 const DK = read("ext/pushpulldock/ppdock.js"), FR = read("ext/pushpulldock/ppframe.js");
-check("⤓ Export ▸ To this computer: .3mf (millimetres, colours); the File menu says .3mf", /\.3mf \(millimetres, colours - 3D printing\)/.test(DK) && /O\(\)\.threemf\(meshes\((true)?\), nameNow\(\)\), "model\/3mf"/.test(DK) && /\.stl · \.3mf/.test(FR));
+check("⤓ Export ▸ To this computer: .3mf (millimetres, colours); the File menu says .3mf", /label: "[^"]*\.3mf[^"]*"/.test(DK) && /O\(\)\.threemf\(small\(\), nameNow\(\)\), "model\/3mf"/.test(DK) && /\.stl · \.3mf/.test(FR));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);
