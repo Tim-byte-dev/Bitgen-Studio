@@ -16998,6 +16998,25 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## ✈ Dials, knobs and switches like real ones (3.577.0)
+
+📏 Sketcher ▸ **✈ Aerospace** ▸ **▶ Fly** ▸ **Cockpit**. The buttons **Dials** and **Engines** turn your head to them (or **C** for the next look), and the **mouse wheel** goes
+close enough to read the smallest figures.
+
+- **Dials:** each one lies deep in its own case with eight corners, held by four slotted screws, under glass. The paint is worn to the metal at the edges. The hand is a solid
+  thing that stands off the face and throws its shadow on it. The lettering is drawn in even, round-ended lines, as on real instruments.
+- **Knobs and switches:** large knobs are ribbed ivory with a skirt and an orange mark, small ones are smooth; toggle switches are steel bats in a hexagon nut; buttons have their
+  edges taken off and say OFF, FAULT or AUTO.
+- **The A310** has 26 working dials now, ten of them for the engines with counting drums. New on it: radio altitude, bearing needles, clock, standby horizon and altimeter, brake
+  pressure, flaps and slats. An A310 you saved before gets them by itself.
+- **Light:** the sun comes in through the windows and its shadows move with the aircraft. At night only the dials and screens shine.
+
+Every aircraft has them: the Tobago, the plain boards, and an aircraft of your own. The project for Microsoft Flight Simulator 2024 gets the same cases, screws, knobs and switches;
+the worn paint, the glass and the solid hands are only in ▶ Fly (there the hands are painted with their shadow).
+
+On a slow graphics card bitGen paints the dials less often and leaves the sun's shadows out by itself. Without a graphics card the cases and knobs stay and the rest is painted.
+
+
 ## ✈ The tests before the first flight (3.576.0)
 
 📏 Sketcher ▸ **✈ Aerospace** ▸ **Tests** ▸ **▶ Run the tests**. It takes a few seconds and changes nothing of the aircraft: no ↶ step, the numbers and the drawing
@@ -17830,6 +17849,9 @@ Sketcher specialist (Rob Kosmalski)…**, then give him a 🧠 LLM (right-click 
     for i 1 4: step_{i} = box w=900 d=260 h=40 at=0,i*260,i*180
     T = table w=1400 d=800 h=740             ready-made: table, chair, stool, shelf, box_with_lid, enclosure, l_bracket, mount_plate, knob, wheel, hook, lamp, vase, mug …
     expect size T = 1400,800,740             checked after it is built
+
+**He starts when you say so** (3.577.0): "ok, do it", "go ahead" or "make the sofa please" starts the job with everything the two of you had settled, also when his model only answers
+"alright, here we go". His card now comes up in the prompt chat as well as in the ✨ quick prompt. A question he needs answered first still waits for you.
 
 ### 🧰 A small model of your own that only builds in the Sketcher (3.573.0)
 

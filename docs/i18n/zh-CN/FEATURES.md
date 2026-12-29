@@ -1910,6 +1910,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🎨 在图像编辑器中给模型上色** — 当前视图作为图片打开，上面有一个绘画图层；你画的内容会回到模型上。 *Where:* 📏 Sketcher ▸ 📽 ▸ 🎨 Paint this view. *Since:* 3.561.0
 - **🖨 比例模型与可制作的面板** — 输入比例，模型就按你的 3D 打印机切成带销孔的零件；一块板可变成激光切割图。 *Where:* 📏 Sketcher ▸ Scale 1 : n、🖨；⤓ Export ▸ ✂ A panel. *Since:* 3.558.0
 - **✈ 驾驶你设计的飞机** — 由你排布仪表的驾驶舱、夜间与灯光、支持摇杆 - 还能导出供 Microsoft Flight Simulator 2024 构建的项目。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.547.0
+- **✈ 像真的一样的仪表、旋钮和开关** — 有深度的表盘，磨损的外壳、螺丝、玻璃和立体指针，带棱的旋钮，金属开关，驾驶舱里的阳光与阴影；可以凑近看。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly ▸ Cockpit. *Since:* 3.577.0
 - **可以走进去的客机客舱** — A310 示例有 206 个座位、行李架、灯光和厨房；座椅只画一次，改一个，全部跟着变。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Examples. *Since:* 3.570.0
 - **🕊 平稳操纵** — 用键盘也能柔和地飞行：松开按键，飞机就保持原来的姿态。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ 送入 Flight Simulator 2024** — 用模拟器自带的工具包构建 Sketcher 里的飞机（包括连驾驶舱和涂装都画好的 A310），并放进本机的模拟器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0

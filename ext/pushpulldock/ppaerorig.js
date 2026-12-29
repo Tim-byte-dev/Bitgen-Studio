@@ -52,9 +52,13 @@
   /** 3.554.0: where the drawing of the instruments is: one board, or the surfaces of a cockpit after photos (ppaeropit.js) -> parts with uv (v = 0 at the top) */
   function screens(K, panel) {
     const H = panel.h || 440, L = K.faces || [{ id: "board", x: 0, y: 0, w: 1200, h: H, c: K.board.c, right: K.board.right, up: K.board.up, W: K.board.w, H: K.board.h }];
-    return L.map((f) => { const pos = [], uv = [], u0 = f.x / 1200, u1 = (f.x + f.w) / 1200, v0 = f.y / H, v1 = (f.y + f.h) / H; [[-1, -1, u0, v1], [1, -1, u1, v1], [1, 1, u1, v0], [-1, 1, u0, v0]].forEach(([u, v, s, t]) => { for (let k = 0; k < 3; k++) pos.push(f.c[k] + f.right[k] * u * f.W / 2 + f.up[k] * v * f.H / 2); uv.push(s, t); }); return { k: "cockpit", id: f.id, name: f.id === "board" ? "Instrument_board" : "Screen_" + f.id, pos, uv, idx: [0, 1, 2, 0, 2, 3], n: cross(f.right, f.up), moves: f.moves || {} }; });
+    // 3.577.0: a round dial's face is round: its case has eight corners, the square's corners would look out behind them
+    const turn = (f) => { const n = 48, pos = [], uv = [], idx = []; for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / n, u = Math.cos(t) * 0.93, v = Math.sin(t) * 0.93; for (let k = 0; k < 3; k++) pos.push(f.c[k] + f.right[k] * u * f.W / 2 + f.up[k] * v * f.H / 2); uv.push((f.x + f.w * (0.5 + u / 2)) / 1200, (f.y + f.h * (0.5 - v / 2)) / H); if (i > 1) idx.push(0, i - 1, i); } return { k: "cockpit", id: f.id, name: "Dial_" + f.id, pos, uv, idx, n: cross(f.right, f.up), moves: f.moves || {} }; };
+    return L.map((f) => { if (f.round) return turn(f); const pos = [], uv = [], u0 = f.x / 1200, u1 = (f.x + f.w) / 1200, v0 = f.y / H, v1 = (f.y + f.h) / H; [[-1, -1, u0, v1], [1, -1, u1, v1], [1, 1, u1, v0], [-1, 1, u0, v0]].forEach(([u, v, s, t]) => { for (let k = 0; k < 3; k++) pos.push(f.c[k] + f.right[k] * u * f.W / 2 + f.up[k] * v * f.H / 2); uv.push(s, t); }); return { k: "cockpit", id: f.id, name: f.id === "board" ? "Instrument_board" : "Screen_" + f.id, pos, uv, idx: [0, 1, 2, 0, 2, 3], n: cross(f.right, f.up), moves: f.moves || {} }; });
   }
-  function cockpit(S, panel, unit) {
+  /** 3.577.0: with the cases, glass and knobs of its dials (ppinstr.js) */
+  function cockpit(S, panel, unit) { const K = shell(S, panel, unit), I = node ? require("./ppinstr.js") : root.PPInstr; if (!K || !I || K.real) return K; try { return I.dress(K, panel); } catch (e) { return K; } }
+  function shell(S, panel, unit) {
     if (panel && panel.pit === "a310" && drawn(S)) return DR().cockpit(P.clean(P.copy(S)), panel);
     if (panel && panel.pit) { const X = node ? require("./ppaeropit.js") : root.PPAeroPit, e = eyeOf(S), n = unit || (S.wing.span < 4 ? S.body.w / 1.0 : clamp(S.body.w / 1.05, 0.66, 1)); if (X) return X.build(S, panel, e[0], e[2], n, { tube, box3 }); }
     const p = panel || {}, eye = eyeOf(S), k = unit || (S.wing.span < 4 ? S.body.w / 1.0 : clamp(S.body.w / 1.05, 0.66, 1)), hh = (p.h || 440) / 1200, W = 1.12 * Math.min(1, 0.52 / hh) * k, H = W * hh, ex = eye[0], ez = eye[2], bx = ex - 0.74 * k, top = ez - 0.13 * k, tilt = 0.14, D = { dark: "#3a3f43", soft: "#26292c", grey: "#7d8387", light: "#c9c4b6" };

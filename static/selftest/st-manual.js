@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.577.0", "dials", "test-instr577 and -ui (cases, knobs, hands, faces, measured) - whether they look real, and how smooth it is, is for a person");
+  M("3.577.0", "dials-tb", "test-instr577 and -ui, test-sim548 (the simulator's files) - the simulator itself needs your computer");
+  M("3.577.0", "rob-starts", "test-robstart577 and -ui (your own talk with him, word for word; the Sketcher really builds) - how good your trained model's sofa is needs your model");
   M("3.576.0", "aero-tests", "test-aerotests576 and -ui (every test against sums made by hand, the lines, the colours) - whether it is clear is for a person");
   M("3.576.0", "aero-break", "test-aerotests576 and -ui (the bend, where it breaks, whole again) - how it looks on a real card is for a person");
   M("3.576.0", "a310-land", "test-steady569 and -aerotests576 (the approach and the touchdown flown by a program) - how it feels in the hand is for a person");

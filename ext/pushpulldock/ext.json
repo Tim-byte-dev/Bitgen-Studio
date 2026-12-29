@@ -109,6 +109,7 @@
     "ppaerotests.js",
     "ppaerotint.js",
     "ppaerotestui.js",
+    "ppinstr.js",
     "ppaeropit.js",
     "ppaerocabin.js",
     "ppaerorig.js",
