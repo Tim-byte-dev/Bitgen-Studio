@@ -79,7 +79,7 @@
       for (const m of masks) { const a = await maskOf(m.url); for (let i = 0; i < u.length; i++) if (a[i]) u[i] = 255; }
       return u;
     }
-    const feathered = (m) => { const f = S.selFeather || 0; return f > 0 ? P.feather(P.morph(m, S.w, S.h, Math.round(f / 2)), S.w, S.h, f) : m; };
+    const feathered = (m) => { const f = S.selFeather || 0; return f > 0 ? P.feather(m, S.w, S.h, f, true) : m; };
     function applySel(m, mode, label) {
       const next = S.sel ? Uint8Array.from(S.sel) : new Uint8Array(S.w * S.h);
       E.changeSel(P.combine(next, feathered(m), mode), label);

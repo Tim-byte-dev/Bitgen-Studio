@@ -130,8 +130,10 @@
    *  the infill fades into the original instead of ending at a hard line.
    *  Separable box blur run twice ≈ Gaussian, then re-clamped so nothing
    *  outside the original selection gains weight (the model's pixels must not
-   *  leak past the edge). Returns Uint8Array. */
-  P.feather = function (mask, w, h, r) {
+   *  leak past the edge). Returns Uint8Array.
+   *  3.575.0: `open` = a SELECTION's feather: soft to both sides (50 % on the outline, nothing left `r` px outside it) -
+   *  held inside a mask grown by r/2 it ended on a hard line at 50 %. */
+  P.feather = function (mask, w, h, r, open) {
     if (!r || r < 1) return Uint8Array.from(mask);
     const f = new Float32Array(mask), tmp = new Float32Array(w * h);
     const blur = (src, dst, rad) => {
@@ -157,7 +159,7 @@
     const rad = Math.max(1, Math.round(r / 2));
     blur(f, tmp, rad); blur(f, tmp, rad);
     const out = new Uint8Array(w * h);
-    for (let i = 0; i < out.length; i++) out[i] = mask[i] ? Math.min(255, Math.round(f[i])) : 0;
+    for (let i = 0; i < out.length; i++) out[i] = open || mask[i] ? Math.min(255, Math.max(0, Math.round(f[i]))) : 0;
     return out;
   };
 
@@ -1991,7 +1993,7 @@
       drawOverlay();
     });
     /** the options bar's Feather on a new selection shape */
-    function featherShape(m) { const f = S.selFeather || 0; return f > 0 ? P.feather(P.morph(m, S.w, S.h, Math.round(f / 2)), S.w, S.h, f) : m; }
+    function featherShape(m) { const f = S.selFeather || 0; return f > 0 ? P.feather(m, S.w, S.h, f, true) : m; }
     const up = (e) => {
       const d = S.drag; if (!d) return;
       S.drag = null;
@@ -2112,7 +2114,7 @@
       else if (kind === "contract") changeSel(P.morphSoft(S.sel, S.w, S.h, -n), "contract");
       else if (kind === "border") changeSel(P.border(S.sel, S.w, S.h, n), "border");
       else if (kind === "smooth") changeSel(P.smooth(S.sel, S.w, S.h, n), "smooth");
-      else if (kind === "feather") { const g = P.morph(S.sel, S.w, S.h, Math.round(n / 2)); changeSel(P.feather(g, S.w, S.h, n), "feather"); }
+      else if (kind === "feather") changeSel(P.feather(S.sel, S.w, S.h, n, true), "feather");
     }
     /** Select ▸ Color Range: every pixel near the foreground colour (fuzziness 0..255) */
     function colorRange(hex, fuzz) {

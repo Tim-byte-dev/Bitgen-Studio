@@ -1,6 +1,10 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.575.0": [
+      {"id": "mosaic-film", "text": "🧩 Image editor ▸ Image ▸ 🧩 Photo Mosaic… ▸ 📁 a folder of your own photos (with folders inside it) ▸ ✔ 🎬 Save a film of it being made ▸ Make the mosaic. Does the film land in the Gallery ▸ Video, how long did it take on your card?"},
+      {"id": "sel-feather", "text": "▭ Image editor ▸ Rectangular Marquee with Feather 60 ▸ draw one on a new layer ▸ Edit ▸ Fill…: does the edge fade out softly all round, with no line in it?"}
+    ],
     "3.574.0": [
       {"id": "head-shape", "text": "🗿 ✏ a character ▸ 🗿 (beside the pictures): pull a few sliders under Shape, 🎲 A new head, an expression, Shift + drag. Does it run smoothly on your card, is any slider wrong?"},
       {"id": "head-pic", "text": "🗿 📷 From a picture ▸ a front picture of a character: drag the points that are off. Does the head look like them? From the side too?"},

@@ -18,6 +18,7 @@
  *   〰 Wonky | 💔 Broken tiles - the jigsaw engine (pcpuzzle.js) cut over the mosaic's own grid; each matched picture covers its WHOLE
  *   piece (the knobs reach past its cell - "cropped a knob larger") and is clipped to it; Knob %, Depth % + Fillet px shade each piece
  *   (worked out piece by piece - pieceRelief - so a 12000-px mosaic stays light), Gap = the cut line between the pieces.
+ * 3.575.0 🎬 Save a film of it being made (length, shape): pcmosaicfilm.js.
  * Pure (Node: scripts/test-31800.js, test-ie333000.js): isPicture, lab, feature, grid, cropOf, coverCrop, match, clean, outSize.
  */
 (function (root) {
@@ -27,7 +28,7 @@
   const isPicture = (name) => PIC.test(String(name || ""));
   const N = 3;                                              // the 3 x 3 colour layout of a cell / a tile
   const SHAPES = { square: 1, landscape: 4 / 3, portrait: 3 / 4 };
-  const DEF = { across: 60, shape: "square", noRepeat: 3, maxUse: 0, tint: 30, blend: 10, gap: 0, gapColor: "#000000", out: "layer", scale: 3, source: "doc", keep: false, cut: "none", knob: 22, depth: 40, fillet: 4 };
+  const DEF = { across: 60, shape: "square", noRepeat: 3, maxUse: 0, tint: 30, blend: 10, gap: 0, gapColor: "#000000", out: "layer", scale: 3, source: "doc", keep: false, cut: "none", knob: 22, depth: 40, fillet: 4, film: false, filmSecs: 20, filmShape: "wide" };
   const CUTS = { none: "None - plain tiles", classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };   // 3.330.0
   const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   function clean(o) {
@@ -36,7 +37,8 @@
       maxUse: Math.round(num(o.maxUse, 0, 10000, 0)), tint: num(o.tint, 0, 100, DEF.tint), blend: num(o.blend, 0, 80, DEF.blend), gap: num(o.gap, 0, 20, 0),
       gapColor: /^#[0-9a-f]{6}$/i.test(String(o.gapColor || "")) ? String(o.gapColor).toLowerCase() : DEF.gapColor,
       out: o.out === "doc" ? "doc" : "layer", scale: [2, 3, 4, 6].includes(+o.scale) ? +o.scale : DEF.scale, source: o.source === "layer" ? "layer" : "doc", keep: !!o.keep,
-      cut: CUTS[o.cut] ? o.cut : "none", knob: num(o.knob, 5, 40, DEF.knob), depth: num(o.depth, 0, 100, DEF.depth), fillet: num(o.fillet, 0, 40, DEF.fillet) };   // 3.330.0: 🧩 pieces
+      cut: CUTS[o.cut] ? o.cut : "none", knob: num(o.knob, 5, 40, DEF.knob), depth: num(o.depth, 0, 100, DEF.depth), fillet: num(o.fillet, 0, 40, DEF.fillet),   // 3.330.0: 🧩 pieces
+      film: !!o.film, filmSecs: Math.round(num(o.filmSecs, 6, 120, DEF.filmSecs)), filmShape: ["wide", "square", "tall"].includes(o.filmShape) ? o.filmShape : "wide" };   // 3.575.0: 🎬 a film of it being made (pcmosaicfilm.js)
   }
   /** sRGB 0-255 -> CIE Lab (D65) - distances in Lab are what the eye sees as "the same colour" */
   function lab(r, g, b) {
@@ -134,7 +136,7 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const TS = 128, FS = 24;                                // a tile kept at 128 px; its colours read from a 24-px copy
     const lib = { tiles: [], from: "", skipped: 0, folders: 0 };   // [{c: canvas TS, small: ImageData FS, name}]
-    let loading = false, busy = false;
+    let loading = false, busy = false, stopFilm = false, filming = false;
     const opts = () => { try { return clean(JSON.parse(store.get("mosaic.o", "") || "{}")); } catch { return clean({}); } };
 
     /** read the files into tiles (4 at a time) -> {added, skipped}; onStep(done, total) */
@@ -161,7 +163,7 @@
       return { added: lib.tiles.length - before, skipped };
     }
     /** the mosaic of `src` (a canvas) with the loaded tiles -> {canvas, cols, rows, used, relaxed} */
-    async function build(src, o, onStep) {
+    async function build(src, o, onStep, px) {   // px = the longest side wanted (the film's own, sharper copy)
       o = clean(o);
       if (!lib.tiles.length) throw new Error("load your pictures first (📁 Choose a folder…)");
       const W = src.width, H = src.height, G = grid(W, H, o.across, o.shape);
@@ -174,7 +176,7 @@
       if (onStep) onStep("matching " + cells.length + " tiles to " + lib.tiles.length + " pictures…");
       await new Promise((r) => setTimeout(r, 0));
       const m = match(cells, tf, G.cols, { noRepeat: o.noRepeat, maxUse: o.maxUse, seed: 7 });
-      const os = outSize(W, H, o), out = E.newCanvas(os.w, os.h), g = out.getContext("2d");
+      const os = px ? { w: Math.round(W * px / Math.max(W, H)), h: Math.round(H * px / Math.max(W, H)), k: px / Math.max(W, H) } : outSize(W, H, o), out = E.newCanvas(os.w, os.h), g = out.getContext("2d");
       g.imageSmoothingQuality = "high";
       if (o.gap) { g.fillStyle = o.gapColor; g.fillRect(0, 0, os.w, os.h); }
       const tc = cropOf(TS, o.shape), cw = G.cw * os.k, ch = G.ch * os.k, gp = o.gap / 2;
@@ -219,7 +221,7 @@
     async function make(o) {
       if (busy) return null; o = clean(o);
       if (!S.w) { say("open a picture first"); return null; }
-      busy = true;
+      busy = true; const name0 = (S.name || "picture").replace(/\.[a-z0-9]+$/i, "");
       try {
         let src;
         if (o.source === "layer") { const L = E.layer(); if (!L || !L.canvas) throw new Error("pick a picture layer first"); src = L.canvas; }
@@ -228,8 +230,7 @@
         const r = await (o.cut !== "none" && win.H3Busy && win.H3Busy.heavy ? win.H3Busy.heavy("Cutting the mosaic's pieces", work) : work());   // 3.330.0: the busy pill while the pieces are cut
         const label = `🧩 Mosaic - ${r.cols} × ${r.rows} ${r.cut !== "none" ? r.cut + " pieces" : "tiles"}, ${r.used} of ${lib.tiles.length} pictures`;
         if (o.out === "doc") {
-          const base = (S.name || "picture").replace(/\.[a-z0-9]+$/i, "");
-          E.openDoc(r.canvas.width, r.canvas.height, base + " mosaic", (g) => g.drawImage(r.canvas, 0, 0));
+          E.openDoc(r.canvas.width, r.canvas.height, name0 + " mosaic", (g) => g.drawImage(r.canvas, 0, 0));
         } else {
           E.structOp("🧩 photo mosaic", () => {
             const L = E.makeLayer(label.slice(0, 60), S.w, S.h); L.canvas.getContext("2d").drawImage(r.canvas, 0, 0, S.w, S.h);
@@ -238,12 +239,22 @@
         }
         E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
         say(label + (r.relaxed ? ` (${r.relaxed} repeat a picture near itself - not enough pictures for the rule)` : ""));
+        if (o.film) { const f = await film(src, o, r, name0); if (f) r.film = f; }
         return r;
       } catch (e) { say("🧩 " + (e.message || e)); return null; } finally { busy = false; }
+    }
+    /** 3.575.0: 🎬 the film: each picture 110 px and more wide in it when the mosaic made is smaller than that (7200 px at most) */
+    async function film(src, o, r, name) {
+      const F = root.PCMosaicFilm; if (!F) return null; const L = Math.max(r.canvas.width, r.canvas.height), want = Math.min(7200, Math.round(L * Math.max(1, 110 * r.cols / r.canvas.width)));
+      stopFilm = false; filming = true; say("🎬 the film… getting ready (🧩 Photo Mosaic again stops it)");
+      try { const R = want > L * 1.15 || L > 7200 ? await build(src, Object.assign({}, o, { gap: o.gap * want / L }), null, want) : r, f = await F.make(R, { name: "mosaic_" + (name || "picture"), secs: o.filmSecs, shape: o.filmShape, say, stop: () => stopFilm });
+        say(`🎬 ${f.name} - ${f.seconds} s, in the Gallery ▸ Video`); try { if (typeof win.refreshGallery === "function") win.refreshGallery(); } catch { /* the gallery reads again by itself */ } return f;
+      } catch (e) { say("🎬 " + (stopFilm ? "the film was stopped - the mosaic is there" : "the mosaic is there, but the film was not made: " + (e.message || e))); return null; } finally { filming = false; }
     }
     const libLine = () => !lib.tiles.length ? "No pictures loaded yet."
       : `${lib.tiles.length} pictures loaded${lib.from ? " from " + esc(lib.from) : ""}${lib.folders ? ` (${lib.folders} folder${lib.folders === 1 ? "" : "s"} inside it)` : ""}${lib.skipped ? ` - ${lib.skipped} file(s) skipped (not a picture this browser reads)` : ""}.`;
     function dialog() {
+      if (filming) return E.ui.dialog("🎬 The film is being made", "The mosaic itself is ready. Stop its film? What there is of it is thrown away.", () => { stopFilm = true; return true; }, { okLabel: "■ Stop the film" });
       if (!S.w) return say("open a picture first");
       const o = opts();
       const html = `<div class="kxrow" style="gap:4px 16px;flex-wrap:wrap">Make a mosaic of:
@@ -252,7 +263,7 @@
         <div class="kxrow" style="gap:6px;flex-wrap:wrap"><button type="button" class="ghost" id="moDir" title="A folder and every folder inside it - read here, nothing is uploaded">📁 Choose a folder…</button>
           <button type="button" class="ghost" id="moFiles">＋ Add pictures…</button>
           <label title="Add the next folder to the pictures already loaded"><input type="checkbox" id="moKeep"${o.keep ? " checked" : ""}> Keep the ones loaded</label>
-          <input type="file" id="moDirIn" webkitdirectory directory multiple hidden><input type="file" id="moFileIn" accept="image/*" multiple hidden></div>
+          <input type="file" id="moDirIn" accept="image/*" webkitdirectory directory multiple hidden><input type="file" id="moFileIn" accept="image/*" multiple hidden></div>
         <div id="moLib" style="color:var(--pc-dim);margin:2px 0 6px">${libLine()}</div>
         <div class="kxrow" style="gap:4px 14px;flex-wrap:wrap">
           <label title="How many tiles across the picture - more = more detail, smaller pictures">Tiles across <input type="number" id="moAcross" min="4" max="400" value="${o.across}" style="width:64px"></label>
@@ -269,13 +280,17 @@
           <label title="How big the knobs are (% of a tile's side) - for broken tiles: how jagged the cracks are">Knob <input type="number" id="moKnob" min="5" max="40" value="${Math.round(o.knob)}" style="width:48px"> %</label>
           <label title="How strong the light and shade on each piece's rounded edges are - so the pieces look real (0 = flat)">Depth <input type="number" id="moDepth" min="0" max="100" value="${Math.round(o.depth)}" style="width:52px"> %</label>
           <label title="How wide the rounding of each piece's edges is (px at the output size)">Fillet <input type="number" id="moFillet" min="0" max="40" value="${Math.round(o.fillet)}" style="width:48px"> px</label></div>
+        <div class="kxrow" style="gap:4px 14px;flex-wrap:wrap">
+          <label title="The pictures fly in one after the other while the camera draws back from a few of them to the whole - an .mp4 in the Gallery"><input type="checkbox" id="moFilm"${o.film ? " checked" : ""}> 🎬 Save a film of it being made</label>
+          <label>Length <input type="number" id="moFilmS" min="6" max="120" value="${o.filmSecs}" style="width:52px"> s</label>
+          <label>Shape <select id="moFilmW">${[["wide", "Wide 16:9"], ["square", "Square"], ["tall", "Upright 9:16"]].map(([k, v]) => `<option value="${k}"${o.filmShape === k ? " selected" : ""}>${v}</option>`).join("")}</select></label></div>
         <div style="color:var(--pc-dim);margin-top:4px">A mosaic shows its pictures best big - a new picture 3× or 4× bigger keeps each one recognisable. Pictures of many different colours give the best likeness.</div>
         <div id="moMsg" style="min-height:1em"></div>`;
       E.ui.dialog("🧩 Photo Mosaic", html, (d) => {
         const v = (id) => d.querySelector("#" + id), out = v("moOut").value;
         const o2 = clean({ source: (d.querySelector('input[name="moSrc"]:checked') || {}).value, across: v("moAcross").value, shape: v("moShape").value, noRepeat: v("moNoRep").value,
           maxUse: v("moMax").value, tint: v("moTint").value, blend: v("moBlend").value, gap: v("moGap").value, gapColor: v("moGapC").value, out: out === "layer" ? "layer" : "doc", scale: out.slice(3), keep: v("moKeep").checked,
-          cut: v("moCut").value, knob: v("moKnob").value, depth: v("moDepth").value, fillet: v("moFillet").value });
+          cut: v("moCut").value, knob: v("moKnob").value, depth: v("moDepth").value, fillet: v("moFillet").value, film: v("moFilm").checked, filmSecs: v("moFilmS").value, filmShape: v("moFilmW").value });
         store.set("mosaic.o", JSON.stringify(o2));
         const msg = v("moMsg");
         if (loading) { msg.style.color = "#e88"; msg.textContent = "⚠ still reading the pictures"; return false; }
@@ -297,7 +312,7 @@
       } });
     }
     if (E.ui && E.ui.addCmd) E.ui.addCmd("image.mosaic", "🧩 Photo Mosaic…", "", dialog, { enabled: () => !!S.w }, ["Image", "image.pano360"]);
-    E.mosaic = { dialog, addFiles, build, make, lib, clear: () => { lib.tiles = []; lib.skipped = 0; lib.from = ""; lib.folders = 0; } };
+    E.mosaic = { dialog, addFiles, build, make, lib, stopFilm: () => { stopFilm = true; }, clear: () => { lib.tiles = []; lib.skipped = 0; lib.from = ""; lib.folders = 0; } };
   }
 
   const PCMosaic = Object.assign({ install }, pure);

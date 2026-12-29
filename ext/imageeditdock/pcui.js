@@ -904,7 +904,7 @@
       } else if (A.type === "text") {
         const t = A.text;
         h += `<textarea id="ppTStr" style="width:100%;min-height:50px">${esc(t.str)}</textarea>
-          <div class="kxrow"><select id="ppTFont">${Object.keys(D.FONT_STACK).map((f) => `<option${f === t.font ? " selected" : ""}>${f}</option>`).join("")}</select><input type="number" id="ppTSize" min="4" max="1000" value="${Math.round(t.size)}" title="Size (px)"><input type="color" id="ppTCol" value="${t.color}"></div>
+          <div class="kxrow"><select id="ppTFont">${(t.font && !D.FONT_STACK[t.font] ? [t.font] : []).concat(Object.keys(D.FONT_STACK)).map((f) => `<option${f === t.font ? " selected" : ""}>${f}</option>`).join("")}</select><input type="number" id="ppTSize" min="4" max="1000" value="${Math.round(t.size)}" title="Size (px)"><input type="color" id="ppTCol" value="${t.color}"></div>
           <div class="kxrow"><span>X</span><input type="number" id="ppTX" value="${Math.round(t.x)}"><span>Y</span><input type="number" id="ppTY" value="${Math.round(t.y)}"><span style="color:var(--pc-dim)">T tool: click the text to type in it</span></div>
           <div class="kxrow"><button class="ghost" id="ppTShape" title="Warp, round a circle, along a path, 3D">⌒ Shape / 3D…</button><button class="ghost" id="ppTStyle" title="Bevel, overlays, Gold / Chrome / Neon…">fx Layer Style…</button></div>
           ${root.H3TextFx ? `<div class="kxrow" id="ppTFxRow"><span title="Text effect presets - from PSD text effects (＋ imports your own), live as you type">Preset</span></div>` : ""}`;

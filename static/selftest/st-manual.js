@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.575.0", "mosaic-film", "test-mosaicfilm575-ui (bitGen's own folder chooser, the film and its stop) - how fast it is needs your computer");
+  M("3.575.0", "sel-feather", "test-mosaicfilm575 and -ui (the selection's edge measured) - whether it looks right is for a person");
   M("3.574.0", "head-shape", "test-head3d574 (against the makers' own code), test-head3d574-ui (every step with the mouse) - how smooth it is needs your card");
   M("3.574.0", "head-pic", "test-head3d574-ui (a picture of a head whose shape is known) - whether you see the likeness is for a person");
   M("3.574.0", "head-real", "test-head3d574-ui (what is sent; the render is stood in) - a real picture needs a graphics card");

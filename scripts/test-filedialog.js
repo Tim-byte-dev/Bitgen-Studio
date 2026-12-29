@@ -323,6 +323,12 @@ try {
     check("the shim: the picked files are READ from disk into input.files and change fires - the upload code runs untouched",
       changed === 1 && inp.files.length === 2 && inp.files[0].name === "cat.png" && inp.files[0].size === 3
       && inp.files[0].type === "image/png" && calls.filter((u) => u.startsWith("/api/fdlg/file")).length === 2);
+    // 3.575.0: a folder means the folders inside it too, as in a browser (webkitdirectory) - only the files lying right in it came back
+    const di = w.document.createElement("input"); di.type = "file"; di.multiple = true; di.accept = "image/*"; di.setAttribute("webkitdirectory", ""); w.document.body.appendChild(di);
+    let dch = 0; di.addEventListener("change", () => { dch = Array.from(di.files).map((f) => f.webkitRelativePath); }); di.click(); await tick(60);
+    const dc = F.current(); await dc.go(path.join(T, "Pictures")); await tick(30); dc.dialog.querySelector(".fd-ok").click(); for (let i = 0; i < 60 && !dch; i++) await tick(20);
+    check("a folder: every picture in it and in the folders inside it, each with its path, the text file and the hidden one left out",
+      JSON.stringify(dch) === JSON.stringify(["Pictures/cat.png", "Pictures/dog.JPG", "Pictures/img2.png", "Pictures/img10.png", "Pictures/Trips/beach.png", "Pictures/Trips/deep/sunset.png"]), dch);
     const nat = w.document.createElement("input"); nat.type = "file"; nat.setAttribute("data-native-picker", "");
     w.document.body.appendChild(nat); nat.click();
     check("data-native-picker opts an input out (the browser's own picker)", !F.current());

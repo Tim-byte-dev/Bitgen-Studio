@@ -773,7 +773,7 @@
     const curPath = () => { const i = targetInfo(); if (!i || !i.path.subs.length) { say("pick a path in the Paths panel first (or draw one with the Pen, P)"); return null; } return i; };
     function maskOf(path, feather) {
       let m = Q.areaMask(path, S.w, S.h, E.cv);
-      if (feather > 0 && E.P.feather) m = E.P.feather(m, S.w, S.h, feather);
+      if (feather > 0 && E.P.feather) m = E.P.feather(m, S.w, S.h, feather, true);
       return m;
     }
     function toSelection(mode, feather) { const i = curPath(); if (!i) return false; E.applyShape(maskOf(i.path, feather || 0), mode || "replace", "load path as selection"); return true; }

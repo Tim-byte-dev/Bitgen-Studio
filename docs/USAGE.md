@@ -1584,6 +1584,15 @@ Pick a tunnel layer and the options change **that** tunnel, live as you type or 
 
 If there aren't enough photos for the repeat rules, the closest ones are used anyway and the message says how many tiles that happened to. Photos of many different colours and brightnesses give the best likeness, so include some dark and some light ones.
 
+### 🎬 A film of the mosaic being made (3.575.0)
+
+Tick **🎬 Save a film of it being made** in the same window. The camera starts close, on a few of the small pictures, and draws back while the others fly in from the middle outward, so nobody knows who or what it is until it is there. The finished mosaic stands still for a moment at the end.
+
+- **Length** - 6 to 120 seconds. **Shape** - wide 16:9 (1920 × 1080), square (1080 × 1080) or upright 9:16 (1080 × 1920).
+- The mosaic is there first; the film is drawn after it, picture by picture, and is an .mp4 in the **Gallery ▸ Video**, named after your picture. The status line shows how far it is. A film of 26 seconds took from about a minute and a half to several minutes on a computer without a graphics card.
+- To stop it, open **Image ▸ 🧩 Photo Mosaic…** again and press **■ Stop the film**. The mosaic stays.
+- Puzzle pieces and broken tiles fly in as their own shapes.
+
 ## 🔁 Pattern: repeat a shape along a path, in a grid or round a circle (the image editor, 3.20.0)
 
 1. Pick the **shape** to repeat: its layer (a shape, a picture or text - anything on a layer).

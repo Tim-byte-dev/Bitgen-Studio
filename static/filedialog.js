@@ -878,6 +878,26 @@
     return FD.enabled && FD.local && input && input.type === "file"
       && !input.hasAttribute("data-native-picker") && !input.hasAttribute("capture") && !input.disabled;
   }
+  /** every file under a folder: [full path], and rel[full path] = "folder/inner/name"; hidden folders and links back up are left out by the
+   *  server's list; 12 folders deep and 20,000 files at most */
+  function walk(root, exts, rel, tick) {
+    var out = [], q = [{ dir: root, r: "", d: 0 }], first = true;
+    function step() {
+      if (!q.length || out.length >= 20000) return Promise.resolve(out);
+      var at = q.shift();
+      return getJSON("/api/fdlg/list?dir=" + encodeURIComponent(at.dir)).then(function (j) {
+        if (first) { first = false; at.r = baseName(j.dir || root) || "folder"; }
+        (j.entries || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }).forEach(function (e) {
+          var full = joinPath(j.dir, e.name, j.sep);
+          if (e.dir) { if (at.d < 12 && !e.hidden) q.push({ dir: full, r: at.r + "/" + e.name, d: at.d + 1 }); return; }
+          if (exts && exts.length && !exts.some(function (x) { return x !== "*" && e.name.toLowerCase().slice(-x.length) === x; }) && exts.indexOf("*") < 0) return;
+          if (out.length < 20000) { out.push(full); rel[full] = at.r + "/" + e.name; }
+        });
+        if (tick) tick(out.length);
+      }, function (err) { if (first) throw err; }).then(step);   // a folder that cannot be read is passed over
+    }
+    return step();
+  }
   var busy = false;
   function pickInto(input) {
     if (busy) return Promise.resolve(null);
@@ -889,16 +909,16 @@
       .then(function (r) {
         if (!r) { busy = false; try { input.dispatchEvent(new Event("cancel", { bubbles: true })); } catch (e) {} return null; }
         var list = r.paths;
-        var getList = dirMode
-          ? getJSON("/api/fdlg/list?dir=" + encodeURIComponent(r.path)).then(function (j) {
-              return (j.entries || []).filter(function (e) { return !e.dir; }).map(function (e) { return joinPath(j.dir, e.name, j.sep); });
-            })
+        // 3.575.0: a folder means its folders too, as a browser's own folder chooser gives them (only the pictures lying right in it came
+        // back: a folder of folders gave nothing) - each file with its webkitRelativePath, only the kinds the input accepts
+        var rel = {}, getList = dirMode
+          ? walk(r.path, dirMode && input.accept ? parseAccept(input.accept)[0].exts : null, rel, function (n) { if (n > 200) toast("Looking through the folders… " + n + " files"); })
           : Promise.resolve(list);
         return getList.then(function (paths) {
-          var files = [], i = 0;
-          var next = function () {
+          var files = new Array(paths.length), i = 0;
+          var next = function () {                      // 3.575.0: six at a time (one by one a folder of 1,000 took a quarter of a minute), their order kept
             if (i >= paths.length) return Promise.resolve();
-            var p = paths[i++];
+            var at = i, p = paths[i++];
             toast("Reading " + baseName(p) + (paths.length > 1 ? " (" + i + " of " + paths.length + ")" : "") + "…");
             return api.fetch("/api/fdlg/file?path=" + encodeURIComponent(p)).then(function (res) {
               if (!res.ok) throw new Error("could not read " + baseName(p));
@@ -907,13 +927,14 @@
                 var f = new File([b], baseName(p), { type: b.type || "", lastModified: mt });
                 // 2.702.0: an SVG comes back as the PNG drawn from it (static/svgpic.js) - every picker gets pixels
                 if (window.BGSvg && window.BGSvg.isSvgName(f.name) && input.getAttribute("data-keep-svg") == null)
-                  return window.BGSvg.toPngFile(f).then(function (png) { files.push(png); });
-                files.push(f);
+                  return window.BGSvg.toPngFile(f).then(function (png) { files[at] = png; });
+                if (rel[p]) try { Object.defineProperty(f, "webkitRelativePath", { value: rel[p], configurable: true }); } catch (e) { /* the name alone */ }
+                files[at] = f;
               });
             }).then(next);
           };
-          return next().then(function () {
-            toast("");
+          return Promise.all([next(), next(), next(), next(), next(), next()]).then(function () {
+            toast(""); files = files.filter(Boolean);
             var dt = new DataTransfer();
             files.forEach(function (f) { dt.items.add(f); });
             input.files = dt.files;
@@ -929,7 +950,7 @@
 
   var FD = {
     enabled: true, local: false, open: open, pickInto: pickInto, ICON: ICON,
-    parseAccept: parseAccept, crumbs: crumbs, joinPath: joinPath, sortEntries: sortEntries, SORTS: SORTS,
+    parseAccept: parseAccept, walk: walk, crumbs: crumbs, joinPath: joinPath, sortEntries: sortEntries, SORTS: SORTS,
     fmtSize: fmtSize, fmtBytes: fmtBytes, parseNames: parseNames, quoteNames: quoteNames,
     isLocalPage: isLocalPage, filterLabel: filterLabel, current: function () { return cur; },
     _api: api,

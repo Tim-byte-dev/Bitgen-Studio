@@ -239,6 +239,7 @@ function mount(app) {
   require("./sfx").mount(app);          // 2.360.0: the SFX dock - audio from video / audio files, keep / delete a selection
   require("./synth").mount(app);        // 2.953.0: the 🎹 Synth station - its samples library, the loop / a take into the project
   require("./singVoice").mount(app);    // 2.965.0: 🎤 Sing it in my voice - the Synth tab's singing voice conversion + ✂ separation
+  require("./pageFilm").mount(app);     // 3.575.0: a film out of pictures the page draws (🧩 Photo Mosaic ▸ 🎬)
   require("./screenCap").mount(app);    // 2.367.0: the left dock's 📷 screenshot / ⏺ screen recording -> the gallery
   require("./voRec").mount(app);        // 3.27.0: 🎙 voice-over takes recorded onto the timeline (lib/voRec.js; the chunks are screenCap's)
   require("./testerChecks").mount(app); // 3.191.0: 🧪 the testers' checklist - each release's items, ✓ / ✗, logs/tester-log.txt (lib/testerChecks.js)
