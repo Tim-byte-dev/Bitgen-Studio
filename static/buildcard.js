@@ -98,5 +98,5 @@
   });
   /** the prompt chat (index.html chatSend): the card under his message */
   async function chat(el, r) { if (!r.build) return; const d = root.document.createElement("div"); d.innerHTML = html(r.build); if (el) el.appendChild(d); await run(r.build, { paint: () => redraw(r.build) }); }
-  root.H3BuildCard = Object.assign({ run, chat, stop, show, busy: () => !!busy, get: (id) => live.get(id) }, pure);
+  root.H3BuildCard = Object.assign({ run, ready, chat, stop, show, busy: () => !!busy, get: (id) => live.get(id) }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

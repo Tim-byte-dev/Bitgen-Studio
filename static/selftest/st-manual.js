@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.574.0", "head-shape", "test-head3d574 (against the makers' own code), test-head3d574-ui (every step with the mouse) - how smooth it is needs your card");
+  M("3.574.0", "head-pic", "test-head3d574-ui (a picture of a head whose shape is known) - whether you see the likeness is for a person");
+  M("3.574.0", "head-real", "test-head3d574-ui (what is sent; the render is stood in) - a real picture needs a graphics card");
   M("3.573.0", "skm-train", "test-sketcherset573 (the examples, built again), test-sketchermodel573-ui (the job in the trainer) - the training itself needs a graphics card");
   M("3.573.0", "skm-exam", "test-sketcherset573 (the exam marks two stand-ins) - what a real model gets is for a person with one");
   M("3.572.0", "rob-add", "test-rob572, test-rob572-ui, test-build572-ui (steps, checks, rounds, undo, what is kept - with a stand-in LLM) - how well a real LLM writes the steps is for a person with one");

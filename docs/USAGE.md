@@ -19017,6 +19017,26 @@ back") - since 2.934.0 it is the sheet's reference, not the start picture; each 
 one? Press ✨ Lifelike again (each run is a new mannequin; 🗑 deletes one), or pick an edit style in the picture style list
 first.
 
+## 🗿 A 3D head for your character (3.574.0)
+
+In the character editor (✏) press **🗿** beside the pictures, or open the Character creator ▸ **🗿 3D head**. It is a real 3D head with eyes, teeth and tongue, and it stays with the character when you
+press **💾 Keep**.
+
+![The 3D head beside the picture it was shaped after](images/head-3d.png)
+
+- **🗿 Shape** - 34 sliders with plain names: nose width, jaw, cheekbones, eye tilt, lips, ears … Each one moves only its own part of the face, and its number says how many millimetres that is from the
+  usual face. **🎲 A new head** makes another person, **🎲 A little different** keeps the person and moves a few features. Click a number to put that slider back.
+- **🙂 Expression** - 20 ready ones, one muscle at a time under **One muscle at a time**, and the head, neck and eyes can be turned. Drag the picture to look round it; hold **Shift** and drag to turn the
+  head itself.
+- **📷 From a picture** - take a picture from the front. bitGen finds the face and puts 32 points on it; nothing leaves your computer. The points it finds are only a start: they give the angle, the
+  expression, the colours and the rough shape. Drag each point to where it belongs (hover over it to read what it is) and the head follows at once - that is what makes it look like the person. A picture
+  from the front shows no depth, so look at the head from the side afterwards and finish the nose and chin with the sliders. Only use pictures of a character, or of a person who agreed.
+- **✨ Make ▸ Real picture** - your picture style makes a photo of this person, with the angle and the expression of the head. A style that takes reference pictures gets the head itself; one that doesn't
+  gets it in words, and then the likeness is loose. Tick **Keep the face of their own picture** to use the head only for angle and expression. The head has no hair: write what it should be. The result
+  goes to **🎨 Create images**, ready for **🪪** a character sheet.
+- **📷 This view**, **📷 Five sides** (one picture for the Gallery), **⤓ .glb** (30 expressions, a neck and eyes that turn - for Blender and other 3D programs) and **📏 Into the Sketcher** (as it stands,
+  in real size).
+
 ## 🪪 The character sheet from the image editor (2.930.0)
 
 The image editor's icon bar ends with **🪪** (after ✨ Create): it opens the Character Creator's sheet dialog straight away -
@@ -19127,7 +19147,6 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 - **Qwen Image and Qwen Image Edit** (the Qwen team, Alibaba) - picture styles, ✏ Edit, fills and the Sketcher's real photo
 - **FLUX.2 and FLUX 3 Klein** (Black Forest Labs) - picture styles, edits and LoRA training bases
 - **Krea 2** (Krea) - picture styles (Turbo and Raw)
-- **Ideogram 4.6 dev** (Ideogram) - picture styles with readable text, edits, the 🧩 layered design's picture maker (Ideogram 4.6 Non-Commercial licence - commercial use under US$1M revenue)
 - **FIBO 2.0** (Bria) - the Fibo 2.0 Edit styles
 - **Anima, MOSS-Image, SDXL and Pony models** - more picture styles
 - **SAM 2 (Segment Anything)** (Meta) - Select Subject, cut-outs through a shot
@@ -19183,6 +19202,7 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 - **[ImapFlow and mailparser](https://github.com/postalsys/imapflow)** (Postal Systems (Andris Reinman)) - ✉ Mail - reading your mailbox over IMAP and opening emails (MIT)
 - **[Nodemailer](https://nodemailer.com)** (Andris Reinman) - ✉ Mail - sending over your own mail server (MIT-0)
 - **[ag-psd](https://github.com/Agamnentzar/ag-psd)** (Agamnentzar) - PSD files and their text effects (MIT)
+- **[Human, with BlazeFace and Face Mesh](https://github.com/vladmandic/human)** (Vladimir Mandic; the models by Google) - finding the face in a picture for the 🗿 3D head (MIT; the models Apache-2.0)
 - **[polygon-clipping](https://github.com/mfogel/polygon-clipping)** - the Sketcher's walls (MIT; with splaytree and robust-predicates)
 - **[replicad and OpenCascade](https://replicad.xyz)** - parametric 3D bodies (MIT; OpenCascade LGPL-2.1)
 - **jxl-oxide, libjxl and @jsquash/jxl** - JPEG XL open and save (MIT / Apache-2.0 / BSD-3-Clause)
@@ -19196,6 +19216,7 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 
 ### 3D models
 
+- **[GNM Head](https://github.com/google/GNM)** (Google) - the character creator's 🗿 3D head (version 3.0, Apache-2.0, made smaller for bitGen)
 - **[MakeHuman base mesh](https://github.com/makehumancommunity/makehuman)** (the MakeHuman community) - the display mannequins' bodies (CC0) - the character sheet and the Garment designer
 - **[Female mannequin model](https://www.cgtrader.com/designers/dimasalcalde?utm_source=credit&utm_source=credit_item_page)** (dimasalcalde (CGTrader)) - the Sketcher's 🧍 mannequin (model) - People in the Furniture tool
 - **[Female mannequin model](https://www.cgtrader.com/designers/zahers?utm_source=credit&utm_source=credit_item_page)** (zahers (CGTrader)) - the Sketcher's 🧍 mannequin (model) - People in the Furniture tool

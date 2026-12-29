@@ -368,6 +368,8 @@
           <button class="ghost gbtn chTab" id="cstabSheet" data-cstab="sheet" type="button"
                   style="border-color:var(--tiger);color:var(--tiger)">🪪 Character sheet</button>
           <button class="ghost gbtn chTab" id="cstabCreate" data-cstab="create" type="button">🎨 Create images</button>
+          <!-- 3.574.0 (Tim: "...ComfyUI-GNM, can we add something like to to our character creator?"): static/head3dui.js -->
+          <button class="ghost gbtn chTab" id="cstabHead" data-cstab="head" type="button">🗿 3D head</button>
           <span style="flex:1"></span>
           <button class="ghost gbtn" id="chMaskCancel" type="button" title="Close" aria-label="Close">✕</button>
         </div>
@@ -493,6 +495,7 @@
             <span class="hint" id="ccStat"></span>
           </div>
         </div><!-- #cspane-create -->
+        <div id="cspane-head" class="chPane" style="display:none"></div>
       </dialog>
       <!-- 2.202.0 (by instruction): the finished sheet PREVIEWS in a dialog —
            ⛶ fullscreen, ✔ Keep adopts it into the cast, ✕ Discard deletes

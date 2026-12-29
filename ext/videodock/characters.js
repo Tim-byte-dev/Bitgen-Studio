@@ -3193,7 +3193,7 @@
       chSheetPaintStrip(); chSheetStatusLine();
       chStyleHint();                      // 2.207.0: which style + LoRAs, fresh each open
       loraCatFetch(function () { loraPaint("ccLoraFolder", "ccLoraSel"); });
-      try { el("chMaskDlg").showModal(); } catch (er) {}
+      chMaskHome(); try { el("chMaskDlg").showModal(); } catch (er) {}
     }
     /* ---- 2.223.7: the CHARACTER CREATOR tab (by instruction: preview +
        prompt + style dropdown, size/steps/cfg/scheduler/batch in an
@@ -3211,8 +3211,9 @@
       }
       el("cspane-sheet").style.display = which === "sheet" ? "" : "none";
       el("cspane-create").style.display = which === "create" ? "" : "none";
-      ["cstabSheet", "cstabCreate"].forEach(function (id) {
-        var on = (id === "cstabCreate") === (which === "create");
+      el("cspane-head").style.display = which === "head" ? "" : "none";          // 3.574.0: 🗿 3D head (static/head3dui.js)
+      ["cstabSheet", "cstabCreate", "cstabHead"].forEach(function (id) {
+        var on = id === { sheet: "cstabSheet", create: "cstabCreate", head: "cstabHead" }[which];
         el(id).style.borderColor = on ? "var(--tiger)" : "";
         el(id).style.color = on ? "var(--tiger)" : "";
       });
@@ -3220,6 +3221,7 @@
     }
     el("cstabSheet").addEventListener("click", function () { csTab("sheet"); });
     el("cstabCreate").addEventListener("click", function () { csTab("create"); });
+    el("cstabHead").addEventListener("click", function () { csTab("head"); if (window.H3HeadUI) window.H3HeadUI.show(ccName()); });
     function ccName() {
       var f = el("chName");
       return (f && f.value.trim()) || "unnamed";
@@ -3347,36 +3349,42 @@
       if (el("ccCfg").value !== "0") body.cfg = el("ccCfg").value / 2;
       if (el("ccSched").value) body.sampler = el("ccSched").value;
       if (ccLoras.length) body.extra_loras = ccLoras;
-      el("ccStat").textContent = "queuing…";
-      fetch("/api/genimage", { method: "POST",
+      ccMake(body, function (t) { el("ccStat").textContent = t; });
+    });
+    /* 3.574.0: one picture (or a batch) for this character - used by ▶ Generate here and ✨ Real picture on the 🗿 3D head tab */
+    function ccMake(body, say, done) {
+      say("queuing…");
+      return fetch("/api/genimage", { method: "POST",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (x) {
-          if (!x.ok) { el("ccStat").textContent = x.j.error || "refused"; return; }
-          el("ccStat").textContent = "rendering…";
+          if (!x.ok) { say(x.j.error || "refused"); return; }
+          say("rendering…");
           clearInterval(ccPoll);
           ccPoll = setInterval(function () {
             fetch("/api/jobs/" + encodeURIComponent(x.j.id))
               .then(function (r) { return r.json(); })
               .then(function (jj) {
-                if (jj.status === "running" && window.H3Steps) el("ccStat").textContent = "rendering" + window.H3Steps.tag(jj.progress);   // 2.574.0
+                if (jj.status === "running" && window.H3Steps) say("rendering" + window.H3Steps.tag(jj.progress));   // 2.574.0
                 if (jj.status === "running" || jj.status === "queued") return;
                 clearInterval(ccPoll);
-                if (jj.status !== "done") { el("ccStat").textContent = "render " + jj.status; return; }
+                if (jj.status !== "done") { say("render " + jj.status); return; }
                 var outs = (jj.outputs && jj.outputs.length ? jj.outputs
                             : jj.output ? [jj.output] : [])
                   .map(function (n) { return "/outputs/" + encodeURIComponent(n); });
-                if (!outs.length) { el("ccStat").textContent = "done, but no image reported"; return; }
-                el("ccStat").textContent = "done";
+                if (!outs.length) { say("done, but no image reported"); return; }
+                say("done");
                 ccSel = outs[0]; el("ccPrev").src = outs[0];
                 fetch("/api/characters/gens", { method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ name: ccName(), add: outs }) })
-                  .then(function () { ccStripPaint(); });
+                  .then(function () { ccStripPaint(); if (done) done(outs); });
               }).catch(function () {});
           }, 1500);
-        }).catch(function (er) { el("ccStat").textContent = String(er); });
-    });
+        }).catch(function (er) { say(String(er)); });
+    }
+    window.H3CharCreate = { name: ccName, make: ccMake, picked: function () { return ccSel; },
+      open: function (tab) { chMaskShowEmpty(); el({ sheet: "cstabSheet", create: "cstabCreate", head: "cstabHead" }[tab] || "cstabSheet").click(); } };
     // "Create character sheet": the SELECTED generation becomes the sheet
     // tab's source picture — same entry as an upload, then the tab flips.
     el("ccMakeSheet").addEventListener("click", function () {
@@ -3392,6 +3400,7 @@
     /* 2.223.8: 🖼 NEW opens here with NO picture — same fresh-session
        resets as chMaskOpen, a placeholder canvas, and the Sheet tab up
        front. 📂 or the creator tab supply the picture. */
+    function chMaskHome() { var d = el("chMaskDlg"); if (d.parentNode !== document.body) document.body.appendChild(d); }   // 3.574.0: seen with the StoryBoard docker closed too
     function chMaskShowEmpty() {
       chMask.img = null; chMask.name = "";
       var cv = el("chMaskCanvas");
@@ -3404,7 +3413,7 @@
       chStyleHint();
       csTab("sheet");
       loraCatFetch(function () { loraPaint("ccLoraFolder", "ccLoraSel"); });
-      try { el("chMaskDlg").showModal(); } catch (er) {}
+      chMaskHome(); try { el("chMaskDlg").showModal(); } catch (er) {}
     }
     el("chMaskCanvas").addEventListener("pointerdown", function (ev) {
       if (!chMask.img) return;              // 2.223.8: no box on the placeholder

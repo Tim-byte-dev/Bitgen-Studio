@@ -408,6 +408,12 @@
           "what": "PSD files and their text effects (MIT)"
         },
         {
+          "name": "Human, with BlazeFace and Face Mesh",
+          "by": "Vladimir Mandic; the models by Google",
+          "url": "https://github.com/vladmandic/human",
+          "what": "finding the face in a picture for the 🗿 3D head (MIT; the models Apache-2.0)"
+        },
+        {
           "name": "polygon-clipping",
           "url": "https://github.com/mfogel/polygon-clipping",
           "what": "the Sketcher's walls (MIT; with splaytree and robust-predicates)"
@@ -461,6 +467,12 @@
     {
       "title": "3D models",
       "items": [
+        {
+          "name": "GNM Head",
+          "by": "Google",
+          "url": "https://github.com/google/GNM",
+          "what": "the character creator's 🗿 3D head (version 3.0, Apache-2.0, made smaller for bitGen)"
+        },
         {
           "name": "MakeHuman base mesh",
           "by": "the MakeHuman community",

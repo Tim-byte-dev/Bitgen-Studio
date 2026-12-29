@@ -76,7 +76,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const CH = rd("ext", "videodock", "characters.js");
   check("StoryBoard: ⏫ upscaling, the scene picker, the environment + character creators, the sheet takes, RefMod extraction; storyboard pictures; ✎ First frame",
     /"⏫ upscaling" \+ \(r\.up_progress/.test(CH) && /var stp = r\.status === "running" && r\.progress && r\.progress\.total/.test(CH) && /ecEl\("ecStat"\)\.textContent = "rendering" \+ window\.H3Steps\.tag/.test(CH)
-    && /el\("ccStat"\)\.textContent = "rendering" \+ window\.H3Steps\.tag/.test(CH) && /function chSheetStepTag\(\)/.test(CH) && /dataset picture\(s\) · step "/.test(CH)
+    && /say\("rendering" \+ window\.H3Steps\.tag/.test(CH) && /function chSheetStepTag\(\)/.test(CH) && /dataset picture\(s\) · step "/.test(CH)
     && /⏳ step \$\{j\.progress\.step\} of \$\{j\.progress\.total\}/.test(rd("ext", "videodock", "storyboard.js")) && /"⏳ making" \+ \(q\.progress/.test(rd("ext", "videodock", "qedit.js")));
   const RC = rd("routes", "characters.js");
   check("the board's answer carries up_progress (⏫) and qedit.progress (✎); the swap dialog's takes + first frames; the real-refs chain",

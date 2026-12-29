@@ -1,0 +1,8 @@
+The 3D head of the Character creator (head.bin.gz, head.json)
+
+GNM Head 3.0 - Copyright Google LLC, Apache License 2.0 (LICENSE.txt)
+https://github.com/google/GNM - "GNM Head: A Generative aNthropometric Model of the human head", arXiv 2607.23687
+
+Changed for bitGen Studio (scripts/make-head3d.py): the numbers are rounded to 8 and 16 bits, the 383 expression numbers became 30 named
+expressions, 68 of the 80 numbers for the teeth are left out, and the named sliders, the colour masks and face.json are bitGen Studio's own.
+The program that uses them (static/head3d.js, head3dview.js, head3dface.js, head3dui.js) is bitGen Studio's own code, MIT.
