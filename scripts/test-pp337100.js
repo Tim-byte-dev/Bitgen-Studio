@@ -38,6 +38,6 @@ check("pptools: ONE picked face of a solid pressed in the auto ✥ Move waits (F
 check("pptools: Esc / reset puts a tilt / scale back", /function reset\(\) \{ FW = null; (?:rAx = null; )?if \(FD && root\.PPFaceDrag\) \{ root\.PPFaceDrag\.cancel\(FD\)/.test(T));
 check("ppedit: a mesh face - Alt+drag turns, Ctrl+drag scales (was Ctrl = turn)", /ev\.altKey \? "turn" : ev\.ctrlKey \|\| ev\.metaKey \? "mscale" : "extrude"/.test(E) && /D\.mode === "mscale"/.test(E));
 check("ppmoveparts: showFn + commitFn (each corner by its own vector, ONE moveCorners step)", /const showFn = \(h, fn\)/.test(MP) && /function commitFn\(h, fn, label\)/.test(MP) && /showFn, back, commit, commitFn/.test(MP));
-check("ext.json loads ppfacedrag.js after ppmoveparts.js (and ppaibuild.js - test-pp320100 keeps those two together)", (() => { const L = J.scripts || J.files || []; return L.indexOf("ppfacedrag.js") > L.indexOf("ppmoveparts.js") && L.indexOf("ppaibuild.js") === L.indexOf("ppmoveparts.js") + 1; })());
+check("ext.json loads ppfacedrag.js after ppmoveparts.js (and ppaibuild.js - test-pp320100 keeps those two together)", (() => { const L = J.scripts || J.files || []; return L.indexOf("ppfacedrag.js") > L.indexOf("ppmoveparts.js") && L.indexOf("ppaibuild.js") === L.indexOf("ppmoveparts.js") + 2; })());
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.572.0", "rob-add", "test-rob572, test-rob572-ui, test-build572-ui (steps, checks, rounds, undo, what is kept - with a stand-in LLM) - how well a real LLM writes the steps is for a person with one");
+  M("3.572.0", "rob-own", "test-rob572-ui (a change, by hand and rebuilt; mending) - whether it is what you meant is for a person");
+  M("3.572.0", "rob-onto", "test-rob572-ui (pegs and a hole on a solid of your own) - with a real LLM for a person");
   M("3.571.0", "yoke", "test-yoke571 (closed parts, mirror images, turning about their hub, the displays free) - whether they look like the photos is for a person");
   M("3.570.0", "seen", "test-seen570, test-section570-ui (what the camera sees is what is named; the depth picture from inside a room) - what the image model makes of it is for a person with a graphics card");
   M("3.570.0", "house-section", "test-section570-ui (the slider, cut walls filled, clicks, ↺) - how smooth it is on a graphics card is for a person");

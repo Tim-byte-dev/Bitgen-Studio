@@ -191,6 +191,7 @@
     // normals - where the size handle goes)}], found again by the nearest edge to p when the body is rebuilt; Fusion's way)
     const edgesOf = (o) => (EDGE_SETS.includes(o.edges) || (o.edges === "picked" && Array.isArray(o.refs) && o.refs.length) ? o.edges : "all");
     const refsOf = (o) => (o.edges === "picked" && Array.isArray(o.refs) ? o.refs.filter((r) => r && Array.isArray(r.p)).map((r) => Object.assign({ p: r.p.map((x) => +x || 0) }, Array.isArray(r.n1) && Array.isArray(r.n2) ? { n1: r.n1.map((x) => +x || 0), n2: r.n2.map((x) => +x || 0) } : {})) : undefined);
+    if (t === "fillet" || t === "chamfer" || t === "shell") { if (!/^(?:-?[xy]|-z)$/.test(o.up || "")) delete o.up; }   // 3.572.0: which way is up in the solid's own space, when it is not z
     if (t === "fillet") { Object.assign(o, { radius: o.radius == null ? "2" : String(o.radius), edges: edgesOf(o) }); if (o.edges === "picked") o.refs = refsOf(o); else delete o.refs; }
     if (t === "chamfer") { Object.assign(o, { dist: o.dist == null ? "2" : String(o.dist), edges: edgesOf(o) }); if (o.edges === "picked") o.refs = refsOf(o); else delete o.refs;
       // 3.488.0: C = two distances (the second along the other face; flip = the sides swapped) - Shift+C / older ones: one distance, equal
@@ -896,12 +897,12 @@
           ops.push({ op: "stepbase", id: f.id, file: f.file, part: f.part, mode: first ? "new" : f.mode }); first = false;
         } else {
           if (first) throw bad("make a body first (Extrude or Revolve)");
-          if (f.type === "fillet") { const r = val(f.radius, values, "radius"); if (r <= 0) throw bad("the radius must be more than 0"); ops.push({ op: "fillet", id: f.id, radius: r, edges: f.edges, refs: f.refs }); }
+          if (f.type === "fillet") { const r = val(f.radius, values, "radius"); if (r <= 0) throw bad("the radius must be more than 0"); ops.push({ op: "fillet", id: f.id, radius: r, edges: f.edges, refs: f.refs, up: f.up }); }
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0");
             const d2 = f.dist2 != null && f.dist2 !== "" ? val(f.dist2, values, "second distance") : null; if (d2 != null && d2 <= 0) throw bad("the second distance must be more than 0");   // 3.488.0
-            ops.push(Object.assign({ op: "chamfer", id: f.id, dist: d, edges: f.edges, refs: f.refs }, d2 != null && Math.abs(d2 - d) > 1e-12 ? { dist2: d2, flip: !!f.flip } : {})); }
+            ops.push(Object.assign({ op: "chamfer", id: f.id, dist: d, edges: f.edges, refs: f.refs, up: f.up }, d2 != null && Math.abs(d2 - d) > 1e-12 ? { dist2: d2, flip: !!f.flip } : {})); }
           if (f.type === "split") ops.push(f.plane === "any" ? { op: "split", id: f.id, plane: "any", n: f.n, c: val(f.c, values, "plane offset"), keep: f.keep } : { op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
-          if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
+          if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face, up: f.up }); }
           if (f.type === "flange") {                                        // 3.325.0: ⌐ sheet metal (its rules: body.sheet)
             const sh = sheetOf(body); if (!sh) throw bad("a flange needs a sheet metal solid (▤ Sheet metal in its panel)");
             if (!f.refs.length) throw bad("no side picked - ◇ Pick ▸ Faces, click the sheet's thin side");

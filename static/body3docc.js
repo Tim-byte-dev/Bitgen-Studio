@@ -55,7 +55,10 @@
   function drawProfile(R, p) { let d = drawLoop(R, p.outer); for (const h of p.holes || []) d = d.cut(drawLoop(R, h)); return d; }
   const fuseAll = (list) => list.reduce((a, b) => (a ? a.fuse(b) : b), null);
   function zRange(shape) { const b = shape.boundingBox; return [b.bounds[0][2], b.bounds[1][2]]; }
-  function edgeFinder(set, shape) {
+  /** 3.572.0: up = which way is up in the solid's own space ("x", "-y" …) when it is not z: a side outline pulled across, a wheel turned over */
+  const upOf = (up, shape) => { const m = /^(-?)([xy]|z)$/.exec(up || ""); if (!m || (m[2] === "z" && !m[1])) return null; const k = "xyz".indexOf(m[2]), B = shape.boundingBox.bounds, at = (v) => [0, 1, 2].map((i) => (i === k ? v : 0)), hi = m[1] ? B[0][k] : B[1][k], lo = m[1] ? B[1][k] : B[0][k]; return { pl: ["YZ", "XZ", "XY"][k], dir: "XYZ"[k], hi: at(hi), lo: at(lo) }; };
+  function edgeFinder(set, shape, up) {
+    const U = upOf(up, shape); if (U) return (e) => (set === "top" ? e.inPlane(U.pl, U.hi) : set === "bottom" ? e.inPlane(U.pl, U.lo) : set === "vertical" ? e.inDirection(U.dir) : set === "horizontal" ? e.not((f) => f.inDirection(U.dir)) : e);
     const [z0, z1] = zRange(shape);
     return (e) => {
       if (set === "top") return e.inPlane("XY", z1);
@@ -1650,7 +1653,7 @@
         }
         else if (op.op === "fillet" || op.op === "chamfer") {
           // 3.163.0: a round / bevel that changed nothing (no edges of that kind, or OpenCascade gave the solid back) - said so
-          const v0 = R.measureVolume(body), sel = op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body);
+          const v0 = R.measureVolume(body), sel = op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body, op.up);
           const out = op.op === "fillet" ? body.fillet(op.radius, sel) : op.dist2 != null ? twoDistChamfer(R, body, op, sel) : body.chamfer(op.dist, sel);   // 3.488.0
           if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error("no " + (op.edges === "all" ? "" : op.edges + " ") + "edges were " + (op.op === "fillet" ? "rounded" : "bevelled") + " - pick other edges");
           body = out;
@@ -1669,8 +1672,8 @@
             : R.makeBox(pos ? [o, -B, -B] : [-B, -B, -B], pos ? [B, B, B] : [o, B, B]);
           body = body.intersect(box);
         } else if (op.op === "shell") {
-          const [z0, z1] = zRange(body), v0 = R.measureVolume(body);
-          const out = body.shell(op.thick, (f) => f.inPlane("XY", op.face === "bottom" ? z0 : z1));
+          const [z0, z1] = zRange(body), v0 = R.measureVolume(body), U = upOf(op.up, body);
+          const out = body.shell(op.thick, (f) => (U ? f.inPlane(U.pl, op.face === "bottom" ? U.lo : U.hi) : f.inPlane("XY", op.face === "bottom" ? z0 : z1)));
           // 3.163.0: OpenCascade can hand the solid back UNCHANGED instead of failing (a chamfer round the open face …) - said so
           if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-7) throw new Error(WHYNOT.shell);
           body = out;

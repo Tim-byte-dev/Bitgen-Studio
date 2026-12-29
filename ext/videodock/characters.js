@@ -236,7 +236,8 @@
               // 3.394.0: 🌐 on for an assistant (Sam) unless turned off, for any other character only when ticked (lib/characterMind.js webOn)
               if (el("chWeb")) el("chWeb").checked = p.web === true || (!!p.assistant && p.web !== false);
               // 3.407.0: 🎓 what it is best at (lib/characterTeam.js) - Sam / Kevin show their built-in one as the hint
-              if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.director ? "built in: creative director - ideas, campaigns, the look and the tone, reviewing the work" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : p.scriptwriter ? "built in: music video scriptwriter - ideas, the script scene by scene, short films" : p.songwriter ? "built in: songwriter - lyrics, titles, hooks, jingles, the style line for the music model" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.director ? "built in: creative director - ideas, campaigns, the look and the tone, reviewing the work" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : p.modeller ? "built in: Sketcher specialist - builds 3D parts, boxes, furniture to size, checked" : p.scriptwriter ? "built in: music video scriptwriter - ideas, the script scene by scene, short films" : p.songwriter ? "built in: songwriter - lyrics, titles, hooks, jingles, the style line for the music model" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              if (el("chModeller")) el("chModeller").checked = p.modeller === true;   // 3.572.0: 🧰
               if (el("chScriptwriter")) el("chScriptwriter").checked = p.scriptwriter === true;   // 3.533.0: 🎬
               if (el("chSongwriter")) el("chSongwriter").checked = p.songwriter === true;   // 3.532.0: 🎵
               if (el("chDirector")) el("chDirector").checked = p.director === true;   // 3.530.0: 💡
@@ -309,6 +310,7 @@
         backstory: el("chBackstoryIn") ? el("chBackstoryIn").value : "",
         web: el("chWeb") ? el("chWeb").checked : undefined,   // 3.394.0: 🌐
         specialty: el("chSpecialty") ? el("chSpecialty").value : undefined,   // 3.407.0: 🎓
+        modeller: el("chModeller") ? el("chModeller").checked : undefined,   // 3.572.0: 🧰
         scriptwriter: el("chScriptwriter") ? el("chScriptwriter").checked : undefined,   // 3.533.0: 🎬
         songwriter: el("chSongwriter") ? el("chSongwriter").checked : undefined,   // 3.532.0: 🎵
         director: el("chDirector") ? el("chDirector").checked : undefined,   // 3.530.0: 💡

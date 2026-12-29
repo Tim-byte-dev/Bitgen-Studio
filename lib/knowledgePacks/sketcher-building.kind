@@ -1,0 +1,30 @@
+# 3.572.0 knowledge pack: Rob Kosmalski's working notes on building things in the Sketcher - written 29 Dec 2026
+# id<TAB>status<TAB>topic<TAB>keywords (only 'ok' is believed - lib/characterMind.js)
+rk-how	ok	how I work	start,plan,build,process,steps,begin,order,thing
+rk-at	ok	building	position,place,stack,top,leg,under,at,height,touch,gap,float,where,part,sits
+rk-names	ok	building	let,variable,sum,parameter,formula,change,resize,sizes,as,names
+rk-join	ok	building	join,cut,intersect,union,subtract,boolean,combine,hole,pocket,slot,left
+rk-round	ok	building	fillet,chamfer,round,edge,bevel,radius,corner,fail,rounded,bevelled,edges
+rk-outline	ok	building	extrude,profile,outline,shape,side,bracket,angle,slope,roof,one,instead,ten,boxes
+rk-lathe	ok	building	revolve,lathe,turn,bottle,vase,bowl,candlestick,leg,knob,cone,round,things
+rk-wood	ok	wood	wood,timber,ply,plywood,mdf,board,furniture,oak,pine,thick,boards,legs,frames
+rk-seat	ok	furniture	table,desk,chair,seat,stool,bench,height,person,size,furniture,sizes,people,fit
+rk-shelves	ok	furniture	shelf,shelves,bookcase,cabinet,cupboard,drawer,door,wardrobe,storage,cabinets
+rk-print	ok	3D printing	3d,print,printer,printed,printing,overhang,support,wall,layer,pla,petg,making,printable
+rk-fit	ok	3D printing	fit,gap,clearance,tolerance,lid,press,slide,loose,tight,snap,clip,gaps,fits
+rk-screw	ok	fasteners	screw,bolt,nut,m2,m2.5,m3,m4,m5,m6,m8,hole,thread,countersunk,head,tap,insert,screws,nuts,their,holes
+rk-box	ok	boxes	box,enclosure,case,lid,project,electronics,pcb,board,esp32,arduino,raspberry,housing,boxes,enclosures
+rk-bracket	ok	parts	bracket,plate,angle,mount,strong,rib,gusset,steel,aluminium,load,hold,brackets,plates,that
+rk-gear	ok	machines	gear,wheel,shaft,axle,bearing,pulley,module,teeth,machine,mechanism,motor,gears,wheels,shafts
+rk-pipe	ok	parts	pipe,tube,rod,bend,wire,handle,hook,rail,frame,bar,rods,tubes,bent
+rk-toy	ok	toys	toy,car,truck,train,boat,kids,child,game,puzzle,doll,toys,small,fun,things
+rk-check	ok	how I work	check,measure,wrong,fault,mend,fix,size,right,error,checking
+rk-change	ok	how I work	change,wider,taller,bigger,move,add,remove,resize,different,changing,there
+rk-material	ok	materials	material,colour,color,steel,aluminium,brass,wood,plastic,weight,heavy,density,made
+rk-laser	ok	making	laser,cut,sheet,acrylic,ply,flat,slot,finger,joint,dxf,kerf,cutting,parts
+sk-tools	ok	the Sketcher	extrude,revolve,loft,sweep,pipe,fillet,chamfer,shell,combine,solid,tool,where,push,pull,tools
+sk-timeline	ok	the Sketcher	timeline,step,history,edit,undo,rollback,change,parameter,suppress,go,back
+sk-pick	ok	the Sketcher	pick,select,face,edge,corner,hole,pattern,mirror,offset,distance,plane,picking,faces,edges,corners
+sk-inspect	ok	the Sketcher	inspect,measure,weight,mass,volume,wall,overlap,print,check,centre,measuring,checks
+sk-out	ok	the Sketcher	export,3mf,stl,step,glb,drawing,render,photo,send,print,file,save,unreal,blender,getting,out,cut,draw
+sk-other	ok	the Sketcher	house,wall,roof,room,aircraft,plane,sheet,metal,box,carton,packaging,joint,component,person,boxes

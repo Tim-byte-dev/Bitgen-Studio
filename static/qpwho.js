@@ -22,7 +22,7 @@
   /** what the character uses now, as a choice value ("" = nothing yet) - pure */
   const llmValue = (mind) => (mind && mind.llm_prompt ? PROMPT : base(mind && mind.llm_file));
   /** the list's rows: the assistant, the characters A-Z, then ＋ new and ⤓ import - pure */
-  function rowsOf(chars, picked, assistants, designers, directors, songwriters, scriptwriters) {
+  function rowsOf(chars, picked, assistants, designers, directors, songwriters, scriptwriters, modellers) {
     const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     // 3.385.0 (Tim: "after adding sam, she doesn't show up in the list, still asks to add sam"): once made, the assistant shows as 🗂 <name>
     // - your assistant, and the 🗂 Add row goes
@@ -31,12 +31,14 @@
     const dir = new Set((directors || []).concat((chars || []).filter((c) => c && c.director).map((c) => c.name)));   // 3.530.0: 💡 Jason
     const sng = new Set((songwriters || []).concat((chars || []).filter((c) => c && c.songwriter).map((c) => c.name)));   // 3.532.0: 🎵 Leslie
     const scw = new Set((scriptwriters || []).concat((chars || []).filter((c) => c && c.scriptwriter).map((c) => c.name)));   // 3.533.0: 🎬 Jesse
-    const rows = [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: asst.has(n) ? `🗂 ${n} - your assistant` : dir.has(n) ? `💡 ${n} - your creative director` : des.has(n) ? `🎨 ${n} - your designer` : sng.has(n) ? `🎵 ${n} - your songwriter` : scw.has(n) ? `🎬 ${n} - your scriptwriter` : "🎭 " + n, char: true, on: n === picked })));
+    const mdl = new Set((modellers || []).concat((chars || []).filter((c) => c && c.modeller).map((c) => c.name)));   // 3.572.0: 🧰 Rob
+    const rows = [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: asst.has(n) ? `🗂 ${n} - your assistant` : dir.has(n) ? `💡 ${n} - your creative director` : des.has(n) ? `🎨 ${n} - your designer` : sng.has(n) ? `🎵 ${n} - your songwriter` : scw.has(n) ? `🎬 ${n} - your scriptwriter` : mdl.has(n) ? `🧰 ${n} - your Sketcher specialist` : "🎭 " + n, char: true, on: n === picked })));
     if (!asst.size) rows.push({ value: "__assistant", label: "🗂 Add your assistant (Samantha Guy)…" });
     if (!des.size) rows.push({ value: "__designer", label: "🎨 Add your designer (Kevin Smith)…" });   // 3.407.0   // 3.383.1 (Tim: "i don't see when i can add sam")
     if (!dir.size) rows.push({ value: "__director", label: "💡 Add your creative director (Jason Lee)…" });   // 3.530.0
     if (!sng.size) rows.push({ value: "__songwriter", label: "🎵 Add your songwriter (Leslie Haines)…" });   // 3.532.0
     if (!scw.size) rows.push({ value: "__scriptwriter", label: "🎬 Add your scriptwriter (Jesse Paul)…" });   // 3.533.0
+    if (!mdl.size) rows.push({ value: "__modeller", label: "🧰 Add your Sketcher specialist (Rob Kosmalski)…" });   // 3.572.0
     return rows.concat([{ value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
   }
   const pure = { PROMPT, PROMPT_LABEL, llmChoices, llmValue, rowsOf };
@@ -68,7 +70,7 @@
   async function open() {
     close(); css();
     const sel = cfg.sel, r = sel.getBoundingClientRect(), pop = doc.createElement("div"); pop.id = "qpWhoPop"; pop.className = "qpwpop"; pop.setAttribute("role", "listbox");
-    const rows = rowsOf(cfg.chars(), cfg.who(), cfg.assistants ? cfg.assistants() : [], cfg.designers ? cfg.designers() : [], cfg.directors ? cfg.directors() : [], cfg.songwriters ? cfg.songwriters() : [], cfg.scriptwriters ? cfg.scriptwriters() : []), firstAdd = (rows.find((r) => /^__(?:assistant|designer|director|songwriter|scriptwriter)$/.test(r.value)) || {}).value;
+    const rows = rowsOf(cfg.chars(), cfg.who(), cfg.assistants ? cfg.assistants() : [], cfg.designers ? cfg.designers() : [], cfg.directors ? cfg.directors() : [], cfg.songwriters ? cfg.songwriters() : [], cfg.scriptwriters ? cfg.scriptwriters() : [], cfg.modellers ? cfg.modellers() : []), firstAdd = (rows.find((r) => /^__(?:assistant|designer|director|songwriter|scriptwriter|modeller)$/.test(r.value)) || {}).value;
     pop.innerHTML = rows.map((w, i) => (firstAdd && w.value === firstAdd ? '<div class="qpwsep"></div>' : i === 1 && w.char ? '<div class="qpwhd">🎭 Your characters - specialists (right-click: edit, its LLM)</div>' : "")
       + `<div class="qpwrow${w.on ? " on" : ""}" role="option" data-who="${esc(w.value)}"${w.char ? ` title="Click: ${esc(w.value)} answers · right-click or ⋯: edit ${esc(w.value)}, pick its LLM"` : ""}><span>${esc(w.label)}</span>${w.char ? `<button type="button" class="qpwmore" data-more="${esc(w.value)}" title="Edit ${esc(w.value)} / its LLM" aria-label="More for ${esc(w.value)}">⋯</button>` : ""}</div>`).join("");
     pop.style.minWidth = Math.max(200, r.width) + "px";

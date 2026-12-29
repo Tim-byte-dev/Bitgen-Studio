@@ -34,7 +34,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   const LA = read("lib/llmAgent.js"), PA = read("ext/promptdock/ptapp.js"), EJ = JSON.parse(read("ext/pushpulldock/ext.json")).scripts, B3 = read("static/body3d.js"), BS = read("ext/pushpulldock/ppbrep.js"), SO = read("ext/pushpulldock/ppsolid.js");
   check("llmAgent: the Sketcher's tools with 🎛 (o.app), script / fresh lifted from flat calls", /o\.app \? SKT\(\)\.TOOLS : \{\}/.test(LA) && /"script", "fresh"\]\) if/.test(LA));
   check("ptapp.js: an ask sketch_* = window.PPAiBuild.act", /\/\^sketch_\/\.test\(String\(act\.do/.test(PA) && /root\.PPAiBuild\.act\(act\)/.test(PA));
-  check("ppaibuild.js right after ppmoveparts.js", EJ.indexOf("ppaibuild.js") === EJ.indexOf("ppmoveparts.js") + 1);
+  check("ppbuildlang.js + ppaibuild.js right after ppmoveparts.js", EJ.indexOf("ppbuildlang.js") === EJ.indexOf("ppmoveparts.js") + 1 && EJ.indexOf("ppaibuild.js") === EJ.indexOf("ppmoveparts.js") + 2);
   check("ppsolid: addFeat / combineNow (one step each, refused in words when they fail)", /function addFeat\(sid, feat\)/.test(SO) && /function combineNow\(sid, tid, mode\)/.test(SO) && /moveCorners, (?:curveEdge, )?(?:curveEdges, )?addFeat, combineNow,/.test(SO));
   check("ppbrep: the ▤ Edges row (Vertical / Top rim / Bottom rim / All) picks by name", /data\.named|dataset\.named = k/.test(BS) && /namedEdges\(edgePolys\(m\)/.test(BS));
   check("body3d: a combine's tool reads its OWN sketch first (the post was built from the base's box - both \"prim\")", /\(tool\.snap && tool\.snap\[id\]\) \|\| sketchOf\(id\) \|\| null/.test(B3));

@@ -727,7 +727,7 @@
     if (U.sess) cancel(true);
     const before = snap(), M = fresh(before), sid = M.n++, gid = M.n++;
     const f = B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36) }, spec.feat, { name: featName(null, spec.feat.type) }));
-    const so = { id: sid, gid, name: nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk)), fr: JSON.parse(JSON.stringify(spec.fr)) };
+    const so = { id: sid, gid, name: spec.own && spec.name && !solids(M).some((s) => s.name === spec.name) ? spec.name : nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk)), fr: JSON.parse(JSON.stringify(spec.fr)) };
     if (spec.atol > 0) so.atol = spec.atol;                                                // 3.557.0: how coarse its curves may be drawn (small lettering)
     if (spec.prim) so.prim = JSON.parse(JSON.stringify(spec.prim));
     if (spec.boxgen) so.boxgen = JSON.parse(JSON.stringify(spec.boxgen));                 // 3.358.0: 📐 a generated box (ppboxgen.js)

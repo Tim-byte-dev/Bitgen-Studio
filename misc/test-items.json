@@ -1,6 +1,11 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.572.0": [
+      {"id": "rob-add", "text": "✨ quick prompt ▸ 🎭 ▸ 🧰 Add your Sketcher specialist (Rob Kosmalski), give him your best 🧠 LLM. Ask for a table 1.2 m long, 80 cm wide and 75 cm high: does he build it, and is what he says about the sizes right?"},
+      {"id": "rob-own", "text": "🧰 Something of your own with a few sizes in it (a bracket, a box with a lid, a stand). How many rounds did he need, is it what you meant? Which LLM? Then \"make it wider\" and \"fix it\""},
+      {"id": "rob-onto", "text": "🧰 With one of your own solids in the Sketcher: \"drill two 5 mm holes in this part\" or \"put a handle on the box that's in my model\". Your own parts must stay"}
+    ],
     "3.571.0": [
       {"id": "yoke", "text": "A new A310 from 🎁 Examples ▸ ✈ Aerospace ▸ ▶ Fly ▸ Cockpit: do the control wheels look like your photos? Turn and pull them, look at them from the side. Is the compass easy enough to read over them?"}
     ],

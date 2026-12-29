@@ -17749,6 +17749,37 @@ everything he does stays **live**, so you can change it by hand in the image edi
 - **Perspective:** he chooses where the plane goes, but he can't see where a wall or a road is in the AI background. Drag the plane's corners with the
   Vanishing Point tool to match the picture.
 
+## 🧰 Rob Kosmalski, your Sketcher specialist (3.572.0)
+
+**Rob** builds 3D things in the 📏 Sketcher from what you say: parts, brackets, boxes, furniture, toys, jigs. Add him from the ✨ quick prompt: **🎭 ▾ ▸ 🧰 Add your
+Sketcher specialist (Rob Kosmalski)…**, then give him a 🧠 LLM (right-click his name). Another character can have the job: tick **🧰 Sketcher specialist** in its editor.
+
+- **Ask him:** "build me a table 1.2 m long, 80 cm wide and 75 cm high", "a mounting plate 100 x 60 x 8 with four M4 holes", "a box with a lid for an ESP32". Sizes in mm, cm, m or
+  inches; where you give none he picks sensible ones and says so.
+- **What happens:** his LLM writes short building steps, the Sketcher builds them one by one, and a script (not an LLM) **measures the result**: is every part closed, does
+  anything hang in the air, does anything run into anything else, is it the size you asked for, are the holes there. What is wrong goes back to him with the line that would
+  mend it - four rounds at most, and the best one stays. If the chat model or a vision model can see pictures, it is looked at once from in front and behind.
+- **The card** shows how far he is (⏹ stops him and the model goes back to how it was), then the parts, their sizes and anything that is not right yet. **Say "fix it"** and he goes on.
+- **It is ordinary Sketcher work:** every step is in the ⏱ timeline and you can change it by hand. One Ctrl+Z takes a whole build back. A new thing stands beside what is
+  there already, as one 🧩 component.
+- **Change it by asking:** "make it 90 wide", "take out the slot", "add a rib". If you have changed it by hand since, new parts are added and your changes stay; if it has to be built
+  again, he asks first.
+- **Onto your own model:** "put a handle on the box that's in my model", "drill two holes in this part". Your parts are never taken out.
+- Every build is kept in the project's **builds** folder. **🔧 Build it here** puts it into the model that is open. What came out right helps him with the next one.
+- **What he can't do:** people, animals, free sculpture, threads that screw. A small LLM (4B) manages simple things; bigger ones do whole pieces of furniture. For anything that carries a person or
+  holds up a building, his numbers are a start and an engineer's are the answer.
+
+**The building language** (the chat with 🎛 on uses it too, and you can read it on the card): one step on a line, millimetres, z is up, `at=` is the middle of a part's bottom.
+
+    let w = 120                              a size with a name; sums work everywhere: w/2 - 10, 1.2m, 3in
+    plate = box w=w d=60 h=8 r=5 at=0,0,0    also cylinder, tube, sphere, cone, torus, prism, wedge, taper, gear
+    rib = extrude plane=side pts=(0,0)(40,0)(0,40) h=5 at=0,0,8      an outline pulled out; revolve turns one, pipe follows a line
+    hole plate screw=M4 at=(-50,0)(50,0) through
+    cut A B · join A B · fillet A 2 top · move / turn / copy / mirror / row / ring · color A oak
+    for i 1 4: step_{i} = box w=900 d=260 h=40 at=0,i*260,i*180
+    T = table w=1400 d=800 h=740             ready-made: table, chair, stool, shelf, box_with_lid, enclosure, l_bracket, mount_plate, knob, wheel, hook, lamp, vase, mug …
+    expect size T = 1400,800,740             checked after it is built
+
 ## 🎬 Jesse Paul, your music video scriptwriter (3.533.0)
 
 **Jesse Paul** writes the script of a music video: the idea, who is in it, what they wear, and every scene - the place, what happens, the light and the

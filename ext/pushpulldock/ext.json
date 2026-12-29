@@ -57,7 +57,7 @@
     "ppsolface.js",
     "ppboxsel.js",
     "ppmoveparts.js",
-    "ppaibuild.js",
+    "ppbuildlang.js", "ppaibuild.js",
     "ppinspect.js",
     "ppfacemenu.js",
     "ppdrawing.js",
