@@ -17293,7 +17293,7 @@ Paint a little more and put it on again: the same coat is replaced. For the othe
 
 **The A310 folds its wheels.** *☰ File ▸ 🎁 Examples ▸ ✈ The A310 airliner* opens with a *🎚 Landing gear* box. The bay doors open, the legs fold, the doors close. ▶ *Gear up* and ▶ *Gear down* play it, ☑ *Fixed gear* holds it down. The same slider is in the *✈ Aerospace* panel, under *This drawing*. The doors are cut from the hull's own skin. Where the legs are hinged, how far they turn and how the doors are divided is our own working-out, so that everything fits inside; it is not from a maker's drawing.
 
-**A slider for your own drawing** (a landing gear, a gate, a robot arm): make 🧩 components, join them with ⚙ joints, set each joint's limits (↔), then *🗂 Outline ▸ ⚙ Joints ▸ 🎚*. One slider now moves them all, each from its lowest to its highest limit. A click on its row opens it. While you drag, only the picture moves; letting go moves the model, one *↶* step.
+**A slider for your own drawing** (a landing gear, a gate, a robot arm): make 🧩 components, join them with ⚙ joints, set each joint's limits (↔), then *🗂 Outline ▸ ⚙ Joints ▸ 🎚*. One slider now moves them all, each from its lowest to its highest limit. A click on its row opens it. While you drag, only the picture moves; letting go moves the model, one *↶* step. With many sliders the box stays inside the picture: scroll in it (3.580.0).
 
 **The cockpit seat** is a model of its own: *🎁 Examples ▸ 💺 The A310 cockpit seat*. It is drawn after photos: 37 solids with all their steps. It is in the A310's cockpit and in the airliner. To put it into your own model: *☰ File ▸ Bring in ▸ 🧩 Another Sketcher model…*
 
