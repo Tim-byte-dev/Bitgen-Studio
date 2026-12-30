@@ -1084,7 +1084,8 @@ steps or a higher CFG changes the look and takes longer.
 
 **It stays on.** Picking another style never switches ☑ Override style off, and while it is on the settings you see stay: size,
 aspect, length, steps, CFG, seed, sampler, scheduler and format. For pictures, Steps and CFG stay once you have set them by hand;
-until then a style starts at its own (a Turbo style at its few steps). Untick Override style and each style gets back the Basic
+until then a style starts at its own (a Turbo style at its few steps). A picture's **Aspect** goes with its **Size**: at *Style's own* it is
+greyed out (the style's size has its own shape); pick a Size to choose it (3.582.0). Untick Override style and each style gets back the Basic
 Settings it last had (3.581.0).
 
 ## ✨ Effects and ◐ adjustment layers (2.409.0)

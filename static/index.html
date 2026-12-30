@@ -177,6 +177,7 @@
     background: var(--tiger); color: #1a1105; border: none; border-radius: 6px; cursor: pointer;
   }
   .go:hover { background: #ffb043; }
+  #imgAr:disabled { opacity: .45; cursor: not-allowed; }   /* 3.582.0: Size = Style's own */
   .go:disabled { background: var(--line); color: var(--dim); cursor: default; }
   .scale { display: flex; align-items: center; gap: 8px; font-size: .72rem; color: var(--dim); }
   .scale input[type=range] { flex: 1; accent-color: var(--tiger); }
@@ -1471,7 +1472,7 @@
               <option value="1536">1536</option><option value="2048">2048</option>
             </select></div>
           <div><label class="f">Aspect</label>
-            <select id="imgAr">
+            <select id="imgAr" disabled>
               <option value="1:1" selected>1:1</option><option value="16:9">16:9</option>
               <option value="9:16">9:16</option><option value="4:3">4:3</option>
               <option value="3:4">3:4</option><option value="21:9">21:9</option>
@@ -8745,6 +8746,9 @@ function imgWhFromUi() {
 window.H3BasicImageSize = () => (ovrStyleOn() ? imgWhFromUi() : null);
 function imgWhReadout() {
   const wh = imgWhFromUi();
+  // 3.582.0 (Tim: "when using style size disable the aspect ratio, when user selects a size the enable aspect ratio"): Style's own has its own shape
+  const ar = $("imgAr");
+  if (ar) { ar.disabled = !wh; ar.title = wh ? "The picture's shape - the Size is its longer edge" : "The style's own size has its own shape - pick a Size to choose the aspect"; }
   if ($("imgWh")) $("imgWh").textContent = wh ? `→ ${wh.width}×${wh.height}` : "→ the style's own size";
 }
 function populateImageBasics() {

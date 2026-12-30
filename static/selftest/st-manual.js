@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.582.0", "aspect-size", "test-aspect582-ui (greyed out at Style's own, back with a Size, after a restart too; the request carries the size) - the picture itself needs an image model");
   M("3.581.0", "override-stays", "test-override581-ui (the tick and its settings through style changes, a restart and both requests; 3.580.0 fails 7 of 10)");
   M("3.581.0", "gallery-save", "the same test looks at a Gallery and an Assets picture");
   M("3.580.0", "slider-box", "test-slidebox580-ui (17 sliders: the box stays in the view, the first one is reached and moved with the mouse; 3.579.0 fails)");
