@@ -17071,6 +17071,20 @@ Also new in the ✈ panel: **Tunnel** and **Strength** now put their colours on 
 sound is counted, fans hanging under a wing take load off its root, *Strength* has the cabin's pressure, and flaps no longer push an airliner's nose down on the approach.
 
 
+## ✨ Photo of a Daz figure keeps the hair and the clothes (3.579.0)
+
+A photo made from the Sketcher is made in two steps: the model is made real on a plain grey backdrop, then the grey is filled with the place. The model used to be cut out by
+the outline of the 3D figure. A Daz figure is bald and bare, so hair, a loose shirt and wide jeans were cut away at the edge of the skull and the body.
+
+Now the outline is read from the photo itself: everything that hangs together with the figure and is not the grey backdrop stays - hair, clothes, a hat, fingers and toes. The
+edge is no longer trimmed; the grey in it is taken out and the new place mixed in, so there is no line round the person.
+
+- Write the hair and the clothes in the prompt when the figure has none: *blonde man wearing blue jeans and a black t-shirt standing by a lake*.
+- It works the same when the figure is put into a picture of yours (a reference whose Type is *environment*).
+- A shadow on the floor is not part of the person: the new place gets its own.
+- When the image model draws a place in the first step although it was asked for plain grey, there is no plain backdrop to read: then the 3D outline is used, as before.
+- Clothes in nearly the same grey as the backdrop are the hard case. Name another colour if a piece goes missing.
+
 ## ✨ Photo names only what you see, ✂ Section through a house, and the A310's cabin (3.570.0)
 
 **✨ Photo** and the prompt docker's **✏ Edit (Sketcher)** tell the image model what the camera sees of a building, and nothing else. Before, everything in the house was

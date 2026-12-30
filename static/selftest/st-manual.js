@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.579.0", "daz-cut", "test-dazcut579 and -ui (hair and a loose shirt outside the figure's outline stay, the rim is clean) - the photo itself needs an image model");
   M("3.578.0", "morph", "test-morph578 and -ui (what is what, half way, backwards, by itself) - whether it looks smooth on your screen is for a person");
   M("3.578.0", "morph-ppt", "test-morph578 (the file's words, names and times, and back in again) - PowerPoint itself is on your computer");
   M("3.578.0", "slidefilm", "test-morph578-ui (made, as long as said, stopped without leftovers) - the look and the 4K time are yours");

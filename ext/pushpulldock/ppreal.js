@@ -132,7 +132,7 @@
     const what = w.view ? w.parts[0] + (w.parts.length > 1 ? ", with " + listOf(w.parts.slice(1)) : "") : w.building ? "a building with " + listOf(w.parts) : listOf(w.parts);
     return "Convert {img1}: Turn this 3D render into a photorealistic photograph of " + what + "."
       + (w.materials.length ? " Real materials: " + listOf(w.materials) + "." : w.made ? " Everything in the materials the real thing is made of: paint, metal, glass, rubber, fabric where they belong." : " Real, natural materials.")
-      + (w.people ? " Each person is a real person in exactly the same pose, body shape, hair and clothes, with real skin." : "")   // 2.985.0
+      + (w.people ? " Each person is a real person in exactly the same pose and body shape, with real skin. Hair and clothes are the render's; where the render has none, give them the hair and clothes the words below say, in their natural shape - they may stand out past the figure's outline." : "")   // 2.985.0
       + ((w.notes || []).length ? " " + w.notes.join(" ") : "")   // 3.570.0
       + " Show only what is in the render and add nothing else. Natural daylight, soft shadows, no outlines, DSLR photo.";   // naming what NOT to add would prompt it
   }
@@ -298,6 +298,85 @@
     for (let x = 0; x < w; x++) { let n = 0; for (let y = -g; y < h; y++) { if (y + g < h && row[(y + g) * w + x]) n++; if (y - g - 1 >= 0 && row[(y - g - 1) * w + x]) n--; if (y >= 0) out[y * w + x] = n > 0 ? 1 : 0; } }
     return out;
   }
+  /* 3.579.0 (Tim: "fix the daz generation, it seems to be cutting too much away"): the model was cut out of step 1's photo by the RENDER's silhouette. A DAZ figure is
+     bald and bare, so the hair, a loose shirt and the jeans the photo has outside that outline were thrown away (the lake picture: a skull's edge with new hair painted
+     behind it), and 6 px more all round it "so no grey halo stays". The outline is now read from the PHOTO: step 1 keeps the flat backdrop, so whatever is not backdrop and
+     hangs together with the model belongs to it; the rim is un-mixed from the grey (softEdge) instead of cut off. */
+  /** the photo's plain backdrop (pure): each colour as a smooth surface over the picture (it is never one even grey), fitted to what lies outside the model, twice round the
+   *  outliers -> {at(x, y, out), T (how far a pixel must be off to be something else)} | null when it is not plain (step 1 drew a place after all) */
+  function backdropOf(d, alpha, w, h) {
+    const st = Math.max(2, Math.round(Math.max(w, h) / 256)), P = [];
+    for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) if (alpha[y * w + x] < 128) P.push(x, y);
+    const n = P.length / 2; if (n < 200) return null;
+    const med = [0, 1, 2].map((k) => { const v = []; for (let i = 0; i < n; i++) v.push(d[(P[i * 2 + 1] * w + P[i * 2]) * 4 + k]); v.sort((a, b) => a - b); return v[n >> 1]; });
+    const base = (x, y) => { const u = x / w - 0.5, v = y / h - 0.5; return [1, u, v, u * u, u * v, v * v]; };
+    let C = med.map((m) => [m, 0, 0, 0, 0, 0]), lim = 24, inl = 0, sd = 0;
+    const val = (c, b) => c[0] + c[1] * b[1] + c[2] * b[2] + c[3] * b[3] + c[4] * b[4] + c[5] * b[5];
+    for (let round = 0; round < 3; round++) {
+      const A = Array.from({ length: 6 }, () => new Float64Array(9)); inl = 0; sd = 0;
+      for (let i = 0; i < n; i++) {
+        const x = P[i * 2], y = P[i * 2 + 1], o = (y * w + x) * 4, b = base(x, y); let off = 0, sq = 0;
+        for (let k = 0; k < 3; k++) { const e = d[o + k] - val(C[k], b); off = Math.max(off, Math.abs(e)); sq += e * e; }
+        if (off > lim) continue; inl++; sd += sq / 3;
+        for (let r = 0; r < 6; r++) { for (let c = 0; c < 6; c++) A[r][c] += b[r] * b[c]; for (let k = 0; k < 3; k++) A[r][6 + k] += b[r] * d[o + k]; }
+      }
+      if (inl < n * 0.6) return null; sd = Math.sqrt(sd / inl);
+      for (let r = 0; r < 6; r++) A[r][r] += 1e-6 * inl;
+      for (let c = 0; c < 6; c++) { let p = c; for (let r = c + 1; r < 6; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; const t = A[c]; A[c] = A[p]; A[p] = t; for (let r = 0; r < 6; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let q = c; q < 9; q++) A[r][q] -= f * A[c][q]; } }
+      C = [0, 1, 2].map((k) => A.map((row, r) => row[6 + k] / row[r])); lim = Math.max(10, Math.min(24, 5 * sd));
+    }
+    return { T: Math.max(12, Math.min(26, 5 * sd)), share: inl / n, sd, at: (x, y, out) => { const b = base(x, y); out[0] = val(C[0], b); out[1] = val(C[1], b); out[2] = val(C[2], b); return out; } };
+  }
+  /** what the photo really shows of the model (pure): the render's silhouette, + everything joined to it that is not the backdrop (hair, loose clothes, a hat), - its rim
+   *  where the photo has backdrop. A shadow (the backdrop only darker) is not part of it; with people a neutral dark beside the body above the feet is (grey clothes, grey
+   *  hair). -> {alpha (0 | 255), bg, grown, cut} ; bg null = the backdrop is not plain or it ran away over the picture: the silhouette as it was */
+  function photoAlpha(alpha, d, w, h, opt) {
+    const N = w * h, same = { alpha, bg: null, grown: 0, cut: 0 }, bg = backdropOf(d, alpha, w, h); if (!bg) return same;
+    const L = Math.max(w, h), T = bg.T, kind = new Uint8Array(N), b = [0, 0, 0]; let area = 0, y0 = h, y1 = -1;   // kind: 0 backdrop, 1 something, 2 a shadow or a neutral dark
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      if (alpha[i] >= 128) { area++; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      bg.at(x, y, b); const r = d[i * 4] - b[0], g = d[i * 4 + 1] - b[1], q = d[i * 4 + 2] - b[2], l = (r + g + q) / 3, c = Math.max(r, g, q) - Math.min(r, g, q);
+      if (c > T * 0.9) kind[i] = 1; else if (l > T) kind[i] = 1; else if (l < -T) kind[i] = (b[0] + b[1] + b[2]) / 3 + l > 0.5 * (b[0] + b[1] + b[2]) / 3 ? 2 : 1;
+    }
+    if (!area) return same;
+    const feet = y1 - 0.22 * (y1 - y0), reach = Math.round(0.04 * L), out = new Uint8Array(N), far = new Int32Array(N), Q = new Int32Array(N); let a = 0, z = 0, grown = 0;
+    for (let i = 0; i < N; i++) if (alpha[i] >= 128) { out[i] = 255; Q[z++] = i; }
+    while (a < z) {   // out from the silhouette, step by step
+      const i = Q[a++], x = i % w, y = (i - x) / w;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X;
+        if (out[j] || !kind[j] || (kind[j] === 2 && !(opt && opt.people && Y < feet && far[i] < reach))) continue;
+        out[j] = 255; far[j] = far[i] + 1; Q[z++] = j; grown++;
+      }
+    }
+    if (grown > 1.2 * area + 0.03 * N) return same;
+    const deep = Math.max(2, Math.round(0.012 * L)); let cut = 0, edge = [];   // in from the outside: the rim where the photo has plain backdrop
+    for (let i = 0; i < N; i++) if (!out[i]) edge.push(i);
+    for (let s = 0; s < deep && edge.length; s++) { const nx = []; for (const i of edge) { const x = i % w, y = (i - x) / w; [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y ? i - w : -1, y < h - 1 ? i + w : -1].forEach((j) => { if (j >= 0 && out[j] && !kind[j]) { out[j] = 0; cut++; nx.push(j); } }); } edge = nx; }
+    const fill = []; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (out[i]) continue; let k = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (out[i + dy * w + dx]) k++; if (k >= 6) fill.push(i); }
+    fill.forEach((i) => { out[i] = 255; });   // pinholes
+    return { alpha: out, bg, grown, cut };
+  }
+  /** the model's rim over the new place (pure): `photo`'s pixel there is the model mixed with the grey backdrop; how much is the model comes from the model's own colour just
+   *  inside, the grey's part is swapped for the place's colour. In `sel` within `r` px of the model only -> how many */
+  function softEdge(out, photo, real, sel, w, h, r) {
+    if (!real || !real.bg) return 0; const al = real.alpha, b = [0, 0, 0], R = r + 2; let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (!sel[i]) continue; const o = i * 4; real.bg.at(x, y, b);
+      const p0 = photo[o] - b[0], p1 = photo[o + 1] - b[1], p2 = photo[o + 2] - b[2]; let close = 1e9, m = -1, off = 1e9, m2 = -1, big = 900;
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+        const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (!al[j]) continue; const q = dx * dx + dy * dy; if (q < close) close = q;
+        const f0 = photo[j * 4] - b[0], f1 = photo[j * 4 + 1] - b[1], f2 = photo[j * 4 + 2] - b[2], e = f0 * f0 + f1 * f1 + f2 * f2; if (e < 900) continue;
+        const t = Math.max(0, Math.min(1, (p0 * f0 + p1 * f1 + p2 * f2) / e)), v = (p0 - t * f0) ** 2 + (p1 - t * f1) ** 2 + (p2 - t * f2) ** 2 + q;   // the model's colour that explains this pixel best - skin by skin, not by the shirt beside it
+        if (!sel[j]) { if (v < off) { off = v; m = t; } } else if (e > big) { big = e; m2 = t; }   // a finger or a strand too thin to have an inside: its strongest pixel
+      }
+      if (close > r * r) continue; if (m < 0) m = m2;
+      if (m < 0) { if (al[i]) { for (let c = 0; c < 3; c++) out[o + c] = photo[o + c]; n++; } continue; }   // the model is as grey as the backdrop here: nothing to un-mix
+      m = Math.min(1, 1.08 * m); if (!close && m < 0.35) m = 0.35;
+      if (m < 0.04) continue; for (let c = 0; c < 3; c++) out[o + c] = Math.max(0, Math.min(255, Math.round(photo[o + c] + (1 - m) * (out[o + c] - b[c])))); n++;
+    }
+    return n;
+  }
   /** paint the selection green in RGBA data (Krita FillMode.green); -> how many pixels */
   function greenFill(data, sel) { let n = 0; for (let i = 0; i < sel.length; i++) if (sel[i]) { data[i * 4] = 0; data[i * 4 + 1] = 255; data[i * 4 + 2] = 0; data[i * 4 + 3] = 255; n++; } return n; }
   /** 3.230.0 (Tim: "when i render an image from sketcher with qwen 2.1 it always puts a green outline around the object being rendered, i
@@ -415,7 +494,7 @@
     });
     return c;
   }
-  const api = { thingOf, unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, archLook, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
+  const api = { thingOf, backdropOf, photoAlpha, softEdge, unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, archLook, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   const doc = root.document; if (!doc) return;
   const $ = (id) => doc.getElementById(id);
@@ -573,6 +652,7 @@
     }
     const out = f2.d; for (let i = 0; i < sel.length; i++) if (!sel[i]) { out.data[i * 4] = base.data[i * 4]; out.data[i * 4 + 1] = base.data[i * 4 + 1]; out.data[i * 4 + 2] = base.data[i * 4 + 2]; out.data[i * 4 + 3] = 255; }
     R.unkeyed = unkey(out.data, sel, w, h, Math.max(3, Math.round(0.012 * Math.max(w, h))));   // 3.230.0: no green rim round the model
+    if (o.photo) R.edged = softEdge(out.data, o.photo, R.real, sel, w, h, 4);   // 3.579.0
     R.shots.fill = { green: c, mask: m };
     return { data: out, job, left, again };
   }
@@ -686,22 +766,23 @@
     }
     const notes = best.ok ? [] : [best.why === "shape" ? "step 1 did not keep the model's shape - try another edit model" : "it still looks like the 3D model - try another edit model or more words"];
     // ---- STEP 2: the place
+    const real = R.real = p.mode === "own" ? { alpha, bg: null, grown: 0, cut: 0 } : photoAlpha(alpha, best.d.data, w, h, { people: !!(scene && scene.people) }), A2 = real.alpha;   // 3.579.0: the outline the photo has, not the render's
     let out = best.d, fill = null, step2 = "none";
     if (p.mode !== "own") {
       const what = scene && scene.any ? scene.view ? scene.parts[0] : (scene.building ? "a building with " : "") + listOf(scene.parts) : "";
       try {
         if (p.mode === "place") {   // the model cut out onto the environment picture, only its edge band blended
           const env = await coverData(p.env.src, w, h); if (!env) throw new Error("the environment picture could not be read");
-          const L = Math.max(w, h), bg = bgMask(alpha, w, h, Math.max(1, Math.round(0.004 * L))), inv = new Uint8Array(alpha.length);
-          for (let i = 0; i < inv.length; i++) inv[i] = alpha[i] >= 128 ? 0 : 255;
+          const L = Math.max(w, h), bg = bgMask(A2, w, h, real.bg ? 2 : Math.max(1, Math.round(0.004 * L))), inv = new Uint8Array(alpha.length);
+          for (let i = 0; i < inv.length; i++) inv[i] = A2[i] >= 128 ? 0 : 255;
           const grown = bgMask(inv, w, h, Math.max(3, Math.round(0.03 * L))), ring = new Uint8Array(alpha.length), comp = new ImageData(new Uint8ClampedArray(best.d.data), w, h);
           for (let i = 0; i < bg.length; i++) { if (bg[i]) { comp.data[i * 4] = env.data[i * 4]; comp.data[i * 4 + 1] = env.data[i * 4 + 1]; comp.data[i * 4 + 2] = env.data[i * 4 + 2]; comp.data[i * 4 + 3] = 255; } ring[i] = grown[i] && bg[i] ? 1 : 0; }
           out = comp; step2 = "placed";
-          fill = await fillPass(R, comp, ring, { prompt: () => ringPrompt(text), ref: null, greenOnly: true, label: tag + " step 2 of 2: the model put into the place" });
+          fill = await fillPass(R, comp, ring, { prompt: () => ringPrompt(text), ref: null, greenOnly: true, photo: best.d.data, label: tag + " step 2 of 2: the model put into the place" });
           if (fill) { out = fill.data; step2 = "placed+blended"; }
         } else {                    // the grey round the model painted green and filled
-          const sel = bgMask(alpha, w, h, Math.max(2, Math.round(0.006 * Math.max(w, h)))), ref = p.style ? await refBlobOf(p.style.src) : null;
-          fill = await fillPass(R, best.d, sel, { prompt: (withRef, strict) => fillPrompt(text, withRef, strict, what), ref, label: tag + " step 2 of 2: the place round the model" });
+          const sel = bgMask(A2, w, h, real.bg ? 2 : Math.max(2, Math.round(0.006 * Math.max(w, h)))), ref = p.style ? await refBlobOf(p.style.src) : null;
+          fill = await fillPass(R, best.d, sel, { prompt: (withRef, strict) => fillPrompt(text, withRef, strict, what), ref, photo: best.d.data, label: tag + " step 2 of 2: the place round the model" });
           if (fill) { out = fill.data; step2 = "filled"; }
         }
         if (fill && fill.left > GREY_LEFT) notes.push(p.mode === "place" ? "the edge band stayed green" : "some of the place is still a plain backdrop");
@@ -727,7 +808,7 @@
     if (IE && shown("imageeditdock")) try { IE.load(url, "📷 " + saved.name, !!(IE.S && IE.S.w)); } catch (e) { /* fine */ }
     say(tag + (notes.length ? " ⚠ " : " ") + "a real photo of the model - in the Image assets as " + saved.name + (notes.length ? " (" + notes.join("; ") + ")" : "") + (S.runs > 1 ? " · " + (S.runs - 1) + " more being made" : ""));
     S.last = { k: R.k, asset: saved.name, url, job: best.job, fillJob: fill ? fill.job : null, mode: p.mode, step2, change: best.change, corr: best.corr, ok: best.ok, why: best.why, retried,
-      left: fill ? fill.left : null, fillAgain: !!(fill && fill.again), notes, uses, faceAngle: p.faceAngle, faceOut: (p.faceOut || []).length, gallery: gal && gal.name, steps: (R.outs || []).slice() };
+      left: fill ? fill.left : null, fillAgain: !!(fill && fill.again), notes, uses, faceAngle: p.faceAngle, faceOut: (p.faceOut || []).length, gallery: gal && gal.name, outline: { read: !!real.bg, grown: real.grown, cut: real.cut }, steps: (R.outs || []).slice() };
     try { if (root.H3TestEvent) root.H3TestEvent("sketcher_real", saved.name); } catch (e) { /* fine */ }
     return S.last;
   }

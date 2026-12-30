@@ -59,7 +59,7 @@ check("ext.json loads pparchtoggle.js (after ppdocks.js)", ej.scripts.indexOf("p
 // ✨ Photo
 const RL = require(path.join(ROOT, "ext/pushpulldock/ppreal.js"));
 const w = RL.sceneWords({}, [], { daz: 2 });
-check("sceneWords: the DAZ characters shown = people; the lead keeps their pose, body, hair and clothes - not \"a building\"", w.parts.join() === "2 people" && !w.building && /photograph of 2 people\./.test(RL.leadFor(w)) && /same pose, body shape, hair and clothes/.test(RL.leadFor(w)), RL.leadFor(w));
+check("sceneWords: the DAZ characters shown = people; the lead keeps their pose, body, hair and clothes - not \"a building\"", w.parts.join() === "2 people" && !w.building && /photograph of 2 people\./.test(RL.leadFor(w)) && /same pose and body shape, with real skin\. Hair and clothes are the render.s; where the render has none/.test(RL.leadFor(w)), RL.leadFor(w));
 check("…with a person of the model's own + one character: 2 people", RL.sceneWords({ items: [{ type: "person" }] }, [], { daz: 1 }).parts.join() === "2 people");
 check("…no characters: the words as before", !/same pose/.test(RL.leadFor(RL.sceneWords({ rooms: [{ closed: true }] }, [], {}))));
 const rl = rd("ext/pushpulldock/ppreal.js"), vw = rd("ext/pushpulldock/ppview.js");
