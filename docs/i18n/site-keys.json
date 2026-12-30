@@ -1,6 +1,6 @@
 {
     "about": "the tigerart.com.au website's words (tigerart: php scripts/site-i18n.php export <bitgen>) - a language pack's site.json translates them",
-    "count": 1651,
+    "count": 1652,
     "keys": [
         "\"RunPod does not know the endpoint\"",
         "\"RunPod refused the API key\"",
@@ -1177,6 +1177,7 @@
         "The image editor with a car's Blender scene open on a layer and the Blender scene tools beside it",
         "The image editor with a red rectangle and the red words BITGEN STUDIO below it",
         "The image editor with four downlights placed on the ceiling of a living room photo, their cones and the ceiling plane drawn over it",
+        "The image editor: the A310's livery being painted over a side view, with its layers on the right",
         "The import report: inputs, output, controls",
         "The installer colours its lines: finished steps green, the step running now a lighter green, warnings orange, errors red. When a step is long and quiet, it says it is still working - it has not stalled.",
         "The installing guide, the changelog and the technical reference are in English.",
