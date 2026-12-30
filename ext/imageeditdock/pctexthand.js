@@ -131,7 +131,7 @@
       const L = E.layer(); if (!isText(L)) return b0.apply(this, arguments);
       const q = (id) => o.querySelector("#" + id);
       const setAll = (label, f) => { E.setLayer(L, label, (x) => { let runs = x.text.runs || []; const len = String(x.text.str || "").length; for (const i of sel) runs = R.applyRun(runs, i, i + 1, f(R.styleAt(x.text, i)), len, x.text); x.text.runs = runs; if (!runs.length) delete x.text.runs; }); E.drawOverlay(); E.renderOptions(); };
-      o.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); }));
+      o.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.blur(); }));
       if (q("thDx")) q("thDx").onchange = (e) => setAll("letters ↔", () => ({ dx: +e.target.value || null }));
       if (q("thBl")) q("thBl").onchange = (e) => setAll("letters ↕", () => ({ baseline: +e.target.value || null }));
       if (q("thRot")) q("thRot").onchange = (e) => setAll("turn letters", () => ({ rot: +e.target.value || null }));
@@ -163,7 +163,7 @@
         + (lk !== "none" ? `<label title="How far the words sit from the mark (px)">⇥ <input type="number" id="thInd" min="0" max="1000" value="${Math.round(t.list.indent != null ? t.list.indent : (+t.size || 48) * 1.3)}" style="width:50px"></label>` : "");
       ob.appendChild(span);
       const q = (id) => span.querySelector("#" + id);
-      span.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); }));
+      span.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.blur(); }));
       q("thDrop").onchange = (e) => { const n = +e.target.value; E.setLayer(L, n ? `drop cap ${n} lines` : "no drop cap", (x) => { if (n) x.text.dropcap = Object.assign({}, x.text.dropcap || {}, { lines: n }); else delete x.text.dropcap; }); };
       q("thList").onchange = (e) => { const k = e.target.value; E.setLayer(L, k === "none" ? "no list" : "list", (x) => { if (k === "none") delete x.text.list; else x.text.list = Object.assign({}, x.text.list || {}, { kind: k }); }); ob.dataset.lid = ""; E.propbar.render(); };
       if (q("thInd")) q("thInd").onchange = (e) => { E.setLayer(L, "list indent", (x) => { x.text.list = Object.assign({}, x.text.list, { indent: Math.max(0, +e.target.value || 0) }); }); };

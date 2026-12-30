@@ -1,6 +1,11 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.578.0": [
+      {"id": "morph", "text": "🎞 Slides ▸ right-click a slide ▸ ⧉ Duplicate slide for a Morph ▸ move, resize and recolour things on the copy, change its title ▸ ▷ Try, then ▶ Present. Is it smooth, and does it move what you expect? Something that does not find its partner: give both the same Name."},
+      {"id": "morph-ppt", "text": "🎞 Slides ▸ ⤓ PowerPoint and open the file in your PowerPoint: does its Morph do the same? (bitGen's file could only be checked against the format, not in PowerPoint itself.)"},
+      {"id": "slidefilm", "text": "🎞 Slides ▸ 🎬 Film ▸ Make the film ▸ Gallery ▸ Video ▸ onto the Timeline: is the film as you saw it in the show? How long does it take in 4K on your computer?"}
+    ],
     "3.577.0": [
       {"id": "dials", "text": "✈ 🎁 Examples ▸ The A310 airliner ▸ ✈ Aerospace ▸ A310 airliner ▸ ▶ Fly ▸ Cockpit ▸ Dials, then Engines, and the mouse wheel to go closer. Do the dials, knobs and switches look like your pictures now? What is still wrong? Is it smooth on your card?"},
       {"id": "dials-tb", "text": "✈ The same in the Tobago TB10: the dials, the radios' knobs, and at night (N twice). Then ✈ Push to Flight Simulator 2024 again: are the cases and knobs there too?"},

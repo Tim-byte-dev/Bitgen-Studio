@@ -1582,7 +1582,7 @@
       const sc = selCanvas();
       const d = makeLayer(L.name + (sc ? (cut ? " (cut)" : " (selection)") : " copy")), g = ctx(d.canvas);
       g.drawImage(L.canvas, 0, 0);
-      if (sc) { g.globalCompositeOperation = "destination-in"; g.drawImage(sc, 0, 0); }
+      if (sc) { g.save(); g.globalCompositeOperation = "destination-in"; g.drawImage(sc, 0, 0); g.restore(); }      // 3.578.0: put back - it stayed so, and the next resize or brush stroke on that layer emptied it
       if (cut && sc) {
         const copy = beginPx(L), lg = ctx(L.canvas); lg.save(); lg.globalCompositeOperation = "destination-out"; lg.drawImage(sc, 0, 0); lg.restore();
         const px = endPx(L, copy, null, "cut");

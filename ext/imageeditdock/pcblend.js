@@ -774,7 +774,7 @@
       ob.appendChild(el);
       const set = (label, patch) => { E.setLayer(L, label, (x) => { x.vblend = Object.assign({}, x.vblend, patch); D.rasterize(x); }); E.renderOptions(); E.drawOverlay(); if (E.propbar.render) E.propbar.render(); };
       const n = el.querySelector("#pbBlN"), s = el.querySelector("#pbBlSp");
-      for (const x of [n, s]) if (x) x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); });
+      for (const x of [n, s]) if (x) x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.blur(); });
       if (n) n.onchange = () => set("blend steps", { steps: clamp(Math.round(+n.value || 1), 1, 500) });
       if (s) s.onchange = () => set("blend spacing", { space: clamp(+s.value || 40, 1, 4000) });
       el.querySelector("#pbBlTool").onclick = () => { E.setTool("blend"); };

@@ -13,7 +13,10 @@
           .slbar select, .slbar input[type=text], .slbar input[type=number] { font-size: 12px; width: auto; }
           .slbar input[type=number] { width: 52px; }
           #slidesdock .slbar select, #slidesdock .slbar input[type=text], #slidesdock .slbar input[type=number] { height: 24px; padding: 1px 4px; box-sizing: border-box; min-width: 0; }
-          #slidesdock #slFont { width: 120px; } #slidesdock #slTrans { width: 80px; }
+          #slidesdock #slFont { width: 120px; } #slidesdock #slTrans { width: 80px; } #slidesdock #slTsec, #slidesdock #slStay { width: 52px; } #slidesdock #slItName { width: 92px; } #slidesdock #slBox { display: inline-flex; gap: 5px; align-items: center; } #slidesdock #slBox input { width: 50px; }
+          .slmenu .slshp { display: flex; gap: 2px; align-items: center; cursor: default; } .slmenu .slshp span { padding: 1px 6px; border-radius: 4px; cursor: pointer; font-size: 16px; } .slmenu .slshp span:hover { background: var(--tiger); color: #111; }
+          #slFilmBox { position: absolute; right: 12px; top: 12px; width: 330px; z-index: 9; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 9px; box-shadow: 0 8px 30px rgba(0,0,0,.5); font-size: 13px; }
+          #slFilmBox .hd2 { display: flex; align-items: center; justify-content: space-between; } #slFilmBox small, #slFilmLen { color: var(--dim); } #slFilmBox input { width: 64px; } #slFilmMsg.bad { color: var(--bad, #e06c5c); }
           #slidesdock .slbar label { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
           .slbar input[type=color] { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); background: none; }
           #slFile { width: 150px; }
@@ -132,6 +135,7 @@
           <button class="ghost" type="button" id="slImport" title="Open a PowerPoint file (.pptx) as a presentation">⤒ Open PowerPoint</button>
           <button class="ghost" type="button" id="slExport" title="Save as a PowerPoint file (.pptx) - downloaded and kept in the slides folder">⤓ PowerPoint</button>
           <button class="ghost" type="button" id="slPdf" title="Save as a PDF - every slide (▾ with the speaker notes) - downloaded and kept in the slides folder">⤓ PDF ▾</button>
+          <button class="ghost" type="button" id="slFilm" title="The presentation as a film (.mp4) with all its transitions - it goes into the Gallery ▸ Video, from there onto the Timeline">🎬 Film</button>
           <span class="sep"></span>
           <button class="ghost" type="button" id="slAiBtn" title="✨ The LLM: make slides about something / from a text or an outline (with pictures from the image style), rewrite this slide, make it shorter, fix its words, write its speaker notes">✨ AI ▾</button>
           <span class="sep"></span>
@@ -169,7 +173,13 @@
           <button class="ghost" type="button" id="slBack" title="Send to back">⇣</button>
           <button class="ghost" type="button" id="slDel" title="Delete (Del)">🗑</button>
           <span class="sep"></span>
-          <label title="How this slide comes in when presenting">Transition <select id="slTrans"><option value="none">None</option><option value="fade">Fade</option><option value="push">Push</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
+          <label title="How this slide comes in when presenting">Transition <select id="slTrans"><option value="none">None</option><option value="fade">Fade</option><option value="push">Push</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option><option value="morph">Morph</option></select></label>
+          <label title="How many seconds the transition takes (empty = 1.2 for a morph, 0.45 for the others)">for <input type="number" id="slTsec" min="0.1" max="20" step="0.1" placeholder="auto"> s</label>
+          <button class="ghost" type="button" id="slTry" title="Play this slide's transition here">▷ Try</button>
+          <label title="The show goes on by itself after so many seconds (empty = on a click). The film uses it too">Next after <input type="number" id="slStay" min="0.1" max="3600" step="0.5" placeholder="click"> s</label>
+          <span class="sep"></span>
+          <label title="Morph: things with the same name on two slides are one thing - it moves from the one place to the other. A duplicated slide needs no names">Name <input type="text" id="slItName" maxlength="60" spellcheck="false" placeholder="for Morph"></label>
+          <span id="slBox" title="Where it is and how big (px on a slide 720 high), and how far it is turned"><label>X <input type="number" id="slX"></label><label>Y <input type="number" id="slY"></label><label>W <input type="number" id="slW" min="4"></label><label>H <input type="number" id="slH" min="4"></label><label>∠ <input type="number" id="slRot" min="-180" max="180"></label></span>
         </div>
         <div id="slMain">
           <div id="slList" tabindex="0" title="The slides - drag to reorder; right-click for more"></div>

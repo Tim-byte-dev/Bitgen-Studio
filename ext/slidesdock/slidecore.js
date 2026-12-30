@@ -20,13 +20,15 @@
  *          its shape); a line's leading TABs = its level; st.bullets "num" = 1. 2. 3.; ITEM lock (a template's bar / logo: shown,
  *          not picked by a click); an image fit "fill" + crop [l, t, r, b] (parts of the picture cut off); a table's cols
  *          [parts of its width]; a chart value may be null (a gap). paras() / picRect() / colsOf() say how all of that is drawn.
+ * 3.578.0 (Tim: "can you add morph transitions to slides"): transition "morph" (slidemorph.js); a SLIDE's tsec (seconds its transition takes; without: 1.2 for a morph, 0.45) and stay
+ *          (seconds until the show goes on by itself; without: on a click); an ITEM's name (the same name on two slides = the same thing) and k (what it is a copy of).
  */
 (function (root) {
   "use strict";
   const SIZES = { "16:9": [1280, 720], "4:3": [960, 720] };
   const FONTS = ["Calibri", "Arial", "Segoe UI", "Helvetica", "Georgia", "Times New Roman", "Verdana", "Trebuchet MS", "Garamond", "Courier New", "Impact"];
   const SHAPES = ["rect", "round", "ellipse", "triangle", "diamond", "rarrow", "larrow", "star", "line"];
-  const TRANSITIONS = ["none", "fade", "push", "wipe", "zoom"];
+  const TRANSITIONS = ["none", "fade", "push", "wipe", "zoom", "morph"];
   // the looks: background, title / text colours, the accent (shapes, bullets), fonts
   const THEMES = {
     plain:  { name: "Plain",      bg: "#ffffff", title: "#1f2328", text: "#3a3f45", accent: "#2f6fde", accent2: "#e8743b", font: "Calibri", titleFont: "Calibri" },
@@ -162,6 +164,8 @@
     if (typeof it.text === "string") o.text = it.text.slice(0, 20000);
     if (it.st) o.st = cleanSt(it.st);
     if (it.type === "shape") { o.shape = SHAPES.includes(it.shape) ? it.shape : "rect"; if (col(it.fill) || it.fill === "none") o.fill = col(it.fill) || "none"; if (col(it.line) || it.line === "none") o.line = col(it.line) || "none"; o.lw = Math.round(clamp(num(it.lw, 0), 0, 40)); }
+    if (typeof it.name === "string" && it.name.trim()) o.name = it.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 60);      // 3.578.0
+    if (typeof it.k === "string" && /^[\w-]{1,40}$/.test(it.k)) o.k = it.k;
     if (it.lock) o.lock = true;                                              // 3.520.0
     if (it.type === "image") { o.src = typeof it.src === "string" && /^media:[\w-]{1,40}$/.test(it.src) ? it.src : ""; o.fit = ["contain", "fill"].includes(it.fit) ? it.fit : "cover";
       if (o.fit === "fill" && Array.isArray(it.crop) && it.crop.length === 4) { const c = it.crop.map((v) => Math.round(clamp(num(v, 0), 0, 0.98) * 1e4) / 1e4); if (c.some(Boolean) && c[0] + c[2] < 0.99 && c[1] + c[3] < 0.99) o.crop = c; } }
@@ -183,6 +187,7 @@
         transition: TRANSITIONS.includes(s.transition) ? s.transition : "none", items: (Array.isArray(s.items) ? s.items.slice(0, 2000) : []).map((it) => cleanItem(it, W, H)).filter(Boolean) };
       if (col(s.bg)) o.bg = col(s.bg);
       if (s.hidden) o.hidden = true;
+      if (+s.tsec > 0) o.tsec = Math.round(clamp(+s.tsec, 0.1, 20) * 100) / 100; if (+s.stay > 0) o.stay = Math.round(clamp(+s.stay, 0.1, 3600) * 100) / 100;      // 3.578.0
       out.slides.push(o);
     }
     if (!out.slides.length) out.slides.push(newSlide("title", out));
@@ -251,8 +256,8 @@
   function titleOf(slide) { const t = (slide.items || []).find((i) => i.role === "title" && i.text); return t ? t.text.split("\n")[0] : ""; }
   /** move a slide from i to j */
   function moveSlide(deck, i, j) { const s = deck.slides.splice(i, 1)[0]; deck.slides.splice(clamp(j, 0, deck.slides.length), 0, s); return deck; }
-  /** a slide's copy with new ids (pictures shared) */
-  function copySlide(s) { const c = JSON.parse(JSON.stringify(s)); c.id = uid("s"); c.items.forEach((it) => { it.id = uid(); }); return c; }
+  /** a slide's copy with new ids (pictures shared); 3.578.0: each thing knows what it is a copy of, so a morph moves it however it is changed */
+  function copySlide(s) { const c = JSON.parse(JSON.stringify(s)); c.id = uid("s"); c.items.forEach((it) => { it.k = it.k || it.id; it.id = uid(); }); return c; }
   /** change a slide's layout: its placeholders' words move to the new layout's (title to title, body to body …), other items stay */
   function relayout(slide, layout, deck) {
     const fresh = layoutItems(layout, deck.w, deck.h).map((it) => Object.assign(it, { x: Math.round(it.x), y: Math.round(it.y), w: Math.round(it.w), h: Math.round(it.h) }));

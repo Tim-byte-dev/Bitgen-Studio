@@ -363,7 +363,7 @@
         + (pol ? "" : `<label title="Sharpness - how far in the inner points sit (1 - 99)">◇ <input type="number" id="pbStSh" min="1" max="99" step="1" value="${Math.round(+g.sharp || 53)}" style="width:48px"></label>`);
       ob.appendChild(sp);
       const n = sp.querySelector("#pbStN"), sh = sp.querySelector("#pbStSh");
-      for (const x of [n, sh]) if (x) x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); });
+      for (const x of [n, sh]) if (x) x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.blur(); });
       n.onchange = () => setField(pol ? "sides" : "points", clamp(Math.round(+n.value || 5), 3, 500), Lv);
       if (sh) sh.onchange = () => setField("sharp", clamp(Math.round(+sh.value || 53), 1, 99), Lv);
     });

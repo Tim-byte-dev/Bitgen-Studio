@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.578.0", "morph", "test-morph578 and -ui (what is what, half way, backwards, by itself) - whether it looks smooth on your screen is for a person");
+  M("3.578.0", "morph-ppt", "test-morph578 (the file's words, names and times, and back in again) - PowerPoint itself is on your computer");
+  M("3.578.0", "slidefilm", "test-morph578-ui (made, as long as said, stopped without leftovers) - the look and the 4K time are yours");
   M("3.577.0", "dials", "test-instr577 and -ui (cases, knobs, hands, faces, measured) - whether they look real, and how smooth it is, is for a person");
   M("3.577.0", "dials-tb", "test-instr577 and -ui, test-sim548 (the simulator's files) - the simulator itself needs your computer");
   M("3.577.0", "rob-starts", "test-robstart577 and -ui (your own talk with him, word for word; the Sketcher really builds) - how good your trained model's sofa is needs your model");

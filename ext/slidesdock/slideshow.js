@@ -9,6 +9,8 @@
  *                 (static/slideaudience.html - a second window, electron/main.js lets it open in the app) shows the slide only:
  *                 move it to the projector and double-click it for full screen. The same keys work in both windows.
  *   order(deck)   the slides shown (not hidden), pure.
+ *   3.578.0       MORPH (slidemorph.js, on a canvas over the slide, in the audience window too; back = the same way back), a slide's own time for its transition (tsec) and going on by
+ *                 itself (stay seconds after it is there; the timer's ⏸ holds it).
  */
 (function (root) {
   "use strict";
@@ -17,17 +19,22 @@
   const order = (deck) => deck.slides.map((s, i) => (s.hidden ? -1 : i)).filter((i) => i >= 0);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   let show = null;
-  const ANIM = (tr, dir) => ({ fade: "slFadeIn", zoom: "slZoomIn", wipe: "slWipeIn", push: dir < 0 ? "slPushInB" : "slPushIn" }[tr] || "slFadeIn") + " .45s ease";
+  const ANIM = (tr, dir, sec) => ({ fade: "slFadeIn", zoom: "slZoomIn", wipe: "slWipeIn", push: dir < 0 ? "slPushInB" : "slPushIn" }[tr] || "slFadeIn") + " " + (sec || 0.45) + "s ease";
 
   /** put a slide into a host (scaled by k), with its transition */
-  function place(host, el, k, tr, dir) {
+  function place(host, el, k, tr, dir, sec, from, to) {
+    if (host._morph) { host._morph.stop(); host._morph = null; }
+    if (tr === "morph" && from && show.images && root.SlideMorph) {              // 3.578.0: the moving picture lies over the slide until it stands
+      const put = () => place(host, el, k, "none", 0); try { host._morph = root.SlideMorph.show(host, from, to, "morph", { deck: S().deck(), k, secs: sec, back: dir < 0, images: show.images, first: put }); return; } catch (e) { host._morph = null; }
+    }
+    if (tr === "morph") tr = "fade";
     const wrap = host.ownerDocument.createElement("div");
     el.style.transform = `scale(${k})`; el.style.transformOrigin = "0 0"; el.style.position = "absolute"; el.style.left = "0"; el.style.top = "0";
     wrap.className = "wrap"; wrap.style.cssText = "position:absolute;inset:0;overflow:hidden"; wrap.appendChild(el);
-    const old = [...host.children];
-    if (tr && tr !== "none") wrap.style.animation = ANIM(tr, dir);
+    const old = [...host.children].filter((c) => c.className !== "slmorph");
+    if (tr && tr !== "none") wrap.style.animation = ANIM(tr, dir, sec);
     host.appendChild(wrap);
-    setTimeout(() => old.forEach((o) => o.remove()), tr && tr !== "none" ? 460 : 0);
+    setTimeout(() => old.forEach((o) => o.remove()), tr && tr !== "none" ? (sec || 0.45) * 1000 + 10 : 0);
   }
   /** fit a host to the slide's shape inside W x H; its slides scaled with it */
   function fitBox(host, W, H) {
@@ -47,8 +54,9 @@
     try { const h = a.document.getElementById("host"); if (!h) return; show.ka = fitBox(h, a.innerWidth, a.innerHeight); h.style.left = Math.round((a.innerWidth - parseFloat(h.style.width)) / 2) + "px"; h.style.top = Math.round((a.innerHeight - parseFloat(h.style.height)) / 2) + "px"; } catch (e) { /* closed */ }
   }
   function draw(dir) {
-    const d = S().deck(), i = show.list[show.at], s = d.slides[i], tr = dir === 0 ? "none" : s.transition || "none";
-    place(show.host, S().renderSlide(s, d, "show"), show.k || 1, tr, dir);
+    const d = S().deck(), i = show.list[show.at], s = d.slides[i], left = show.last != null && d.slides[show.last] ? d.slides[show.last] : null, how = dir < 0 && left ? (left.transition === "morph" ? left : s.transition === "morph" ? { transition: "fade" } : s) : s, tr = dir === 0 ? "none" : how.transition || "none", sec = root.SlideMorph ? root.SlideMorph.secs(how) : 0.45;
+    clearTimeout(show.auto); show.last = i;
+    place(show.host, S().renderSlide(s, d, "show"), show.k || 1, tr, dir, sec, left, s);
     if (show.mode === "presenter") {
       const ni = show.list[show.at + 1];
       show.next.innerHTML = "";
@@ -59,15 +67,18 @@
     }
     const a = show.aud;
     if (a && !a.closed) {
-      try { const h = a.document.getElementById("host"); if (h) { h.style.visibility = ""; a.document.body.style.background = "#000"; place(h, a.document.importNode(S().renderSlide(s, d, "show"), true), show.ka || 1, tr, dir); } } catch (e) { /* the window is going */ }
+      try { const h = a.document.getElementById("host"); if (h) { h.style.visibility = ""; a.document.body.style.background = "#000"; place(h, a.document.importNode(S().renderSlide(s, d, "show"), true), show.ka || 1, tr, dir, sec, left, s); } } catch (e) { /* the window is going */ }
     }
     if (show.cnt) show.cnt.textContent = `${show.at + 1} / ${show.list.length}`;
     if (show.mode === "show") show.box.style.background = "#000";
     show.blank = null; show.host.style.visibility = ""; show.endShown = false;
     if (root.H3Slides) root.H3Slides.St.cur = i;
+    if (s.stay && show.at < show.list.length - 1) { const me = show, on = () => { if (show !== me || me.blank) return; if (me.pausedAt) { me.auto = setTimeout(on, 400); return; } go(me.at + 1, 1); }; show.auto = setTimeout(on, (s.stay + (tr === "none" ? 0 : sec)) * 1000); }
   }
+  /** the pictures the morphs need, ready before the first one */
+  function pictures() { const me = show, d = S().deck(); if (!root.SlideDraw || !d.slides.some((s) => s.transition === "morph")) return; root.SlideDraw.loadImages(d, d.slides.filter((s) => !s.hidden)).then((m) => { me.images = m; }, () => { /* it fades */ }); }
   function blankOn(white) {
-    show.blank = true; show.host.style.visibility = "hidden"; if (show.mode === "show") show.box.style.background = white ? "#fff" : "#000";
+    clearTimeout(show.auto); show.blank = true; show.host.style.visibility = "hidden"; if (show.mode === "show") show.box.style.background = white ? "#fff" : "#000";
     const a = show.aud; if (a && !a.closed) try { a.document.getElementById("host").style.visibility = "hidden"; a.document.body.style.background = white ? "#fff" : "#000"; } catch (e) { /* fine */ }
   }
   function blankOff() { show.blank = null; draw(0); }
@@ -76,7 +87,7 @@
     if (at >= show.list.length) {
       if (show.mode === "presenter") return;
       if (show.endShown) return stop();
-      show.endShown = true; show.host.innerHTML = ""; const e = doc.createElement("div"); e.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font:20px sans-serif"; e.textContent = "The end of the presentation - click or press a key to leave"; show.host.appendChild(e); if (show.cnt) show.cnt.textContent = ""; return;
+      show.endShown = true; clearTimeout(show.auto); show.last = null; show.host.innerHTML = ""; const e = doc.createElement("div"); e.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font:20px sans-serif"; e.textContent = "The end of the presentation - click or press a key to leave"; show.host.appendChild(e); if (show.cnt) show.cnt.textContent = ""; return;
     }
     show.at = Math.max(0, at); draw(dir == null ? 1 : dir);
   }
@@ -126,7 +137,7 @@
     show.onFs = () => { if (show && show.fs && !doc.fullscreenElement) stop(); };
     doc.addEventListener("fullscreenchange", show.onFs);
     try { const p = box.requestFullscreen && box.requestFullscreen(); if (p && p.then) p.then(() => { if (show) show.fs = true; }).catch(() => { /* a window is enough */ }); } catch (e) { /* fine */ }
-    size(); box.focus(); draw(0);
+    size(); box.focus(); pictures(); draw(0);
     return true;
   }
   /* ---------------------------------------------------------------- the presenter view */
@@ -159,7 +170,7 @@
     };
     show.timer = setInterval(tick, 500); tick();
     openAudience();
-    size(); box.focus(); draw(0);
+    size(); box.focus(); pictures(); draw(0);
     return true;
   }
   function openAudience() {
@@ -175,7 +186,7 @@
   function stop() {
     if (!show) return;
     const s = show; show = null;
-    root.removeEventListener("resize", size); clearInterval(s.timer);
+    root.removeEventListener("resize", size); clearInterval(s.timer); clearTimeout(s.auto);
     if (s.onFs) doc.removeEventListener("fullscreenchange", s.onFs);
     if (doc.fullscreenElement) { try { doc.exitFullscreen(); } catch (e) { /* fine */ } }
     if (s.aud && !s.aud.closed) { try { s.aud.close(); } catch (e) { /* fine */ } }

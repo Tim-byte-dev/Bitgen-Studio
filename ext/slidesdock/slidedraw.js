@@ -9,7 +9,7 @@
  */
 (function (root) {
   "use strict";
-  const K = () => root.SlideCore;
+  const K = () => root.SlideCore || (typeof module !== "undefined" && module.exports ? require("./slidecore.js") : null);
   /** a paragraph's lines in `width` px, broken where the page breaks them: at spaces, after a hyphen, between Chinese / Japanese /
    *  Thai letters; a word longer than a line is cut (3.520.0: also when it is not the line's first - it ran out of the box) */
   const WIDE = /[\u0e00-\u0e7f\u3000-\u30ff\u3400-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef]/;
@@ -35,10 +35,10 @@
     out.push(line.replace(/\s+$/, ""));
     return out;
   }
-  function drawText(g, it, deck, box) {
-    const L = K().textLook(it, deck), T = K().theme(deck), pad = 4, w = box.w - pad * 2;
-    g.font = `${L.i ? "italic " : ""}${L.b ? "700" : "400"} ${L.size}px '${L.font}', sans-serif`; g.textBaseline = "alphabetic";
-    const lh = L.size * 1.2, em = L.size, mw = K().markW(L) * em, rows = [];
+  /** 3.578.0: where every line of a text stands: {L (its look), font, accent, rows: [{t, x, y (its foot), mark, mx, gap (more between two words), wide}]} - for the slide and for a morph (slidemorph.js) */
+  function layout(g, it, deck, box) {
+    const L = K().textLook(it, deck), T = K().theme(deck), pad = 4, w = box.w - pad * 2, font = `${L.i ? "italic " : ""}${L.b ? "700" : "400"} ${L.size}px '${L.font}', sans-serif`;
+    g.font = font; const lh = L.size * 1.2, em = L.size, mw = K().markW(L) * em, rows = [], out = [];
     for (const p of K().paras(it.text, L)) {
       const ind = p.lvl * 1.1 * em + (p.mark ? mw : 0);
       if (!p.t) { rows.push({ t: "", ind }); continue; }
@@ -46,22 +46,28 @@
     }
     const total = rows.length * lh;
     let y = box.y + pad + (L.valign === "middle" ? (box.h - pad * 2 - total) / 2 : L.valign === "bottom" ? box.h - pad * 2 - total : 0);
-    g.save(); g.beginPath(); g.rect(box.x, box.y, box.w, box.h); g.clip();
     for (const r of rows) {
-      const base = y + L.size * 0.95;
       if (r.t) {
         // 3.520.0: the page's text-indent sits in the line, so a centred / right line moves with its mark
         const tw = g.measureText(r.t).width, x0 = box.x + pad + r.ind, room = w - r.ind;
         let x = L.align === "center" ? x0 + (room - tw) / 2 : L.align === "right" ? x0 + room - tw : x0;
         if (r.mark && L.align === "center") x = box.x + pad + (r.ind - mw) + (w - (r.ind - mw) - (tw + mw)) / 2 + mw;
-        if (r.mark) { g.fillStyle = T.accent; g.fillText(r.mark, x - mw, base); }
-        g.fillStyle = L.color;
         const gaps = L.align === "justify" && !r.last ? (r.t.match(/ /g) || []).length : 0;
-        if (gaps && "wordSpacing" in g) { g.wordSpacing = Math.max(0, room - tw) / gaps + "px"; g.fillText(r.t, x, base); g.wordSpacing = "0px"; }
-        else g.fillText(r.t, x, base);
-        if (L.u) { g.fillRect(x, base + L.size * 0.1, gaps ? room : tw, Math.max(1, L.size / 16)); }
+        out.push({ t: r.t, x, y: y + L.size * 0.95, mark: r.mark || "", mx: x - mw, gap: gaps ? Math.max(0, room - tw) / gaps : 0, wide: gaps ? room : tw });
       }
       y += lh;
+    }
+    return { L, font, accent: T.accent, rows: out };
+  }
+  function drawText(g, it, deck, box) {
+    const o = layout(g, it, deck, box), L = o.L; g.font = o.font; g.textBaseline = "alphabetic";
+    g.save(); g.beginPath(); g.rect(box.x, box.y, box.w, box.h); g.clip();
+    for (const r of o.rows) {
+      if (r.mark) { g.fillStyle = o.accent; g.fillText(r.mark, r.mx, r.y); }
+      g.fillStyle = L.color;
+      if (r.gap && "wordSpacing" in g) { g.wordSpacing = r.gap + "px"; g.fillText(r.t, r.x, r.y); g.wordSpacing = "0px"; }
+      else g.fillText(r.t, r.x, r.y);
+      if (L.u) { g.fillRect(r.x, r.y + L.size * 0.1, r.wide, Math.max(1, L.size / 16)); }
     }
     g.restore();
   }
@@ -141,7 +147,7 @@
     draw(c.getContext("2d"), slide, deck, k, await loadImages(deck, [slide]));
     return c;
   }
-  const api = { wrap, draw, drawItem, drawTable, loadImages, toCanvas };
+  const api = { wrap, layout, draw, drawItem, drawTable, loadImages, toCanvas };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.SlideDraw = api;
 })(typeof window !== "undefined" ? window : globalThis);

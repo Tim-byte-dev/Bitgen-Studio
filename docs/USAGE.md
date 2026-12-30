@@ -15549,7 +15549,7 @@ The **Mesh Fill tool** is the last tool in the Gradient group of the tool column
 - **🎨 Theme ▾**: Plain, bitGen, Night, Forest, Paper, Bold - the background, title / text colours, accent and fonts of every slide; **Bg** a slide's own background.
 - **Text**: an empty box says what goes in it; double-click (or Enter) to type, Esc / a click outside to finish; each line a paragraph (bullets in a content box). **🅃 Text**, **⬚ Shape ▾** (rectangle, rounded, ellipse, triangle, diamond, arrows, star, line - type in a shape too), **🖼 Picture** (or drop / paste one - it fills a Picture with caption slide's box).
 - **Arranging**: click / Shift+click / a box round them; drag to move (pink lines snap to the slide's middle / edges and other items; Alt = free), the white squares size (Shift keeps the shape; pictures keep theirs), arrows nudge, Ctrl+D duplicate, Ctrl+C / X / V, ⇡ front / ⇣ back, Delete. The bar: font, size, B I U, colour, alignment, top / middle / bottom, bullets, a shape's fill / line. Undo Ctrl+Z / Ctrl+Y.
-- **Speaker notes** under the slide; **Transition** per slide (fade, push, wipe, zoom).
+- **Speaker notes** under the slide; **Transition** per slide (fade, push, wipe, zoom, **morph** - see below).
 - **▶ Present** (F5) / **▶ From here** (Shift+F5): full screen; → / Space / a click = next, ← = back, a number + Enter = that slide, B / W = black / white screen, Esc = end; hidden slides skipped.
 - **Files**: 📄 New ▾ (a theme, 16:9 or 4:3), 📂 Open ▾, 💾 Save (Ctrl+S) -> the project's slides folder (.bgk); ⤓ **PowerPoint** = a .pptx (backgrounds, text with fonts / bullets, shapes, pictures, notes) downloaded and kept there.
 
@@ -15580,6 +15580,18 @@ The **Mesh Fill tool** is the last tool in the Gradient group of the tool column
 - **▦ Table** and **📊 Chart ▾** (Column, Bar, Line, Area, Pie, Doughnut) go into the slide's empty content box; their editor (also on a double-click) takes the cells / the categories, series and numbers - type them or 📋 paste from a spreadsheet. Header and banded rows, the header colour; charts in the theme's two accents. Real tables and charts in ⤓ PowerPoint (and read back by ⤒ Open PowerPoint), drawn in ⤓ PDF.
 - **🎨 Theme ▾ ▸ 🎨 Brand theme…**: background, title, text and two accent colours + fonts, a live preview; 🖼 From a logo… takes the colours out of a picture; ✔ Use in this presentation, 💾 Save brand (listed in Theme ▾ for every project - <app>/brands/).
 - **misc\reset-layout.bat** now clears the desktop app's whole cache folder (%APPDATA%\bitgen-studio-shell), copying its look settings to the backup first - the fix that brought a black window back.
+
+## 🎞 Slides - Morph: things move, grow and change from one slide to the next; the presentation as a film (3.578.0)
+
+- **How to**: right-click a slide in the list ▸ **⧉ Duplicate slide for a Morph**. Move, resize, turn or recolour what is on the copy, change its words, take things off, put new ones on. **▷ Try** plays it on the page.
+- **What happens**: a thing that is on both slides goes from its old place to its new one, with its size, turn (the short way round), colour, crop and shape - a square becomes a circle, a star an arrow. Words that are in both texts fly to where they stand now, the others come and go. What is only on one of the two slides fades. The background colour changes along.
+- **What is the same thing**: a copy knows what it is a copy of. On slides you made apart, the same words, the same picture, the title and like shapes near each other find each other. To say it yourself, give both the same **Name** (on the bar) - then a square on one slide can become the text on the next.
+- **for … s** beside Transition: how long it takes (empty: 1.2 seconds for a Morph, 0.45 for the others). **Next after … s**: the show goes on by itself after so long; a click still goes on at once. ⏸ in the presenter view holds it.
+- In the show **←** plays the Morph backwards. The audience window shows it too.
+- **PowerPoint**: ⤓ writes Morph, its seconds and *after … s* the way PowerPoint 2016 and newer have them (with the !!names their Morph goes by); an older PowerPoint shows a fade. ⤒ Open PowerPoint brings them in. A PDF has the slides as they stand.
+- **🎬 Film**: the whole presentation as an .mp4 (HD, Full HD, 4K; 30 pictures a second) with every transition. You say how long a slide stands that has no time of its own. It goes into the Gallery ▸ Video, and from there onto the Timeline for music or a voice.
+- **X, Y, W, H and ∠** on the bar: where the picked thing is, how big, how far turned - to type exact numbers. A picture keeps its shape.
+- **Right-click a shape ▸ Shape:** makes it another one; words, colours and size stay.
 
 ## 🖼 Image editor - Generate on an empty layer, shaped selections, WP layers, handle pointers, Full Screen (2.836.0)
 

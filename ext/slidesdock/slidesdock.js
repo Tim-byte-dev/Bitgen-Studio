@@ -191,6 +191,7 @@
     const on = L.querySelector(".th.on"); if (on && !St.listKeep) { const r = on.getBoundingClientRect(), lr = L.getBoundingClientRect(); if (r.top < lr.top || r.bottom > lr.bottom) on.scrollIntoView({ block: "nearest" }); }
     St.listKeep = false;
   }
+  const BOX = [["slX", "x"], ["slY", "y"], ["slW", "w"], ["slH", "h"], ["slRot", "rot"]];
   function bars() {
     const its = picked(), first = its[0], L = !first || first.type === "image" || first.type === "chart" ? null : first.type === "table" ? K().tableLook(first, D()) : K().textLook(first, D());
     const set = (id, v) => { const e = $(id); if (e && doc.activeElement !== e) e.value = v; };
@@ -201,7 +202,8 @@
     set("slColor", L ? L.color : K().theme(D()).text);
     const sh = its.find((i) => i.type === "shape"), SL = sh ? K().shapeLook(sh, D()) : null;
     set("slFill", SL && SL.fill !== "none" ? SL.fill : K().theme(D()).accent); set("slLine", SL && SL.line !== "none" ? SL.line : "#000000"); set("slLw", SL ? SL.lw : 0);
-    set("slTrans", slide().transition || "none"); set("slBg", K().bgOf(slide(), D()));
+    set("slTrans", slide().transition || "none"); set("slTsec", slide().tsec || ""); set("slStay", slide().stay || ""); { const n = $("slItName"), nm = [...new Set(its.map((i) => i.name || ""))]; if (n) { n.disabled = !its.length; if (doc.activeElement !== n) n.value = nm.length === 1 ? nm[0] : ""; } }
+    for (const [id, k] of BOX) { const e = $(id), v = [...new Set(its.map((i) => Math.round(i[k] || 0)))]; if (e) { e.disabled = !its.length; if (doc.activeElement !== e) e.value = v.length === 1 ? v[0] : ""; } } set("slBg", K().bgOf(slide(), D()));
     const f = $("slFile"); if (f && doc.activeElement !== f) f.value = St.name;
   }
   function msg(t, bad) { const m = $("slMsg"); if (!m) return; m.textContent = t || ""; m.classList.toggle("bad", !!bad); m.title = t || ""; }
@@ -242,7 +244,7 @@
   function dupItems() {
     const its = picked(); if (!its.length) return; step();
     const ids = new Set();
-    for (const it of its) { const c = K().plainRole(JSON.parse(JSON.stringify(it)), D()); c.id = K().uid(); c.x += 20; c.y += 20; delete c.lock; slide().items.push(c); ids.add(c.id); }
+    for (const it of its) { const c = K().plainRole(JSON.parse(JSON.stringify(it)), D()); c.k = c.k || c.id; c.id = K().uid(); c.x += 20; c.y += 20; delete c.lock; slide().items.push(c); ids.add(c.id); }
     St.sel = ids; changed();
   }
   function order(front) {
@@ -290,7 +292,7 @@
     step(); const ids = new Set(), s = slide();
     Object.assign(D().media, j.media || {});
     for (const it of j.items) {
-      let n = JSON.parse(JSON.stringify(it)); n.id = K().uid(); delete n.lock;
+      let n = JSON.parse(JSON.stringify(it)); n.k = n.k || n.id; n.id = K().uid(); delete n.lock;
       if (n.role && s.items.some((x) => x.role === n.role)) {      // the slide's own empty title / text box takes the words; else a plain box that looks the same
         const hole = s.items.find((x) => x.role === n.role && x.type === "text" && !String(x.text || "").trim());
         if (hole && n.type === "text") { hole.text = n.text; ids.add(hole.id); continue; }
@@ -513,11 +515,11 @@
   function listMenu(i, x, y) {
     const s = D().slides[i];
     const m = menu(x, y, `<div data-a="new">＋ New slide after this</div>${Object.entries(K().LAYOUTS).map(([k, n]) => `<div data-a="new:${k}" style="padding-left:28px">${esc(n)}</div>`).join("")}<hr>`
-      + `<div data-a="dup">⧉ Duplicate slide</div><div data-a="hide">${s.hidden ? "👁 Show in the presentation" : "🙈 Hide in the presentation"}</div><div data-a="up">▲ Move up</div><div data-a="down">▼ Move down</div><hr><div data-a="del">🗑 Delete slide</div>`);
+      + `<div data-a="dup">⧉ Duplicate slide</div><div data-a="morph">⧉ Duplicate slide for a Morph</div><div data-a="hide">${s.hidden ? "👁 Show in the presentation" : "🙈 Hide in the presentation"}</div><div data-a="up">▲ Move up</div><div data-a="down">▼ Move down</div><hr><div data-a="del">🗑 Delete slide</div>`);
     m.addEventListener("click", (e) => {
       const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; m.remove();
       if (a.a === "new") addSlide(null, i + 1); else if (a.a.startsWith("new:")) addSlide(a.a.slice(4), i + 1);
-      else if (a.a === "dup") dupSlide(i); else if (a.a === "del") delSlide(i);
+      else if (a.a === "dup") dupSlide(i); else if (a.a === "morph") { dupSlide(i); slide().transition = "morph"; changed(); msg("⧉ a copy that comes in with Morph - move, resize or recolour what is on it, then ▷ Try"); } else if (a.a === "del") delSlide(i);
       else if (a.a === "up") moveSlide(i, i - 1); else if (a.a === "down") moveSlide(i, i + 1);
       else if (a.a === "hide") { step(); s.hidden = !s.hidden || undefined; changed(); }
     });
@@ -527,7 +529,7 @@
   function menu(x, y, html) {
     doc.querySelectorAll(".slmenu").forEach((m) => m.remove());
     const m = doc.createElement("div"); m.className = "slmenu"; m.innerHTML = html; m.style.left = Math.round(x) + "px"; m.style.top = Math.round(y) + "px";
-    doc.body.appendChild(m);
+    doc.body.appendChild(m); m.addEventListener("mousedown", (e) => { if (!e.target.closest("input, select, textarea, label")) e.preventDefault(); });      // 3.578.0: a click in a menu leaves the keys where they were (Ctrl+Z after it did nothing)
     const r = m.getBoundingClientRect(); if (r.bottom > root.innerHeight) m.style.top = Math.max(4, root.innerHeight - r.height - 4) + "px"; if (r.right > root.innerWidth) m.style.left = Math.max(4, root.innerWidth - r.width - 4) + "px";
     const bye = () => { m.remove(); doc.removeEventListener("pointerdown", off, true); doc.removeEventListener("keydown", esc2, true); };
     const off = (e) => { if (!m.isConnected || !m.contains(e.target)) bye(); };
@@ -550,10 +552,11 @@
   function shapeMenu(btn) { const m = below(btn, K().SHAPES.map((k) => `<div data-s="${k}">${SHAPE_NAMES[k]}</div>`).join("")); m.addEventListener("click", (e) => { const it = e.target.closest("[data-s]"); if (!it) return; m.remove(); addShape(it.dataset.s); }); }
   function stageMenu(x, y) {
     const n = St.sel.size;
-    const m = menu(x, y, (n ? `<div data-a="cut">✂ Cut</div><div data-a="copy">⧉ Copy</div>` : "") + `<div data-a="paste">📋 Paste</div>` + (picked().some((i) => i.type === "table" || i.type === "chart") ? `<div data-a="data">✎ Edit ${picked().some((i) => i.type === "chart") ? "chart data" : "table"}…</div>` : "") + (n ? `<div data-a="dup">⧉ Duplicate</div><hr><div data-a="front">⇡ Bring to front</div><div data-a="back">⇣ Send to back</div>` + (picked().some((i) => i.type === "image") ? `<div data-a="fit">⤢ Fit / fill the box</div>` : "") + `<div data-a="lock">${picked().every((i) => i.lock) ? "🔓 Unlock" : "🔒 Lock in place"}</div><hr><div data-a="del">🗑 Delete</div>` : `<hr><div data-a="text">🅃 Text box</div><div data-a="pic">🖼 Picture…</div><div data-a="layout">▤ Layout…</div>`));
+    const m = menu(x, y, (n ? `<div data-a="cut">✂ Cut</div><div data-a="copy">⧉ Copy</div>` : "") + `<div data-a="paste">📋 Paste</div>` + (picked().some((i) => i.type === "table" || i.type === "chart") ? `<div data-a="data">✎ Edit ${picked().some((i) => i.type === "chart") ? "chart data" : "table"}…</div>` : "") + (n ? `<div data-a="dup">⧉ Duplicate</div>` + (picked().some((i) => i.type === "shape") ? `<div class="slshp" title="Make the picked shape another one - its words, colours and size stay (Morph turns the one into the other)">Shape: ${K().SHAPES.filter((k) => k !== "line").map((k) => `<span data-a="shape" data-s="${k}" title="${SHAPE_NAMES[k].slice(2)}">${SHAPE_NAMES[k].slice(0, 1)}</span>`).join("")}</div>` : "") + `<hr><div data-a="front">⇡ Bring to front</div><div data-a="back">⇣ Send to back</div>` + (picked().some((i) => i.type === "image") ? `<div data-a="fit">⤢ Fit / fill the box</div>` : "") + `<div data-a="lock">${picked().every((i) => i.lock) ? "🔓 Unlock" : "🔒 Lock in place"}</div><hr><div data-a="del">🗑 Delete</div>` : `<hr><div data-a="text">🅃 Text box</div><div data-a="pic">🖼 Picture…</div><div data-a="layout">▤ Layout…</div>`));
     m.addEventListener("click", (e) => {
       const a = (e.target.closest("[data-a]") || {}).dataset; if (!a || !a.a) return; m.remove();
       if (a.a === "data") { const t = picked().find((i) => i.type === "table" || i.type === "chart"); if (t && root.H3SlideData) root.H3SlideData.edit(t); return; }   // 2.835.0
+      if (a.a === "shape") { step(); for (const it of picked()) if (it.type === "shape" && it.shape !== "line") it.shape = a.s; changed(); return; }      // 3.578.0
       ({ cut: () => copyItems(true), copy: () => copyItems(false), paste: async () => { let t = ""; try { t = await root.navigator.clipboard.readText(); } catch (er) { t = ""; } pasteItems() || pasteText(t) || msg("nothing copied yet"); },
         lock: () => { const off = picked().every((i) => i.lock); step(); for (const it of picked()) { if (off) delete it.lock; else it.lock = true; } if (!off) St.sel.clear(); changed(); msg(off ? "🔓 unlocked" : "🔒 locked - a click goes through it; right-click it to unlock"); }, dup: dupItems, front: () => order(true), back: () => order(false), del: delItems,
         text: addText, pic: () => $("slPicFile").click(), layout: () => layoutMenu($("slLayout")),
@@ -692,7 +695,7 @@
     const wrap = $("slStageWrap");
     wrap.addEventListener("pointerdown", onStageDown);
     wrap.addEventListener("dblclick", (e) => { let el = e.target.closest(".it"); if (el && el.classList.contains("lock")) el = null; if (el) { const it = item(el.dataset.id); if (it && it.type === "image") { if (!mediaUrl(it.src)) { St.sel = new Set([it.id]); $("slPicFile").click(); } } else if (it && (it.type === "table" || it.type === "chart") && root.H3SlideData) root.H3SlideData.edit(it); else startEdit(el.dataset.id); } else if (!e.target.closest(".hd, .rot")) addText(toSlide(e)); });
-    wrap.addEventListener("contextmenu", (e) => { e.preventDefault(); if (St.edit) endEdit(); const el = e.target.closest(".it"); if (el && !St.sel.has(el.dataset.id)) { St.sel = new Set([el.dataset.id]); paint(); } stageMenu(e.clientX, e.clientY); });
+    wrap.addEventListener("contextmenu", (e) => { e.preventDefault(); if (St.edit) endEdit(); wrap.focus({ preventScroll: true });      /* 3.578.0: the keys are the slide's after its menu, also when a colour or a number was changed before */ const el = e.target.closest(".it"); if (el && !St.sel.has(el.dataset.id)) { St.sel = new Set([el.dataset.id]); paint(); } stageMenu(e.clientX, e.clientY); });
     wrap.addEventListener("keydown", onStageKey);
     wrap.addEventListener("paste", (e) => {
       if (St.edit) return; const dt = e.clipboardData; if (!dt) return; const id = dt.getData(CLIP), text = dt.getData("text/plain"), fs = [...(dt.files || [])].filter((f) => /^image\//.test(f.type));
@@ -740,7 +743,16 @@
     on("slLine", "change", (e) => shapeStyle((it) => { it.line = e.target.value; if (!it.lw) it.lw = 2; }));
     on("slLw", "change", (e) => shapeStyle((it) => { it.lw = Math.max(0, Math.min(40, Math.round(+e.target.value || 0))); }));
     on("slFront", "click", () => order(true)); on("slBack", "click", () => order(false)); on("slDel", "click", delItems);
-    on("slTrans", "change", (e) => { step(); slide().transition = e.target.value; changed(); msg("this slide comes in with: " + e.target.value); });
+    on("slTrans", "change", (e) => { step(); slide().transition = e.target.value; changed(); msg(e.target.value === "morph" ? "Morph: what is also on the slide before moves to its new place - duplicate a slide, change it, then ▷ Try" : "this slide comes in with: " + e.target.value); });
+    const secs = (id, k, max) => on(id, "change", (e) => { const v = +e.target.value; step(); if (v > 0) slide()[k] = Math.round(Math.max(0.1, Math.min(max, v)) * 100) / 100; else delete slide()[k]; e.target.value = slide()[k] || ""; changed(); }); secs("slTsec", "tsec", 20); secs("slStay", "stay", 3600);      // 3.578.0
+    on("slItName", "change", (e) => { const v = e.target.value.replace(/[<>]/g, "").trim().slice(0, 60), its = picked(); if (!its.length) return; step(); for (const it of its) { if (v) it.name = v; else delete it.name; } changed(); msg(v ? `named "${v}" - the thing with the same name on the next slide is the same one for Morph` : "no name"); });
+    /* the numbers of what is picked (several: each gets it); a picture's other side goes along, unless it is stretched (fit "fill") */
+    for (const [id, k] of BOX) { on(id, "change", (e) => {
+      const v = Math.round(+e.target.value), its = picked().filter((i) => !i.lock); if (!its.length || e.target.value === "" || !Number.isFinite(v)) return bars(); if (its.every((i) => Math.round(i[k] || 0) === v)) return; step();
+      for (const it of its) { if (k === "rot") { const a = ((v + 540) % 360 + 360) % 360 - 180; if (a) it.rot = a; else delete it.rot; } else if (k === "x" || k === "y") it[k] = Math.max(-20000, Math.min(20000, v)); else { const n = Math.max(4, Math.min(20000, v)), f = n / it[k], o = k === "w" ? "h" : "w"; it[k] = n; if (it.type === "image" && it.fit !== "fill") it[o] = Math.max(4, Math.round(it[o] * f)); } }
+      changed();
+    }); on(id, "keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); e.target.blur(); wrap.focus({ preventScroll: true }); } }); }
+    on("slItName", "keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); e.target.blur(); wrap.focus({ preventScroll: true }); } });
     on("slNotes", "input", (e) => { if (St.noteStep !== slide().id) { step(); St.noteStep = slide().id; } slide().notes = e.target.value; St.dirty = true; St.changes++; draft(); });
     on("slNotes", "keydown", (e) => { e.stopPropagation(); if (e.key === "F5") { e.preventDefault(); if (root.H3SlideShow) root.H3SlideShow[e.altKey ? "presenter" : "start"](e.shiftKey || e.altKey ? St.cur : 0); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); } else if (e.key === "Escape") wrap.focus({ preventScroll: true }); });
     root.addEventListener("pagehide", () => { if (St.edit) { endEdit(true); draftT = 1; } if (draftT) draftNow(true); });      // the last thing done, too

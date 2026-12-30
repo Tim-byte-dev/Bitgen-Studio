@@ -136,7 +136,7 @@
         + `<button type="button" class="ghost kxsm" id="pcVsC" title="The centre on the object's middle">⊙</button><button type="button" class="ghost kxsm" id="pcVsF" title="Finish: the copies become layers of their own">✔</button><button type="button" class="ghost kxsm" id="pcVsX" title="Remove the symmetry">✕</button>`;
       ob.appendChild(span);
       const q = (id) => span.querySelector("#" + id);
-      span.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); }));
+      span.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.blur(); }));
       q("pcVsN").onchange = (e) => { st.n = clamp(Math.round(+e.target.value || 1), 1, 12); keep(); set({ n: st.n }, "symmetry lines"); };
       q("pcVsA").onchange = (e) => { st.angle = ((+e.target.value || 0) % 360 + 360) % 360; keep(); set({ angle: st.angle }, "symmetry angle"); };
       q("pcVsC").onclick = () => { const m = middleOf(L); set({ cx: m.x, cy: m.y }, "symmetry centre"); };

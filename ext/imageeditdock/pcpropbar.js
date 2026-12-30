@@ -232,7 +232,7 @@
       q("pbA").onchange = (e) => setAngle(e.target.value); q("pbMH").onclick = () => mirror("h"); q("pbMV").onclick = () => mirror("v");
       if (q("pbOU")) q("pbOU").onchange = (e) => { st.ounit = e.target.value; keep(); ob.dataset.lid = ""; render(); };
       if (q("pbOW")) { q("pbOW").onchange = (e) => setWidth(e.target.value); q("pbLS").onclick = (e) => stylePop(e.currentTarget); }
-      ob.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); }));
+      ob.querySelectorAll("input").forEach((x) => x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.blur(); }));
       for (const f of extras) { try { f(L, ob); } catch (e) { /* a module's part */ } }   // 2.441.0: modules add their part (pcdims.js: a dimension's size + unit)
     }
     const extras = [];
