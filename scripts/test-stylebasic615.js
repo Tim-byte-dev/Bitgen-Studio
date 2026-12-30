@@ -35,6 +35,9 @@ const SB = require(path.join(R, "static", "stylebasic.js"));
 const isImg = (k) => /^img/.test(k);
 check("pickFor / split: a video style takes every field but the image set's, an image style the image set's",
   JSON.stringify(SB.pickFor("video", { steps: 1, imgSteps: 2, cfg: 3 }, isImg)) === JSON.stringify({ steps: 1, cfg: 3 }) && JSON.stringify(SB.split({ steps: 1, imgSteps: 2 }, isImg)) === JSON.stringify({ video: { steps: 1 }, image: { imgSteps: 2 } }));
+{ const v = { ovrStyle: false, steps: "9", arSel: "16:9", seed: "5", vidModel: "m.safetensors", imgSteps: "8", imgCfg: "1" }, j = (o) => Object.keys(o).join(",");
+  check("3.581.0 mayPut: a style never puts ☑ Override back; while it is on not the size / steps / cfg / seed (a picture's steps only when set by hand) - the model still follows",
+    j(SB.mayPut(v, true, {})) === "vidModel,imgSteps,imgCfg" && j(SB.mayPut(v, true, { imgSteps: 1 })) === "vidModel,imgCfg" && j(SB.mayPut(v, false, { imgSteps: 1 })) === "steps,arSel,seed,vidModel,imgSteps,imgCfg", SB.mayPut(v, true, {})); }
 const S = read("static/stylebasic.js"), RT = read("routes/basicTmp.js"), RI = read("routes/index.js"), IX = read("static/index.html");
 check("the page: each style list's onchange wrapped - the settings KEPT for the style being left BEFORE its handler runs, the new style's put back after; the start picks the last styles; kept fresh every 5 s + when closing",
   /if \(moving\) keep\(s\.kind, p\.id, p\.name, false\);\s+\/\/ BEFORE the style changes\s+var r = orig\.apply\(this, arguments\);/.test(S) && /var n = restore\(s\.kind, nid\);/.test(S)

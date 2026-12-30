@@ -15,6 +15,11 @@
  *   START: the last video / image style of the last session is picked again with its settings.
  *   KEPT UP TO DATE: the current styles' settings are written again when they change (a quiet look every 5 s) and when
  *   the app closes - so the file always has what you last had for each style.
+ *   3.581.0 (Tim: "the overide settings (basic settings) don't work"): ☑ OVERRIDE STYLE IS YOURS - it was kept with each video style, so picking
+ *   a style last used without it switched it off. A style never touches it now. And while it is ON the settings you see stay when a style is
+ *   picked (HOLD: size, aspect, length, steps, cfg, seed, sampler, scheduler, format - his list of 2.904 / 2.907); the picture's steps / cfg
+ *   stay once you set them by hand (else the style's: a Turbo style still starts at its own few steps). The model, text encoder and the rest
+ *   still follow the style, and with Override off everything does.
  * Pure (Node: scripts/test-stylebasic615.js): split(values, isImage) -> {video, image}, pickFor(kind, values, isImage).
  */
 (function (root) {
@@ -26,7 +31,15 @@
     return o;
   }
   function split(vals, isImage) { return { video: pickFor("video", vals, isImage), image: pickFor("image", vals, isImage) }; }
-  var API = { pickFor: pickFor, split: split };
+  var HOLD = ["resSel", "arSel", "width", "height", "seconds", "segSec", "steps", "cfg", "seed", "seedNum", "format", "vidSampler", "vidScheduler",
+    "imgRes", "imgAr", "imgSeed", "imgSeedNum", "imgSampler", "imgScheduler"], BY_HAND = ["imgSteps", "imgCfg"];
+  /** 3.581.0: what a style's kept settings may put back (pure): never ☑ Override itself; while it is on, not the settings it stands for */
+  function mayPut(vals, on, hand) {
+    var o = {};
+    Object.keys(vals || {}).forEach(function (k) { if (k === "ovrStyle" || (on && (HOLD.indexOf(k) >= 0 || (BY_HAND.indexOf(k) >= 0 && hand && hand[k])))) return; o[k] = vals[k]; });
+    return o;
+  }
+  var API = { pickFor: pickFor, split: split, mayPut: mayPut, HOLD: HOLD, BY_HAND: BY_HAND };
   if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = API; return; }
 
   var doc = root.document;
@@ -35,6 +48,19 @@
   var URL_ = "/api/basic-settings/styles";
   var file = { last: {}, styles: {} }, prev = {}, ready = false, kept = {};
   function B() { return root.H3BasicCfg || null; }
+  // 3.581.0: the picture's steps / cfg set by hand (a real drag or key, not the app's own writing) - forgotten when Override is unticked
+  var HK = "h3.imgByHand", hand = {};
+  try { hand = JSON.parse(root.localStorage.getItem(HK) || "{}") || {}; } catch (e) { hand = {}; }
+  function handSave() { try { root.localStorage.setItem(HK, JSON.stringify(hand)); } catch (e) { /* this visit only */ } }
+  function ovrOn() { var e = $("ovrStyle"); return !!(e && e.checked); }
+  function onHand(e) {
+    var t = e.target; if (!t || !e.isTrusted) return;
+    if (BY_HAND.indexOf(t.id) >= 0 && !hand[t.id]) { hand[t.id] = 1; handSave(); }
+    if (t.id === "ovrStyle" && !t.checked) { hand = {}; handSave(); }
+  }
+  doc.addEventListener("input", onHand, true); doc.addEventListener("change", onHand, true);
+  /** does this picture setting stay when a style is picked? (index.html populateImageBasics) */
+  function holds(id) { return ovrOn() && !!hand[id]; }
   function isImage(id) { var el = $(id); return !!(el && el.closest && el.closest("#iset")); }
   function nameOf(sel) { var o = sel && sel.options && sel.options[sel.selectedIndex]; return o ? String(o.textContent || o.value || "").trim() : ""; }
   function key(kind, id) { return kind + ":" + (id || ""); }
@@ -56,7 +82,7 @@
   function restore(kind, id) {
     var e = file.styles[key(kind, id)], b = B();
     if (!e || !e.basic || !b) return -1;
-    var n = b.apply(pickFor(kind, e.basic, isImage));
+    var n = b.apply(mayPut(pickFor(kind, e.basic, isImage), ovrOn(), hand));
     kept[key(kind, id)] = JSON.stringify(b.collect());
     test("style_basic_loaded", key(kind, id));
     return n;
@@ -77,7 +103,7 @@
         file.last[s.kind] = nid;
         if (n < 0) keep(s.kind, nid, nameOf(sel), true);             // a style never used before: what it gives now
         else { try { root.fetch(URL_, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "last", kind: s.kind, id: nid }) }).catch(function () { /* fine */ }); } catch (e) { /* fine */ } }
-        log((p.name || "no style") + " → " + (nameOf(sel) || "no style") + (n >= 0 ? ": its Basic Settings put back (" + n + " changed)" : ": first use - its settings kept from now on"));
+        log((p.name || "no style") + " → " + (nameOf(sel) || "no style") + (ovrOn() ? ": Override style is on - your " + (s.kind === "image" ? "size and seed" + (hand.imgSteps || hand.imgCfg ? ", steps / cfg" : "") : "size, length, steps, cfg and seed") + " stay" : n >= 0 ? ": its Basic Settings put back (" + n + " changed)" : ": first use - its settings kept from now on"));
       }
       return r;
     };
@@ -140,6 +166,6 @@
   root.setInterval(function () { watch(); refresh(false); }, 5000);
   root.setInterval(watch, 1000);
   root.addEventListener("beforeunload", function () { refresh(true); });
-  root.H3StyleBasic = Object.assign(API, { keep: keep, restore: restore, refresh: refresh, file: function () { return file; }, ready: function () { return ready; }, isImage: isImage });
+  root.H3StyleBasic = Object.assign(API, { keep: keep, restore: restore, refresh: refresh, holds: holds, file: function () { return file; }, ready: function () { return ready; }, isImage: isImage });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })(typeof window !== "undefined" ? window : globalThis);

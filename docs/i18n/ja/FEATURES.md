@@ -319,7 +319,7 @@ bitGen Studio は、ローカルかつオフラインで動作する AI 動画�
 - **Basic Settings の一覧を場所で** — 画像の Checkpoint、動画の Model、一時 LoRA の各行の先頭に All places / This computer / RunPod / OpenRouter（件数つき）。スタイルのファミリーで絞り込んだあとの数です。☐ Remote と Pod の行はなくなりました（Pod のファイルは <pod>/<file> として選びます）。Model manager の Civitai info と Sync は Civitai タブにあります。*Where:* Basic Settings, 🧩 Model manager. *Since:* 2.797.0
 - **スタイルのファミリー一覧で画像 / 編集を分けない** — Basic Settings の一覧には、スタイルのファミリーのすべてのモデルが画像モデルも編集モデルも表示されます（Klein は画像を作ることも編集することもできます）。*Where:* Basic Settings. *Since:* 2.798.0
 - **シード：🎲 Random / 📌 Fixed** — シードの横にある 1 つの切り替えです。Random はレンダリングのたびに新しいシード、Fixed は毎回横の数値を使います（数値を入力するか、♻ で前回のシードを使うと Fixed になります）。Basic Settings（動画と画像）とすべてのスタイル（画像、動画、音楽）にあり、スタイルは常に独自のシードでレンダリングできます。 *Where:* Basic Settings、Settings > Image / Video / Music styles。 *Since:* 2.598.0
-- **スタイルごとの Basic Settings** — 各スタイルは、そのスタイルで最後に使った Basic Settings を保持します（misc/basic_settings.tmp）。スタイルを変えると、まず離れるスタイルの設定を保存し、次に新しいスタイルの設定を復元します。アプリは最後に使ったスタイルとその設定で起動します。動画スタイルは画像設定以外のすべてを、画像スタイルは画像設定を保持します。 *Where:* 任意のスタイル一覧（プロンプトドッカー、Basic Settings のスタイルカード）。 *Since:* 2.615.0
+- **スタイルごとの Basic Settings** — 各スタイルは、そのスタイルで最後に使った Basic Settings を保持します（misc/basic_settings.tmp）。スタイルを変えると、まず離れるスタイルの設定を保存し、次に新しいスタイルの設定を復元します。アプリは最後に使ったスタイルとその設定で起動します。動画スタイルは画像設定以外のすべてを、画像スタイルは画像設定を保持します。Override style がオンの間は、どのスタイルを選んでもサイズ・長さ・ステップ・CFG・シードはそのまま残ります。 *Where:* 任意のスタイル一覧（プロンプトドッカー、Basic Settings のスタイルカード）。 *Since:* 2.615.0
 - **🔀 一時 LoRA のオン / オフ** — Basic Settings で追加した各 LoRA（画像、動画、ControlNet、動画ドッカーの ⚙ リスト）にオン / オフのスイッチ：オフにするとリストに残り（ウェイトも、プロジェクトに保存）、すべてのレンダー（Generate、StoryBoard、キャラクター、ポッド）から外れます。いつでもオンに戻せます。✕ は今まで通り削除。*Where:* Basic Settings ▸ Temporary LoRAs。*Since:* 2.931.0
 
 ### MiniMax H3

@@ -118,11 +118,14 @@ for (const [d, f] of [["checkpoints", "hunyuan_3d_v2.1.safetensors"], ["backgrou
     // 4
     await p.evaluate(() => document.getElementById("tlbClose").click());
     await p.evaluate(() => document.querySelector('[data-gtab="images"]').click());     // (the floating toolbox may sit over it)
-    await p.waitForFunction(() => document.querySelector('.thumb[data-lb-kind="image"] .gmesh3d'), null, { timeout: 15000 });
+    await p.waitForFunction(() => document.querySelector('.thumb[data-lb-kind="image"]'), null, { timeout: 15000 });
+    check("a Gallery picture has its 💾 and no 🧊 over it (3.581.0)", await p.evaluate(() => { const t = document.querySelector('.thumb[data-lb-kind="image"]'); return !!t.querySelector(".gsave") && !t.querySelector(".gmesh3d"); }));
+    await p.evaluate(() => { if (typeof refreshAssets === "function") return refreshAssets(); });
+    await p.waitForFunction(() => document.querySelector('.aitem[data-lb-kind="image"] .gmesh3d'), null, { timeout: 15000 });
     const jobs0 = (await api("/api/jobs")).filter((x) => (x.params || {}).mode === "mesh3d").length;
-    await p.evaluate(() => document.querySelector('.thumb[data-lb-kind="image"] .gmesh3d').click());
+    await p.evaluate(() => document.querySelector('.aitem[data-lb-kind="image"] .gmesh3d').click());
     const menu = await p.evaluate(() => document.getElementById("mesh3dMenu") && document.getElementById("mesh3dMenu").innerText);
-    check("🧊 on a Gallery picture: asks Hunyuan3D 2.1 (shape) or TRELLIS.2 (textured)", /Hunyuan3D 2\.1 - shape/.test(menu || "") && /TRELLIS\.2 - textured/.test(menu || ""), menu);
+    check("🧊 on an Assets picture: asks Hunyuan3D 2.1 (shape) or TRELLIS.2 (textured)", /Hunyuan3D 2\.1 - shape/.test(menu || "") && /TRELLIS\.2 - textured/.test(menu || ""), menu);
     await p.evaluate(() => document.querySelector('#mesh3dMenu button[data-e="auto"]').click());
     let job = null;
     for (let i = 0; i < 60 && !job; i++) {
@@ -134,10 +137,6 @@ for (const [d, f] of [["checkpoints", "hunyuan_3d_v2.1.safetensors"], ["backgrou
     for (let i = 0; i < 120 && done && !["done", "failed"].includes(done.status); i++) { await p.waitForTimeout(500); done = await api("/api/jobs/" + job.id); }
     const glb = done && done.output ? path.join(pd, "models3d", done.output) : "";
     check("... queued as a mesh3d job, done, its .glb in models3d/", done && done.status === "done" && glb && fs.existsSync(glb), done && { s: done.status, o: done.output, log: (done.log || []).slice(-4) });
-    await p.evaluate(() => { if (typeof refreshAssets === "function") return refreshAssets(); });
-    await p.waitForFunction(() => document.querySelector('.aitem[data-lb-kind="image"] .gmesh3d'), null, { timeout: 10000 }).catch(() => {});
-    const assetBtn = await p.evaluate(() => !!document.querySelector('.aitem[data-lb-kind="image"] .gmesh3d'));
-    check("🧊 on an Assets picture too", assetBtn);
     check("no page errors", errs.length === 0, errs);
   } catch (e) {
     fail++; console.log("FAIL: the run stopped: " + (e && e.stack || e));

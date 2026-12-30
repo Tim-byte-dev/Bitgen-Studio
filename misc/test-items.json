@@ -1,6 +1,10 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.581.0": [
+      {"id": "override-stays", "text": "Basic Settings ▸ tick ☑ Override style and set Steps, CFG, size and seed. Pick other video and image styles in the prompt docker. Does the tick stay on, do your numbers stay, and does the Queue row's log show them?", "where": "Basic Settings"},
+      {"id": "gallery-save", "text": "Gallery ▸ Images: point at a picture. Is the 💾 at its top left free now (no 🧊 over it), and does it save?", "where": "Gallery"}
+    ],
     "3.580.0": [
       {"id": "slider-box", "text": "📏 Sketcher ▸ open a model with many 🎚 sliders (your BG-1 Monarch.bgs has 17). Does the box of sliders stay inside the picture, and can you scroll up to the first ones (Throttle, Landing gear, Swing wings) and move them?"}
     ],

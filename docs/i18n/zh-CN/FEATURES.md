@@ -319,7 +319,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **Basic Settings 的列表按位置筛选** — 图片 Checkpoint、视频 Model 和每行临时 LoRA 前面都有 All places / This computer / RunPod / OpenRouter（带数量），在风格家族筛选之后；☐ Remote 和 Pod 行已移除（Pod 的文件以 <pod>/<file> 选择）；Model manager 的 Civitai info 和 Sync 在它的 Civitai 标签页中。*Where:* Basic Settings, 🧩 Model manager. *Since:* 2.797.0
 - **风格家族列表不再区分图片 / 编辑** — Basic Settings 的列表显示风格家族的所有模型，图片模型和编辑模型都包括（Klein 既能生成也能编辑图片）。*Where:* Basic Settings. *Since:* 2.798.0
 - **种子：🎲 随机 / 📌 固定** — 种子旁的一个开关：Random = 每次渲染使用新种子，Fixed = 每次都使用旁边的数字（输入数字或用 ♻ 调用上次使用的种子会切换为 Fixed）。Basic Settings（视频和图像）以及每个风格（图像、视频、音乐）中都有——风格总能以自己的种子渲染。 *Where:* Basic Settings，Settings > Image / Video / Music styles. *Since:* 2.598.0
-- **每个风格独立的 Basic Settings** — 每个风格都会保留你上次与它一起使用的 Basic Settings（misc/basic_settings.tmp）：切换风格时，先保存所离开风格的设置，再恢复新风格的设置；应用启动时会打开上次使用的风格及其设置。视频风格保存除图像设置组以外的所有设置；图像风格保存图像设置组。 *Where:* 任意风格列表（提示词面板、Basic Settings 的风格卡片）. *Since:* 2.615.0
+- **每个风格独立的 Basic Settings** — 每个风格都会保留你上次与它一起使用的 Basic Settings（misc/basic_settings.tmp）：切换风格时，先保存所离开风格的设置，再恢复新风格的设置；应用启动时会打开上次使用的风格及其设置。视频风格保存除图像设置组以外的所有设置；图像风格保存图像设置组。勾选 Override style 时，无论选择哪个风格，你的尺寸、时长、步数、CFG 和种子都保持不变。 *Where:* 任意风格列表（提示词面板、Basic Settings 的风格卡片）. *Since:* 2.615.0
 - **🔀 临时 LoRA 的开关** — 在 Basic Settings 中添加的每个 LoRA（图片、视频、ControlNet，以及视频停靠窗的 ⚙ 列表）都有开关：关闭后它仍留在列表中——包括权重，随项目保存——但不参与任何渲染（Generate、StoryBoard、角色、Pod）；随时可以重新打开；✕ 仍会删除它。*Where:* Basic Settings ▸ Temporary LoRAs。*Since:* 2.931.0
 
 ### MiniMax H3

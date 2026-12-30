@@ -483,7 +483,7 @@ scene is still built. **■ Stop** stops a build.
 
 *Auto* uses Hunyuan3D 2.1 when it's there, otherwise TRELLIS.2. A missing file is named in the job's log.
 
-**🧊 on any picture**: every picture in the Gallery (Images) and the Assets dock (Images) has a 🧊. Pick Hunyuan3D or
+**🧊 on any picture**: every picture in the Assets dock (Images) has a 🧊 (in the Gallery: right-click the picture ▸ **🧊 Convert to 3D**). Pick Hunyuan3D or
 TRELLIS.2 and the .glb lands in the project's `models3d/`. From there, **＋ Model** in the .blend preview's Properties
 adds it to the open scene (1 m tall, standing where the view looks; scale it with S or the Size box) and 💾 Save puts it
 into the .blend. The timeline's 🧊 3D layers can use the same files.
@@ -1081,6 +1081,11 @@ Generate takes the prompt docker's text; the chat's ⬇ To prompt / ▶ buttons 
 same way (Enhance's Generate used to fail with an LTX style). The scene board's ▶ also uses the model, steps and CFG
 (its scenes keep their own seed rule from the StoryBoard's ⚙). LTX models are distilled for 8 steps and CFG 1 - more
 steps or a higher CFG changes the look and takes longer.
+
+**It stays on.** Picking another style never switches ☑ Override style off, and while it is on the settings you see stay: size,
+aspect, length, steps, CFG, seed, sampler, scheduler and format. For pictures, Steps and CFG stay once you have set them by hand;
+until then a style starts at its own (a Turbo style at its few steps). Untick Override style and each style gets back the Basic
+Settings it last had (3.581.0).
 
 ## ✨ Effects and ◐ adjustment layers (2.409.0)
 
@@ -8535,7 +8540,7 @@ orange line shows where it will go - and let go.
 - 2.615.0: **Basic Settings follow the style** - each style remembers its own Basic Settings in
   misc/basic_settings.tmp. Changing the style anywhere (the prompt docker, Basic Settings' style card, a board …) first
   saves every Basic Settings field + the style's name for the style you are leaving, then puts back what you last had
-  for the new one. The app starts on the last session's styles with their settings.
+  for the new one. With ☑ Override style on, your size, steps, CFG and seed stay instead (3.581.0). The app starts on the last session's styles with their settings.
 - 2.614.0: **Pick ▼ ranges, ✂ Cut cuts them; Ctrl taps while it plays always count** - a click on a ▼ picks its range
   (Ctrl / Shift + click: more) and ✂ Cut cuts the picked ones (none picked: all). Ctrl taps while the preview plays now
   count with ▶, the speed list or a ticked box focused, and while the preview docker's player plays a timeline clip.

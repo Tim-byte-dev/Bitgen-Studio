@@ -54,6 +54,8 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     check("the start: misc/basic_settings.tmp is made (it was not there) with the styles in use now and every Basic Settings field",
       (!local || fs.existsSync(FILE)) && Object.keys(f0.styles || {}).length >= 1 && Object.values(f0.styles).some((e) => e.basic && "steps" in e.basic && "imgSteps" in e.basic && "resSel" in e.basic), { local, keys: Object.keys(f0.styles || {}) });
 
+    // 3.581.0: with ☑ Override on the settings stay whatever style is picked (test-override581-ui.js) - each style its own = Override off
+    const ovr0 = await ev(() => { const e = document.getElementById("ovrStyle"), was = e.checked; if (was) e.click(); return was; });
     /* video style A -> B: A's settings kept BEFORE the change */
     await pickV(A.id); await p.waitForTimeout(300);
     await setF("steps", 17); await setF("cfg", 3.5);
@@ -90,6 +92,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     check("the app opened again: the last session's styles (B, X) picked again with their settings - steps 44 changed just before closing, cfg 6, image 12",
       re.sel === Bs.id && re.steps === "44" && re.cfg === "6" && re.isel === X.id && re.img === "12", re);
     void order;
+    if (ovr0) { await ev(() => { const e = document.getElementById("ovrStyle"); if (!e.checked) e.click(); }); await p.waitForTimeout(900); }
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e)); }
   finally {

@@ -3881,7 +3881,7 @@
 <script src="/static/refreorder.js"></script>  <!-- 2.898.0: drag the References docker's pictures / videos / sounds to change their order (the prompt's tags follow) -->
 <script src="/static/realrefs.js"></script>
 <script src="/static/modelsdlg.js"></script>  <!-- 2.341.0: Settings -> Models -> ⤓ Model catalog (routes/setup.js) -->  <!-- 2.340.0: the dock's First / Last frame types -> fl2va / ref2va, LTX order, Qwen roles -->
-<script src="/static/mesh3dsend.js"></script>  <!-- 2.404.0: 🧊 on a Gallery / Assets picture -> a 3D model (routes/sceneAI.js /api/mesh3d) -->
+<script src="/static/mesh3dsend.js"></script>  <!-- 2.404.0: 🧊 on an Assets picture -> a 3D model (routes/sceneAI.js /api/mesh3d) -->
 <script src="/static/mesh3dctx.js"></script>  <!-- 2.594.0: right-click 🧊 Convert to 3D (Gallery, Assets, References, the image editor) -> the image editor / SolidCraft (H3To3D) -->
 <script src="/static/installbtn.js"></script>  <!-- 2.601.0: install buttons - ⟳ Reinstall when installed; disabled + a live status beside them while they run (H3Install) -->
 <script src="/static/speechengines.js"></script>  <!-- 2.594.0: Settings ▸ Audio engine picks - Ming-3.0 TTS, Bark 3.0 STT (H3Speech) -->
@@ -6792,6 +6792,9 @@ for (const [uiKey, selId] of [["style", "styleSel"], ["vstyle", "videoStyleSel"]
       const sel = $(id);
       if (!v || !sel || sel.value === v) continue;
       if (![...sel.options].some((o) => o.value === v)) continue;   // list not filled yet
+      // 3.581.0: the last session's styles are already back with their settings (static/stylebasic.js) - the late retry put the config's
+      // style over them, and that style's settings with it
+      if (fire && window.H3StyleBasic && H3StyleBasic.ready && H3StyleBasic.ready()) continue;
       sel.value = v;
       if (id === "llmSel") store.set("llm", v);
       if (id === "styleSel") store.set("style", v);
@@ -8751,8 +8754,10 @@ function populateImageBasics() {
   if (st) {
     // a style may legitimately run more steps than the slider's usual top
     $("imgSteps").max = String(Math.max(60, Math.ceil(+st.steps || 0)));
-    $("imgSteps").value = st.steps;
-    $("imgCfg").value = st.cfg;
+    // 3.581.0: Override style on + set by hand = yours stays, whatever style is picked (static/stylebasic.js)
+    const holds = (id) => !!(window.H3StyleBasic && H3StyleBasic.holds && H3StyleBasic.holds(id));
+    if (!holds("imgSteps")) $("imgSteps").value = st.steps;
+    if (!holds("imgCfg")) $("imgCfg").value = st.cfg;
   }
   $("imgStepsV").textContent = $("imgSteps").value;
   $("imgCfgV").textContent = (+$("imgCfg").value).toFixed(1);

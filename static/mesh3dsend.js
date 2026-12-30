@@ -1,10 +1,11 @@
 /* bitGen Studio — 🧊 a picture -> a 3D model (2.404.0), window.Mesh3DSend.
  *
  * Tim (verbatim): "can we add option 1 + the image to workflow?" - and asked where the pictures come from: "Both" (the
- * scene plan's own, and any picture sent by hand). A 🧊 on every picture in the Gallery (Images) and the Assets dock
- * (Images) asks which engine - Hunyuan3D 2.1 (the shape) or TRELLIS.2 (textured) - and queues the job (POST /api/mesh3d,
+ * scene plan's own, and any picture sent by hand). A 🧊 on every picture in the Assets dock (Images) asks which engine - Hunyuan3D 2.1 (the shape) or TRELLIS.2 (textured) - and queues the job (POST /api/mesh3d,
  * mesh3d_worker.py). The .glb lands in the project's models3d/: the .blend preview's ＋ Model, the AI scene builder
- * and the timeline's 🧊 3D layers all find it there. */
+ * and the timeline's 🧊 3D layers all find it there.
+ * 3.581.0 (Tim: "remove the make 3d button from gallery images (keep the save button instead)"): none on the Gallery's pictures - it lay over
+ * their 💾 Save. A right-click ▸ 🧊 Convert to 3D is still there (static/mesh3dctx.js). */
 (function () {
   "use strict";
   var KEY = "mesh3d.engine";
@@ -63,7 +64,6 @@
   }
   function scan(root) {
     var r = root && root.querySelectorAll ? root : document;
-    Array.prototype.forEach.call(r.querySelectorAll('.thumb[data-lb-kind="image"]'), function (el) { addButton(el, "output", "gm-gal"); });
     Array.prototype.forEach.call(r.querySelectorAll('.aitem[data-lb-kind="image"]'), function (el) { addButton(el, "images", "gm-asset"); });
   }
   function boot() {
@@ -72,7 +72,7 @@
       css.textContent = ".thumb{position:relative}.aitem{position:relative}"
         + ".gmesh3d{position:absolute;padding:0 4px;font-size:.72rem;line-height:1.4;z-index:2;opacity:.75;cursor:pointer;"
         + "background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.2);border-radius:4px;color:#fff}"
-        + ".gmesh3d:hover{opacity:1}.gm-gal{top:4px;left:4px}.gm-asset{top:2px;right:2px}";
+        + ".gmesh3d:hover{opacity:1}.gm-asset{top:2px;right:2px}";
       document.head.appendChild(css);
     }
     scan(document);
@@ -80,8 +80,7 @@
       for (var i = 0; i < ms.length; i++) for (var k = 0; k < ms[i].addedNodes.length; k++) {
         var n = ms[i].addedNodes[k];
         if (n.nodeType !== 1) continue;
-        if (n.matches && n.matches('.thumb[data-lb-kind="image"]')) addButton(n, "output", "gm-gal");
-        else if (n.matches && n.matches('.aitem[data-lb-kind="image"]')) addButton(n, "images", "gm-asset");
+        if (n.matches && n.matches('.aitem[data-lb-kind="image"]')) addButton(n, "images", "gm-asset");
         else scan(n);
       }
     }).observe(document.body, { childList: true, subtree: true });
