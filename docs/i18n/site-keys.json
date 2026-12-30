@@ -1,6 +1,6 @@
 {
     "about": "the tigerart.com.au website's words (tigerart: php scripts/site-i18n.php export <bitgen>) - a language pack's site.json translates them",
-    "count": 1674,
+    "count": 1678,
     "keys": [
         "\"RunPod does not know the endpoint\"",
         "\"RunPod refused the API key\"",
@@ -360,6 +360,7 @@
         "Drag it to look round.",
         "Drag it to where it belongs and say what is around it. The image model fills everything green.",
         "Drag it, or use the arrow keys, to look round.",
+        "Drag to look round",
         "Draw a house in real size, look into it, walk through it and take a photo of it. The house here was drawn in bitGen's Sketcher.",
         "Draw an aircraft in real size, sit in its cockpit, work out how it flies, and take a photo of it. Everything here was made in bitGen's Sketcher.",
         "Draw in real sizes, push and pull into 3D - rooms, parts, machines, even aircraft.",
@@ -459,6 +460,7 @@
         "From version 2.756.0 you can find, create and run RunPod pods without leaving bitGen. A pod is your own GPU machine running ComfyUI; you pay for it by the hour while it runs.",
         "From version 2.757.0 bitGen Studio can render without a good graphics card at all: an online service does the work and charges your account for each picture, video or song. No ComfyUI and no models to download - add the service's API key and its styles appear in the style lists.",
         "From version 2.901.0 every pod bitGen makes is made from the bitGen pod image: ComfyUI, ComfyUI-Manager and the common node packs are already in it, so it is ready in about 3 minutes. Nothing to pick or set up - ＋ Create pod in the PODS docker makes it; the custom nodes your styles use and their files are added and kept in /workspace.",
+        "Full screen",
         "GPU",
         "Games for a break",
         "General",
@@ -1491,6 +1493,8 @@
         "YuE2 + the Edit Booth",
         "YuE2, Fibo 2, Qwen Image 2.1, PH3 and FastH3 Omni use nodes added to ComfyUI after 0.34.0 - they need your own image built with a newer ComfyUI (the worker's build has a COMFYUI_VERSION setting), or a pod.",
         "Zip the folder again and use {0} in bitGen Studio.",
+        "Zoom in",
+        "Zoom out",
         "a 10-second clip in about 1 min 12 s, a 15-second clip in about 1 min 48 s",
         "a 15-second clip in about 1 min 30 s, closer to Fast Omni",
         "a 15-second clip in about 10 min 35 s - the best picture of these, and it stayed one continuous shot",
