@@ -1917,6 +1917,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **✈ Push to Flight Simulator 2024** — an aircraft from the Sketcher, the drawn A310 with its cockpit and livery included, built with the simulator's own kit and put into the simulator on this computer. *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ Design an aircraft** — aerofoils, wings, tails, control surfaces and landing gear with a wind tunnel, the lift and drag, the centre of gravity, the strength of the spar, engines, tanks and loading. *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
 - **✈ The tests before the first flight** — about twenty tests in the air and of the strength against the rules real aircraft are certified by, a whole flight by itself, and the wing bent until it breaks; the colours are on the aircraft, drawn ones too. *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ Tests. *Since:* 3.576.0
+- **💨 A wind tunnel and a stress test for any model** — the air worked out cell by cell round whatever you drew: pressure in colours on the skin, smoke that runs as fast as the air, a slice through it, drag, lift and power; a rotor can push the air down. And the load: solid or hollow with skin and frames, held by parts or faces you pick, times as many g as you like; it shows where the load runs, how it bends, and what gives first. *Where:* 📏 Sketcher ▸ 💨 Tests. *Since:* 3.583.0
 
 ### Laser cutting and engraving
 

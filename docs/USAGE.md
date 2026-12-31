@@ -17016,6 +17016,40 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 💨 A wind tunnel and a stress test for any model (3.583.0)
+
+📏 Sketcher ▸ **💨 Tests** (on the bar, beside 🚶 Walk). It tests what you see: hide a part in the Outline to leave it out. The drawing never changes, there
+is no ↶ step, and the settings are saved with the model. **✎ Show the drawing** goes back to it while a result is there.
+
+**💨 Wind tunnel**
+
+1. **Speed** in km/h, and which way **its front points**.
+2. **What turns and lifts**: pick a rotor or propeller that lies flat and what it lifts. Its blades are left out and a disc of their size pushes the air
+   down. Speed 0 = hovering: you see how much the wind of the rotor presses on the body.
+3. **How fine**: a Quick look takes seconds to a minute, Good a few minutes, Fine longer (it uses the cores of your processor).
+4. **▶ Turn the wind on**. Then **Skin** (blue: the air sucks, red: it presses), **Smoke** (the puffs run as fast as the air does), **Slice** (a sheet
+   through the air with a slider).
+
+You get the drag, the power it takes to push it through the air, its drag figure Cd, and the lift.
+
+How far to trust it: a cube comes out at Cd 1.04 (1.05 is published), a ball at 0.53 (0.47). Which of two shapes is better, where the air presses and where it
+breaks away: well. The drag of a very smooth shape reads too high. Up to about 350 km/h: it does not know the squeezing of fast air.
+
+**🏋 Stress**
+
+1. **Material**, and **solid** or **hollow**: a skin so many mm thick, frames across it, stiffeners behind it.
+2. **The parts that carry**: everything you see, or only the ones you choose.
+3. **Held by**: pick a part or a face in the drawing, then **＋ picked**.
+4. **Loads**: **＋ a load** on the picked part or face, in kg, and which way. Tick **Its own weight counts too**, and multiply **all of it** by some g.
+5. **▶ Load it**: where it carries most, how far it bends (shown larger, with a slider), what gives first - the material tears, or a thin skin folds - and
+   at how many g. **▶ Load it, let go** moves it.
+
+A beam bends here within 6 % of the textbook; a hollow one on the safe side (up to half too much with coarse cubes). Right beside what holds it or pushes on
+it the sums are not to be trusted, so those places do not count. Not in it: joints, small holes, wear, shocks. It is a guide - never the proof for anything
+that carries a person: that takes an engineer.
+
+✈ Aerospace ▸ Tests stays the place for an aeroplane made of numbers: that one knows the rules and flies it too.
+
 ## ✈ Dials, knobs and switches like real ones (3.577.0)
 
 📏 Sketcher ▸ **✈ Aerospace** ▸ **▶ Fly** ▸ **Cockpit**. The buttons **Dials** and **Engines** turn your head to them (or **C** for the next look), and the **mouse wheel** goes

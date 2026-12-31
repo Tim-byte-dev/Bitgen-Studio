@@ -1,6 +1,10 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.583.0": [
+      {"id": "wind-any", "text": "Sketcher: open your BG-1 Monarch.bgs, press 💨 Tests, Speed 270, What turns and lifts: Main rotor, 4500 kg, How fine: Good, ▶. How long does it take on your computer, and does the smoke run smoothly?", "where": "Sketcher"},
+      {"id": "stress-any", "text": "💨 Tests ▸ 🏋 Stress on a part you want to 3D print: PLA, hold it by one face (＋ picked), ＋ a load on another face, ▶ Load it. Does the place it warns of make sense to you?", "where": "Sketcher"}
+    ],
     "3.582.0": [
       {"id": "aspect-size", "text": "Basic Settings, Generate on Image: set Size to Style's own - is Aspect greyed out? Pick 1024 - can you choose the aspect again, and does the picture come out in that shape?", "where": "Basic Settings"}
     ],
