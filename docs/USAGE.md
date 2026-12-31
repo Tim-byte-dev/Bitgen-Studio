@@ -17043,13 +17043,22 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 **In the cockpit: click, hear, darken the glass (3.585.0)**
 
 - **The state screen has touch buttons**: wheels, wings, glass, engines, lights, landing light, parking brake, canopy; only those your helicopter has. Engines stop and the canopy opens on the ground only.
-- A tap on the **map** zooms, on the **flight screen** sets the altimeter to the pressure outside, on the **radio** takes the next frequency, on the **big outside view** changes between colours and heat (a grey picture, not a real heat camera).
+- A tap on the **map** zooms, on the **flight screen** sets the altimeter to the pressure outside, on the **radio** takes the next frequency.
 - **Wings that move by themselves** still do; the button says *out* or *tucked* instead until you press it on to *auto* again.
 - **Your own buttons**: a solid named "Clear glass button", "Landing gear lever", "Parking brake switch", "Landing light switch", "Engine start button" … does what its name says.
 - **Your own toggles**: a 🎚 slider with "toggle" or "switch" in its name (or set to *a click on it* under What moves with what) tips over when clicked. It moves and clicks, and does nothing else yet.
 - **Smart glass**: draw the darker coats as solids with "tint" in their names ("Canopy tint 2 sunglasses", "Canopy tint 3 black") and hide them. The glass button goes through them in that order; without electric power the glass is clear.
 - **Sound** is worked out from your numbers: how often the blades go by, the tail rotor's note, the engines, the wind, the wheels' motor and their clunk, and a horn when the rotor gets slow in the air. The files are plain .wav in *common\sound*: put your own in under the same names if you like.
 - Try it before the simulator: **👁 From the pilot's seat**, then click the screens and switches; **🕶 Glass**; **🔊 Sound**, inside and outside.
+
+**The outside cameras (3.586.0)**
+
+- Draw them as small solids named "Camera glass" (the front one), "Left camera glass", "Right camera glass", "Rear camera glass", "Down camera glass". None drawn: there is one in the nose.
+- The **map's screen** gets three buttons: **CAMERA / MAP**, the camera (each tap the next one) and its look. A big outside screen gets a button for every camera and every look.
+- **DAY**, **IR** (grey, as at night) and **THERMAL** (cold dark, hot bright). They are looks: nothing is measured. In THERMAL high ground and water are drawn colder, aircraft hot.
+- A tap on the picture goes nearer: three steps. Every camera has its own field of view, and the picture is cut to it. What your helicopter itself hides is masked out; when that is more than 30 %, the READ ME says so. The map shows the piece of land the camera looks at.
+- **In the simulator** instruments are given no picture of the whole world. These cameras use its 3D ground, as airliners' synthetic vision does: hills, the photograph of the land, airports. No houses, cars or people. Other aircraft are marked with their distance and glow in THERMAL. Where the ground picture does not come, the drawn horizon stays.
+- In bitGen, 👁 From the pilot's seat shows them over a small landscape made for it, with a second helicopter that has its engine running.
 
 An autopilot is not in it. It has not been flown in the simulator by bitGen's makers yet: your first build is the real test.
 

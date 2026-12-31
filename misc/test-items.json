@@ -1,6 +1,10 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.586.0": [
+      {"id": "heli-cam", "text": "Sketcher ▸ ⤓ Export ▸ 🚁, 👁 From the pilot's seat: press CAMERA under the map, go through the cameras and DAY, IR, THERMAL, tap the picture to go nearer.", "where": "Sketcher"},
+      {"id": "heli-cam-sim", "text": "The same in the simulator, over hills and near an airport. Does the ground appear on the screen, does each camera look the right way, does it cost many frames?", "where": "Microsoft Flight Simulator 2024"}
+    ],
     "3.585.0": [
       {"id": "heli-click", "text": "Sketcher ▸ ⤓ Export ▸ 🚁 with your helicopter, 👁 From the pilot's seat, 🔊 Sound: click the buttons on the state screen, the clear glass button, the toggles. Does everything answer, and does it sound like a helicopter?", "where": "Sketcher"},
       {"id": "heli-sim2", "text": "✈ Push it again and try the same in the simulator: buttons, dark glass, wheels, sound inside and outside. What stays silent or does not answer?", "where": "Microsoft Flight Simulator 2024"}
