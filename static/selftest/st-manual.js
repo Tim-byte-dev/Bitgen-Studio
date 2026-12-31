@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.585.0", "heli-click", "test-heli585 (every click run with the simulator's own lines, the sound files) and -ui (clicked from the pilot's seat) - how it sounds is for ears");
+  M("3.585.0", "heli-sim2", "needs the simulator itself: Windows");
   M("3.584.0", "heli-sim", "test-heli584 (rotors, hover, files, movements run with the simulator's own lines) and -ui (the window, its picture, the .zip)");
   M("3.584.0", "heli-fly", "needs the simulator itself: Windows");
   M("3.583.1", "bgs-newer", "test-sketchfile567 (a part only the file has counts; opened twice it is the same drawing)");

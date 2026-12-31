@@ -17040,7 +17040,18 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - There: Free Flight, manufacturer bitGen. Ctrl + E starts the engines; wait for 100 % rotor; it lifts off a little over half collective. Switch the simulator's helicopter assistance on for the first flights.
 - If it spins round as it lifts off, tick **The tail pushes the wrong way** and push it again. The READ ME FIRST.txt says which number to change for other trouble.
 
-Sound, clickable switches and an autopilot are not in it. It has not been flown in the simulator by bitGen's makers yet: your first build is the real test.
+**In the cockpit: click, hear, darken the glass (3.585.0)**
+
+- **The state screen has touch buttons**: wheels, wings, glass, engines, lights, landing light, parking brake, canopy; only those your helicopter has. Engines stop and the canopy opens on the ground only.
+- A tap on the **map** zooms, on the **flight screen** sets the altimeter to the pressure outside, on the **radio** takes the next frequency, on the **big outside view** changes between colours and heat (a grey picture, not a real heat camera).
+- **Wings that move by themselves** still do; the button says *out* or *tucked* instead until you press it on to *auto* again.
+- **Your own buttons**: a solid named "Clear glass button", "Landing gear lever", "Parking brake switch", "Landing light switch", "Engine start button" … does what its name says.
+- **Your own toggles**: a 🎚 slider with "toggle" or "switch" in its name (or set to *a click on it* under What moves with what) tips over when clicked. It moves and clicks, and does nothing else yet.
+- **Smart glass**: draw the darker coats as solids with "tint" in their names ("Canopy tint 2 sunglasses", "Canopy tint 3 black") and hide them. The glass button goes through them in that order; without electric power the glass is clear.
+- **Sound** is worked out from your numbers: how often the blades go by, the tail rotor's note, the engines, the wind, the wheels' motor and their clunk, and a horn when the rotor gets slow in the air. The files are plain .wav in *common\sound*: put your own in under the same names if you like.
+- Try it before the simulator: **👁 From the pilot's seat**, then click the screens and switches; **🕶 Glass**; **🔊 Sound**, inside and outside.
+
+An autopilot is not in it. It has not been flown in the simulator by bitGen's makers yet: your first build is the real test.
 
 ## 💨 A wind tunnel and a stress test for any model (3.583.0)
 

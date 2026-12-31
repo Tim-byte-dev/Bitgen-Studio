@@ -124,6 +124,8 @@
     "ppaerosim.js",
     "ppaerosimdlg.js",
     "pphelidials.js",
+    "ppheliswitch.js",
+    "pphelisound.js",
     "ppheli.js",
     "ppheliwin.js",
     "ppsimpush.js",

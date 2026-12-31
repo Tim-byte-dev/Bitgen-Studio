@@ -1,6 +1,10 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.585.0": [
+      {"id": "heli-click", "text": "Sketcher ▸ ⤓ Export ▸ 🚁 with your helicopter, 👁 From the pilot's seat, 🔊 Sound: click the buttons on the state screen, the clear glass button, the toggles. Does everything answer, and does it sound like a helicopter?", "where": "Sketcher"},
+      {"id": "heli-sim2", "text": "✈ Push it again and try the same in the simulator: buttons, dark glass, wheels, sound inside and outside. What stays silent or does not answer?", "where": "Microsoft Flight Simulator 2024"}
+    ],
     "3.584.0": [
       {"id": "heli-sim", "text": "Sketcher: open your helicopter, ⤓ Export ▸ 🚁. Look at it from the pilot's seat, press ✈ Push to Flight Simulator 2024. Does it build? What do the last lines in the window say?", "where": "Sketcher"},
       {"id": "heli-fly", "text": "In the simulator: Ctrl + E, wait for 100 % rotor, pull the collective. Does it lift off a little over half way, does the tail hold it, do wheels, canopy, wings and screens work?", "where": "Microsoft Flight Simulator 2024"}
