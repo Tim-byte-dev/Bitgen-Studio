@@ -32,11 +32,12 @@
     const c = codeOf(act, q) + ` (E:ABSOLUTE TIME, seconds) ${put("TAP")} 1 ${put("SND_TAP")} quit`, on = (ev) => esc(`(M:Event) '${ev}' scmi 0 == if{ ${c} }`);
     return `\t<Component ID="CLICK_${node}" Node="${node}">\n\t\t<MouseRect>\n\t\t\t<IMCursorsInstances><IMDefault><Cursor>Hand</Cursor></IMDefault><IMDrag><Cursor>Hand</Cursor></IMDrag></IMCursorsInstances>\n\t\t\t<IMMouseFlagsInstances><IMDefault>LeftSingle+LeftRelease</IMDefault><IMDrag>Lock+Unlock</IMDrag></IMMouseFlagsInstances>\n\t\t\t<IMTooltipsInstances><IMDefault><TooltipID>${esc(tipOf(act, name, q))}</TooltipID></IMDefault></IMTooltipsInstances>\n\t\t\t<Lock>False</Lock>\n\t\t\t<LockFlagsTemporary>LeftSingle</LockFlagsTemporary>\n\t\t\t<CallbackCode><IMCodeInstances><IMDefault>${on("LeftSingle")}</IMDefault><IMDrag>${on("Lock")}</IMDrag></IMCodeInstances></CallbackCode>\n\t\t</MouseRect>\n\t</Component>\n`;
   }
-  /** q.auto = [[movement, "slow" | "fast"]]: these are heard while they are on their way. Every line gives the same however often it runs, so it may stand in both models */
+  /** q.auto = [[movement, "slow" | "fast"]]: these are heard while they are on their way. Every line gives the same however often it runs, so it may stand in both models.
+   *  The plain element, no template: ASOBO_GT_Update belongs to the 2020 set, which must not be mixed with ASOBO_EX1 (Tim's first build, 31 Dec) */
   function tick(q) {
     const go = "(A:GEAR TOTAL PCT EXTENDED, percent)", moves = `${go} 0.5 > ${go} 99.5 < and`, way = (q.auto || []).map(([v, k]) => `${mixed(k)} ${L(v)} - abs 0.004 >`);
     const c = [`(E:ABSOLUTE TIME, seconds) ${L("TAP")} - 0.12 < ${put("SND_TAP")}`]; if (q.gear) c.push(`${moves} ${put("SND_GEAR")}`, `${L("SND_GEAR")} ${L("SEEN")} max ${put("SEEN")}`, `${L("SND_GEAR")} ! ${L("SEEN")} and ${put("SND_LOCK")}`); if (way.length) c.push(way.join(" ") + " or".repeat(way.length - 1) + " " + put("SND_SERVO"));
-    c.push(`(A:ROTOR RPM PCT:1, percent) d 35 > s0 92 < l0 and (A:SIM ON GROUND, bool) ! and ${put("SND_HORN")}`); return `\t<Component ID="BITGEN_TICK">\n\t\t<UseTemplate Name="ASOBO_GT_Update">\n\t\t\t<FREQUENCY>20</FREQUENCY>\n\t\t\t<UPDATE_CODE>${esc(c.join(" "))}</UPDATE_CODE>\n\t\t</UseTemplate>\n\t</Component>\n`;
+    c.push(`(A:ROTOR RPM PCT:1, percent) d 35 > s0 92 < l0 and (A:SIM ON GROUND, bool) ! and ${put("SND_HORN")}`); return `\t<Component ID="BITGEN_TICK">\n\t\t<Update InteractionModel="All" Frequency="20">${esc(c.join(" "))}</Update>\n\t</Component>\n`;
   }
   const flying = "(A:ROTOR RPM PCT:1, percent) 60 >", AUTO = { slow: `(A:AIRSPEED TRUE, knots) 45 < ${flying} and`, fast: `(A:AIRSPEED TRUE, knots) 60 > ${flying} and` };
   /** "slow" is full when tucked (2), "fast" when out (1) */

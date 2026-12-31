@@ -17275,6 +17275,11 @@ Not in it: sound, an autopilot, switches to click, engine doors for the reverse 
 A card over the view says what is going on while a model is opened: reading the file, building the 3D, drawing it, and for how long. **📂 Open…** lists `.pp3d` files (a
 model as the project keeps it) beside `.bgs`, and both can be dropped onto the view.
 
+**"Something went wrong launching your game, custom arguments were used" (3.590.0).** That is Microsoft's launcher (the Store's version of the simulator): it would not let the building tool start the simulator. The aircraft was not even looked at yet. bitGen says so now, and shows the simulator's own log when there is one. Two ways on:
+
+1. **🛠 Build it inside the simulator** (in the same window): bitGen writes the project and names the file. Start the simulator as always, Options ▸ General ▸ Developers ▸ Developer Mode on, open the Project Editor from the menu at the top, open that file, press **Build All**. Back in bitGen press **✓ It is built: put it into the simulator**, then start the simulator again.
+2. Update the launcher: Microsoft Store ▸ Library ▸ Get updates (above all Gaming Services), restart the PC, push again.
+
 ## 💾 The Sketcher's own file: .bgs (3.567.0)
 
 - **💾 Save** (☰ File, 💾 on the bar, Ctrl+S) writes the model into a `.bgs` file. The first time it asks where; after that it is the same file without a question. **Save as…** always asks, and you work on the new file from then on.

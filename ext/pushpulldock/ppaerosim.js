@@ -77,7 +77,7 @@
     return { files: G.done("interior"), used };
   }
   /* ---- what moves the movements */
-  const TOP = '<ModelBehaviors>\n\t<Include ModelBehaviorFile="ASOBO_EX1\\\\Index.xml"/>\n\t<Include ModelBehaviorFile="ASOBO_EX1\\\\DefaultConfig.xml"/>\n', CONF = '\t<Component ID="CONFIG">\n\t\t<Parameters Type="Override">\n\t\t\t<UseParametersFn Name="ASOBO_Configure_Global_Parameters"/>\n\t\t</Parameters>\n\t</Component>\n';
+  const TOP = '<ModelBehaviors version="2">\n\t<Include ModelBehaviorFile="ASOBO_EX1\\\\Index.xml"/>\n\t<Include ModelBehaviorFile="ASOBO_EX1\\\\DefaultConfig.xml"/>\n', CONF = '\t<Component ID="CONFIG">\n\t\t<Parameters Type="Override">\n\t\t\t<UseParametersFn Name="ASOBO_Configure_Global_Parameters"/>\n\t\t</Parameters>\n\t</Component>\n';
   const code = (id, nodeN, an, rpn) => `\t<Component ID="${id}" Node="${nodeN}">\n\t\t<UseTemplate Name="ASOBO_GT_Anim_Code_Template">\n\t\t\t<ANIM_NAME>${an}</ANIM_NAME>\n\t\t\t<ANIM_CODE>${rpn}</ANIM_CODE>\n\t\t\t<ANIM_LENGTH>100</ANIM_LENGTH>\n\t\t</UseTemplate>\n\t</Component>\n`;
   const nodeOf = (files, an) => { const J = JSON.parse(files[0].data), a = (J.animations || []).find((q) => q.name === an); return a ? J.nodes[a.channels[0].target.node].name : ""; };
   /** 3.550.0: the oleos go in and out with the simulator's contact points (the wheels come first there: nose, then right and left as in ppaeroflight's list) */
@@ -252,7 +252,7 @@ if (Get-Process -Name 'FlightSimulator2024' -ErrorAction SilentlyContinue) { Wri
 Write-Host 'Building. The simulator starts by itself for about a minute; leave it alone.'
 $p = Start-Process -FilePath $tool -ArgumentList ('"{0}" -nopause -rebuild' -f (Join-Path $here '${proj}.xml')) -WorkingDirectory $here -Wait -PassThru -NoNewWindow
 $out = Join-Path $here "Packages\\$name"
-if (-not (Test-Path (Join-Path $out 'layout.json'))) { Write-Host "Nothing was built (the tool ended with $($p.ExitCode)). What it wrote above says why." -ForegroundColor Red; exit 1 }
+if (-not (Test-Path (Join-Path $out 'layout.json'))) { Write-Host "Nothing was built (the tool ended with $($p.ExitCode)). What it wrote above says why. Did a window say that something went wrong launching the game? Then it was Microsoft's launcher, not this aircraft: start the simulator yourself, Developer Mode on, open ${proj}.xml in its Project Editor, press Build All, and copy Packages\\$name into $community." -ForegroundColor Red; exit 1 }
 $report = Get-ChildItem -Path $here -Recurse -Filter '_RPTErrors.xml' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($report) { $x = [xml](Get-Content $report.FullName -Raw); $n = @($x.DocumentElement.ChildNodes); if ($n.Count) { Write-Host "It was built, with $($n.Count) remark(s):" -ForegroundColor Yellow; $n | ForEach-Object { Write-Host "  $($_.OuterXml)" } } }
 
