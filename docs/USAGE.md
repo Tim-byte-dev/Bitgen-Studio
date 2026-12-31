@@ -17058,6 +17058,7 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **DAY**, **IR** (grey, as at night) and **THERMAL** (cold dark, hot bright). They are looks: nothing is measured. In THERMAL high ground and water are drawn colder, aircraft hot.
 - A tap on the picture goes nearer: three steps. Every camera has its own field of view, and the picture is cut to it. What your helicopter itself hides is masked out; when that is more than 30 %, the READ ME says so. The map shows the piece of land the camera looks at.
 - **In the simulator** instruments are given no picture of the whole world. These cameras use its 3D ground, as airliners' synthetic vision does: hills, the photograph of the land, airports. No houses, cars or people. Other aircraft are marked with their distance and glow in THERMAL. Where the ground picture does not come, the drawn horizon stays.
+- **To choose one in bitGen (3.587.0)**: the menu **🎥 Camera** under the picture (it takes you to the pilot's screen), with Day / IR / Thermal beside it; or **swipe** left or right over the camera's picture; or click the buttons under it once, without dragging. Dragging beside a camera's picture looks round, the mouse wheel looks closer. In the simulator: click the buttons.
 - In bitGen, 👁 From the pilot's seat shows them over a small landscape made for it, with a second helicopter that has its engine running.
 
 An autopilot is not in it. It has not been flown in the simulator by bitGen's makers yet: your first build is the real test.

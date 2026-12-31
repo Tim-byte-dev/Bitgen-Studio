@@ -1921,6 +1921,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **🚁 把你畫的直升機放進 Microsoft Flight Simulator 2024** — 畫好並替旋翼加上關節，就能進入模擬器：bitGen 從圖中讀出旋翼、轉向、槳葉、機輪、座椅和螢幕，算出懸停、功率與操縱範圍，只需要你填寫重量。機輪、艙門、操縱桿、槳葉和自動摺疊的機翼在那裡同樣會動；塗裝一併帶上；名為「screens glass」的平板會變成即時螢幕。先用匯出的檔案本身產生畫面給你看，也可以從駕駛座看。 *Where:* 📏 Sketcher ▸ ⤓ Export ▸ 🚁, or ✈ Aerospace. *Since:* 3.584.0
 - **🔊 Flight Simulator 2024 裡你的直升機：聲音、可點按的開關、智慧調光玻璃** — 座艙裡的狀態螢幕變成觸控按鈕：機輪、機翼、玻璃、發動機、燈光、煞車、座艙罩；地圖可縮放，無線電可換頻；取名為「Landing gear lever」或「Clear glass button」的實體會依名字作用。你畫好並隱藏的深色玻璃層成為它的幾段：透明、墨鏡、全黑。聲音由你自己的旋翼、尾槳和發動機的數據算出，是普通的 .wav 檔。這些都可以先在 bitGen 的駕駛座視角裡點按和試聽。 *Where:* 📏 Sketcher ▸ ⤓ Export ▸ 🚁 ▸ 👁 From the pilot's seat, 🕶 Glass, 🔊 Sound. *Since:* 3.585.0
 - **🎥 你的直升機的外部攝影機，帶紅外線與熱成像效果** — 在機頭、兩側、尾部和機腹畫上小小的鏡頭，它們就能用：每個都有自己的朝向、視角和三段變焦，被你自己機身擋住的部分會被遮掉。DAY、IR、THERMAL 在螢幕上點一下即可切換。在 Flight Simulator 2024 中，它們顯示模擬器的三維地面（沒有房屋、汽車和人），其他飛機會標出距離並發出熱光；在 bitGen 裡可以先在一小片風景上試用。 *Where:* 📏 Sketcher ▸ ⤓ Export ▸ 🚁 ▸ 👁 From the pilot's seat, the map's screen. *Since:* 3.586.0
+- **🎥 滑動切換到下一個攝影機** — 坐在你的直升機駕駛座上，在攝影機畫面上滑動即可切換到下一個，也可以在 🎥 選單裡連同 Day、IR、Thermal 一起選擇；滑鼠滾輪可以湊近看螢幕。 *Where:* 📏 Sketcher ▸ ⤓ Export ▸ 🚁 ▸ 🎥 Camera. *Since:* 3.587.0
 
 ### 雷射切割和雕刻
 

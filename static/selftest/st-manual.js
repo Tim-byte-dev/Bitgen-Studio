@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.587.0", "heli-swipe", "test-heli585-ui (swiped both ways, chosen in the menu, the wheel)");
   M("3.586.0", "heli-cam", "test-heli586 (directions, field of view, masks, the simulator's page on a stand-in) and test-heli585-ui (clicked, the colours of the picture read)");
   M("3.586.0", "heli-cam-sim", "needs the simulator itself: Windows");
   M("3.585.0", "heli-click", "test-heli585 (every click run with the simulator's own lines, the sound files) and -ui (clicked from the pilot's seat) - how it sounds is for ears");
