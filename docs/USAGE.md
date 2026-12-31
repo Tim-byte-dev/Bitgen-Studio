@@ -17061,12 +17061,20 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 **The outside cameras (3.586.0)**
 
 - Draw them as small solids named "Camera glass" (the front one), "Left camera glass", "Right camera glass", "Rear camera glass", "Down camera glass". None drawn: there is one in the nose.
-- The **map's screen** gets three buttons: **CAMERA / MAP**, the camera (each tap the next one) and its look. A big outside screen gets a button for every camera and every look.
+- The **map's screen** gets **CAMERA / MAP** and the camera's look, a big outside screen a button for each look. Since 3.589.0 the big picture is the camera you chose, and **the others stand in a column on its right**, on both seats' screens: tap one and it changes places with the big one. **SIDES** switches them off (five pictures cost frames in the simulator).
 - **DAY**, **IR** (grey, as at night) and **THERMAL** (cold dark, hot bright). They are looks: nothing is measured. In THERMAL high ground and water are drawn colder, aircraft hot.
 - A tap on the picture goes nearer: three steps. Every camera has its own field of view, and the picture is cut to it. What your helicopter itself hides is masked out; when that is more than 30 %, the READ ME says so. The map shows the piece of land the camera looks at.
 - **In the simulator** instruments are given no picture of the whole world. These cameras use its 3D ground, as airliners' synthetic vision does: hills, the photograph of the land, airports. No houses, cars or people. Other aircraft are marked with their distance and glow in THERMAL. Where the ground picture does not come, the drawn horizon stays.
 - **To choose one in bitGen (3.587.0)**: the menu **🎥 Camera** under the picture (it takes you to the pilot's screen), with Day / IR / Thermal beside it; or **swipe** left or right over the camera's picture; or click the buttons under it once, without dragging. Dragging beside a camera's picture looks round, the mouse wheel looks closer. In the simulator: click the buttons.
 - In bitGen, 👁 From the pilot's seat shows them over a small landscape made for it, with a second helicopter that has its engine running.
+
+**A fighter's markings, seek, lock and IFF (3.589.0)** - for playing in the simulator. Nothing is aimed and nothing is fired.
+
+- **On the front camera and on the HUD**: speed left, height and radar height right, heading on top with how fast it yaws, the horizon and a pitch ladder that lie on the real horizon, bank and slip below, load (G), and where it is really going (in a hover: which way it drifts).
+- **The HUD** needs a flat piece of glass named "HUD glass" before the pilot. When it reaches up to the height of his eyes, the markings lie on the world outside. One that stands lower shows them as a picture; the READ ME says so.
+- **SEEK** looks for an aircraft ahead within 15 km, closes in on it, locks it and asks who it is. Once more: **NEXT**. **DROP** lets it go. Its distance, height and closing speed are at the bottom right; when it is not on the picture an arrow shows where. A locked one is followed by the front camera, also when zoomed. Behind you, it is lost.
+- **Who it is**: circle = CIVIL or FRIEND, square = UNKNOWN (no answer), red diamond = HOSTILE. Everything the simulator itself has in the air, other players too, is only ever CIVIL.
+- **DRILL** adds four practice targets: a friend, one that does not answer, two hostile ones. They exist only on the screens.
 
 An autopilot is not in it. It has not been flown in the simulator by bitGen's makers yet: your first build is the real test.
 

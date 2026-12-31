@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.589.0", "heli-lock", "test-heli586 (where the markings fall, seek, lock, lose, who it is, the HUD's page) and test-heli585-ui (clicked)");
+  M("3.589.0", "heli-lock-sim", "needs the simulator itself: Windows");
   M("3.588.0", "bgp-save", "test-bgp588 (written, added to, wiped, damaged, read back, checked with another zip program) and -ui (Save clicked)");
   M("3.588.0", "bgp-open", "test-bgp588-ui (opened as a new project) - a project of many GB on a real disk is the tester's");
   M("3.587.0", "heli-swipe", "test-heli585-ui (swiped both ways, chosen in the menu, the wheel)");

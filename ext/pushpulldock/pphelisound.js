@@ -40,6 +40,8 @@
     lock() { return hit(0.34, (t, R) => Math.exp(-t * 24) * Math.sin(TAU * (92 - 60 * t) * t) + 0.5 * Math.exp(-t * 90) * R() + 0.3 * Math.exp(-Math.abs(t - 0.055) * 120) * Math.sin(TAU * 640 * t), 0.85, 61, 2600); },
     tap() { return hit(0.09, (t, R) => Math.exp(-t * 170) * (0.7 * Math.sin(TAU * 1750 * t) + 0.5 * R()) + (t > 0.034 ? 0.45 * Math.exp(-(t - 0.034) * 260) * Math.sin(TAU * 2350 * t) : 0), 0.6, 62, 7000); },
     touch() { return hit(0.5, (t, R) => Math.exp(-t * 16) * Math.sin(TAU * 58 * t) + 0.45 * Math.exp(-t * 30) * R() + 0.16 * Math.exp(-t * 13) * Math.sin(TAU * (1250 - 700 * t) * t), 0.8, 63, 3200); },
+    seek() { const n = Math.round(0.32 * RATE), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / RATE; o[i] = t < 0.09 ? Math.sin(TAU * 1180 * t) * Math.min(1, t * 400) * Math.min(1, (0.09 - t) * 400) : 0; } return level(o, 0.5); },
+    locked() { return hit(0.42, (t) => Math.min(1, t * 300) * (0.7 * Math.sin(TAU * (t < 0.14 ? 1180 : 1570) * t) + 0.12 * Math.sin(TAU * 3140 * t)), 0.5, 64, 6000); },
     horn() { const n = Math.round(0.8 * RATE), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / RATE, g = t < 0.4 ? 1 : 0, e = g * Math.min(1, t * 200) * Math.min(1, (0.4 - t) * 200); o[i] = e * (0.6 * Math.sin(TAU * 760 * t) + 0.3 * Math.sin(TAU * 1520 * t) + 0.12 * Math.sin(TAU * 2280 * t)); } return level(o, 0.5); },
   };
   const hit = (sec, f, peak, seed, lp) => { const n = Math.round(sec * RATE), R = rnd(seed), o = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / RATE; o[i] = f(t, R) * Math.min(1, (sec - t) * 60); } return level(filt(o, "low", lp), peak); };
@@ -60,6 +62,7 @@
     once("lock", "custom_sound_10", "", ["L:BITGEN_SND_LOCK", "number", 0.5], { pos: [0, -0.5, 0], far: 15 });
     once("tap", "custom_sound_11", "Inside", ["L:BITGEN_SND_TAP", "number", 0.5]);
     loop("horn", "custom_warning_cockpit_sound_01", "Inside", ["L:BITGEN_SND_HORN", "number", 0.5], ["L:BITGEN_SND_HORN", "number", [[0, 0], [1, 75]]], null);
+    loop("seek", "custom_sound_12", "Inside", ["L:BITGEN_SND_SEEK", "number", 0.5], ["L:BITGEN_SND_SEEK", "number", [[0, 0], [1, 45]]], null); once("locked", "custom_warning_cockpit_sound_02", "Inside", ["L:BITGEN_SND_ON", "number", 0.5]);
     loop("roll", "GROUND_ROLL", "", null, ["A:GROUND VELOCITY", "knots", [[0, 0], [3, 8], [40, 70]]], ["A:GROUND VELOCITY", "knots", [[0, 0.6], [40, 1.1]]], { group: "GroundSounds" });
     ["LEFT", "RIGHT", "CENTER"].forEach((s) => once("touch", s + "_TOUCHDOWN", "", null, { group: "GroundSounds" })); return L;
   }
