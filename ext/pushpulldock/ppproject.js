@@ -363,6 +363,8 @@
       }
       PJ.over.push({ j, cam, tris: e.tris }); if (!e.geo.getAttribute("position").count) return;
       const m = new T.Mesh(e.geo, matOf(V, p, true)); m.raycast = () => {}; m.receiveShadow = true; m.renderOrder = 1 + j; m.visible = shown; m.userData.proj = p.id; m.userData.gid = so.gid; m.userData.kept = true; PJ.group.add(m);
+      // 3.591.0: a component's ⧉ instances wear its pictures too
+      const I = (V.instMeshes || []).find((q) => q.userData.gid0 === so.gid); if (I) { const c = new T.InstancedMesh(e.geo, matOf(V, p, true), I.count), q = new T.Matrix4(); for (let i = 0; i < I.count; i++) { I.getMatrixAt(i, q); c.setMatrixAt(i, q); } c.instanceMatrix.needsUpdate = true; c.raycast = () => {}; c.frustumCulled = false; c.receiveShadow = true; c.renderOrder = 1 + j; c.visible = shown; c.userData.proj = p.id; c.userData.kept = true; PJ.group.add(c); }
     }));
     PJ.geos.forEach((e, k) => { if (!used.has(k)) { e.geo.dispose(); PJ.geos.delete(k); } });
   }

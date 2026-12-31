@@ -190,7 +190,7 @@
     A.groups = (Array.isArray(o.groups) ? o.groups : []).map((g) => (g && typeof g === "object" ? { id: id(g.id), name: String(g.name || "Group").slice(0, 60), rooms: [...new Set((Array.isArray(g.rooms) ? g.rooms : []).map(Number).filter((r) => rid.has(r)))], hidden: !!g.hidden, open: g.open !== false } : null)).filter(Boolean);
     A.profiles = root.PPProfile ? root.PPProfile.cleanList(o.profiles) : (Array.isArray(o.profiles) ? o.profiles : []);   // 2.640.0: the profiles the model uses
     A.lay = root.PPLayers ? root.PPLayers.clean(o.lay) : (o.lay && typeof o.lay === "object" ? JSON.parse(JSON.stringify(o.lay)) : null);   // 3.566.0: 🏗 the build layers
-    A.tex = cleanTex(o.tex); A.bg = cleanBg(o.bg);
+    A.tex = cleanTex(o.tex); A.bg = cleanBg(o.bg); if (o.site && typeof o.site === "object" && Number.isFinite(+o.site.lat) && Number.isFinite(+o.site.lon)) A.site = { ident: String(o.site.ident || "").slice(0, 8), lat: +o.site.lat, lon: +o.site.lon, alt: +o.site.alt || 0, hdg: +o.site.hdg || 0, magvar: +o.site.magvar || 0 };   // 3.591.0: an airfield's place on the earth (ppworldwin.js)
     A.proj = root.PPProject ? root.PPProject.clean(o.proj) : (Array.isArray(o.proj) ? JSON.parse(JSON.stringify(o.proj)) : []);   // 3.6.0: 📽 pictures projected from a view (ppproject.js)
     // 2.653.0 (Tim: "terrain elevation tools like contour lines and shape the ground to match the contours"): ⛰ the ground (ppterrain.js)
     A.struct = root.PPStruct ? root.PPStruct.cleanStruct(o.struct) : (o.struct && typeof o.struct === "object" ? JSON.parse(JSON.stringify(o.struct)) : null);   // 2.692.0

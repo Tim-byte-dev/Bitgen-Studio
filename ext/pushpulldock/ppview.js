@@ -196,7 +196,8 @@
         return;
       }
       if (cam !== persp) return; const p = persp.position, d = Math.hypot(p.x - whole.c[0], p.y - whole.c[1], p.z - whole.c[2]) - whole.r;
-      const n = d > 0 ? Math.max(0.01, Math.min(d * 0.3, p.distanceTo(controls.target) * 0.01, 1)) : Math.max(0.01, Math.min(0.1, p.distanceTo(controls.target) * 0.02));   // 3.557.0: inside a cabin 2 % of the way to what you look at, 10 cm at most (thin lines on a screen 2.5 m away were lost)
+      const n = d > 0 ? Math.max(0.01, Math.min(d * 0.3, p.distanceTo(controls.target) * 0.01, 1)) : Math.max(0.01, Math.min(whole.r > 200 ? Math.max(0.1, p.distanceTo(controls.target) * 0.004) : 0.1, p.distanceTo(controls.target) * 0.02));   // 3.591.0: over a whole airfield (always inside its box) 10 cm mixed grass and concrete 400 m away
+        // 3.557.0: inside a cabin 2 % of the way to what you look at, 10 cm at most (thin lines on a screen 2.5 m away were lost)
       if (Math.abs(n - persp.near) > persp.near * 0.05) { persp.near = n; persp.updateProjectionMatrix(); }
     }
     function draw() {

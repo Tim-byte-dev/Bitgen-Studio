@@ -17245,6 +17245,24 @@ footwells with pedals, a shroud round the overhead panel, sun visors, a standby 
 Sketcher, in ▶ Fly and in the simulator. An A310 saved before 3.569.0 keeps its old cockpit: take a new one from 🎁 Examples.
 They are surfaces to look at: what is made for a 3D printer (.stl, .3mf, 🖨) leaves them out.
 
+## 🌍 Draw an airfield, fly there (3.591.0)
+
+A drawing is a place to fly at when it has a **🧊 solid called "Runway"**: a flat slab. In **▶ Fly** the **🌍** button at the top lists the country as before (Fields), the **Test airfield** that comes with bitGen, and every saved drawing of this project with a runway in it.
+
+What the parts of a drawing become goes by where they lie and what they are called:
+
+- **Flat and on the ground** (up to 0.3 m high): grass, bitumen, concrete, painted lines. What is drawn higher is painted later, so a line on the runway needs only a centimetre.
+- **Grass** fades into the country round it and has blades where one stands near it. **Helipad 1**, **Helipad 2**: where helicopters land, with green lights at night.
+- **Tree ...** as a 🧩 component gets leaves; make a forest with ⧉ instances. **Windsock** turns with the wind. **Floodlight** or **Mast** shines at night.
+- **Stand 1**: a painted line with a bar across at its end: a parking place, the nose at the bar.
+- An aircraft that stands on the runway is left out while one flies.
+
+Pictures for bitumen, grass or steel: make them in the image editor (Noise, Blur, Gradient Map), then put them on the solids with ◈ Material; their size is metres a repeat. Buildings and trees are only to look at: one flies through them.
+
+**The test airfield** (☰ File ▸ Examples): runway 18/36, 3200 x 45 m, a parallel taxiway, aprons, two hangars an A310 fits in, four small ones, a tower, a fire station, three helipads, 723 trees. Open it and change it.
+
+**Into Flight Simulator 2024:** ⤓ Export ▸ **🌍 An airfield to fly at...** Give it a code, a place and the height of the ground there, then ✈ Push, or 💾 the project. The simulator lays its own runway, taxiways and lights in the same places, and your buildings, trees and parked aircraft stand round it. 👁 shows what the simulator gets, read back from its files. There are no taxi routes for the tower and no ILS. It has not been built in the simulator yet.
+
 ## 🛫 The A310 flies, and ✈ Push to Flight Simulator 2024 (3.568.0)
 
 📏 Sketcher ▸ ☰ File ▸ 🎁 Examples ▸ the A310, then ✈ Aerospace ▸ **A310 airliner - This drawing**.

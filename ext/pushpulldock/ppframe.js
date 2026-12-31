@@ -130,6 +130,7 @@
         { label: "✈ The A310 airliner", title: "46.66 m long, drawn with the Sketcher's own tools: cockpit, fuel tanks, wheel bays and lights in it", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
         { label: "✈ The A310 cockpit", title: "The cockpit by itself, in real size", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
         { label: "💺 The A310 cockpit seat", title: "A pilot's seat by itself: 📥 Bring in a model puts it into yours, ⧉ on its row shows it again somewhere else", run: g("Example", () => example("a310seat")) },   // 3.560.0
+        { label: "🌍 The test airfield", title: "A 3200 m runway, hangars, tower, three helipads and trees: fly there with ▶ Fly ▸ 🌍, or change it into your own", run: g("Example", () => example("airfield")) },   // 3.591.0
         { label: "🏝 The Tobago TB10 (✈ Aerospace - it flies)", title: "Calculated, with sliders: ▶ Fly flies it", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
       ] },
       { label: "💾 Save   (Ctrl+S)", title: root.PPSketchFile.fileOf() || "Into a .bgs file - the first time it asks where", run: () => root.PPSketchFile.save() },

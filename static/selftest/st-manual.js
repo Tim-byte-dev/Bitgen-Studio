@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.591.0", "world-fly", "test-world591 and test-world591-ui (all but the look and the speed)");
+  M("3.591.0", "world-sim", "test-world591 (the files, read back) - the simulator itself: Windows");
   M("3.590.0", "sim-inside", "test-flightsim568 and test-flightsim568-ui (all but the simulator itself)");
   M("3.589.0", "heli-lock", "test-heli586 (where the markings fall, seek, lock, lose, who it is, the HUD's page) and test-heli585-ui (clicked)");
   M("3.589.0", "heli-lock-sim", "needs the simulator itself: Windows");
