@@ -17016,6 +17016,32 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
   call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
 
+## 🚁 Your helicopter in Microsoft Flight Simulator 2024 (3.584.0)
+
+📏 Sketcher ▸ ⤓ Export ▸ **🚁 A helicopter into Flight Simulator 2024…** (or ✈ Aerospace ▸ This drawing is a helicopter).
+
+**What the drawing needs**
+
+- A **main rotor**: a component (🧩) with a ⚙ Revolute joint whose axis stands upright. Its blades are inside it.
+- A **tail rotor or fan**: a component with a Revolute joint whose axis lies across the body. Without one it turns round by itself.
+- Helpful names: "… tyre" for wheels (else it stands on its skids), "Seat cushion" and "Headrest" (where the pilot's eyes are), "Fuel tank", "Engine 1", "Engine 2", "Left nav light", "Landing light".
+- Sliders (🎚) for what moves: landing gear, door, collective, stick, pedals. Folding wings can move by themselves with the speed.
+- Flat plates in the cockpit named **"… screens glass"** become live screens: speed and attitude, map, engines and fuel, state of the machine.
+
+**The window**
+
+- Left: the helicopter as the simulator will get it. Drag turns it, the wheel zooms; the buttons turn the rotors, fold the wheels, open the door, move the sticks, or put you in the pilot's seat.
+- Right: what bitGen found, to put right. Weight, people, fuel, engine power and drag are yours; the hover, the blades' range and the speed limit are worked out from them. The drag figure can come from 💨 Tests.
+- **What moves with what**: which slider hangs on which control. **Left out**: things nobody sees, like tanks.
+
+**Into the simulator**
+
+- **✈ Push to Flight Simulator 2024** builds it with the simulator's own free building kit (SDK) and puts it in, on Windows. **💾 Save the project (.zip)** for another computer: unpack, close the simulator, BUILD AND INSTALL.cmd.
+- There: Free Flight, manufacturer bitGen. Ctrl + E starts the engines; wait for 100 % rotor; it lifts off a little over half collective. Switch the simulator's helicopter assistance on for the first flights.
+- If it spins round as it lifts off, tick **The tail pushes the wrong way** and push it again. The READ ME FIRST.txt says which number to change for other trouble.
+
+Sound, clickable switches and an autopilot are not in it. It has not been flown in the simulator by bitGen's makers yet: your first build is the real test.
+
 ## 💨 A wind tunnel and a stress test for any model (3.583.0)
 
 📏 Sketcher ▸ **💨 Tests** (on the bar, beside 🚶 Walk). It tests what you see: hide a part in the Outline to leave it out. The drawing never changes, there

@@ -145,7 +145,7 @@
     if (!on(S)) return L; rig(S); const at = {}; KEEP.rig.parts.forEach((p) => { if (!p.light) return; const T = p.pos, add = (id, f) => { const c = [0, 0, 0]; let n = 0; for (let i = 0; i < T.length; i += 3) if (f(T[i + 1])) { c[0] += T[i]; c[1] += T[i + 1]; c[2] += T[i + 2]; n++; } if (n && !at[id]) at[id] = c.map((v) => v / n); }; if (p.name === "Landing lights") { add("landL1", (y) => y < 0); add("landR1", (y) => y > 0); } else if (p.name === "Taxi and take-off lights") { add("landL2", (y) => y < 0); add("landR2", (y) => y > 0); } else if (p.name !== "Belly beacon") add(p.light, () => true); });
     return L.filter((l) => l.kind !== "land" || at[l.id]).map((l) => (at[l.id] ? Object.assign({}, l, { at: at[l.id], r: l.r * (l.kind === "land" ? 1 : 0.8) }) : l));
   }
-  const api = { use, on, fits, rig, cockpit, rough, lights, carve, region, edges, slice, pieces, COVERED, DISC, SCR, state: () => KEEP, model: () => CUR };
+  const api = { use, on, fits, read, rig, cockpit, rough, lights, carve, region, edges, slice, pieces, COVERED, DISC, SCR, state: () => KEEP, model: () => CUR };
   if (node) module.exports = api; if (root && typeof root === "object") root.PPAeroDrawn = api;
   const doc = root.document; if (node || !doc) return;
 
