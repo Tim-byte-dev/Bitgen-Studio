@@ -311,6 +311,6 @@ IF IT DOES NOT FLY WELL
    Tell bitGen what you changed: the next one starts from there.
 ${notes.length ? "\nGOOD TO KNOW\n" + notes.map((n) => "   - " + n).join("\n") + "\n" : ""}`;
 
-  const api = { CONTROLS, FRONT, NUM, guess, spec, why, sums, pitchFor, feet, build, eyeOf, behaviour, rpn, reads, wayOf, project, plates, tree, turner, enginesOf, box, clicks };
+  const api = { CONTROLS, FRONT, NUM, guess, spec, why, sums, pitchFor, feet, finsOf, build, eyeOf, behaviour, rpn, reads, wayOf, project, plates, tree, turner, enginesOf, box, clicks };
   if (node) module.exports = api; else root.PPHeli = api;
 })(typeof window !== "undefined" ? window : globalThis);

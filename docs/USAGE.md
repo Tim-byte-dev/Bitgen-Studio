@@ -17245,6 +17245,36 @@ footwells with pedals, a shroud round the overhead panel, sun visors, a standby 
 Sketcher, in ▶ Fly and in the simulator. An A310 saved before 3.569.0 keeps its old cockpit: take a new one from 🎁 Examples.
 They are surfaces to look at: what is made for a 3D printer (.stl, .3mf, 🖨) leaves them out.
 
+## 🚁 Fly your helicopter in bitGen, and the new picture (3.592.0)
+
+**A drawn helicopter flies here now**, without any other program: ✈ Aerospace ▸ **▶ Fly this helicopter**. It starts on Helipad 1 of the test airfield with its engines starting. When the rotor is up to speed, hold **W**.
+
+| Key | What it does |
+| --- | --- |
+| W / S | up / down. Let go: it stays at that height |
+| ↑ ↓ ← → | the stick: ahead, back, left, right |
+| A / D | pedals: turn |
+| H | stop and hover here |
+| G, I, J, L | wheels, engines, dark glass, landing light |
+| V or 1 - 5 | view: behind, pilot, back seat, around, from the ground |
+| N | day, low sun, dusk, night |
+
+**🕊 Steady** is the flight computer: hands off means it stands still in the air. Switch it off and the stick asks for turning speeds, as in a real one without it. A stick or gamepad works as for aeroplanes (🎮). **🚁 Start from** has every pad, parking place, the runway and the air.
+
+**✅ Test** flies eleven tests in about a second: rotor up to speed, hover with the hands off, power in the hover, turning on the spot, climb, fastest level flight, stopping, a steep turn, holding its place in gusty wind, landing, and engines off at 250 m. **🎬 Watch it fly a round** shows it: lift off, turn, circuit, landing where it stood. All of it is worked out from the drawing and its numbers. It is a guide, not a proof that a real one would fly.
+
+**What stands there can be hit**, by aeroplanes too: walls, masts, trees, hills. bitGen says what hit what, by the names in your drawing. A helicopter can land on a flat roof.
+
+**The picture** is chosen in ▶ Fly ▸ **🌍**:
+
+- **Rays**: shadows from the sun, darker corners, light bounced from walls and ground, and mirrors in glass, paint and wet tarmac are worked out by following rays through the buildings. Trees and grass throw ordinary shadows.
+- **Real**: the same sky, clouds, grass, trees and materials, without the rays.
+- **Simple**: the picture as before, for a slower graphics card.
+- **By itself** takes what the graphics card can do. When it gets slow, the picture is drawn a little coarser until it is smooth again.
+- **After rain** makes the tarmac wet.
+
+The rays run as an ordinary graphics program, not on the ray-tracing parts of the card (a page in a browser window cannot reach those). It is not Flight Simulator: there are no scanned cities and no streamed landscape, only what you draw and made-up country around it.
+
 ## 🌍 Draw an airfield, fly there (3.591.0)
 
 A drawing is a place to fly at when it has a **🧊 solid called "Runway"**: a flat slab. In **▶ Fly** the **🌍** button at the top lists the country as before (Fields), the **Test airfield** that comes with bitGen, and every saved drawing of this project with a runway in it.
@@ -17257,7 +17287,7 @@ What the parts of a drawing become goes by where they lie and what they are call
 - **Stand 1**: a painted line with a bar across at its end: a parking place, the nose at the bar.
 - An aircraft that stands on the runway is left out while one flies.
 
-Pictures for bitumen, grass or steel: make them in the image editor (Noise, Blur, Gradient Map), then put them on the solids with ◈ Material; their size is metres a repeat. Buildings and trees are only to look at: one flies through them.
+Pictures for bitumen, grass or steel: make them in the image editor (Noise, Blur, Gradient Map), then put them on the solids with ◈ Material; their size is metres a repeat. Buildings and trees are solid since 3.592.0: one can land on a roof, and hit a wall.
 
 **The test airfield** (☰ File ▸ Examples): runway 18/36, 3200 x 45 m, a parallel taxiway, aprons, two hangars an A310 fits in, four small ones, a tower, a fire station, three helipads, 723 trees. Open it and change it.
 
