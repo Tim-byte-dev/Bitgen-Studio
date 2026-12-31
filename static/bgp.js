@@ -32,6 +32,18 @@
     + ".bgpdlg label.bgp-opt{display:block;padding:3px 0}.bgpdlg .bgp-msg{margin-top:4px;word-break:break-all}";
   var dlg = null, picked = null;
 
+  /* 3.588.0 - Tim: "when user saves a bitgen project, save the entire project folder as a zip and rename it to projectname.bgp". After 💾 Save, never in its way: the
+     button 📦 counts while it is written */
+  var watching = false;
+  function auto() { return jpost("/api/bgp/auto", {}).then(function (j) { if (j.on) watch(); return j; }).catch(function () { /* the project itself is saved */ }); }
+  function watch() {
+    if (watching) return; watching = true; var b = $("projBgp"), title = b && b.title;
+    (function look() { fetch("/api/bgp/auto").then(function (r) { return r.json(); }).then(function (j) {
+      if (j.running) { if (b) { b.textContent = "📦 " + (j.all ? Math.floor(j.done / j.all * 100) + "%" : "…"); b.title = "Writing " + j.path + " - you can go on working"; } setTimeout(look, 700); return; }
+      watching = false; if (b) { b.textContent = "📦"; b.title = title; } if (j.error) { if (typeof appNote === "function") appNote("The project is saved, but " + j.path + " is not: " + j.error); } else if (typeof logLine === "function") logLine("[project] " + j.path + " - " + fmtSize(j.size) + (j.written ? ", " + j.written + " changed file(s) written" : ", nothing had changed"));
+    }).catch(function () { watching = false; if (b) { b.textContent = "📦"; b.title = title; } }); })();
+  }
+  function wrapSave() { var w0 = window.projSave; if (typeof w0 !== "function" || w0.__bgp) return; var w = function () { return Promise.resolve(w0.apply(this, arguments)).then(function (j) { if (j) auto(); return j; }); }; w.__bgp = true; window.projSave = w; }
   function estimate(caches) { return fetch("/api/bgp/estimate" + (caches ? "?caches=1" : "")).then(function (r) { return r.json(); }); }
   function saveState() { try { if (typeof saveLeavingState === "function") return saveLeavingState(); } catch (e) { /* the .prj as it is */ } return Promise.resolve(); }
   /** mode: "embedded" | "manifest"; path: where (null = the project's exports folder) */
@@ -113,18 +125,21 @@
       + '<label class="bgp-opt"><input type="radio" name="bgpMode" id="bgpModeMan"> <b>Manifest only</b> - the project\'s files; its media listed where they are on this computer: small <span class="bgp-d" id="bgpManSz"></span></label>'
       + '<label class="bgp-opt"><input type="checkbox" id="bgpCaches"> the caches and previews too (bitGen re-makes them)</label>'
       + '<div class="bgp-d" id="bgpEst"></div>'
-      + '<div class="bgp-r"><button type="button" id="bgpSave">💾 Save…</button><span class="bgp-d">XML: the project\'s state, timelines, chats and settings readable; the media as base64</span></div>'
+      + '<div class="bgp-r"><button type="button" id="bgpSave">💾 Save…</button><span class="bgp-d">a zip: renamed to .zip any unzip program opens it (manifest only: an XML list)</span></div>'
+      + '<label class="bgp-opt"><input type="checkbox" id="bgpAuto"> <b>On every 💾 Save</b> keep the whole project as <span class="bgp-d" id="bgpAutoFile"></span></label>'
       + '<div class="bgp-d bgp-msg" id="bgpSaveMsg"></div></fieldset>'
       + '<fieldset><legend>📂 Open a .bgp</legend><div class="bgp-r"><button type="button" id="bgpPick">📂 Open a .bgp…</button><span class="bgp-d">it becomes a new project (never over one)</span></div>'
       + '<input type="file" id="bgpFile" accept=".bgp" style="display:none"><div id="bgpInfo"></div></fieldset></div>';
     document.body.appendChild(dlg);
     $("bgpClose").onclick = function () { dlg.close(); };
     $("bgpCaches").onchange = paintEstimate;
+    $("bgpAuto").onchange = function () { jpost("/api/bgp/auto", { on: $("bgpAuto").checked }).then(function (j) { $("bgpAuto").checked = j.on; }); };
     $("bgpSave").onclick = doSave;
     $("bgpPick").onclick = doPick;
     $("bgpFile").onchange = function () {
       var f = $("bgpFile").files && $("bgpFile").files[0]; $("bgpFile").value = ""; if (!f) return;
       f.slice(0, 65536).text().then(function (t) {
+        if (t.slice(0, 2) === "PK") { picked = { file: f }; var nm = f.name.replace(/\.(bgp|zip)$/i, ""); showPicked({ name: nm, mode: "embedded", size: f.size, suggest: nm }); return; }
         var m = /<bitgen-project(\s[^>]*)?>/.exec(t); if (!m) throw new Error(f.name + " is not a .bgp file");
         var a = {}, re = /([\w.:-]+)="([^"]*)"/g, x; while ((x = re.exec(m[1] || ""))) a[x[1]] = x[2];
         picked = { file: f }; showPicked({ name: a.name, mode: a.mode, saved: a.saved, app: a.app, files: +a.files || null, size: f.size, suggest: a.name });
@@ -136,18 +151,20 @@
     $("bgpSaveMsg").textContent = ""; $("bgpInfo").innerHTML = ""; picked = null;
     if (!dlg.open) dlg.showModal();
     paintEstimate();
+    fetch("/api/bgp/auto").then(function (r) { return r.json(); }).then(function (j) { $("bgpAuto").checked = j.on; $("bgpAutoFile").textContent = j.file; });
   }
   function button() {
     var bar = document.querySelector("#menubar .projbtns, #ldock .dockhead .projbtns");
     if (!bar || $("projBgp")) return;
     var b = document.createElement("button");
     b.className = "ghost"; b.id = "projBgp"; b.type = "button"; b.textContent = "📦";
-    b.title = "Project file (.bgp): save the whole project as one XML file (self-contained or a manifest) / open one as a new project";
+    b.title = "Project file (.bgp): save the whole project as one file (a zip; or an XML list of it) / open one as a new project";
     b.setAttribute("aria-label", "Project file (.bgp)");
     b.addEventListener("click", open);
     var after = $("projSave");
     if (after && after.parentNode === bar) bar.insertBefore(b, after.nextSibling); else bar.appendChild(b);
   }
-  window.H3Bgp = { open: open, save: save, importPath: importPath, estimate: estimate, openProject: openProject, fmtSize: fmtSize };
+  window.H3Bgp = { open: open, auto: auto, save: save, importPath: importPath, estimate: estimate, openProject: openProject, fmtSize: fmtSize };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", button); else button();
+  window.addEventListener("load", function () { setTimeout(wrapSave, 0); fetch("/api/bgp/auto").then(function (r) { return r.json(); }).then(function (j) { if (j.running) watch(); }).catch(function () { /* later */ }); });
 })();

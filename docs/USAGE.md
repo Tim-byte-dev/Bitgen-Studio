@@ -8974,13 +8974,20 @@ timelines, media this project does not have - then **Open it** makes it a named 
 to it. Nested timelines are added when the project has none of that name (yours are never written over). A clip whose
 file the project lacks stays on the timeline and plays once the file is added to the assets.
 
-**.bgp - the whole project** (📦 in the menu bar, beside 💾). XML: the project's state, timelines, chats and settings
-readable; the media as base64. **Self-contained** puts everything inside, the media too - one file to move the project
-to another computer. **Manifest only** keeps the project's files and lists its media where they are on this computer -
-small, for a backup of the work. The dialog shows what each will weigh; the caches and previews bitGen re-makes are
-left out unless ticked (the recycle bin always). **💾 Save…** asks where (the Save As dialog). **📂 Open a .bgp…**
-makes it a NEW project (never over an existing one; the name is yours to change) - **📂 Open it now** switches to it.
-Media a manifest lists that are not on this computer are named. Both ways stream, so a project of gigabytes is fine.
+**.bgp - the whole project** (📦 in the menu bar, beside 💾). Since 3.588.0 it is a zip of the project's folder.
+
+- **On every 💾 Save** bitGen keeps the whole project as **projectname.bgp**, beside the project's folder. Saving is as fast as before: the file is
+  written afterwards, and 📦 counts while it is. Go on working. The first time everything is written; after that only what changed.
+- **It takes room**: about as much as the project itself. If the disk has too little left, bitGen says so; the project is saved all the same.
+  Switch it off in 📦 with **On every 💾 Save**.
+- **To open one**: 📦 ▸ **📂 Open a .bgp…**. It becomes a NEW project (never over an existing one; the name is yours to change), then
+  **📂 Open it now**. Without bitGen: rename it to .zip, and any unzip program opens it.
+- **💾 Save…** in 📦 writes one where you want, for another computer or a USB stick. **Manifest only** is a small XML list: the project's own files,
+  and where its media are on this computer.
+- The caches and previews bitGen makes again are left out unless ticked, the recycle bin always. A file you delete from the project is also wiped
+  out of its .bgp at the next Save. Songs, films and pictures go in as they are, everything else is compressed.
+- ↺ Reset project does not touch projectname.bgp: it is the project as you last saved it.
+- .bgp files from before 3.588.0 still open.
 
 ## Saved themes and PDF fonts (2.435.0)
 

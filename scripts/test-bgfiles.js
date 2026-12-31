@@ -71,7 +71,7 @@ const PB = require(path.join(ROOT, "ext", "imageeditdock", "pcbgi.js"));
   w("video/x.mp4", media1); w("images/e.png", Buffer.alloc(0)); w("cache/c.bin", "zz"); w("recycle_bin/y", "q"); w("broken.json", "{nope"); w("video/half.mp4.part", "x");
   fs.mkdirSync(path.join(P, "sfx"), { recursive: true });
   const est = BP.estimate(P, {});
-  check("bgProject.walk / estimate: the project's files (not the recycle bin, the caches, a file still being written), media vs text, the sizes", est.files === 6 && est.media === 2 && est.mediaBytes === 1000003 && est.embeddedBytes > 1333000 && est.manifestBytes < 5000, est);
+  check("bgProject.walk / estimate: the project's files (not the recycle bin, the caches, a file still being written), media vs text, the sizes", est.files === 6 && est.media === 2 && est.mediaBytes === 1000003 && est.embeddedBytes > 1000003 && est.embeddedBytes < 1010000 && est.manifestBytes < 5000, est);
   check("classify: JSON (.prj .json .seg) / text (.chat .srt .lrc .cube…) / binary", BP.classify("a.prj", 9) === "json" && BP.classify("x/a.chat", 9) === "text" && BP.classify("a.mp4", 9) === "binary" && BP.classify("a.json", 99e6) === "binary");
   const r1 = await BP.exportTo(P, path.join(tmp, "o.bgp"), { name: "Proj", app: "2.436.0" });
   const s1 = fs.readFileSync(path.join(tmp, "o.bgp"), "utf8");

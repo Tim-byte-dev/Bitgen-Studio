@@ -7,6 +7,8 @@
 //   GET  /api/bgp/file?path=<…>.bgp          the file (a download for a page that is not on this computer)
 //   POST /api/bgp/peek {path}                the file's name / mode / saved / app + a free project name for it
 //   POST /api/bgp/import {path, as}          -> a NEW project (never over one): {name, files, written, missing, rewritten, notes}
+//   GET  /api/bgp/auto                       {on, running, done, all, error, path, size, written, file}      3.588.0: the copy kept on every Save
+//   POST /api/bgp/auto {} | {on}             start it for the project that is open | switch it on or off
 //   POST /api/bgp/upload?as=<name>           the .bgp's bytes (streamed to disk) -> imported like /import
 "use strict";
 const fs = require("fs");
@@ -14,6 +16,9 @@ const path = require("path");
 const core = require("../lib/core");
 const projects = require("../lib/projects");
 const bgp = require("../lib/bgProject");
+const bgz = require("../lib/bgZip");
+/** what a .bgp says about itself: the zip kind (3.588.0) or the older XML */
+const peek = async (p) => (bgz.isZip(p) ? bgz.peek(p) : bgp.peek(p));
 
 const appVersion = () => { try { return require("../package.json").version || ""; } catch { return ""; } };
 const fail = (res, e) => res.status(e.status || 500).json({ error: String((e && e.message) || e) });
@@ -36,7 +41,7 @@ function bgpPath(p) {
 }
 
 async function importInto(file, as, near) {
-  const head = bgp.peek(file);
+  const head = await peek(file);
   const name = as ? folderSafe(as) : freeName(head.name);
   const err = projects.nameError(name); if (err) throw bad(err);
   if (projects.exists(name)) throw bad(`a project called "${name}" already exists - pick another name`, 409);
@@ -69,8 +74,17 @@ function mount(app) {
     try {
       const b = req.body || {}, p = core.getProject(), pdir = core.projDir(p);
       const out = b.path ? bgpPath(b.path) : path.join(pdir, "exports", p.replace(/[^A-Za-z0-9._ -]+/g, "_") + ".bgp");
-      const r = await bgp.exportTo(pdir, out, { embed: b.mode !== "manifest", caches: !!b.caches, name: p, app: appVersion() });
+      const r = b.mode === "manifest" ? await bgp.exportTo(pdir, out, { embed: false, caches: !!b.caches, name: p, app: appVersion() }) : await bgz.pack(pdir, out, { fresh: true, caches: !!b.caches, name: p, app: appVersion() });
+      if (b.mode !== "manifest") { r.embedded = r.files; r.external = 0; }
       res.json(Object.assign(r, { project: p, mode: b.mode === "manifest" ? "manifest" : "embedded" }));
+    } catch (e) { fail(res, e); }
+  });
+  // 3.588.0: on every 💾 Save the project goes into projects/<name>.bgp, after the Save and not in its way
+  app.get("/api/bgp/auto", (req, res) => res.json(Object.assign(bgz.state(), { file: bgz.fileOf(core.getProject()) })));
+  app.post("/api/bgp/auto", J, (req, res) => {
+    try {
+      const b = req.body || {}; if (typeof b.on === "boolean") return res.json(Object.assign({ on: bgz.setOn(b.on) }, { file: bgz.fileOf(core.getProject()) }));
+      const p = core.getProject(); if (!bgz.isOn()) return res.json(bgz.state()); bgz.auto(p, appVersion()); res.json(bgz.state());
     } catch (e) { fail(res, e); }
   });
   app.get("/api/bgp/file", (req, res) => {
@@ -80,11 +94,11 @@ function mount(app) {
       res.download(p, path.basename(p));
     } catch (e) { fail(res, e); }
   });
-  app.post("/api/bgp/peek", J, (req, res) => {
+  app.post("/api/bgp/peek", J, async (req, res) => {
     try {
       const p = bgpPath((req.body || {}).path);
       if (!fs.existsSync(p)) throw bad("no such file", 404);
-      const h = bgp.peek(p);
+      const h = await peek(p);
       res.json({ name: h.name || "", mode: h.mode || "", saved: h.saved || "", app: h.app || "", files: +h.files || null, size: fs.statSync(p).size, suggest: freeName(h.name) });
     } catch (e) { fail(res, e); }
   });
