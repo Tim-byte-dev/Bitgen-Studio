@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.583.1", "bgs-newer", "test-sketchfile567 (a part only the file has counts; opened twice it is the same drawing)");
   M("3.583.0", "wind-any", "test-lab583 (cube, ball, rotor disc against published figures) and -ui (a wind run clicked through) - the speed on a real processor and card is the tester's");
   M("3.583.0", "stress-any", "test-lab583 (beams and a tube against the textbook) and -ui (held at a face, loaded, made to fail)");
   M("3.582.0", "aspect-size", "test-aspect582-ui (greyed out at Style's own, back with a Size, after a restart too; the request carries the size) - the picture itself needs an image model");
