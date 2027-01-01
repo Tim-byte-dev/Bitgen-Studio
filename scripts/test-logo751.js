@@ -51,6 +51,6 @@ check("the intro film draws the official ring (blue, round the butterfly) and th
 check("the films exist (intro 10 s, the 15 s logo film; 2.752.0: the app's splash is the brain film, no static/splash.webm)", ["docs/images/bitgen-studio-intro.mp4", "docs/images/bitgen-studio-splash.mp4"].every((f) => fs.statSync(R(f)).size > 300000));
 const brand = fs.readFileSync(R("docs", "BRAND.md"), "utf8");
 check("docs/BRAND.md: the official logo, every file and the script", /the official bitGen logo/.test(brand) && ["docs/images/logo-512.png", "docs/images/logo.png", "static/icon.png", "static/favicon.png", "installer/bitgen.ico", "docs/images/bitgen-logo-1920x1080.png", "static/logo.svg", "static/logo-mark.svg", "misc/brand/make_logo.py"].every((f) => brand.includes(f)));
-check("the README shows docs/images/logo.png; the app's window icon is static/icon.png", /<img src="docs\/images\/logo\.png"/.test(fs.readFileSync(R("README.md"), "utf8")) && /icon: path\.join\(ROOT, "static", "icon\.png"\)/.test(fs.readFileSync(R("electron", "main.js"), "utf8")));
+check("the README opens with its top picture, the logo in it (scripts/readme-art.js); the app's window icon is static/icon.png", /<h1><img src="docs\/images\/page\/top\.webp"/.test(fs.readFileSync(R("README.md"), "utf8")) && /icon: path\.join\(ROOT, "static", "icon\.png"\)/.test(fs.readFileSync(R("electron", "main.js"), "utf8")));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

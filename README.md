@@ -1,16 +1,20 @@
-<p align="center"><img src="docs/images/logo.png" width="128" alt="bitGen Studio"></p>
+<h1><img src="docs/images/page/top.webp" width="100%" alt="bitGen Studio - local creative suite boosted by local AI. From 3D sketch to AI image, video, music and print, desktop and Android. Public beta, free and open source (MIT)."></h1>
 
-# bitGen Studio
+<p align="center">
+  <a href="#install-with-one-file-windows-linux-macos"><img src="docs/images/page/b-download.webp" height="46" alt="Download"></a>
+  <a href="https://tigerart.com.au/"><img src="docs/images/page/b-website.webp" height="46" alt="Website"></a>
+  <a href="docs/USAGE.md"><img src="docs/images/page/b-guide.webp" height="46" alt="User guide"></a>
+  <a href="https://tigerart.com.au/#films"><img src="docs/images/page/b-films.webp" height="46" alt="Films"></a>
+  <a href="https://github.com/Tim-byte-dev/Bitgen-Studio/discussions"><img src="docs/images/page/b-talk.webp" height="46" alt="Discussions"></a>
+</p>
 
-**A free set of creative tools for your own computer, with local AI to help when you ask for it.** Paint and compose in a layered **image editor**, cut video on a full **timeline**, sketch and model in **CAD** and in the 3D **Sketcher**, make music, write, build slides, spreadsheets and electronics projects, and bring in scenes from **Blender**, **Daz Studio** and **Unreal Engine 5.8**. Every tool works by hand. When you want help, a local LLM and image, video and music models running through **ComfyUI** can take on a step: a screenplay to start from, a rendered scene, a background, a voice. It runs on your own GPU, with no accounts and no cloud.
+Draw plans and build in 3D, walk through what you made, paint and lay out for print, cut video, make songs, and run **ComfyUI** models without leaving the window. **The tools work in your own hands. AI on your own computer helps when you ask**: a draft to start from, a background, a voice, a dull job done for you. No account and no subscription: it runs on your own computer, unless you choose a cloud service for a job.
 
 > [!WARNING]
-> **Public beta — still in testing.** bitGen Studio is a beta and is still being tested. Expect rough edges and the odd
-> bug. **Bug reports and improvements are very welcome**: open an issue (the *Bug report* and *Feature request*
-> templates are there to help), or send a pull request. See **[docs/BETA.md](docs/BETA.md)** for how to report a
-> problem and **[CONTRIBUTING.md](misc/CONTRIBUTING.md)** for how to help.
+> **Public beta: still in testing.** New versions come almost every day, so expect rough edges and the odd bug. Bug reports and improvements are very welcome: open an issue or send a pull request. **[docs/BETA.md](docs/BETA.md)** says how to report a problem, **[CONTRIBUTING.md](misc/CONTRIBUTING.md)** how to help.
 
-### Where testing is up to
+<details>
+<summary><b>What has been tested, and what has not</b></summary>
 
 | Area | Status |
 |---|---|
@@ -27,23 +31,108 @@
 
 If you try one of the ⚠️ or 🧪 areas, your reports are especially useful.
 
-![bitGen Studio — the main window](docs/images/overview.png)
+</details>
 
-<p align="center">
-  <a href="docs/INSTALL.md"><b>Install</b></a> ·
-  <a href="docs/USAGE.md"><b>User guide</b></a> ·
-  <a href="docs/bitGen-Studio-Features.pdf"><b>Feature reference (PDF)</b></a> ·
-  <a href="docs/bitGen-Studio-Guide.pdf">Guide + shortcut keys (PDF)</a> ·
-  <a href="misc/CHANGELOG.md">Changelog</a> ·
-  <a href="docs/REFERENCE.md">Technical reference</a> ·
-  <a href="LICENSE">MIT licence</a>
-</p>
+<h3><img src="docs/images/page/s-livery.webp" width="100%" alt="From start to finish: create, picture, video - the A310, VH-BGA"></h3>
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/images/page/p-home-livery.webp" width="100%" alt="The airliner in the Sketcher, wearing its bitGen Studio livery"><br><b>1. Create</b><br>Model the whole 46.66-metre airliner at real size with the Sketcher's tools, paint the livery in the image editor and put it on the hull and the engines.</td>
+    <td width="33%" valign="top"><img src="docs/images/page/p-home-runway.webp" width="100%" alt="An AI-made photo of the airliner on a runway at sunset"><br><b>2. Picture</b><br>Send the 3D view to an image model on your own card. It sees your shape, your wings and your livery, and puts them on a runway at sunset.</td>
+    <td width="33%" valign="top"><img src="docs/images/page/p-home-runway-front.webp" width="100%" alt="The airliner taxiing towards the camera at sunset"><br><b>3. Video</b><br>A local video model makes the aircraft taxi in the evening light. Drop the clips on the timeline and cut them to the beat.</td>
+  </tr>
+</table>
 
----
+**Nothing to export in between.** The 3D model, the layers, the pictures and the clips are in one project. Change the camera, the livery or the light and make it again.
 
-## What it does
+<h3><img src="docs/images/page/s-inside.webp" width="100%" alt="Aerospace: inside the A310 - cockpit, cabin and flight"></h3>
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-home-cockpit.webp" width="100%" alt="The A310 cockpit: yoke, screens, dials and the overhead panel"><br><b>A cockpit you can fly from</b><br>The yokes, levers, switches, screens and dials were drawn in the Sketcher, then flown in its own flight mode by day and by night. It can go to Microsoft Flight Simulator 2024 too.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-aero-cabin-cut.webp" width="100%" alt="The A310 cut open lengthwise: business seats in front, economy behind"><br><b>The whole cabin, cut open</b><br>206 seats, overhead bins, lights and galleys. A slider cuts the model anywhere to look inside.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-aero-cabin-business.webp" width="100%" alt="Walking through the business cabin"><br><b>Walk through it at eye height</b><br>Your own height, walls that stop you, a torch and the mouse to look around: see whether the space feels right.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-aero-cabin-economy.webp" width="100%" alt="The economy cabin: rows of blue seats with the butterfly on every headrest"><br><b>Your artwork on every surface</b><br>Artwork from the image editor goes on bins, walls and headrests, so a whole interior can carry one brand.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-air-runway.webp" width="100%" alt="The A310 on the test airfield's runway in low sun"><br><b>Take off from an airfield you drew</b><br>bitGen's own flight mode. A 3,200-metre runway, hangars and a tower are there to fetch for free, and aeroplanes and helicopters can fly there.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-air-wet.webp" width="100%" alt="Two hangars after rain, mirrored in the wet concrete"><br><b>Light that follows rays</b><br>Sun shadows, bounced light and mirrors in wet tarmac are worked out on your own graphics card, from noon to night. The buildings are solid: land on a roof, or hit one and be told which.</td>
+  </tr>
+</table>
 
-The **[Feature Reference](docs/bitGen-Studio-Features.pdf)** lists every feature (900+), what it does, where to find it and the version it arrived in. In short:
+**Free models to open, change and fly:** the A310, its cockpit and seat, the airfield and a light aircraft are on [tigerart.com.au ▸ Models](https://tigerart.com.au/models.php), or in the Sketcher under ☰ File ▸ 🎁 Free models.
+
+<h3><img src="docs/images/page/s-pano.webp" width="100%" alt="Pictures all around you: one picture in, the whole place out"></h3>
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-pano-picture.webp" width="100%" alt="An AI-made picture of an old Chinese village"><br><b>1. Start with a picture</b><br>Two words, "Chinese village", made this one. A photo of your own works too, or several taken turning round in one spot.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-pano-place.webp" width="100%" alt="The 360 Panorama box: the picture placed in the middle of a green sheet"><br><b>2. Put it on the sphere</b><br>Drag it to where it belongs and say what is around it. The image model fills everything green.</td>
+  </tr>
+</table>
+<p><a href="https://tigerart.com.au/#pano-h"><img src="docs/images/page/p-pano-village.webp" width="100%" alt="The finished 360 degree panorama of the village"></a></p>
+
+**3. Look round.** The finished panorama can be the place in your film, the sky of a 3D scene, or a world for a VR headset. [Turn it yourself on the website](https://tigerart.com.au/#pano-h).
+
+<h3><img src="docs/images/page/s-models.webp" width="100%" alt="AI models and hardware: ComfyUI, your models, and what they cost to run"></h3>
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-model-manager.webp" width="100%" alt="The Model manager: each model as a card"><br><b>Every model as a card</b><br>Checkpoints and LoRAs with pictures, descriptions and trigger words, looked up on Civitai for you. (Civitai is closed to Australia, so that part does not work from there.)</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-runs-on-gpus.webp" width="100%" alt="Runs on: a graphics card or a service for each kind of job"><br><b>Choose where each job runs</b><br>Pictures, video, music, speech, stems and the language model can each run on this computer, on another of your graphics cards or on a rented GPU.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-image-styles.webp" width="100%" alt="The settings of a picture style"><br><b>The newest models from a dropdown</b><br>Pick a style and press Generate, or swap its checkpoint, sampler, LoRAs and size. MiniMax H3, LTX, Wan, Krea 2, FLUX 3 Klein, MOSS-Image, Qwen Image and more, or your own ComfyUI graph.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-costs-docker.webp" width="100%" alt="The Costs docker: each service with its cost this month"><br><b>Know what a render cost</b><br>bitGen reads the graphics card's power while it works. Type in your price per kWh and every render and training run shows what it used and what that cost.</td>
+  </tr>
+</table>
+
+**The models are not ours.** bitGen Studio is free and open source, but each AI model has its own licence, and some are limited to certain regions or to non-commercial use. Check a model's licence before you use what it makes commercially.
+
+<h3><img src="docs/images/page/s-tools.webp" width="100%" alt="Tools and sound: goal mode, print, the music studio and the StoryBoard"></h3>
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-aero-a310-sketcher.webp" width="100%" alt="The airliner in bitGen's Sketcher"><br><b>3D Sketcher and CAD</b><br>Draw, push and pull, or model with real sketches and features. Houses with every wall and truss, machines, aircraft, parts for your 3D printer.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-home-editor.webp" width="100%" alt="The image editor with the A310's livery and its layers"><br><b>Image editor with layers</b><br>Goal mode works here: say "business cards for my shop", and the AI plans it, works the editor step by step and leaves you layers you can still change. A print PDF comes with bleed and crop marks.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/page/p-shot-booth.webp" width="100%" alt="The Edit Booth: the synth's knobs, the looper and the multitrack timeline"><br><b>Music studio and synth</b><br>Have your words sung by YuE2, ACE-Step or MiniMax. Split a song into stems, play a synth or your MIDI keyboard, loop, record and mix.</td>
+    <td width="50%" valign="top"><img src="docs/images/page/p-shot-timeline.webp" width="100%" alt="The video timeline with its preview"><br><b>Video timeline and StoryBoard</b><br>Load a song, cut it into scenes, add your characters and places, and let the language model write each shot. Then cut, grade and finish it on the timeline.</td>
+  </tr>
+</table>
+
+<h3><img src="docs/images/page/s-helpers.webp" width="100%" alt="Helpers: Sam runs the office. The others know their trade."></h3>
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Samantha (Sam) and your mail</b><br>She reads the mail in bitGen's own mail docker, points out what is urgent and writes a reply. It waits in Drafts until you have read it.</td>
+    <td width="50%" valign="top"><b>A calendar she can use</b><br>Day, week and month, kept on your computer as ordinary calendar files. Sam checks what is coming up, and asks before she adds anything.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Kevin, Rob, Leslie, Jesse and Jason</b><br>A graphic designer, a 3D modeller, a songwriter, a scriptwriter and a creative director. They work on the document you have open and correct their work when you ask.</td>
+    <td width="50%" valign="top"><b>Do they really remember?</b><br>A memory test asks a character twenty questions with its memory and without, and shows you every answer. Web look-ups, the wake name and access from outside are off until you switch them on.</td>
+  </tr>
+</table>
+
+<h3><img src="docs/images/page/s-phone.webp" width="100%" alt="On your phone: the Android app, voices and characters that stay the same"></h3>
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>bitGen builds its own app</b><br>No app store and no account. Scan a QR code to install it, then reach your PC over Wi-Fi, or from outside through a tunnel you switch on.</td>
+    <td width="50%" valign="top"><b>Render from anywhere</b><br>Start a picture, a video or a song on the phone. Your graphics card at home does the work, and the queue shows how far it is.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><b>Talk to it</b><br>Say what you want and hear the answer in a voice cloned from a few seconds of speech.</td>
+    <td width="50%" valign="top"><b>Characters that stay themselves</b><br>Train a character's face as a LoRA on your own card and make its sheet from every side, with its own voice and nature.</td>
+  </tr>
+</table>
+
+## Made for people who make things
+
+bitGen is for artists, tinkerers and makers, and for everyone who would rather share an idea than lock it away. It is a set of tools first: you can do all of the work with your own hands, and most of the tools never need AI at all. What you make stays yours, and the code is open, so what you learn here is yours to pass on. [Share what you know](https://github.com/Tim-byte-dev/Bitgen-Studio/discussions).
+
+<h3><img src="docs/images/page/s-all.webp" width="100%" alt="Everything else: what it does, tool by tool"></h3>
+
+The **[Feature Reference](docs/bitGen-Studio-Features.pdf)** lists every feature (1,700+), what it does, where to find it and the version it arrived in. You can [search them on the website](https://tigerart.com.au/features.php) too.
+
+<details>
+<summary><b>The tools in short</b></summary>
 
 | | |
 |---|---|
@@ -59,30 +148,19 @@ The **[Feature Reference](docs/bitGen-Studio-Features.pdf)** lists every feature
 | 🎵 **Music and sound** | Songs (MiniMax Music3, YuE2), stems, voice cloning and TTS, speech-to-text, karaoke with a bouncing ball, and SFX. |
 | 🖥️ **Yours** | A frameless desktop app (or any browser), a job queue, a gallery, a live console, dockable panels and themes. Projects stay on your disk. |
 
-## Screenshots
+</details>
 
-*The pictures, video and music in these screenshots are placeholders made for the page. The app was running without
-models, so nothing in them was generated.*
+<p align="center">
+  <a href="docs/INSTALL.md"><b>Install</b></a> ·
+  <a href="docs/USAGE.md"><b>User guide</b></a> ·
+  <a href="docs/bitGen-Studio-Features.pdf"><b>Feature reference (PDF)</b></a> ·
+  <a href="docs/bitGen-Studio-Guide.pdf">Guide + shortcut keys (PDF)</a> ·
+  <a href="misc/CHANGELOG.md">Changelog</a> ·
+  <a href="docs/REFERENCE.md">Technical reference</a> ·
+  <a href="LICENSE">MIT licence</a>
+</p>
 
-<table>
-  <tr>
-    <td colspan="2"><img src="docs/images/overview.png" alt="The main window"><br><sub><b>The main window (Basic workspace).</b> The References docker holds the pictures a prompt can use, each with a short description (<i>a red sports coupe</i>, <i>a green velvet chesterfield</i>). The prompt refers to them as &lt;Picture 1&gt;, &lt;Picture 2&gt; and so on. The preview plays the selected take, and the gallery keeps every render. The Workspace menu at the top switches between layouts: Basic, Image editing, Video editing, Music video and Expert.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/model-manager.png" alt="The model manager"><br><sub><b>🧩 Model manager.</b> Every model and LoRA in your ComfyUI folders is shown as a card with its family (FLUX.2, SDXL, LTX, Wan, Qwen, Z-Image…) and kind. Search and filter them, make a new image style from a model, or download from Civitai into the right folder. <i>Tested on real hardware.</i></sub></td>
-    <td width="50%"><img src="docs/images/image-styles.png" alt="Image styles"><br><sub><b>🖼️ Image styles</b> (Settings ▸ Image). A style is a model, its ComfyUI workflow, a sampler and a LoRA stack saved under one name. It ships with built-in styles for FLUX.2 / FLUX 3 Klein, SDXL, Pony, Illustrious, Qwen Image Edit, Krea 2, Anima, FLUX Kontext and more. Pick one beside the prompt. <i>All built-in styles tested on real hardware.</i></sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/timeline.png" alt="The timeline"><br><sub><b>🎞️ Timeline</b> (Video editing workspace). Video, audio and image tracks, its own preview canvas, a tools and properties panel and a layers list. Clips can be trimmed, keyed, graded and given effects, then compiled to one film. <i>Beta: needs more real-world testing.</i></sub></td>
-    <td width="50%"><img src="docs/images/music.png" alt="Music and stems"><br><sub><b>🎵 Music and stems.</b> Write lyrics and a style caption, pick an engine (MiniMax Music3, YuE2) and generate songs. Stems splits a song into voice, drums, bass and the rest. <i>Tested on real hardware.</i></sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/image-editor.png" alt="The image editor"><br><sub><b>🖌️ Image editor</b> (Image editing workspace, full screen). Layers, masks, adjustments, selections, paint and retouch tools, type, paths, CAD sketches and 3D layers, plus ✨ AI generate / fill / edit. Here a picture has a cut-out layer on top of it. <i>Beta: needs more real-world testing.</i></sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/sketcher.png" alt="The Sketcher"><br><sub><b>📏 Sketcher</b> (maximized). A room drawn with the Build tools, its parts listed in the 🗂 outline, the skirting picked with its own properties and its profile chosen from pictures. Cameras placed here give shots, depth maps and 360° locations the video renders can use. <i>Beta: needs more real-world testing.</i></sub></td>
-  </tr>
-</table>
+<h3><img src="docs/images/page/s-get.webp" width="100%" alt="Get it: install it, and your first picture"></h3>
 
 ## Install with one file (Windows, Linux, macOS)
 
