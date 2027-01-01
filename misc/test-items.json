@@ -1,6 +1,9 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.593.0": [
+      {"id": "heli-loads", "text": "Your helicopter in Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter ▸ Its loads: put a weight in each pod and drone. Does the dot stay in the box? Then ▶ Fly ▸ ✅ Test: do Weight and Balance say the same? Try 300 kg in one pod only.", "where": "Sketcher"}
+    ],
     "3.592.2": [
       {"id": "site-features", "text": "tigerart.com.au ▸ Features after the Update on /b_admin/: do the ✓ Tested labels match what you have tried? Say which others work, and which do not.", "where": "the website"}
     ],

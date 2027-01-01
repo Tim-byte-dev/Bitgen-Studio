@@ -23,14 +23,14 @@
   const FLAT = { floor: () => 0, hit: () => null };
 
   function model(S, o) {
-    const q = o || {}, H = S.H, k = H.kg / S.empty, cg = S.cg, blade = 8 * S.R * S.chord / 0.35, Ib = blade * S.R * S.R / 3, len = S.body.size[0], B = S.body;
-    const M = { S, kg: H.kg, R: S.R, A: Math.PI * S.R * S.R, sol: S.sol, a: 6, om: S.om, Vt: S.Vt, kw: S.kw, n: S.blades, max: S.max, min: -0.5, dir: S.ccw ? 1 : -1, I: [S.I[0] * k, S.I[1] * k, S.I[2] * k], Ir: Ib * S.blades, h: S.mast[2] - cg[2], mx: S.mast[0] - cg[0], vh: S.vi, vne: S.vne, hover: S.hover, gearup: !!q.gear, fuel: H.fuel || 0,
+    const q = o || {}, H = S.H, k = (S.bal ? H.base : H.kg) / S.empty, cg = S.cg, D = S.datum || cg, far = (S.loads || []).reduce((a, q) => { const p = sub(q.at, cg), g = q.kg; return [a[0] + g * (p[1] * p[1] + p[2] * p[2]), a[1] + g * (p[0] * p[0] + p[2] * p[2]), a[2] + g * (p[0] * p[0] + p[1] * p[1])]; }, [0, 0, 0]), blade = 8 * S.R * S.chord / 0.35, Ib = blade * S.R * S.R / 3, len = S.body.size[0], B = S.body;
+    const M = { S, kg: H.kg, R: S.R, A: Math.PI * S.R * S.R, sol: S.sol, a: 6, om: S.om, Vt: S.Vt, kw: S.kw, n: S.blades, max: S.max, min: -0.5, dir: S.ccw ? 1 : -1, I: [S.I[0] * k + far[0], S.I[1] * k + far[1], S.I[2] * k + far[2]], bal: S.bal || null, most: H.most || 0, Ir: Ib * S.blades, h: S.mast[2] - cg[2], mx: S.mast[0] - cg[0], my: S.mast[1] - cg[1], mz: D[2] - cg[2], vh: S.vi, vne: S.vne, hover: S.hover, gearup: !!q.gear, fuel: H.fuel || 0,
       // how hard the hub holds the disc against the body (blades held at 8 % of the radius)
       Kh: 0.5 * S.blades * blade * S.R / 2 * 0.08 * S.R * S.om * S.om, Po: RHO * Math.PI * S.R * S.R * S.Vt ** 3 * S.sol * 0.0105 / 8,
       cda: H.cd * H.area, side: 0.9 * len * B.size[2] * 0.42, top: 0.9 * len * B.size[1] * 0.4, zmid: B.mid[2] - cg[2], arm: S.tail ? S.tail.arm : 0.55 * len, lift: S.tail ? S.tail.o[2] - cg[2] : 0, fin: { x: (S.fin ? S.fin.x : B.max[0] - 0.1 * len) - cg[0], va: S.fin ? S.fin.va : 0.05 * len * B.size[2], ha: S.fin ? S.fin.ha : 0.4 } };
     M.tmax = S.tail ? 2.6 * S.hover * 1000 / S.om / M.arm : 0; M.len = len;
     M.pts = (q.feet || []).map((p) => ({ at: sub(p.at, cg), k: p.k, wheel: p.k !== "skid", r: p.rad })); if (!M.pts.length) M.pts = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, y]) => ({ at: [x * 0.2 * len, y * 0.3 * B.size[1], B.min[2] - cg[2]], k: "skid", wheel: false, r: 0.05 }));
-    const y = (v) => [v[0] - cg[0], v[1], v[2] - cg[2]], belly = Math.max(B.min[2], Math.min(...M.pts.map((p) => p.at[2] + cg[2])) + (M.gearup ? 0.45 : 0.1));
+    const y = (v) => [v[0] - cg[0], v[1] - cg[1], v[2] - cg[2]], belly = Math.max(B.min[2], Math.min(...M.pts.map((p) => p.at[2] + cg[2])) + (M.gearup ? 0.45 : 0.1));
     // what of it can strike something: [place, how far round it, its name]
     M.body = [[y([B.min[0] + 0.3, 0, B.mid[2] - 0.1 * B.size[2]]), 0.35, "nose"], [y([B.mid[0], -0.4 * B.size[1], B.mid[2]]), 0.3, "side"], [y([B.mid[0], 0.4 * B.size[1], B.mid[2]]), 0.3, "side"], [y([B.max[0] - 0.4, 0, B.mid[2] + 0.1 * B.size[2]]), 0.45, "tail"], [y([B.min[0] + 0.72 * len, 0, B.mid[2]]), 0.4, "tail boom"]];
     M.belly = [[B.min[0] + 0.15 * len, 0], [B.mid[0], -0.3 * B.size[1]], [B.mid[0], 0.3 * B.size[1]], [B.max[0] - 0.05 * len, 0]].map(([x, z]) => ({ at: y([x, z, x > B.min[0] + 0.7 * len ? B.mid[2] - 0.05 * B.size[2] : belly]), k: x > B.min[0] + 0.7 * len ? "tail" : "belly", wheel: false }));
@@ -61,7 +61,7 @@
     // what it costs, and whether the engines can give it: they are told by the governor and take a moment
     const P0 = M.Po * F.nr ** 3 * (1 + 4.65 * Q.mu * Q.mu), Pr = (T * (1.15 * F.vi + Q.vz) + P0) / 0.93, on = c.eng > 0.5 && !(M.fuel > 0 && F.used >= M.fuel), top = M.kw * 1000 * (1 + 0), cold = F.nr < 0.9 && F.ground ? 0.16 : 1; F.Preq = Pr; const wantP = on ? clamp(Pr + (1 - F.nr) * 9 * M.hover * 1000 + (F.gi || 0), 0, top * cold) : 0; F.P += (wantP - F.P) * Math.min(1, dt / (on ? 0.35 : 0.25)); if (on && F.nr > 0.9) F.gi = clamp((F.gi || 0) + (1 - F.nr) * dt * 4 * M.hover * 1000, -0.2 * M.hover * 1000, 0.4 * M.hover * 1000); else F.gi = 0;
     const omega = Math.max(0.03, F.nr) * M.om; F.nr = clamp(F.nr + (F.P - Pr) / omega / M.Ir / M.om * dt, 0, 1.25); if (on && F.nr < 0.05) F.nr += dt * 0.05; if (!on && F.ground && F.nr > 0) F.nr = Math.max(0, F.nr - dt * 0.012 * (1 + 3 * (1 - F.nr))); if (on && !still) F.used += Math.max(0.12 * M.kw, F.P / 1000) * 0.36 / 3600 * dt; F.T = T; F.kwn = F.P / 1000;
-    const f = [n[0] * T, n[1] * T, n[2] * T], m = [-M.Kh * F.nr * F.nr * ay, M.Kh * F.nr * F.nr * ax, 0], tq = cross([M.mx, 0, M.h], f); for (let i = 0; i < 3; i++) m[i] += tq[i];
+    const f = [n[0] * T, n[1] * T, n[2] * T], m = [-M.Kh * F.nr * F.nr * ay, M.Kh * F.nr * F.nr * ax, 0], tq = cross([M.mx, M.my, M.h], f); for (let i = 0; i < 3; i++) m[i] += tq[i];
     // the engines turn the rotor one way and the body the other; the tail pushes against it
     m[2] -= M.dir * F.P / omega * clamp(F.nr * 3, 0, 1); const Tt = a.tail * M.tmax * F.nr * F.nr; F.Tt = Tt; f[1] += Tt; { const q = cross([M.arm, 0, M.lift], [0, Tt, 0]); for (let i = 0; i < 3; i++) m[i] += q[i]; }
     // the body in the air, its fins
@@ -79,7 +79,7 @@
   /** the body and the blades' tips against walls, trees, masts. Once for each picture is enough */
   function strike(M, F) {
     if (F.crash || !F.world || F.world === FLAT) return F; const { rot } = A0(), at = (p) => { const r = rot(F.q, p); return [F.pos[0] + r[0], F.pos[1] + r[1], F.pos[2] + r[2]]; }, W = F.world, bad = (what, name) => { F.crash = { why: "The " + what + " hit " + name + ".", v: F.vel.slice(), hit: name }; stop(F); }; if (Math.hypot(...F.vel) < 0.05 && F.ground && F.nr < 0.05) return F;
-    if (F.nr > 0.1) for (let i = 0; i < 16; i++) { const b = i * Math.PI / 8, h = W.hit(at([M.mx + Math.cos(b) * M.R, Math.sin(b) * M.R, M.h]), 0.15); if (h) { bad("rotor", h); return F; } } for (const [p, r, k] of M.body) { const h = W.hit(at(p), r); if (h) { bad(k, h); return F; } } return F;
+    if (F.nr > 0.1) for (let i = 0; i < 16; i++) { const b = i * Math.PI / 8, h = W.hit(at([M.mx + Math.cos(b) * M.R, M.my + Math.sin(b) * M.R, M.h]), 0.15); if (h) { bad("rotor", h); return F; } } for (const [p, r, k] of M.body) { const h = W.hit(at(p), r); if (h) { bad(k, h); return F; } } return F;
   }
 
   /* ================================ the flight computer ================================ */
@@ -116,7 +116,7 @@
     }
     // the inner part: how the machine stands -> how the disc leans
     if (pT != null) { const power = Math.max(1, M.Kh * F.nr * F.nr + Math.max(0, F.T) * M.h), sp = F.ground ? 0.35 : 1, qT = clamp((pT - A.pitch) * 2.6, -0.8, 0.8), bR = clamp((bT - A.bank) * 3.2, -1.3, 1.3), lag = 9 / M.om, trim = -F.T * n1(M) / power, turn = Math.abs(rate) > 0.02 ? rate * Math.sin(A.bank) : 0; s.ip = clamp((s.ip || 0) + (qT + turn - w[1]) * dt * 0.02 * sp, -0.05, 0.05); s.ir = clamp((s.ir || 0) + (bR + w[0]) * dt * 0.02 * sp, -0.05, 0.05); if (F.ground) { s.ip *= 0.98; s.ir *= 0.98; }
-      c.tx = clamp(trim + s.ip + M.I[1] * 5 * (qT + turn - w[1]) / power + w[1] * lag + (F.air ? -F.air.vx / M.Vt * 0.16 : 0), -0.19, 0.19) * sp; c.ty = clamp(s.ir + M.I[0] * 6 * (bR + w[0]) / power - w[0] * lag + (F.air ? F.air.vy / M.Vt * 0.16 : 0), -0.19, 0.19) * sp; }
+      c.tx = clamp(trim + s.ip + M.I[1] * 5 * (qT + turn - w[1]) / power + w[1] * lag + (F.air ? -F.air.vx / M.Vt * 0.16 : 0), -0.19, 0.19) * sp; c.ty = clamp(F.T * M.my / power + s.ir + M.I[0] * 6 * (bR + w[0]) / power - w[0] * lag + (F.air ? F.air.vy / M.Vt * 0.16 : 0), -0.19, 0.19) * sp; }
     // the tail: against the rotor's pull, and the turning that is asked for
     if (M.tmax) { const omega = Math.max(0.2, F.nr) * M.om, ff = M.dir * F.P / omega / M.arm / M.tmax / Math.max(0.1, F.nr * F.nr), e = (rT || 0) - rate; s.iy = clamp((s.iy || 0) - e * dt * 0.35 * (F.ground ? 0.2 : 1), -0.3, 0.3); if (s.land) s.iy *= 0.98; c.tail = clamp(ff * (s.land ? 0.8 : 1) + s.iy - e * M.I[2] * 3.2 / M.arm / M.tmax / Math.max(0.1, F.nr * F.nr), -1, 1); } return c;
   }
@@ -143,8 +143,11 @@
     const w = fly(M, F, s.st, g); if (s.st.there) { s.stay += dt; if (s.stay > (g.stay || 0)) s.i++; } else s.stay = 0; return w;
   }
   /** the test flight: what a new helicopter has to show before anybody trusts it */
+  /** where it hangs, in words: b = PPHeli.sums().bal */
+  const where = (b) => { const cm = (v) => Math.round(Math.abs(v) * 100), x = cm(b.x), y = cm(b.y); return (x ? x + " cm " + (b.x > 0 ? "in front of" : "behind") + " the mast" : "right under the mast") + (y ? ", " + y + " cm to the " + (b.y > 0 ? "right" : "left") : ""); };
   function check(M, o) {
     const q = o || {}, out = [], add = (k, name, got, ok, note) => out.push({ k, name, got, ok: !!ok, note: note || "" }), at = { at: [0, 0], running: true }, go = (F, want, sec, each) => { for (let t = 0; t < sec && !F.crash; t += 1 / 30) { run(M, F, typeof want === "function" ? want(F, t) : want, 1 / 30); if (each) each(F, t); } return F; }, V = (F) => Math.hypot(F.vel[0], F.vel[1]), kmh = (v) => Math.round(v * 3.6) + " km/h", Z = { x: 0, y: 0, yaw: 0, up: 0 };
+    if (M.bal) { const b = M.bal; add("weight", "Weight", Math.round(M.kg) + " of at most " + Math.round(M.most) + " kg", !b.over, b.over ? "too heavy by " + Math.round(M.kg - M.most) + " kg" : b.loads ? Math.round(b.loads) + " kg of it are loads" : "no loads"); add("bal", "Balance", where(b), !b.far, b.far ? "move a load nearer to the mast" : ""); }
     let F = start(M, { at: [0, 0] }), t0 = 0; go(F, Z, 60, (f, t) => { if (!t0 && f.nr > 0.98) t0 = t; }); add("spin", "Rotor up to speed", t0 ? t0.toFixed(0) + " s" : "never", t0 > 0);
     F = start(M, at); go(F, (f) => Object.assign({}, Z, { up: f.agl < 9 ? 0.5 : 0 }), 14); let far = 0, tilt = 0; const p0 = F.pos.slice(); let kw = 0, n = 0; go(F, Z, 12, (f) => { far = Math.max(far, Math.hypot(f.pos[0] - p0[0], f.pos[1] - p0[1], f.pos[2] - p0[2])); tilt = Math.max(tilt, Math.abs(A0().attitude(f.q).bank)); kw += f.kwn; n++; }); add("hover", "Hovers with the hands off", F.crash ? F.crash.why : "within " + far.toFixed(1) + " m for 12 s, leaning " + (A0().attitude(F.q).bank / RAD).toFixed(1) + "° against its tail", !F.crash && far < 3); add("power", "Power in the hover", Math.round(kw / n) + " of " + Math.round(M.kw) + " kW", kw / n < 0.85 * M.kw, kw / n > 0.7 * M.kw ? "little to spare" : "");
     let r = 0; const h0 = A0().attitude(F.q).hdg; go(F, Object.assign({}, Z, { yaw: 1 }), 5, (f) => { r = Math.max(r, -f.w[2]); }); go(F, Z, 4); const drift = Math.hypot(F.pos[0] - p0[0], F.pos[1] - p0[1]); add("turn", "Turns on the spot", Math.round(r / RAD) + "° a second, " + drift.toFixed(1) + " m away afterwards", r > 0.5 && drift < 8 && !F.crash, ""); void h0;
@@ -156,6 +159,6 @@
     F = start(M, { at: [0, 0], air: 12 }); F.ctl.gear = F.act.gear = 1; F.touch = 0; go(F, (f) => Object.assign({}, Z, { up: f.st.land ? 0 : -0.7 }), 30); add("land", "Lands", F.crash ? F.crash.why : (F.touch || 0).toFixed(1) + " m/s at the touch", !F.crash && F.ground && F.st.land && F.touch < 2);
     F = start(M, { at: [0, 0], air: 250, speed: 32 }); F.ctl.gear = F.act.gear = 1; go(F, Z, 2); F.ctl.eng = 0; let slow = 9, sink = 0; F.touch = 0; go(F, (f) => Object.assign({}, Z, { y: f.agl < 35 && V(f) > 9 ? 0.8 : 0 }), 90, (f) => { if (f.agl > 20) slow = Math.min(slow, f.nr); sink = Math.max(sink, -f.vel[2]); }); add("auto", "Engines off at 250 m", F.crash ? F.crash.why : "down at " + (F.touch || 0).toFixed(1) + " m/s, fell at " + sink.toFixed(0) + " m/s at most", !F.crash && F.ground, F.crash ? "the rotor alone did not carry it down" : "the rotor kept at least " + Math.round(slow * 100) + " %"); void q; return out;
   }
-  const api = { model, start, step, strike, hands, run, read, fly, tour, follow, check, collFor, FLAT };
+  const api = { model, start, step, strike, hands, run, read, fly, tour, follow, check, collFor, where, FLAT };
   if (node) module.exports = api; if (root && typeof root === "object") root.PPHeliFlight = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -17263,6 +17263,15 @@ They are surfaces to look at: what is made for a 3D printer (.stl, .3mf, 🖨) l
 
 **✅ Test** flies eleven tests in about a second: rotor up to speed, hover with the hands off, power in the hover, turning on the spot, climb, fastest level flight, stopping, a steep turn, holding its place in gusty wind, landing, and engines off at 250 m. **🎬 Watch it fly a round** shows it: lift off, turn, circuit, landing where it stood. All of it is worked out from the drawing and its numbers. It is a guide, not a proof that a real one would fly.
 
+**What it carries** (3.593.0): ✈ Aerospace ▸ **🚁 This drawing is a helicopter** ▸ **Its loads**. Parts called drone, pod, cannon, cargo, basket, stretcher or luggage are in the list by themselves; **Put a load in** adds any other part. Type a weight for each, or press **Guess them from their size** (as heavy as water). Each weight sits in the middle of its part.
+
+- **Weight, ready to fly** is the helicopter with people and fuel, without the loads. **The most it may weigh** is a guess, 15 % more, until you type your own.
+- Below it: empty, people, fuel, loads and all together, and the balance seen from above. The dot is where the helicopter hangs, the line how far that moves from full tanks to dry ones. Keep both inside the box. Too heavy, or hanging over to one side: it says so and what to do.
+- ▶ Fly and ✅ Test fly with the loads: more power in the hover, slower to roll, leaning against a load on one side. The test flight begins with **Weight** and **Balance**.
+- In Flight Simulator 2024 every load is a place of its own in the weight and balance window, so it can be changed there too.
+
+Loads are weights only.
+
 **What stands there can be hit**, by aeroplanes too: walls, masts, trees, hills. bitGen says what hit what, by the names in your drawing. A helicopter can land on a flat roof.
 
 **The picture** is chosen in ▶ Fly ▸ **🌍**:

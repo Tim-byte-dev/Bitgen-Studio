@@ -1948,6 +1948,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🛠 在模拟器里构建飞机** — 当微软的启动器不让构建工具启动 Flight Simulator 2024 时，bitGen 会说明原因，写好项目，列出在模拟器自带的 Project Editor 中的步骤，并一键把做好的飞机放进去。 *Where:* 📏 Sketcher ▸ ✈ Push to Flight Simulator 2024. *Since:* 3.590.0
 - **🌍 画一座机场，然后在那里飞行** — Sketcher 里的任何图纸，只要有一个名为“Runway”的实体，就是可以飞行的地方：草地、沥青和混凝土成为地面，树木长出叶子，建筑投下影子，夜里停机坪和灯杆会亮。附带一座测试机场（3200 米跑道、放得下 A310 的机库、塔台、三个直升机坪、723 棵树）。同一张图纸还能连同你自己的建筑，作为机场放进 Microsoft Flight Simulator 2024。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly ▸ 🌍, and ⤓ Export ▸ 🌍. *Since:* 3.591.0
 - **🚁 在 bitGen 里驾驶你画的直升机，光线追踪的世界** — 用它自己的旋翼、重量和功率：悬停、起落航线、降落、关车；✅ 一秒完成的试飞，🎬 自动飞一圈。飞机和直升机的画面也更新了：真实的天空和云、光线算出的阴影和墙面反光、玻璃和湿地面的倒影、随风弯曲的草、从白天到夜晚。建筑、灯杆和树木现在是实心的：可以降落在屋顶上，撞墙时会告诉你撞了哪面墙。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly this helicopter; ▶ Fly ▸ 🌍 ▸ The picture. *Since:* 3.592.0
+- **⚖ 直升机的载荷与平衡** — 给每架无人机、每个吊舱、货箱或任何部件填上重量，也可以按大小估算；bitGen 把空重、人员、燃油和载荷加在一起，从上方显示满油和空油时重心在哪里，太重或偏向一侧时会提醒。▶ 飞行、✅ 测试和 Flight Simulator 2024 都用同样的重量。*Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter ▸ Its loads. *Since:* 3.593.0
 
 ### 激光切割和雕刻
 
