@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.592.2", "site-features", "the website's own tests (scripts/test-site.js there) - which features work is yours to say");
   M("3.592.1", "fly-blades", "test-heliflight592 (the rule is there) - how it looks is yours to see");
   M("3.592.0", "heli-fly", "test-heliflight592 and test-helifly592-ui (all but how it feels)");
   M("3.592.0", "fly-look", "test-helifly592-ui (that it draws) - the speed on a real graphics card is yours to see");

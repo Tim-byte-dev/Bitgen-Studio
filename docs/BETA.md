@@ -29,6 +29,15 @@ The developer has used these end to end on a real GPU with real models, and they
 | **💬 Local LLM** | Chat, screenplays, ✨ Enhance |
 | **📦 Installing from the repository** | A fresh clone on Windows: the setup wizard installs ComfyUI, PyTorch and the node packs |
 | **☁️ RunPod pods** | On a real A40 pod: creating, starting, stopping and terminating a bitGen pod; ComfyUI installed and started on it; models downloaded by the pod from Hugging Face and from Civitai (where Civitai is available); a LoRA sent from this computer; Krea 2 pictures rendered there (about 1 min 40 s each after the first, before 2.781.2's GPU memory change); YuE2's model sent to the same pod |
+| **🎓 LoRA trainer** | A character LoRA from 94 pictures, 1,000 steps on an RTX 5090; captions written by the AI; the datasets of an older training tool opened by folder |
+| **💬 Characters** | Talking in tabs, selfies and video selfies, two pieces of the wardrobe and a place in pictures and videos; the designer making an A3 poster and editing it |
+| **🗂 The assistant** | Web search, routes and buses, reading a bill attached to an email and putting its due date in the calendar |
+| **🎬 More video styles** | H3 AnyFlow (16 steps), H3 Singularity V3 |
+| **🎼 Sound** | ACE Music V1 Flash (a 4:59 song), a song taken apart into 12 stems |
+| **🖌️ Some of the image editor** | Lights in a photo, Vanishing Point, stained glass and jigsaw puzzles, live corners, the reflection tool, a 360° panorama from pictures |
+| **📏 Some of the Sketcher** | Fillets on a solid, Daz animals, a helicopter's outside cameras |
+
+Every single feature that somebody has tried carries a **✓ Tested** label on the website's Features pages.
 
 ## Built, but not yet tested enough
 

@@ -60,7 +60,7 @@ With 💌 on, a character may message you first now and then, and may send a sel
 
 ## 3. Where it stands
 
-The status is in three lists. Built means it is released with automated tests behind it; confirmed means it has worked in real use on real hardware.
+The status, as of 1 January 2027, is in three lists. Built means it is released with automated tests behind it; confirmed means it has worked in real use on real hardware.
 
 ### Works: confirmed in real use
 
@@ -68,6 +68,10 @@ The status is in three lists. Built means it is released with automated tests be
 - **Talking with a character on its own model**, in the prompt chat and the quick prompt, with chat tabs per character (confirmed 16 December).
 - **Sam, the assistant**: web search with her sources, driving routes and timings, and finding hotels to a budget, all in real use (16 December).
 - **Selfies and video selfies** from a character, made with the styles set in the prompt docker (confirmed 16 December).
+- **The designer's first jobs**: Kevin made an A3 poster for a website, four steps of four done and checked (18 December), and now makes his pieces and changes them when asked (24 December).
+- **Sam reads the post**: she opened a bill attached to an email, gave the due date and the amount, and put it in the calendar when asked (19 December).
+- **Clothes, things and places in the picture**: two pieces of a character's wardrobe and one of its things in one picture (20 December), and its place in pictures and videos (21 December).
+- **A face that is learned**: a character's LoRA trained from 94 pictures on one graphics card, and pictures made with it that look like her (22 December).
 - **Memory instead of context in the chat**: the chat keeps its first message and latest turns and looks up the rest by relevance, so long sessions stay coherent in a modest window.
 - **Honesty as a feature**: errors say the real cause, engines are never described as doing what they cannot, and tests are not allowed to pass by skipping.
 
@@ -75,21 +79,23 @@ The status is in three lists. Built means it is released with automated tests be
 
 These are released and pass their automated tests, including tests that click through the real interface, but have not yet been confirmed in real use with a real local model or on real hardware.
 
-- **Characters with a life of their own**: the original bitGen's characters imported with every file kept; notes, assets, wardrobe, goals, mistakes, knowledge and history in the character editor; possessions it really has (anything new it names is added), an inventory that runs down, hunger at random times, a home and places with travel times, trips, and a bookshelf.
-- **A consistent look**: the same face, body and hair in every picture; clothes chosen from its wardrobe by id, with that item's picture as the reference; wet hair that dries slowly; a natural skin tone; its own LoRAs, LoRA training from its own pictures, and its own model, CFG and steps.
+- **Characters with a life of their own**: the original bitGen's characters imported with every file kept; notes, assets, wardrobe, goals, mistakes, knowledge and history in the character editor; possessions it really has (anything new it names is added), a day it remembers (where it was, what it wore), an inventory that runs down, hunger at random times, a home and places with travel times, trips, and a bookshelf.
+- **A consistent look**: the same face, body and hair in every picture; wet hair that dries slowly; a natural skin tone; its own LoRAs that change with the moment, and its own model, CFG and steps.
 - **The memory upgrade**: one indexed memory per character, history by year, month and day, the knowledge library with descriptions, and search by meaning (the meaning model has not yet run on a real machine).
 - **Learning, the room, the council and initiative**: the 🌱 learning gate, 👥 characters talking with each other, the 🏛 planner and critic, 💌 first messages, the morning brief, and selfies of their own within the hourly limit.
-- **Sam's office work**: a calendar built into bitGen, reminders in her voice, mail read, summarised and drafted (sending always waits for you), a report as a PDF, and texts and calls copied from the phone (the phone app has not been built with the real Android tools yet).
-- **Kevin's design work**: designs from a brief, product photos prepared for a website, and the print poster job end to end; whether a small model reliably writes the lines that start these jobs is not yet known.
+- **Sam's office work**: a calendar built into bitGen, reminders in her voice, mail summarised and drafted (sending always waits for you), a report as a PDF, and texts and calls copied from the phone (the phone app has not been built with the real Android tools yet).
+- **Kevin's other work**: product photos prepared for a website, changes to a project's own website with an undo, and a look over his own work before he says it is done.
+- **Learning from work**: a goal that worked becomes a **recipe** the next similar job can start from, once you agree; a character describes its own library in its own words.
+- **Graded jobs**: a set of standing jobs the specialists do again after a release, marked by bitGen's own checks, so progress is measured, not assumed. No run with a real model has been published yet.
+- **Likeness**: an interview with a real person who agrees goes into a character's files, then 60 questions that were held back show how often it answers as the person does.
+- **More specialists**: a songwriter, a scriptwriter, a creative director and a 3D modeller, each on its own model.
 - **Time and media**: the sense of time, a photo album per character (every picture and video kept in its own media folders), times on every message, and video selfies that start from a photo taken first.
 
 ### Still to do
 
 - **The full council.** A maker seat on different weights, more than one critic, a critic that checks the app's state itself, and seats chosen from the 🔁 Compare scores. **Until this exists, the strongest claim, diversity beats size, is still unproven.**
-- **Learning from work.** A goal that worked should become a **recipe** that the next similar job starts from, so the knowledge grows from work as well as talk.
-- **More jobs end to end.** Kevin updating the website is next; each job gets the same shape: a brief, the tools, a self-check, your approval.
-- **Descriptions written by the character's own model** for its library, instead of from the text alone.
-- **A standing set of graded jobs** that the specialists redo after every release, so progress is measured, not assumed.
+- **Results, not only tools.** The graded jobs and the likeness test have to be run with real models, more than once and with more than one person, before anything is claimed for the method.
+- **More jobs end to end.** Each gets the same shape: a brief, the tools, a self-check, your approval.
 - **Hardware beyond NVIDIA and low-end machines.** AMD and Intel cards and genuinely modest computers are the audience the local-first argument should serve best, and nothing has been tested on them yet.
 - **The polish phase.** The most-used tools taken one at a time to the depth of the best tools of their kind.
 

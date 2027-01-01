@@ -341,6 +341,8 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **π pi-H3 — 2 / 4 步的 MiniMax H3** — pi-H3 (2 steps) / (4 steps) 视频风格：Hansheng Chen 对 H3 FL2VA 模型的蒸留版，无需 VAE 解码即可生成帧（DWD）—— 文本、首帧和 / 或尾帧生成带声音的视频；使用 ComfyUI 中最好的稀疏注意力（Spark-Attn、Kijai 的 Sol-Attn，否则内置）；缺少适配器时下载框让你勾选要下载的内容（2 / 4 步、int8 / bf16、Kijai 的 Sol-Attn）。*位置：* 提示词停靠栏 ▸ 视频风格、Settings ▸ Add-ons ▸ π pi-H3。*版本：* 3.5.0
 - **SolarRenderer** — 结构视频（+ 首帧、六段式提示词）-> 在 MiniMax H3 上以 4 步生成片段：节点包 + LoRA 作为附加组件提供，其工作流通过 ⤒ Import & check 导入。 *Where:* Settings ▸ Add-ons ▸ SolarRenderer；Settings ▸ ComfyUI ▸ Graphs ▸ ☀ SolarRenderer。 *Since:* 2.588.0
 - **🎞 H3 Long Video（40 秒及更长）** — 一个提示词生成一段长的 MiniMax H3 视频：第一段是场景 + 风格，之后每段一个镜头，每个镜头从上一个镜头的最后一帧开始，因此面孔和画面流程保持一致；Characters: 段落保持每张面孔；可选 2K 处理。 *Where:* H3 Long Video (40 s) 视频风格、StoryBoard 的 ⚙ Long video、Settings ▸ Add-ons ▸ H3 Long Video。 *Since:* 2.872.0
+- **⚡ H3 AnyFlow：更少步数的 MiniMax H3** — 在 MiniMax H3 上使用 NVIDIA 的 AnyFlow 2 LoRA，并采用它自己的步数安排：16 步效果好且忠于提示词，8 步和 4 步更快但更粗糙。 *Where:* Settings ▸ Add-ons ▸ AnyFlow 2, then the H3 AnyFlow video style. *Since:* 3.474.0
+- **🎬 H3 Singularity V3** — 社区基于 MiniMax H3 微调的模型，作为单独的视频风格，用你的参考图片生成视频。 *Where:* Settings ▸ Add-ons ▸ H3 Singularity V3, then the video style. *Since:* 3.479.0
 
 ### LTX 2.5 与 LTX 2.3
 
@@ -400,6 +402,13 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **✏ 设计师修改打开的文档** — “把标题改成金色”“加上我的标志”“改回去”：设计师就在你打开的图片或幻灯片上工作，其余保持不变。 *Where:* 在提示词聊天中告诉你的设计师要改什么. *Since:* 3.529.0
 - **🪞 真人变成角色，并做测试** — 在本人同意下：访谈写入角色的文件，然后双方回答同样的 60 个问题，结果说明两者有多一致。 *Where:* ✏ 角色 ▸ 🪞 Likeness. *Since:* 3.564.0
 - **🗣 会说话的角色** — 一张图片加上你的文字或录音，变成角色说出这些话的视频（附加组件）。 *Where:* 设置 ▸ 附加组件 ▸ SenseNova-Realita；视频风格 H3 Realita. *Since:* 3.543.0
+- **👗 角色穿的衣服出现在画面里** — 衣柜里的每件衣服都带着自己的图片，随后是地点、两件随身物品和动作；提示词会说明哪张图片是什么。 *Where:* the character editor's Wardrobe; then 📷 or 🤳 in the prompt chat. *Since:* 3.469.0
+- **🪜 分步生成角色图片** — 先是人物，再是衣服、地点和物品，一步一步来，让你要求的内容更多地出现在画面里；只显示最终完成的那张。 *Where:* 🪜 Refine in steps in the character's menu. *Since:* 3.472.0
+- **🎥 角色视频从穿好衣服的样子开始** — 在 MiniMax H3 参考模型上，先生成一张穿着衣服的全身图片，再用这张图片、地点和物品生成视频。 *Where:* 🎥 in the prompt chat, while you talk with a character. *Since:* 3.482.0
+- **🌍 地点有主人，还有在那里遇见的人** — 地点可以是公共的、未知的，或某个角色的家；角色遇见的人会连同图片保存下来，也可以变成正式角色。 *Where:* ☰ ▸ 🌍 Environments ▸ a location ▸ 👤 Belongs to; 👥 NPCs. *Since:* 3.485.0
+- **👤 用角色 LoRA 代替图片** — 选择你训练好的角色 LoRA，拍摄时就用它代替脸部和身体图片，为衣服、地点和物品留出更多位置。 *Where:* the character editor ▸ 🧬 Model & LoRAs ▸ 👤 Character LoRA. *Since:* 3.498.0
+- **🖼 “这个可以给我吗？”** — 每个角色都能看到参考面板里的图片，可能会想要其中的裙子或吉他；你同意后，它会连同图片放进衣柜或物品里。 *Where:* the References docker, while you talk with a character. *Since:* 3.499.0
+- **🎨 设计师会用编辑器自己的工具** — 剪贴蒙版、混合模式、路径文字、框架内图片、阴影和透视文字，并使用参考图片中的标志，全部保留为可修改的图层。 *Where:* ask your designer in the prompt chat. *Since:* 3.534.0
 - **💡 创意总监** — 一位会想点子的角色：为整个项目定下方向（语气、颜色、字体），把工作交给设计师，并逐件过目。 *Where:* ✨ 快速提示词 ▸ 🎭 ▸ 添加你的创意总监. *Since:* 3.530.0
 
 ### StoryBoard（场景板）与电影
@@ -426,6 +435,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **更快的首帧（Auto）+ Qwen Image 2.1 Turbo8** — 场景卡片的 ✎ 首帧默认为 Auto：已安装时用 Qwen Image Edit 2511 以 4 步生成（Apache 2.0——可以商用），超过三张图片时用 Qwen Image 2.1 edit；新的 Qwen Image 2.1 edit Turbo8 样式让 Qwen 2.1 只需 8 步而非 25 步（Qwen Research License——非商业）。 *Where:* 场景卡片 ▸ ✎ 首帧 ▸ 样式；设置 ▸ 模型 ▸ 模型目录。 *Since:* 2.717.0
 - **↪ 接续的场景** — 下一个 MiniMax H3 场景从上一个场景的动作接着走，超过 15 秒的场景也用同样的方法连接。 *Where:* 场景卡 ▸ ↪ 接着演. *Since:* 3.541.0
 - **🎬 音乐视频编剧** — 一位为你的歌逐场写剧本的角色：你开口就改某一场，并把它放到 StoryBoard 上。 *Where:* ✨ 快速提示词 ▸ 🎭 ▸ 添加你的编剧. *Since:* 3.533.0
+- **🌍 以你的地点为场景** — 每张场景卡都有 🌍 列表，列出你的地点和房间；该地点最好的图片和 LoRA 会随场景一起使用，不指定时由编剧自行挑选。 *Where:* the StoryBoard ▸ a scene's card ▸ 🌍. *Since:* 3.466.0
 
 ### 音乐视频与口型同步
 
@@ -624,6 +634,10 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **融合 LoRA** — 将训练好的 LoRA 合并到其基础模型中，生成新的检查点（ComfyUI），任何显卡均可。 *Where:* 🎓 LoRA ▸ Run & samples. *Since:* 2.521.0
 - **FLUX.2 klein LoRA** — 可将 FLUX.2 klein base 4B 用作 LoRA 的基础模型。 *Where:* 🎓 LoRA ▸ Base model. *Since:* 2.521.0
 - **用你的选择训练 LLM** — 🔁 Compare LLMs 的每一轮都会保存完整的提示词；🏆 ▸ 🎓 将选中的回复（示例）以及“选中 vs 未选中”配对发送到训练器的 LLM 任务；训练器从 Examples（SFT）或 Preferences（DPO / ORPO，Beta）中学习，并写出新的 .gguf。 *Where:* 🏆 ▸ 🎓 Train an LLM on your picks；🎓 LoRA trainer ▸ Job ▸ Learn from、Dataset ▸ 🔁 Preference pairs。 *Since:* 2.585.0
+- **🗂 独立的训练数据集** — 新建、打开、重命名并重复使用带描述的图片集，可用于角色、物品、地点或风格；📂 文件夹… 可使用旧训练工具的数据集。 *Where:* 🎓 LoRA ▸ Dataset. *Since:* 3.497.0
+- **✨ 自动为图片写描述** — 能看图的模型为数据集里的每张图片写描述；可选择用哪个模型，包括能看图的聊天模型，并可随时停止。 *Where:* 🎓 LoRA ▸ Dataset ▸ ✨ Auto caption. *Since:* 3.497.0
+- **💾 每次保存的 LoRA** — 列出一次训练的每个保存点（500、1000、1500 步……），可保留、试用或删除，因为最好的不一定是最后一个；样图会进入图库。 *Where:* 🎓 LoRA ▸ Run. *Since:* 3.522.0
+- **✏ 图片编辑模型的 LoRA** — 用修改前后的成对图片，教编辑模型学会你想重复使用的改动。 *Where:* 🎓 LoRA ▸ an edit model ▸ Dataset. *Since:* 3.507.0
 - **🧬 RefMods 库** — 适用于所有项目的 MiniMax H3 参考 mod，存放在 refmod/<name>/ 中：7 种类型（角色、地点、载具、物体、道具、植物、动物），上传的媒体自动分类到 images / videos / audio，✨ 使用视觉模型自动生成描述，🧬 Extract（图片 + 视频帧）-> 生成的 .safetensors 保存在该文件夹中，在提示词中写 @name 即可使用。 *Where:* 🎓 LoRA & fine-tune trainer ▸ 🧬 RefMods。 *Since:* 2.588.0
 
 ## 音乐、人声与声音
@@ -699,6 +713,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🎛 Edit Booth：每个部分的高度** — Synth、Keyboard、Looper、Timeline 每个部分下方有一个拖动条：拖动（或 ↑ ↓）让该部分变高或变矮，双击恢复原来的高度；保存在这个浏览器里。*位置：* 音频 ▸ 🎹 Edit Booth。*版本：* 2.974.0
 - **🥁 Edit Booth：Drumify - 把节奏变成带着你手感的鼓组** — 在步进音序器里，听一小节节拍器后敲出节奏（敲击板、任意键、MIDI 键盘或鼓垫），或用音符片段、声音（按低 / 中 / 高分出每一击）-> 底鼓、军鼓和镲，并补上镲、反拍、第 1 拍底鼓和幽灵音；每一击都保留力度与提前 / 拖后，Feel 决定听到多少这种时值（0 = 对齐网格）。🎲 换一种、↶ 恢复原样。这是我们自己写的规则，不是 AI 模型，任何内容都不会离开你的电脑。*位置：* 音频 ▸ 🎹 Edit Booth ▸ ▦ Steps ▸ 🥁 Drumify。*版本：* 2.992.0
 - **✍ Edit Booth：Continue - 续写你的音符** — 在音符片段的 🎹 钢琴卷帘中，✍ Continue 用 Anticipatory Music Transformer（Stanford CRFM，Apache-2.0，在本机运行）以相同风格续写接下来的 1～8 小节 —— 可选音符的乐器、创造力、单一乐器或更多；🎲 Again 再写一版，↶ Take back 撤回。Small／Medium／Large 模型（附加组件；Small 也可在 CPU 上运行）。*位置：* 音频 ▸ 🎹 Edit Booth ▸ 音符片段的 🎹 钢琴卷帘 ▸ ✍ Continue；Settings ▸ Add-ons ▸ ✍ Continue。*版本：* 3.11.0
+- **🎼 Edit Booth：把歌曲分成 12 个分轨** — Meta 的 DeFormer 把一首歌拆成十二种乐器，每种占一个图层并有自己的 ▶（其许可仅限非商业用途）。 *Where:* Edit Booth ▸ a song layer ▸ 🎼 12 stems. *Since:* 3.478.0
 
 ## 时间线
 
@@ -1473,6 +1488,8 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **📝 草图标签页（ESP32 / Arduino IDE）** — 多个草图同时以标签页打开（● 已修改，✕ 关闭，＋ 添加文件，🗑 移除文件），下次打开时恢复；仍需填写你自己值的文件（secrets.h 的 Wi-Fi）标记 ✎ 并优先打开。*位置：* 💻 代码停靠窗 ▸ 📝。*起始版本：* 3.268.0
 - **🎛 MIDI 键盘的按键映射** — 🎓 学习任意琴键、打击垫或按钮（音符、CC、SysEx 等），为其指定采样（单次 / 按住 / 循环）、编辑间的按钮或宏；⇶ 把采样铺到琴键上；每个键盘一套映射，SynthStation 49 的自动选中。*位置：* 音频 ▸ 🎹 Edit Booth ▸ 🎛 Map。*起始版本：* 3.268.0
 - **📡 通过 Wi-Fi 上传（ESP32 / Arduino IDE 第 5b 步）** — 无需数据线，就地更新运行 ArduinoOTA 的开发板：地址（其 .local 名称或 IP，🔎 查找）、来自 secrets.h 的密码、进度，失败时说明原因（密码、网络、防火墙）。*位置：* 💻 代码停靠窗 ▸ 📝 ▸ 📡。*起始版本：* 3.269.0
+- **⚡ 代码旁边就是接线图（ESP32 / Arduino IDE）** — 描述你想做的东西：bitGen 写出代码，并以电路板或示意图画出接线，同时进行检查；指向一根线就能看到对应代码，也可把代码看成流程图。 *Where:* 💻 Code ▸ 📝 ▸ ⚡ Wiring, 🔀 Flow. *Since:* 3.483.0
+- **🧩 用节点给 ESP32 编程并模拟（ESP32 / Arduino IDE）** — 按钮、LED、旋钮、屏幕和总线扩展都是方块，用像电路板走线一样的线连接；▶ 模拟 用虚拟元件在屏幕上运行，然后变成可上传的代码。 *Where:* 💻 Code ▸ 📝 ▸ 🧩 Nodes. *Since:* 3.493.0
 - **✨ 快速提示（Ctrl+Shift+Space）** — 针对当前停靠窗的小型浮动聊天与生成窗口：每个停靠窗各自的对话，实时显示 LLM 回复，用提示停靠窗相同的风格生成图像 / 视频 / 音乐 / 3D，结果直接进入该停靠窗（图层、播放头处的片段、Sketcher 画布或 3D 场景）。*位置：* Ctrl+Shift+Space / 状态栏的 ✨ Quick。*起始版本：* 3.265.0
 - **💬 LLM 聊天、🎭 专家角色、LLM 会读帮助** — 快速提示改为 💬 LLM 聊天:🎭 ▾ 选择由谁回答 - bitGen 助手或你的某个角色(有自己的 LLM、人设和记忆 - 某项工作的专家),最后两项是 ＋ Add new character… 和 ⤓ Import character…;询问如何操作时,聊天面板、LLM 聊天和角色都会依据 bitGen 自己的帮助回答(与问题相符的指南章节会一并发送)。*位置:* 状态栏 ▸ 💬 LLM chat(Ctrl+Shift+Space);聊天面板。*版本:* 3.348.0
 - **🎱 基诺** — 使用免费积分的动画基诺游戏：选最多 10 个号码，⚡ 快速开奖（种子＝电脑的日期＋时间＋10 分钟），或给每 2–2.5 分钟一次的开奖 🎟 下注（种子为其开奖时间）；每个种子都可复核，每局都记入每日 CSV 文件，可全屏。*位置：* 状态栏的 🎱。*起始版本：* 3.266.0
@@ -1724,6 +1741,8 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **✨ 照片只说看得见的东西** — 只告诉图像模型镜头里看到的建筑、哪些门关着、你站在哪个房间，不提墙后面的家具。 *Where:* 📏 Sketcher ▸ ✨ Photo. *Since:* 3.570.0
 - **🚶 在模型里行走** — 站进自己画的东西里，像在游戏中一样走动：方向键行走，Shift + 方向键环顾，Ctrl + ↑ / ↓ 升高和降低。墙会挡住你，楼梯带你上楼，门会打开。 *Where:* 📏 Sketcher ▸ 🚶 Walk. *Since:* 3.569.0
 - **Sketcher 自己的文件（.bgs）** — 把模型保存到任意位置，并可在另一台电脑上打开：它用到的图片（涂装、参考图）都在文件里。Ctrl+S 保存，Ctrl+O 打开，也可以把文件拖到视图上. *Where:* Sketcher ▸ ☰ File ▸ 📂 Open… / 💾 Save. *Since:* 3.567.0
+- **◫ 草图大师的浏览器和工具环** — 以树形显示原点、草图、实体和组件；在视图中右键出现八个工具的圆环，按 S 搜索所有工具。 *Where:* 📏 Sketcher ▸ View ▾ ▸ ◫ Layout. *Since:* 3.470.0
+- **◜ 拖动时即时可见的圆角和倒角** — 选中一条边按 F 或 C：拖动时圆角或倒角实时变化，可用一个或两个距离。 *Where:* 📏 Sketcher, an edge picked ▸ F or C. *Since:* 3.488.0
 - **整栋房子一个四坡屋顶** — 沿着房间的外轮廓：每道檐口一个坡面，阳角为斜脊，阴角为天沟，并带檐沟、落水管和各部分的桁架. *Where:* Sketcher ▸ △ Roof ▸ Hip + valleys. *Since:* 3.566.0
 - **🏗 建造层** — 按建造顺序显示房子：地基与基脚、带横撑和过梁的墙架、桁架、屋面、防水膜、砖、保温棉、石膏板、内装，各有开关；承重墙显示为红色（仅供参考，不是结构计算）. *Where:* Sketcher ▸ 🏛 Architecture ▸ 🏗 Build layers. *Since:* 3.566.0
 - **平面图上的墙体层次与屋顶线** — 每面墙画出砖、空气层、墙架和石膏板，每种墙有带毫米数的剖面，檐口、屋脊、斜脊和天沟用虚线画出并标注屋脊高度. *Where:* 📐 Floorplan 和 📄 Plans；🏗 Build layers ▸ On the floor plan. *Since:* 3.566.0
@@ -1916,6 +1935,8 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🕊 平稳操纵** — 用键盘也能柔和地飞行：松开按键，飞机就保持原来的姿态。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ 送入 Flight Simulator 2024** — 用模拟器自带的工具包构建 Sketcher 里的飞机（包括连驾驶舱和涂装都画好的 A310），并放进本机的模拟器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ 设计飞机** — 翼型、机翼、尾翼、操纵面和起落架，带风洞、升力与阻力、重心、翼梁强度、发动机、油箱和装载。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
+- **⚖ 飞机的重量、结构和发动机** — 装载座椅、行李和燃油时的重心；铝合金或碳纤维的翼梁和蒙皮及其强度；发动机、螺旋桨和油箱。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ Loading, Build, Engine. *Since:* 3.545.0
+- **🎨 飞机的涂装和字母** — 配色方案、条纹、注册号和你自己的标志，连同接缝和铆钉都是真正的贴图，也会进入模拟器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ Paint. *Since:* 3.551.0
 - **✈ 首飞之前的测试** — 按真实飞机的适航规则做约二十项空中与强度测试，自动飞完一圈，并把机翼一直弯到断裂；颜色直接显示在飞机上，手绘的飞机也一样。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ Tests. *Since:* 3.576.0
 - **💨 适用于任何模型的风洞和强度测试** — 逐格计算所画形状周围的空气：表面压力用颜色显示，烟线按空气的真实速度流动，可看剖面，并给出阻力、升力和所需功率；还可以让旋翼把空气向下推。强度测试：实心，或带蒙皮和隔框的空心结构，由你选的零件或面固定，施加任意 g 的载荷，显示力的走向、弯曲程度以及最先失效的地方。 *Where:* 📏 Sketcher ▸ 💨 Tests. *Since:* 3.583.0
 - **🚁 把你画的直升机放进 Microsoft Flight Simulator 2024** — 画好并给旋翼加上关节，就能进入模拟器：bitGen 从图中读出旋翼、转向、桨叶、机轮、座椅和屏幕，算出悬停、功率和操纵范围，只需要你填写重量。机轮、舱门、操纵杆、桨叶和自动折叠的机翼在那里同样会动；涂装一并带上；名为“screens glass”的平板会变成实时屏幕。先用导出的文件本身生成画面给你看，也可以从驾驶座看。 *Where:* 📏 Sketcher ▸ ⤓ Export ▸ 🚁, or ✈ Aerospace. *Since:* 3.584.0
