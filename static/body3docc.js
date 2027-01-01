@@ -53,7 +53,18 @@
     return pen.close();
   }
   function drawProfile(R, p) { let d = drawLoop(R, p.outer); for (const h of p.holes || []) d = d.cut(drawLoop(R, h)); return d; }
-  const fuseAll = (list) => list.reduce((a, b) => (a ? a.fuse(b) : b), null);
+  const fuseOnes = (list) => list.reduce((a, b) => (a ? a.fuse(b) : b), null);
+  /** 3.599.0: many shapes joined to (or cut from) one in ONE go - a line of 73 letters was joined letter by letter, each time with
+      all the letters before it; one by one still when that fails */
+  function boolMany(R, body, tools, mode) {
+    const oc = R.getOC(), B = new oc[mode === "cut" ? "BRepAlgoAPI_Cut" : "BRepAlgoAPI_Fuse"](), A = new oc.NCollection_List_TopoDS_Shape(), T = new oc.NCollection_List_TopoDS_Shape();
+    try { A.Append(body.wrapped); tools.forEach((t) => T.Append(t.wrapped)); B.SetArguments(A); B.SetTools(T); B.SetNonDestructive(true); B.Build(); B.SimplifyResult(true, true, 0.001); return R.cast(B.Shape()); } finally { B.delete(); A.delete(); T.delete(); }
+  }
+  function fuseAll(list, R) {
+    if (!R || list.length < 3) return fuseOnes(list);
+    try { const v = list.map((s) => volA(R, s)), q = boolMany(R, list[0], list.slice(1), "join"), w = volA(R, q); if (w >= Math.max(...v) * (1 - 1e-6) && w <= v.reduce((a, b) => a + b, 0) * (1 + 1e-6)) return q; } catch (e) { /* one by one */ }
+    return fuseOnes(list);
+  }
   function zRange(shape) { const b = shape.boundingBox; return [b.bounds[0][2], b.bounds[1][2]]; }
   /** 3.572.0: up = which way is up in the solid's own space ("x", "-y" …) when it is not z: a side outline pulled across, a wheel turned over */
   const upOf = (up, shape) => { const m = /^(-?)([xy]|z)$/.exec(up || ""); if (!m || (m[2] === "z" && !m[1])) return null; const k = "xyz".indexOf(m[2]), B = shape.boundingBox.bounds, at = (v) => [0, 1, 2].map((i) => (i === k ? v : 0)), hi = m[1] ? B[0][k] : B[1][k], lo = m[1] ? B[1][k] : B[0][k]; return { pl: ["YZ", "XZ", "XY"][k], dir: "XYZ"[k], hi: at(hi), lo: at(lo) }; };
@@ -140,7 +151,7 @@
      its foot's middle on (0, 0, 0) - a part keeps its place beside the others. A file of surfaces only is sewn into a solid when
      they close; open surfaces are refused in words. OpenCascade reads STEP in millimetres (its own units converted). */
   const STEPTXT = new Map(), STEPS = new Map(), STEPKEEP = 8;
-  function putStep(name, text) { STEPTXT.set(String(name), text); STEPS.delete(String(name)); }
+  function putStep(name, text) { STEPTXT.set(String(name), text); STEPS.delete(String(name)); STEPV++; }
   function readStep(R, text) {
     const oc = R.getOC(), fn = "/bg_step_" + Date.now().toString(36) + Math.random().toString(36).slice(2) + ".step";
     oc.FS.writeFile(fn, typeof text === "string" ? new TextEncoder().encode(text) : text);
@@ -178,7 +189,7 @@
   function stepPart(R, op) {
     const S = stepFile(R, op.file);
     if (op.part >= 0 && !S.parts[op.part]) throw new Error("the STEP file " + op.file + " has no part " + (op.part + 1) + " (it has " + S.parts.length + ")");
-    return op.part >= 0 ? S.parts[op.part].clone() : fuseAll(S.parts.map((p) => p.clone()));
+    return op.part >= 0 ? S.parts[op.part].clone() : fuseAll(S.parts.map((p) => p.clone()), R);
   }
   /** the STEP files a job reads (a ⊕ combine's job too) that are not loaded -> fetched (the page) */
   function stepNames(job, out) { (job && job.ops || []).forEach((o) => { if (o.op === "stepbase" && o.file) out.add(o.file); if (o.op === "combine" && o.job) stepNames(o.job, out); }); return out; }
@@ -226,7 +237,7 @@
       const ax = op.axis;
       return d.sketchOnPlane("XY", op.z).revolve([ax.d[0], ax.d[1], 0], { origin: [ax.o[0], ax.o[1], op.z], angle: op.angle });
     });
-    return fuseAll(parts);
+    return fuseAll(parts, R);
   }
   /** 3.139.0: the body's face / edge nearest a point (a picked face / edge found again after a rebuild) */
   function nearest(R, list, p) {
@@ -717,16 +728,20 @@
   }
   const lumpsOf = (s) => (s.constructor && s.constructor.name === "Solid" ? [s] : s.solids && s.solids.length ? s.solids : [s]);
   const volA = (R, s) => { try { return s ? Math.abs(R.measureVolume(s)) : 0; } catch (e) { return 0; } };
+  /** 3.599.0: a box the shape is certainly in, in a few ms (the exact one took half a second of a 90 face hull, for every cut) - for
+      "are they apart", not for measuring */
+  function nearBox(R, s) { const oc = R.getOC(), b = new oc.Bnd_Box(); try { oc.BRepBndLib.Add(s.wrapped, b, false); const a = b.CornerMin(), c = b.CornerMax(), out = [[a.X(), a.Y(), a.Z()], [c.X(), c.Y(), c.Z()]]; a.delete(); c.delete(); return out; } catch (e) { return s.boundingBox.bounds; } finally { b.delete(); } }
+  const VOLS = new WeakMap(), volOnce = (R, s) => { if (!s) return 0; if (!VOLS.has(s)) VOLS.set(s, volA(R, s)); return VOLS.get(s); };   // a body's volume is asked for by every step: measured once
   function sureBool(R, body, tool, mode) {
     const op1 = (p, t) => (mode === "cut" ? p.clone().cut(t.clone()) : p.clone().intersect(t.clone()));
-    const L = lumpsOf(body), tb = tool.boundingBox.bounds; let inT = null, fixed = 0, hint = null; const out = [];   // hint: the turn that helped the piece before (49 bars: tried first, half the time)
+    const L = lumpsOf(body), tb = nearBox(R, tool); let inT = null, fixed = 0, hint = null; const out = [];   // hint: the turn that helped the piece before (49 bars: tried first, half the time)
     for (const p of L) {
-      const pb = p.boundingBox.bounds, apart = [0, 1, 2].some((k) => pb[1][k] < tb[0][k] - 1e-6 || pb[0][k] > tb[1][k] + 1e-6);
+      const pb = nearBox(R, p), apart = [0, 1, 2].some((k) => pb[1][k] < tb[0][k] - 1e-6 || pb[0][k] > tb[1][k] + 1e-6);
       if (apart) { if (mode === "cut") out.push(p); continue; }
-      const v0 = volA(R, p), turned = (h) => op1(p, tool.clone().rotate(h[0], [0, 1, 2].map((k) => (pb[0][k] + pb[1][k]) / 2), h[1])), empty = (x) => (mode === "cut" ? x >= v0 * (1 - 1e-6) : x <= v0 * 1e-6);
+      const v0 = volOnce(R, p), turned = (h) => op1(p, tool.clone().rotate(h[0], [0, 1, 2].map((k) => (pb[0][k] + pb[1][k]) / 2), h[1])), empty = (x) => (mode === "cut" ? x >= v0 * (1 - 1e-6) : x <= v0 * 1e-6);
       if (hint) { let q = null; try { q = turned(hint); } catch (e) { q = null; } const x = volA(R, q); if (q && !empty(x)) { if (x > v0 * 1e-9) out.push(q); fixed++; continue; } }
       let r = null, err = null; try { r = op1(p, tool); } catch (e) { err = e; }
-      const v = volA(R, r), none = empty(v);
+      const v = volOnce(R, r), none = empty(v);
       if (err || none) {                                              // nothing taken off / nothing in common - is that so?
         inT = inT || insideOf(R, tool, Math.hypot(...vsub(tb[1], tb[0]))); const s = shareIn(R, p, inT), want = mode === "cut" ? 1 - s : s;
         if (s > 0.02) {
@@ -740,10 +755,19 @@
         } else if (err) { r = mode === "cut" ? p : null; err = null; }
         if (err) throw err;
       }
-      if (r && volA(R, r) > v0 * 1e-9) out.push(r);
+      if (r && volOnce(R, r) > v0 * 1e-9) out.push(r);
     }
     if (!out.length) return L.length === 1 ? op1(body, tool) : R.makeCompound([]);
     return Object.assign(out.length === 1 ? out[0] : R.makeCompound(out), fixed ? { fixedBool: fixed } : {});
+  }
+  /** 3.599.0: two round bars of the same thickness meeting at a bend could not be joined (their seams fall exactly on each other) -
+      tried again with the other one turned a few thousandths of a degree about its own middle, and a join is never less than its parts */
+  function sureJoin(R, body, tool) {
+    const va = volOnce(R, body), vb = volOnce(R, tool), lo = Math.max(va, vb) * (1 - 1e-6), hi = (va + vb) * (1 + 1e-6), good = (q) => { const v = volOnce(R, q); return v >= lo && v <= hi; };
+    let r = null, err = null; try { r = body.fuse(tool); if (good(r)) return r; } catch (e) { err = e; }
+    const b = nearBox(R, tool), c = [0, 1, 2].map((k) => (b[0][k] + b[1][k]) / 2);
+    for (const [deg, ax] of [[0.003, [0.36, 0.48, 0.8]], [0.003, [0.6, -0.48, 0.64]], [0.01, [0.6, -0.48, 0.64]], [0.05, [0.36, 0.48, 0.8]]]) { let q = null; try { q = body.fuse(tool.clone().rotate(deg, c, ax)); } catch (e) { continue; } if (good(q)) return Object.assign(q, { fixedBool: 1 }); }
+    if (err) throw err; return r;
   }
   const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
   /** 3.163.0: a step that failed, in words - OpenCascade's own errors arrive as "[object WebAssembly.Exception]" */
@@ -1574,9 +1598,38 @@
     if (!out.length) throw new Error("nothing of the solid at that node");
     return out.reduce((a, x) => (a ? a.fuse(x) : x), null);
   }
+  /* 3.599.0: steps that were built before are not built again. A solid is its list of steps, so the same list gives the same
+     solid: what a list of steps made (the body, and what the steps after it may ask for) is kept under the steps themselves -
+     changing the last step of a part, adding one, a second part that starts the same way or the same tool cutting five windows
+     take only what is new. Feature ids (random) are numbered first, so two parts with the same steps share them. Only steps that
+     took time are kept, the oldest go first, and only a few are kept once OpenCascade's memory has grown large. */
+  const KEPT = new Map(), KEEP = { n: 64, faces: 6000, ms: 40, bytes: 1.6e9, on: true }, KS = { hit: 0, steps: 0, faces: 0 }; let KEPTR = null, STEPV = 0;
+  const hash53 = (t, seed) => { let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  function stepKeys(ops) {                                // -> a key for every first n steps, or null (no ids / the same id twice)
+    const top = new Set(), ids = new Map(); for (const o of ops) { if (!o || typeof o.id !== "string" || !o.id || top.has(o.id)) return null; top.add(o.id); }
+    const num = (o) => { if (o && typeof o.id === "string" && o.id && !ids.has(o.id)) ids.set(o.id, "#" + ids.size); if (o && o.job && Array.isArray(o.job.ops)) o.job.ops.forEach(num); }; ops.forEach(num);   // op by op: the first steps are numbered the same whatever comes after them
+    let k = "v" + STEPV; return ops.map((o) => { const t = JSON.stringify(o, (n, v) => (typeof v === "string" && ids.has(v) ? ids.get(v) : v)); return (k = hash53(k + t, 1) + "." + hash53(k + t, 77) + "." + t.length); });
+  }
+  const twin = (s) => { const c = s.clone(); if (s.fixedBool) c.fixedBool = s.fixedBool; if (VOLS.has(s)) VOLS.set(c, VOLS.get(s)); return c; };
+  function forget(k) { const list = k ? [k] : [...KEPT.keys()]; for (const q of list) { const x = KEPT.get(q); KEPT.delete(q); KS.faces -= x.faces; try { x.body.delete(); } catch (e) { /* gone already */ } } }
+  function keepStep(R, key, ops, n, st) {
+    if (KEPT.has(key) || !st.body) return; const most = R.getOC().wasmMemory.buffer.byteLength > KEEP.bytes ? KEEP.n / 8 : KEEP.n;
+    const at = {}; ops.slice(0, n).forEach((o, i) => { at[o.id] = i; }); const num = (m) => Object.keys(m).map((id) => [at[id], m[id]]), faces = st.body.faces.length;
+    if (faces > KEEP.faces / 2) return;
+    KEPT.set(key, { body: twin(st.body), faces, tools: num(st.tools), sketches: num(st.sketches), extras: st.extras.slice(), warnings: st.warnings.map((w) => [at[w.id], w]) }); KS.faces += faces;
+    while (KEPT.size > most || KS.faces > KEEP.faces) forget(KEPT.keys().next().value);
+  }
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {}, sketches = {};   // 3.176.0: sketches[feature id] = a ✏ surface sketch (its curves / fences - shown, and used by the steps after it)   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
-    for (const op of job.ops || []) {
+    const ops = job.ops || [], keys = KEEP.on ? stepKeys(ops) : null; let done = 0, since = 0;
+    if (KEPTR !== R) { KEPT.clear(); KS.faces = 0; KEPTR = R; }
+    if (keys) for (let i = keys.length; i > 0; i--) {
+      const x = KEPT.get(keys[i - 1]); if (!x) continue;
+      KEPT.delete(keys[i - 1]); KEPT.set(keys[i - 1], x); const id = (n) => ops[n].id;   // the last used at the end
+      body = twin(x.body); x.tools.forEach(([n, t]) => { tools[id(n)] = t; }); x.sketches.forEach(([n, q]) => { sketches[id(n)] = q; }); extras.push(...x.extras); x.warnings.forEach(([n, w]) => warnings.push(Object.assign({}, w, { id: id(n) })));
+      done = i; KS.hit++; KS.steps += i; break;
+    }
+    for (let at = done; at < ops.length; at++) { const op = ops[at], t0 = keys ? performance.now() : 0;
       try {
         if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep" || op.op === "sweep3" || op.op === "stepbase") {   // 3.307.0: + ⤒ a STEP file's solid
           const s = solidOf(R, op);
@@ -1595,7 +1648,7 @@
             try { t = parts.map((x) => R.makeOffset(x.clone(), +op.grow, 1e-5)).reduce((a, b) => (a ? a.fuse(b) : b), null); } catch (e) { throw new Error("the other body could not be grown by the gap " + (+op.grow) + " mm - try a smaller gap"); }
           }
           tools[op.id] = { t: t.clone(), mode: op.mode === "cut" ? "cut" : op.mode === "intersect" ? "intersect" : "join" };
-          body = op.mode === "cut" || op.mode === "intersect" ? sureBool(R, body, t, op.mode) : body.fuse(t);
+          body = op.mode === "cut" || op.mode === "intersect" ? sureBool(R, body, t, op.mode) : sureJoin(R, body, t);
         }
         else if (op.op === "pushface") {                 // 3.139.0: a picked face pushed / pulled along its normal
           const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
@@ -1628,8 +1681,9 @@
           if (!src) throw new Error("that feature has no material of its own to " + (op.op === "pattern" ? "pattern" : "mirror") + " (a fillet / chamfer / shell / move changes the body instead) - pick an extrude, a face pushed, a combine, an offset with a depth …");
           if (src.mode === "intersect") throw new Error("an Intersect cannot be repeated");
           const copies = op.op === "mirror" ? [src.t.clone().mirror(op.n, op.o)] : op.xforms.map((x) => (x.k === "t" ? src.t.clone().translate(x.v) : src.t.clone().rotate(x.deg, x.c, x.ax)));
-          for (const c of copies) body = applyTool(body, c, src.mode);
-          tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
+          let many = null; if (copies.length > 1) try { const v0 = volOnce(R, body), vt = copies.length * volOnce(R, src.t) * (1 + 1e-6), q = boolMany(R, body, copies, src.mode), v = volOnce(R, q); if (src.mode === "cut" ? v <= v0 * (1 + 1e-9) && v >= v0 - vt : v >= v0 * (1 - 1e-6) && v <= v0 + vt) many = q; } catch (e) { /* one by one */ }   // 3.599.0: all of them at once
+          if (many) body = many; else for (const c of copies) body = applyTool(body, c, src.mode);
+          const own = src.t, lot = { mode: src.mode }; let all = null; Object.defineProperty(lot, "t", { enumerable: true, get: () => all || (all = fuseAll([own.clone()].concat(copies.map((c) => c.clone())), R)) }); tools[op.id] = lot;   // joined when a later step asks for it   // a pattern of a pattern / a mirrored pattern
         }
         else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
         else if (op.op === "surfsketch" && op.use === "fold") body = foldOn(R, body, op);   // 3.326.0: ⌐ fold along the drawn line
@@ -1679,14 +1733,25 @@
           body = out;
         }
       } catch (e) { warnings.push({ id: op.id, op: op.op, msg: whyNot(op.op, e) }); }
+      if (keys && (since += performance.now() - t0) > KEEP.ms) { since = 0; try { keepStep(R, keys[at], ops, at + 1, { body, tools, sketches, extras, warnings }); } catch (e) { /* built again next time */ } }
     }
     let solidVol = null;                                  // the volume is the solid's (a sheet in a compound confuses it) - taken before
     if (body && extras.length) { try { solidVol = R.measureVolume(body); } catch (e) { solidVol = null; } }
     if (body && extras.length) { try { body = R.makeCompound([body].concat(extras)); } catch (e) { warnings.push({ id: "extras", msg: "the new faces / edges: " + (e.message || e) }); } }
     return { body, warnings, solidVol, sketches };
   }
+  /** 3.599.0: the edges as lines, face by face - asked for the whole solid at once, OpenCascade could mesh it all over again and stay
+      at it: two bent rods took 40 seconds for their eleven edges. The same lines, in the same order. */
+  function edgeLinesOf(body, o) {
+    const lines = [], edgeGroups = [], seen = new Set(); let n = 0;
+    const take = (x) => { const r = x.meshEdges(o); for (const g of r.edgeGroups || []) { if (seen.has(g.edgeId)) continue; seen.add(g.edgeId); for (let i = g.start * 3; i < (g.start + g.count) * 3; i++) lines.push(r.lines[i]); edgeGroups.push({ start: n, count: g.count, edgeId: g.edgeId }); n += g.count; } };
+    for (const f of body.faces) take(f);
+    const oc = body.oc, X = new oc.TopExp_Explorer(body.wrapped, oc.TopAbs_ShapeEnum.TopAbs_EDGE, oc.TopAbs_ShapeEnum.TopAbs_FACE);   // a line beside the solid (no face has it)
+    try { for (; X.More(); X.Next()) take(root.replicad.cast(X.Current())); } finally { X.delete(); }
+    return { lines, edgeGroups };
+  }
   function meshOf(body, tol, atol, solidVol) {   // 3.136.0: atol = replicad's angular tolerance in RADIANS (the Sketcher's solids: 0.1 - ~63 sides a circle); 12 = none
-    const at = atol > 0 ? atol : 12, m = body.mesh({ tolerance: tol || 0.05, angularTolerance: at }), e = body.meshEdges({ tolerance: tol || 0.05, angularTolerance: at });
+    const at = atol > 0 ? atol : 12, m = body.mesh({ tolerance: tol || 0.05, angularTolerance: at }), e = edgeLinesOf(body, { tolerance: tol || 0.05, angularTolerance: at });
     let vol = 0; try { vol = root.replicad && root.replicad.measureVolume ? (solidVol != null ? solidVol : root.replicad.measureVolume(body)) : 0; } catch (x) { vol = 0; }
     // 3.139.0: + faceGroups / edgeGroups (which triangles / lines make which face / edge - picking them on the canvas)
     return { vertices: Float32Array.from(m.vertices), normals: Float32Array.from(m.normals), triangles: Uint32Array.from(m.triangles), edgeLines: Float32Array.from(e.lines), smooth: true, volume: vol,
@@ -1720,7 +1785,7 @@
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { sureBool, unmesh, flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { kept: { KEEP, KS, KEPT, forget, stepKeys }, edgeLinesOf, sureJoin, sureBool, unmesh, flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

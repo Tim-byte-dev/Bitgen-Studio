@@ -2914,11 +2914,13 @@
 	function* iterTopo(shape, topo) {
 		const explorer = new (getOC()).TopExp_Explorer(shape, asTopo(topo), asTopo("shape"));
 		try {
-			const seen = [];
+			const seen = /* @__PURE__ */ new Map(); // by hash (bitGen Studio 3.599.0): compared with every one before it, 3000 edges took 3 seconds
 			while (explorer.More()) {
 				const item = explorer.Current();
-				if (!seen.some((s) => s.IsSame(item))) {
-					seen.push(item);
+				const hash = getOC().ReplicadShapeHasher.HashCode(item, HASH_CODE_MAX), alike = seen.get(hash);
+				if (!alike || !alike.some((s) => s.IsSame(item))) {
+					if (alike) alike.push(item);
+					else seen.set(hash, [item]);
 					yield downcastTo(item, topo);
 				}
 				explorer.Next();
@@ -2946,31 +2948,33 @@
 		if (optimisation === "commonFace") builder.SetGlue(oc.BOPAlgo_GlueEnum.BOPAlgo_GlueShift);
 		if (optimisation === "sameFace") builder.SetGlue(oc.BOPAlgo_GlueEnum.BOPAlgo_GlueFull);
 	};
-	/** Builds a raw shape by fusing two shapes. */
-	function fuseShapes(leftInput, rightInput, { optimisation = "none" } = {}) {
+	/* Changed by bitGen Studio (3.599.0): `new BRepAlgoAPI_Fuse(a, b)` already computes the result, and Build() after it computed
+	   the same thing a second time - every boolean took twice as long as it needs to. The two shapes are given to an empty
+	   builder instead, so Build() runs once; the shapes handed in are left as they are (SetNonDestructive). */
+	var booleanOnce = (Op, a, b, optimisation) => {
 		const oc = getOC();
-		const builder = GCWithScope()(new oc.BRepAlgoAPI_Fuse(unwrapShape(leftInput), unwrapShape(rightInput)));
+		const r = GCWithScope(), builder = r(new oc[Op]()), args = r(new oc.NCollection_List_TopoDS_Shape()), tools = r(new oc.NCollection_List_TopoDS_Shape());
+		args.Append(unwrapShape(a));
+		tools.Append(unwrapShape(b));
+		builder.SetArguments(args);
+		builder.SetTools(tools);
+		builder.SetNonDestructive(true);
 		configureGlue(builder, optimisation);
 		builder.Build();
 		builder.SimplifyResult(true, true, .001);
 		return builder.Shape();
+	};
+	/** Builds a raw shape by fusing two shapes. */
+	function fuseShapes(leftInput, rightInput, { optimisation = "none" } = {}) {
+		return booleanOnce("BRepAlgoAPI_Fuse", leftInput, rightInput, optimisation);
 	}
 	/** Builds a raw shape by cutting a tool shape from another shape. */
 	function cutShape(shapeInput, toolInput, { optimisation = "none" } = {}) {
-		const oc = getOC();
-		const builder = GCWithScope()(new oc.BRepAlgoAPI_Cut(unwrapShape(shapeInput), unwrapShape(toolInput)));
-		configureGlue(builder, optimisation);
-		builder.Build();
-		builder.SimplifyResult(true, true, .001);
-		return builder.Shape();
+		return booleanOnce("BRepAlgoAPI_Cut", shapeInput, toolInput, optimisation);
 	}
 	/** Builds a raw shape containing the intersection of two shapes. */
 	function intersectShapes(leftInput, rightInput) {
-		const oc = getOC();
-		const builder = GCWithScope()(new oc.BRepAlgoAPI_Common(unwrapShape(leftInput), unwrapShape(rightInput)));
-		builder.Build();
-		builder.SimplifyResult(true, true, .001);
-		return builder.Shape();
+		return booleanOnce("BRepAlgoAPI_Common", leftInput, rightInput, "none");
 	}
 	var signedDistanceToPlane = (point, plane) => (point[0] - plane.origin.x) * plane.zDir.x + (point[1] - plane.origin.y) * plane.zDir.y + (point[2] - plane.origin.z) * plane.zDir.z;
 	/**
@@ -3064,8 +3068,7 @@
 			plane.origin.z + plane.zDir.z * removedSign
 		]));
 		const halfSpace = r(r(new oc.BRepPrimAPI_MakeHalfSpace(face, referencePoint)).Solid());
-		const builder = r(new oc.BRepAlgoAPI_Cut(shape, halfSpace));
-		builder.Build();
+		const builder = r(new oc.BRepAlgoAPI_Cut(shape, halfSpace)); // already built by its constructor (bitGen Studio 3.599.0)
 		if (builder.HasErrors()) throw new Error("Could not cut shape with plane");
 		const cutResult = builder.Shape();
 		const solids = cutResult.ShapeType() === oc.TopAbs_ShapeEnum.TopAbs_SOLID ? [oc.TopoDS.Solid(cutResult)] : [...iterTopo(cutResult, "solid")];

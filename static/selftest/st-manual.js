@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.599.0", "solid-speed", "test-solidspeed599 (each cut made once, finished steps used again, the same solids as before) - how quick it feels with your own models is yours to say");
   M("3.598.0", "parts-library", "test-parts598 + -ui (bitGen's own seven parts, putting them on a panel with their holes, saving one of your own) - whether the parts are good to work with is yours to say");
   M("3.598.0", "heli-start", "test-helistart598 (a stand-in for the simulator with eleven things wrong in it) - the simulator itself runs only on your computer");
   M("3.598.0", "heli-night", "test-helistart598 (the knob, the button, the colours of every screen) - the simulator itself runs only on your computer");

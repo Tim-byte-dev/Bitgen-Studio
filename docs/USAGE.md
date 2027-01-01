@@ -17357,6 +17357,19 @@ model as the project keeps it) beside `.bgs`, and both can be dropped onto the v
 1. **🛠 Build it inside the simulator** (in the same window): bitGen writes the project and names the file. Start the simulator as always, Options ▸ General ▸ Developers ▸ Developer Mode on, open the Project Editor from the menu at the top, open that file, press **Build All**. Back in bitGen press **✓ It is built: put it into the simulator**, then start the simulator again.
 2. Update the launcher: Microsoft Store ▸ Library ▸ Get updates (above all Gaming Services), restart the PC, push again.
 
+## ⚡ The Sketcher builds solids faster (3.599.0)
+
+A solid in the Sketcher is a list of steps, and every change builds the list again. Four things made that slow; all four are gone.
+
+- **Every cut and join was worked out twice.** It is now worked out once.
+- **Finished steps are used again.** Change the last size of a part, add a step, or start a second part the same way: only what is new is built. They are kept while the page is open, the oldest go first. An early step changed still builds everything after it, as it must.
+- **Lettering and patterns are joined in one go**, not piece by piece.
+- **The lines of some joined bars** kept OpenCascade busy for 40 seconds. They are now read from the drawing that is already there.
+
+Measured on our computer: a helicopter of 46 solids took 333 seconds and now 49; one of 452 solids took 484 seconds and now 145. The solids are the same as before. Parts cut out of smooth, rounded shells are still the slow ones: a big hull with its room cut out takes some seconds the first time.
+
+Also new: two round bars of the same thickness that meet at a bend can be joined. That was refused before in some angles.
+
 ## 🔩 The Sketcher's component library: knobs, encoders, switches, and your own parts (3.598.0)
 
 📏 Sketcher ▸ **🔩 Components** on the bar opens the library beside the view. Its parts are drawn in real size, in millimetres:

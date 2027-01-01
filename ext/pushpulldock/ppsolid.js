@@ -749,12 +749,14 @@
     specs.forEach((spec) => {
       const sid = M.n++, gid = M.n++;
       const f = B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36) }, spec.feat, { name: featName(null, spec.feat.type) }));
-      const so = { id: sid, gid, name: nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk || {})), fr: JSON.parse(JSON.stringify(spec.fr)) };
+      const so = { id: sid, gid, name: spec.own && spec.name && !solids(M).some((x) => x.name === spec.name) ? spec.name : nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk || {})), fr: JSON.parse(JSON.stringify(spec.fr)) };
+      if (Array.isArray(spec.more)) spec.more.forEach((q) => so.body.features.push(B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36), name: featName(so, q.type) }, q))));   // 3.599.0: its further steps, built with the first one (one build a part, one redraw for all of them)
+      if (spec.atol > 0) so.atol = spec.atol; if (spec.lite) so.lite = true; if (spec.pm) so.pm = JSON.parse(JSON.stringify(spec.pm));
       (M.solids = M.solids || []).push(so); groupRec(M, so); made.push(so);
     });
     U.busy = true; paint();
     return made.reduce((pr, so) => pr.then(() => buildMesh(so).then((r) => {
-      const own = r.warnings.find((w) => w.id === so.body.features[0].id); if (own) throw new Error(own.msg);
+      const own = r.warnings.find((w) => w.id === so.body.features[0].id || (w.op && so.body.features.some((f) => f.id === w.id))); if (own) throw new Error((so.body.features.length > 1 ? so.name + ": " : "") + own.msg);
       placeMesh(M, so, r.mesh);
     })), Promise.resolve()).then(() => {
       st.M = M; U.err = ""; P().commit(label || "solids", before); selectSolid(made[0]);

@@ -46,7 +46,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   r = run([ex, { type: "fillet", radius: "4" }, { type: "pattern", of: "f1", kind: "rect", count: "2", spacing: "10" }]);
   check("Pattern OF a fillet = a warning (it has no material of its own), the body as it was", r.warn.length === 1 && /no material of its own/.test(r.warn[0]), r);
   check("body3docc: each feature's own material kept (tools) - extrude / revolve / loft / sweep, combine, push face, an offset with a depth; a pattern / mirror applies each copy the way its source did (join / cut)",
-    /const applyTool = \(body, c, mode\) =>/.test(OC) && /tools\[op\.id\] = \{ t: copies\.reduce/.test(OC) && /src\.t\.clone\(\)\.mirror\(op\.n, op\.o\)/.test(OC) && /src\.t\.clone\(\)\.rotate\(x\.deg, x\.c, x\.ax\)/.test(OC));
+    /const applyTool = \(body, c, mode\) =>/.test(OC) && /const own = src\.t, lot = \{ mode: src\.mode \}/.test(OC) && /src\.t\.clone\(\)\.mirror\(op\.n, op\.o\)/.test(OC) && /src\.t\.clone\(\)\.rotate\(x\.deg, x\.c, x\.ax\)/.test(OC));
   check("the 3D bar: ⊞ Pattern / ⇋ Mirror (Of = the feature in the bar when it makes material, else the whole body; a picked face = Across that face), the fields, the Spacing arrow on the last copy",
     /"pc3dPattern"/.test(BS) && /"pc3dMirror"/.test(BS) && /function addPattern\(L, type\)/.test(BS) && /const MAKES = /.test(BS) && /function patternArrow\(/.test(BS) && /k: "spacing", word: "Spacing"/.test(BS));
   check("a press on a 3D handle (arrow, arc, size, grab ring) - E.bar3d.wants - is the bar's: the Move tool's 'click on nothing' (pcselhl) and the box handles (pchandles) leave it",
