@@ -17130,6 +17130,8 @@ that carries a person: that takes an engineer.
 
 ✈ Aerospace ▸ Tests stays the place for an aeroplane made of numbers: that one knows the rules and flies it too.
 
+**Slender and hollow things (3.601.0).** A thin hollow tube that runs at a slant came out far too soft before, 8 to 60 times against the textbook, and often the sums never settled. Results of **hollow** models with slanted or round walls from before 3.601.0 were too pessimistic: run them again. Now such a tube bends within 10 to 15 % of what the textbook says, and it takes seconds: besides the small cubes, whole blocks of the model are moved against each other in every round. It stays a guide: joints, glue, holes smaller than a cube and wear are not in it, and nothing that carries a person should be built on it.
+
 ## ✈ Dials, knobs and switches like real ones (3.577.0)
 
 📏 Sketcher ▸ **✈ Aerospace** ▸ **▶ Fly** ▸ **Cockpit**. The buttons **Dials** and **Engines** turn your head to them (or **C** for the next look), and the **mouse wheel** goes

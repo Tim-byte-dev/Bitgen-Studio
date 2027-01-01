@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.601.0", "stress-slender", "test-slender601 (a slanted thin tube against the textbook, how soon it settles) - how it behaves with your own models is yours to say");
   M("3.600.0", "tobago-logo", "test-tobago600 (the logo, the strokes that give way to it, a file of numbers only) and a look at the tail here - whether the livery is right is yours to say");
   M("3.599.0", "solid-speed", "test-solidspeed599 (each cut made once, finished steps used again, the same solids as before) - how quick it feels with your own models is yours to say");
   M("3.598.0", "parts-library", "test-parts598 + -ui (bitGen's own seven parts, putting them on a panel with their holes, saving one of your own) - whether the parts are good to work with is yours to say");
