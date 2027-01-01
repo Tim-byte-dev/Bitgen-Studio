@@ -1713,6 +1713,7 @@
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabHistory" title="Their memory - every talk, by day; search it, read it, forget a day">🕘 History</button>
       <!-- 3.564.0 (Tim: "then the experiment"): 🪞 how much of a real person is in it - static/likeness.js, lib/likeness.js -->
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabLikeness" title="🪞 An experiment: a real person (you, or somebody who agreed) tells their life, it goes into this character's files - then both answer the same 60 questions">🪞 Likeness</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabMemtest" title="🧪 Twenty fixed questions about a made-up past, with its memory and without: does it remember, or does the model only sound like it?">🧪 Memory test</button>
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabMore" title="Instructions, about you, family, interests, places, behaviour, words, routine, events">🧠 More notes</button>
     </div>
     <div id="chTabProfile" class="chtab" style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center">
@@ -1772,6 +1773,7 @@
     <div id="chTabKnowledge" class="chtab" data-mind="knowledge" style="display:none"></div>
     <div id="chTabHistory" class="chtab" data-mind="history" style="display:none"></div>
     <div id="chTabLikeness" class="chtab" data-mind="likeness" style="display:none"></div>
+    <div id="chTabMemtest" class="chtab" data-mind="memtest" style="display:none"></div>   <!-- 3.596.0 -->
     <div id="chTabMore" class="chtab" data-mind="more" style="display:none"></div>
     <div id="chTabVoice" class="chtab" style="display:none"></div>
     <div id="chTabPersona" class="chtab" style="display:none">
@@ -3756,6 +3758,7 @@
 <script src="/static/datasetview.js"></script>  <!-- 3.452.0: 🗂 view a character's dataset (H3DatasetView) -->
 <script src="/static/aboutyou.js"></script>  <!-- 3.565.0: 🙋 the LLMs get to know you (H3About) -->
 <script src="/static/likeness.js"></script>  <!-- 3.564.0: 🪞 a real person's likeness, tested (H3Likeness) -->
+<script src="/static/mindtest.js"></script>  <!-- 3.596.0: 🧪 the memory test (H3MindTest) -->
 <script src="/static/charmind.js"></script>  <!-- 3.401.0: 🧠 the thesis parts in the character editor (H3CharMind) -->
 <script src="/static/charvoicepick.js"></script>  <!-- 3.389.0: 🔊 a character's voice, picked or described (H3CharVoicePick - the 🎭 right-click ▸ 🔊 Voice…) -->
 <script src="/static/menudock.js"></script>  <!-- 3.387.0: ☰ the menu docker - icon buttons that show / hide ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (H3MenuDock) -->

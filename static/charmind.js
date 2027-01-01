@@ -58,6 +58,7 @@
     try {
       if (tab === "knowledge") return paintKnowledge(host, await api(`/api/characters/knowledge?name=${q(S.name)}`));
       if (tab === "likeness") return root.H3Likeness.open(host, S.name);   // 3.564.0
+      if (tab === "memtest") return root.H3MindTest.open(host, S.name);   // 3.596.0
       if (tab === "history") return paintHistory(host, await api(`/api/characters/history?name=${q(S.name)}`), "");
       if (tab === "shelf") return paintShelf(host, await api(`/api/characters/shelf?name=${q(S.name)}`));   // 3.419.0
       if (tab === "loras") {   // 3.423.0; 3.426.0: 🎨 their own model above the LoRAs

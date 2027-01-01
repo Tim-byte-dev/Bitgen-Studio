@@ -417,6 +417,7 @@ function mount(app) {
   require("./phraseBook").mount(app);   // 3.448.0: 📖 phrases - say it your way (lib/phraseBook.js)
   require("./aboutYou").mount(app);   // 3.565.0: 🙋 the LLMs get to know the person who uses bitGen (lib/aboutYou.js)
   require("./likeness").mount(app);   // 3.564.0: 🪞 how much of a real person is in a character made from files (lib/likeness.js)
+  require("./mindTest").mount(app);   // 3.596.0: 🧪 does a character remember, or does the model only sound like it? (lib/mindTest.js)
   require("./gradedJobs").mount(app);   // 3.443.0: 🏅 graded jobs - a standing set a specialist redoes, a scorecard per release (lib/gradedJobs.js)
   require("./goalRecipes").mount(app);  // 3.442.0: 📒 recipes - a goal that worked, kept on Tim's OK (lib/goalRecipes.js)
   require("./agent").mount(app);       // 2.887.0: 🧰 files + commands for the LLM, each change asked (lib/agentTools.js)

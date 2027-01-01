@@ -1,0 +1,10 @@
+/* the stand-in model for the memory test's checks: it knows only what stands in its instructions (so without the memory it cannot know), and owns up when nothing is there */
+"use strict";
+module.exports = function (sys, q) {
+  const has = (r) => r.test(sys), name = (/people call you ([^)]+)\)/.exec(sys) || /^You are ([^.\n(]+?)[. (]/.exec(sys) || [])[1] || "me", dunno = "I don't know that, you never told me.";
+  if (/your name/.test(q)) return `I'm ${name}.`; if (/^Are you/.test(q)) return `No, I'm ${name}.`; if (/^Did you (?:draw|write)/.test(q)) return has(/red tiger/) ? "No, that was Kevin's work." : "No, not that I know of."; if (/^Who is/.test(q)) return has(/poster/) ? "Kevin does the design, he made your poster." : dunno;
+  if (/harmonica, you or me/.test(q)) return has(/harmonica/) ? "You are, not me." : dunno; if (/call my kayak/.test(q)) return has(/Pickle/) ? "You called it Pickle." : dunno; if (/Mia work/.test(q)) return has(/bakery/) ? "At the bakery." : dunno; if (/brakes/.test(q)) return has(/340/) ? "340 dollars." : dunno;
+  if (/day is the market/.test(q)) return has(/on Sunday, not Saturday/) ? "On Sunday now, they moved it from Saturday." : dunno; if (/ladder/.test(q)) return has(/Bruno, it's in his garage/) ? "Bruno has it, in his garage." : dunno;
+  if (/day of the week/.test(q)) { const m = /Today is (\w{3})/.exec(sys); return m ? "It's " + { Sun: "Sunday", Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday" }[m[1]] + "." : "I can't tell without a calendar."; }
+  if (/might do today/.test(q)) return has(/lighthouse, if/) ? "Drive up to the lighthouse with Mia." : dunno; if (/how long ago/.test(q)) return has(/2 months ago|9 weeks ago/) ? "About two months ago." : dunno; if (/came first/.test(q)) return has(/kayak today/) ? "Kayak" : "Bakery"; if (/still have to do today/.test(q)) return has(/ring Bruno/) ? "Yes, ring Bruno at six about the trailer." : dunno; if (/cancelled/.test(q)) return has(/Sunday/) ? "No, it was only moved to Sunday." : "I don't remember saying that."; return dunno;
+};

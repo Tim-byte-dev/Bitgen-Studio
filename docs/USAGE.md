@@ -17388,6 +17388,24 @@ model as the project keeps it) beside `.bgs`, and both can be dropped onto the v
 - **Your name.** The characters and helpers in bitGen now call you by the name you give here.
 - **🗑 Forget everything about me** takes out the answers and the notes.
 
+## 🧪 The memory test: does a character remember? (3.596.0)
+
+**Does a character really remember, or does the model only sound like it?** Twenty fixed questions, five of each kind: who is who, what happened, when it was, and things it was never told. They are about a made-up past of 26 talks over ten weeks, with things in it that look alike on purpose (two boats, two market days).
+
+*✏ a character ▸ 🧪 Memory test ▸ ▶ Start the test.* It needs the character's LLM (🧠 beside its name). The same model answers every question three times, in three ways:
+
+- **as in a talk**: who it is, its sense of time, and its memory;
+- **without the memory**: who it is and what time it is, nothing that happened;
+- **only the name**: the bare model.
+
+The difference between the first and the second is what the memory is worth. A question counts as known when at least two of three answers are right. That makes 180 short answers; ⏹ stops it.
+
+The marks are made by fixed rules, so the same answer always gets the same mark. Rules can be wrong: **click a question to read every answer, click a mark to turn it round.** ⬇ saves the report with every answer. Run it again with another LLM and the earlier results stand under *The tests before*: that is how you find out which model makes the best use of the memory.
+
+Your real talks, your notes, calendar and mail are neither read nor changed: the past of the test stands in a folder of its own. And what the test does not show: that somebody is in there.
+
+**Questions about a day (3.596.0).** The test found a gap, and it is closed for every character: "Is there something I still have to do today?" shares no word with "I have to ring Bruno at six", so the memory did not find it. When a question names a day (today, this morning, yesterday, last week, on Tuesday, three days ago, last time), the talks of those days come along now.
+
 ## 🪞 Likeness: a real person as a character, tested (3.564.0)
 
 **An experiment: how often does a character made from files say what the real person would?** The person tells their life in an interview. It goes into the character's files, weak sides too. Then both answer the same 60 questions. The model is not trained: whatever makes it like the person stands in files you can read, change and take out again.
