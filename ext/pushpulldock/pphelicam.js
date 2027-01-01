@@ -73,11 +73,24 @@
   function wedge(g, cx, cy, R, d) { var c = d.cam, q = c && KINDS[c.k], to = c && c.to; if (!q) return; g.save(); g.fillStyle = "rgba(127,231,255,.16)"; g.strokeStyle = "rgba(127,231,255,.55)"; g.lineWidth = 1.5; g.beginPath(); if (c.k === "down") g.arc(cx, cy, R * 0.1, 0, 7); else { var half = Math.atan(Math.tan(fov(c.k, c.zoom) * D / 2) * (c.aspect || 1.2)), a = (to ? to.yaw : q.yaw) * D - Math.PI / 2; g.moveTo(cx, cy); g.arc(cx, cy, R * 0.98, a - half, a + half); g.closePath(); } g.fill(); g.stroke(); g.restore(); }
 
   /* ================================ in the simulator ================================ */
+  /** who else flies there, for any page that asks: the cameras' and the HUD's (3.594.0, Tim: "we could also have it highlight real aircraft and threats where they actually are") -> {start(), see(d)} */
+  function air(me) {
+    var T = null, born = 0, U = HUD(); me = me || { busy: false, air: [], n: 0, t: 0 };
+    function start() { if (T || typeof RegisterViewListener !== "function") return; try { T = RegisterViewListener("JS_LISTENER_AIR_TRAFFIC", function () { me.radar = true; }); } catch (e) { T = null; } }
+    /** the others that fly, as metres east, north and up from here. All of them are civil: they are other people's */
+    function traffic(d) { if (!me.radar || me.busy || !(d.lat || d.lon) || me.n % 15) return; me.busy = true; var done = function () { me.busy = false; }; try { T.call("GET_AIR_TRAFFIC").then(function (A) { me.air = (A || []).map(function (q, i) { return { id: q.uId == null ? i + 1 : q.uId, name: String(q.name || "").slice(0, 14), side: "civil", lat: q.lat, lon: q.lon, alt: q.alt }; }); done(); }).catch(done); } catch (e) { done(); } }
+    function rel(d, la, lo, al) { return [(lo - d.lon) * 111320 * Math.cos(d.lat * D), (la - d.lat) * 110574, al - d.altm]; }
+    function see(d) {
+      me.n++; if (me.n > 60) start(); traffic(d); var now = d.time, O = me.air.map(function (q) { return { id: q.id, name: q.name, side: q.side, p: rel(d, q.lat, q.lon, q.alt) }; }).filter(function (q) { var r = Math.sqrt(dotp(q.p, q.p)); return r > 25 && r < 15000; });
+      if (d.drill > 0) { if (!born) { born = now; me.home = [d.lat, d.lon, d.altm]; } var h = rel(d, me.home[0], me.home[1], me.home[2]); O = O.concat(U.drill(now - born).map(function (q) { q.p = [q.p[0] + h[0], q.p[1] + h[1], q.p[2] + h[2]]; return q; })); } else born = 0; return O;
+    }
+    return { start: start, see: see, me: me };
+  }
   /** host = the instrument's element; C.cams = [{k, at: [forward, right, up] metres from the helicopter's own zero point, mask}], C.pics = [{k, at: [x, y, w, h] of the screen}] in a
    *  page of C.w x C.h. Each camera asks for a picture of the ground of its own; the main one a fine picture, those in the column small ones.
    *  -> {step(d): called with every new set of values}. If the pictures do not come, nothing is laid over the drawn horizon. */
   function wire(host, C, id) {
-    var doc = host.ownerDocument || document, U = HUD(), me = { busy: false, air: [], n: 0, t: 0 }, B = [], L = null, T = null, seek = null, drop = null, born = 0, tr = U.tracker(), was = 0, cams = C.cams.map(function (c, i) { return { c: c, id: id + "-" + i, uid: null, src: "", flags: 0, last: {} }; });
+    var doc = host.ownerDocument || document, U = HUD(), me = { busy: false, air: [], n: 0, t: 0 }, sky = air(me), B = [], L = null, seek = null, drop = null, tr = U.tracker(), was = 0, cams = C.cams.map(function (c, i) { return { c: c, id: id + "-" + i, uid: null, src: "", flags: 0, last: {} }; });
     function call() { try { var r = Coherent.call.apply(Coherent, arguments); if (r && r.catch) r.catch(function () { /* an older simulator does not know it */ }); } catch (e) { /* the drawn horizon stays */ } }
     function tell(n, v) { try { SimVar.SetSimVarValue("L:BITGEN_" + n, "number", v); } catch (e) { /* the HUD goes without */ } }
     function box(par, r) { var b = doc.createElement("div"), i = doc.createElement("img"); b.style.position = "absolute"; b.style.overflow = "hidden"; b.style.left = r.x * 100 + "%"; b.style.top = r.y * 100 + "%"; b.style.width = r.w * 100 + "%"; b.style.height = r.h * 100 + "%"; i.style.position = "absolute"; i.style.top = "0"; i.style.height = "100%"; b.appendChild(i); par.appendChild(b); return { b: b, i: i, r: r }; }
@@ -87,14 +100,10 @@
     function start() {
       if (me.on || typeof RegisterViewListener !== "function" || !ready()) return; me.on = true; try { B[0].m.i.style.filter = "grayscale(1)"; me.grey = !!B[0].m.i.style.filter; } catch (e) { me.grey = false; }
       L = RegisterViewListener("JS_LISTENER_MAPS", function () { L.on("MapBinded", function (binder, uid) { cams.forEach(function (q) { if (!binder || binder.friendlyName !== q.id) return; q.uid = uid; q.last = {}; call("SHOW_MAP", uid, true); }); }); L.on("MapUpdated", function (uid, src) { cams.forEach(function (q) { if (uid === q.uid) q.src = src; }); }); cams.forEach(function (q) { q.flags = 6; L.trigger("JS_BIND_BINGMAP", q.id, 6); }); });
-      T = RegisterViewListener("JS_LISTENER_AIR_TRAFFIC", function () { me.radar = true; });
+      sky.start();
     }
-    /** the others that fly, as metres east, north and up from here. All of them are civil: they are other people's */
-    function traffic(d) { if (!me.radar || me.busy || !(d.lat || d.lon) || me.n % 15) return; me.busy = true; var done = function () { me.busy = false; }; try { T.call("GET_AIR_TRAFFIC").then(function (A) { me.air = (A || []).map(function (q, i) { return { id: q.uId == null ? i + 1 : q.uId, name: String(q.name || "").slice(0, 14), side: "civil", lat: q.lat, lon: q.lon, alt: q.alt }; }); done(); }).catch(done); } catch (e) { done(); } }
-    function rel(d, la, lo, al) { return [(lo - d.lon) * 111320 * Math.cos(d.lat * D), (la - d.lat) * 110574, al - d.altm]; }
     function radar(d) {
-      var now = d.time, dt = me.t ? Math.max(0, Math.min(0.5, now - me.t)) : 0, O = me.air.map(function (q) { return { id: q.id, name: q.name, side: q.side, p: rel(d, q.lat, q.lon, q.alt) }; }).filter(function (q) { var r = Math.sqrt(dotp(q.p, q.p)); return r > 25 && r < 15000; }), cmd = {}; me.t = now;
-      if (d.drill > 0) { if (!born) { born = now; me.home = [d.lat, d.lon, d.altm]; } var h = rel(d, me.home[0], me.home[1], me.home[2]); O = O.concat(U.drill(now - born).map(function (q) { q.p = [q.p[0] + h[0], q.p[1] + h[1], q.p[2] + h[2]]; return q; })); } else born = 0;
+      var now = d.time, dt = me.t ? Math.max(0, Math.min(0.5, now - me.t)) : 0, O = sky.see(d), cmd = {}; me.t = now;
       if (seek !== null && d.seek !== seek) cmd.next = true; if (drop !== null && d.drop !== drop) cmd.drop = true; seek = d.seek; drop = d.drop; var A = frame({ hdg: d.hdgt, pitch: d.pitch, bank: d.bank }); tr.step(O, cmd, dt, A); d.others = O; d.track = tr; var st = U.ST.indexOf(tr.state); if (st || was) { tell("T_ST", st); tell("T_T", tr.t); tell("T_ID", tr.id == null ? 0 : tr.id); if (tr.o) { tell("T_E", tr.o.p[0]); tell("T_N", tr.o.p[1]); tell("T_U", tr.o.p[2]); tell("T_SD", ["none", "civil", "friend", "hostile"].indexOf(tr.o.side)); } tell("T_IFF", tr.iff ? 1 : 0); tell("T_RNG", tr.rng); tell("T_CLOS", tr.clos); tell("SND_SEEK", st === 2 ? 1 : 0); tell("SND_ON", st === 3 ? 1 : 0); } was = st;
     }
     function point(q, d, main) {
@@ -107,12 +116,12 @@
     }
     function lay(q, cam, look, ar) { var r = ar / (896 / 704), wide = Math.max(1, 1 / r) * 100, st = q.i.style; if (q.i.getAttribute("src") !== cam.src) q.i.src = cam.src; st.filter = look === 1 && me.grey ? "grayscale(1) contrast(1.5) brightness(1.1)" : ""; if (r > 1) { st.width = "100%"; st.left = "0"; st.height = r * 100 + "%"; st.top = (1 - r) * 50 + "%"; } else { st.width = wide + "%"; st.left = (100 - wide) / 2 + "%"; st.height = "100%"; st.top = "0"; } return r; }
     return { me: me, track: tr, step: function (d) {
-      me.n++; start(); if (me.on) traffic(d); radar(d); var now = Math.max(0, Math.min(cams.length - 1, d.camn)), c = cams[now].c, eyes = !(d.eyes > 0); d.cam = { k: c.k, zoom: d.zoomc, look: d.look, mask: c.mask, aspect: 1.2, to: c.k === "front" && tr.state === "lock" ? bearing(tr.o.p, { hdg: d.hdgt, pitch: d.pitch, bank: d.bank }) : null }; d.live = !!cams[now].src;
+      start(); radar(d); var now = Math.max(0, Math.min(cams.length - 1, d.camn)), c = cams[now].c, eyes = !(d.eyes > 0); d.cam = { k: c.k, zoom: d.zoomc, look: d.look, mask: c.mask, aspect: 1.2, to: c.k === "front" && tr.state === "lock" ? bearing(tr.o.p, { hdg: d.hdgt, pitch: d.pitch, bank: d.bank }) : null }; d.live = !!cams[now].src;
       cams.forEach(function (q, i) { var show = i === now || eyes; if (q.uid != null && q.show !== show) { q.show = show; call("SHOW_MAP", q.uid, show); } if (show) point(q, d, i === now); });
       B.forEach(function (q) { var on = d.live && (q.q.k === "view" || d.mapcam > 0), g, W = q.o.width, H = q.o.height; if (q.on !== on) { q.on = on; q.b.style.display = on ? "block" : "none"; } if (!on) return; g = q.o.getContext("2d"); g.clearRect(0, 0, W, H); var R = q.m.r, r = lay(q.m, cams[now], d.look, R.w * W / (R.h * H)); over(g, 0, 0, R.w * W, R.h * H, d, d.cam, cut(fov(c.k, d.zoomc), r));
         q.side.forEach(function (z, j) { var i = beside(j, now), k = cams[i], y = z.r, x = y.x * W, t = y.y * H, w = y.w * W, h = y.h * H, live = eyes && k.src; z.b.style.display = live ? "block" : "none"; if (live) over(g, x, t, w, h, d, { k: k.c.k, zoom: 0, look: d.look, mask: k.c.mask }, cut(fov(k.c.k, 0), lay(z, k, d.look, w / h)), true); else { g.fillStyle = "#04070b"; g.fillRect(x, t, w, h); tx(g, KINDS[k.c.k].name, x + w / 2, t + h / 2, h * 0.13, "#5c7480", "center"); } g.strokeStyle = "#1d2a33"; g.lineWidth = 2; g.strokeRect(x, t, w, h); }); q.o.style.opacity = me.n % 2 ? "0.999" : "1"; });
     } };
   }
-  var api = { KINDS: KINDS, LOOKS: LOOKS, fov: fov, tilt: tilt, cut: cut, aim: aim, frame: frame, bearing: bearing, beside: beside, own: own, dot: dot, mask: mask, strip: strip, heat: heat, ground: ground, over: over, wedge: wedge, wire: wire };
+  var api = { KINDS: KINDS, LOOKS: LOOKS, fov: fov, tilt: tilt, cut: cut, aim: aim, frame: frame, bearing: bearing, beside: beside, own: own, dot: dot, mask: mask, strip: strip, heat: heat, ground: ground, over: over, wedge: wedge, air: air, wire: wire };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.PPHeliCam = api;
 })(typeof window !== "undefined" ? window : globalThis);

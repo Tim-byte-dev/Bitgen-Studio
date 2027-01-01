@@ -17049,6 +17049,7 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 
 **In the cockpit: click, hear, darken the glass (3.585.0)**
 
+- **Lift** (3.594.0): LIFT + and LIFT - on the state screen move the collective. A lever in the cockpit that is drawn to move with it answers to the mouse wheel, a click (more) and a right click (less). On the keyboard, Settings ▸ Controls ▸ "collective". With a joystick: throttle slider = Collective Axis, stick = Cyclic, twist = Rudder.
 - **The state screen has touch buttons**: wheels, wings, glass, engines, lights, landing light, parking brake, canopy; only those your helicopter has. Engines stop and the canopy opens on the ground only.
 - A tap on the **map** zooms, on the **flight screen** sets the altimeter to the pressure outside, on the **radio** takes the next frequency.
 - **Wings that move by themselves** still do; the button says *out* or *tucked* instead until you press it on to *auto* again.
@@ -17071,6 +17072,7 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 **A fighter's markings, seek, lock and IFF (3.589.0)** - for playing in the simulator. Nothing is aimed and nothing is fired.
 
 - **On the front camera and on the HUD**: speed left, height and radar height right, heading on top with how fast it yaws, the horizon and a pitch ladder that lie on the real horizon, bank and slip below, load (G), and where it is really going (in a hover: which way it drifts).
+- **The HUD on the canopy** (3.594.0): draw a flat plate close under the canopy, from below the pilot's eyes to above them, and call it "HUD projection". It is never seen; the markings stand on the canopy like those on the windscreen of a modern car. The horizon of the HUD is the real horizon, aircraft are marked where they really are with how far they are, and the small circle with wings shows where you are really going. Real aircraft are always shown as civil; only the practice targets of DRILL can be hostile.
 - **The HUD** needs a flat piece of glass named "HUD glass" before the pilot. When it reaches up to the height of his eyes, the markings lie on the world outside. One that stands lower shows them as a picture; the READ ME says so.
 - **SEEK** looks for an aircraft ahead within 15 km, closes in on it, locks it and asks who it is. Once more: **NEXT**. **DROP** lets it go. Its distance, height and closing speed are at the bottom right; when it is not on the picture an arrow shows where. A locked one is followed by the front camera, also when zoomed. Behind you, it is lost.
 - **Who it is**: circle = CIVIL or FRIEND, square = UNKNOWN (no answer), red diamond = HOSTILE. Everything the simulator itself has in the air, other players too, is only ever CIVIL.

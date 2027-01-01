@@ -1,6 +1,9 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.594.0": [
+      {"id": "heli-hud", "text": "Build your helicopter again for Flight Simulator 2024. Are the wheels out on the ground (WHEELS DOWN)? Is the HUD clear, with its horizon on the real one? Do LIFT + and LIFT - on the right screen, and the mouse wheel over the throttle, lift it off?", "where": "Flight Simulator"}
+    ],
     "3.593.0": [
       {"id": "heli-loads", "text": "Your helicopter in Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter ▸ Its loads: put a weight in each pod and drone. Does the dot stay in the box? Then ▶ Fly ▸ ✅ Test: do Weight and Balance say the same? Try 300 kg in one pod only.", "where": "Sketcher"}
     ],
