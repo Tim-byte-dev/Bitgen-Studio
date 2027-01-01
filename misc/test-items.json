@@ -1,6 +1,9 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.592.1": [
+      {"id": "fly-blades", "text": "▶ Fly this helicopter ▸ From the ground, by day: where the rotor passes in front of a cloud, are the blades in front of it?", "where": "Sketcher"}
+    ],
     "3.592.0": [
       {"id": "heli-fly", "text": "Open your helicopter in Sketcher ▸ ✈ Aerospace ▸ ▶ Fly this helicopter. Wait for the rotor, hold W, fly with the arrows, H stops and hovers. Then ✅ Test, and 🎬 Watch it fly a round. Does it feel right?", "where": "Sketcher"},
       {"id": "fly-look", "text": "▶ Fly ▸ 🌍 ▸ The picture ▸ Rays: is it smooth? Go through day, low sun, dusk and night (N), and tick After rain. If it is slow, does Real or Simple help?", "where": "Sketcher"}
