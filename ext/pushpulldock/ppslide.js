@@ -54,7 +54,9 @@
   }
   function remove(M, id) { const n = list(M).length; M.slides = list(M).filter((s) => s.id !== +id); if (!M.slides.length) delete M.slides; return list(M).length < n; }
   const word = (s, v) => { const x = v == null ? s.v : v; return x < 0.0005 ? s.lo || "0 %" : x > 0.9995 ? s.hi || "100 %" : Math.round(x * 100) + " %"; };
-  const pure = { list, keyAt, valuesAt, deltas, apply, set, clean, ofJoints, remove, word, turn, mul, at };
+  /** 3.602.0: is it an aircraft's landing gear? (a bicycle's front wheel, a gear lever or a gearbox is not: those say start / end) */
+  const isGear = (n) => /landing.?gear|undercarriage|^(\S+ )?gears?$|(nose|main) ?wheels?\b|wheels? (up|down|in|out|away)\b/i.test(String(n || ""));
+  const pure = { isGear, list, keyAt, valuesAt, deltas, apply, set, clean, ofJoints, remove, word, turn, mul, at };
 
   const doc = root.document;
   if (typeof module !== "undefined" && module.exports && !(doc && doc.getElementById)) { module.exports = pure; return; }
@@ -78,7 +80,7 @@
   function css() { if (doc.getElementById("ppSlideCss")) return; const s = el("style"); s.id = "ppSlideCss"; s.textContent = ".ppslide{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;margin:4px 0 8px;font-size:11px}.ppslide .sn{color:var(--tiger,#f59e2c);font-weight:600}.ppslide .sw{text-align:right;font-variant-numeric:tabular-nums}.ppslide input[type=range]{grid-column:1/3;width:100%;accent-color:var(--tiger,#f59e2c)}.ppslide .se{grid-column:1/3;display:flex;justify-content:space-between;opacity:.75;margin-top:-3px}.ppslide .sb{grid-column:1/3;display:flex;gap:5px;align-items:center}.ppslide .sb label{display:flex;gap:4px;align-items:center;margin-left:auto}.ppslide button{font-size:11px;padding:2px 7px}#ppSlideBox{position:absolute;right:52px;bottom:64px;z-index:7;width:270px;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:4px 9px 2px;box-shadow:0 6px 20px #0008;max-height:calc(100% - 76px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}#ppSlideBox .ppslide:first-child .sw{padding-right:20px}#ppSlideBox>.x{position:absolute;right:3px;top:2px;padding:0 6px;font-size:11px}"; doc.head.appendChild(s); }
   /** its row: the words, the slider, ▶ to either end, ☐ fixed */
   function ui(s) {
-    css(); const gear = /gear|wheel/i.test(s.name), b = el("div", "ppslide"); b.dataset.slide = s.id; const r = el("input"); r.type = "range"; r.min = 0; r.max = 100; r.step = 0.5; r.value = s.v * 100; r.disabled = !!s.fixed; r.title = s.name + ": drag it"; r.setAttribute("aria-label", s.name);
+    css(); const gear = isGear(s.name), b = el("div", "ppslide"); b.dataset.slide = s.id; const r = el("input"); r.type = "range"; r.min = 0; r.max = 100; r.step = 0.5; r.value = s.v * 100; r.disabled = !!s.fixed; r.title = s.name + ": drag it"; r.setAttribute("aria-label", s.name);
     r.oninput = () => { const v = r.value / 100; show(s.id, v); live(s.id, v); }; r.onchange = () => { r.blur(); put(s.id, r.value / 100); };
     const e = el("div", "se"); e.append(el("span", "", s.lo || "0"), el("span", "", s.hi || "100 %")); const q = el("div", "sb"), go = (t, to, title) => { const x = el("button", "ghost", t); x.type = "button"; x.title = title; x.disabled = !!s.fixed; x.onclick = () => run(s.id, to); return x; };
     q.append(go(gear ? "▶ Gear down" : "◀ To the start", 0, "Watch it go; again = stop there"), go(gear ? "▶ Gear up" : "▶ To the end", 1, "Watch it go; again = stop there")); const l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = !!s.fixed; c.onchange = () => fix(s.id, c.checked); l.title = gear ? "The legs stay down, as on many light aircraft" : "It stays at its start"; l.append(c, doc.createTextNode(gear ? "Fixed gear" : "Fixed")); q.append(l);
@@ -96,7 +98,7 @@
   async function make() {
     const h = P(), M = h.state.M; if (!joints(M).some((j) => j.kind !== "rigid")) { say("🎚 make a ⚙ joint first (＋): the slider moves the joints"); return; }
     const nm = root.H3PushPullFrame && root.H3PushPullFrame.ask ? await root.H3PushPullFrame.ask("🎚 A slider that moves the joints - its name", "Landing gear") : "Slider"; if (!nm) return;
-    const before = h.snapshot(), s = ofJoints(h.state.M, null, nm); if (/gear|wheel/i.test(nm)) { s.lo = "Down and locked"; s.hi = "Up and locked"; } h.commit("slider", before); say("🎚 " + s.name + " moves " + s.joints.length + " joint" + (s.joints.length > 1 ? "s" : "") + ", each from its lowest to its highest limit (↔ on the joint)"); open();
+    const before = h.snapshot(), s = ofJoints(h.state.M, null, nm); if (isGear(nm)) { s.lo = "Down and locked"; s.hi = "Up and locked"; } h.commit("slider", before); say("🎚 " + s.name + " moves " + s.joints.length + " joint" + (s.joints.length > 1 ? "s" : "") + ", each from its lowest to its highest limit (↔ on the joint)"); open();
   }
   const rows = (M) => list(M).map((s) => ({ key: "slide:" + s.id, label: s.name + " · " + word(s) + (s.fixed ? " · fixed" : ""), icon: "🎚", joint: "slide" + s.id, slide: s.id, jkind: "slide" }));
   root.PPSlide = Object.assign({}, pure, { ui, open, close, paint, run, put, show, fix, make, rows });

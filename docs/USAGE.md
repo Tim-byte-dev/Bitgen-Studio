@@ -10887,6 +10887,12 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
 - **Fonts** are embedded (only the letters used). A font that is not on this computer falls back to Helvetica / Times / Courier and the message says how many.
 - Without a **Standard** it is a careful print file, not a PDF/X file - ask your printer for a proof.
 
+### Frames, gradients and blend modes in the PDF / SVG (3.602.0)
+
+What lies in a **frame** is cut by the frame in the exported file too, with a sharp edge at any size; the frame's line lies over it. Before, the contents lay loose on the page and pictures in frames were missing. A shape with a **gradient or a mesh fill** keeps its colours (they go as a picture, cut by the real path; before, it came out in one flat colour), a **blend** keeps its steps, and a layer with a **blend mode** (Multiply, Screen and the others a PDF knows) stays a layer of its own. In a **print-ready** PDF the blend modes are worked into one picture with what is under them, as before. A group or a frame with its own opacity, mask or style goes as one picture.
+
+**Big documents draw faster.** While you paint or move, everything under and over that layer is drawn once and kept; soft glows, shadows and bevels are kept until the layer or the setting changes. On an A1 poster with more than 50 layers a brush move went from 1.7 s to a tenth of a second here, and any other redraw from 1.6 s to 0.4 s. The picture is the same.
+
 ### PDF/X and preflight (3.101.0)
 
 - **Standard** (in the Print-ready box): **PDF/X-4** or **PDF/X-1a** - the standards print shops ask for. Either one

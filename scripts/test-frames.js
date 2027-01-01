@@ -67,7 +67,7 @@ const UI = read("ext", "imageeditdock", "pcui.js"), PSD = read("ext", "imageedit
 const ext = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts;
 check("the wiring: pcdoc draws a frame through PCFrames.content; the canvas pick asks E.hitLayer; ✨ Generate asks E.beforeGenerate; the screen render is marked (the faint contents while editing); installed after pcdims",
   /PCFrames\.holds\(node\)\) return root\.PCFrames\.content/.test(DOC) && /E\.hitLayer\(L, x, y\)/.test(IE) && /if \(E\.beforeGenerate\) E\.beforeGenerate\(mode\)/.test(IE)
-  && /docEnv\(\{ into: cv, screen: true \}\)/.test(IE) && IE.indexOf("PCFrames.install(E)") > IE.indexOf("PCDims.install(E)") && ext.indexOf("pcframes.js") > ext.indexOf("pcdims.js") && ext.indexOf("pcframes.js") < ext.indexOf("imageedit.js"));
+  && /docEnv\(\{ into: cv, screen: true[,} ]/.test(IE) && IE.indexOf("PCFrames.install(E)") > IE.indexOf("PCDims.install(E)") && ext.indexOf("pcframes.js") > ext.indexOf("pcdims.js") && ext.indexOf("pcframes.js") < ext.indexOf("imageedit.js"));
 check("...a group moved / transformed leaves what is in a frame to its frame (no double move); the result into a frame (pcgenfill); a drop onto a closed shape's row; a frame in a PSD = a group with its contents clipped",
   /underFrame\(S\.layers, x, G\.id\)/.test(IE) && /underFrame\(S\.layers, x, L\.id\)/.test(DK) && /how === "frame" && E\.frames\) return E\.frames\.placeResult/.test(GF)
   && /E\.frames\.isClosedShape\(Ly\)/.test(UI) && /if \(L\.frame && n\.kids\.length\)/.test(PSD) && /clipping: true/.test(PSD));

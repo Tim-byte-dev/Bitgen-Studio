@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.602.0", "pdf-frames", "test-live602 (the clip paths, the blend mode, the order) and an A1 poster exported, drawn again and compared with the picture here - how your own documents come out is yours to say");
+  M("3.602.0", "paint-big", "test-live602 (the same picture, only the painted layer drawn again) - how it feels under your hand is yours to say");
   M("3.601.0", "stress-slender", "test-slender601 (a slanted thin tube against the textbook, how soon it settles) - how it behaves with your own models is yours to say");
   M("3.600.0", "tobago-logo", "test-tobago600 (the logo, the strokes that give way to it, a file of numbers only) and a look at the tail here - whether the livery is right is yours to say");
   M("3.599.0", "solid-speed", "test-solidspeed599 (each cut made once, finished steps used again, the same solids as before) - how quick it feels with your own models is yours to say");

@@ -200,6 +200,17 @@
     if (item.dash && item.dash.length) pre.push(["d", item.dash.map((v) => r3(v * k)), r3((item.dashOff || 0) * k)]);
     return pre.concat(out, [["S"]]);
   }
+  /** 3.602.0: an item's clips (the frames it lies in, the outermost first: [{segs, rule}]) as PDF operators: each path, W / W*, n */
+  function clipOps(clip, k, H) {
+    const X = (x) => r3(x * k), Y = (y) => r3((H - y) * k), out = [];
+    for (const c of clip || []) {
+      for (const g of c.segs) out.push(g[0] === "M" ? ["m", X(g[1]), Y(g[2])] : g[0] === "L" ? ["l", X(g[1]), Y(g[2])] : g[0] === "C" ? ["c", X(g[1]), Y(g[2]), X(g[3]), Y(g[4]), X(g[5]), Y(g[6])] : ["h"]);
+      out.push([c.rule === "evenodd" ? "W*" : "W"], ["n"]);
+    }
+    return out;
+  }
+  /** the blend modes a PDF knows (a layer with one stays a layer of its own; the others are flattened with what is under them) */
+  const PDF_BM = { multiply: "Multiply", screen: "Screen", overlay: "Overlay", darken: "Darken", lighten: "Lighten", "color-dodge": "ColorDodge", "color-burn": "ColorBurn", "hard-light": "HardLight", "soft-light": "SoftLight", difference: "Difference", exclusion: "Exclusion", hue: "Hue", saturation: "Saturation", color: "Color", luminosity: "Luminosity" };
   const svgD = (segs) => segs.map((s) => s[0] + (s.length > 1 ? s.slice(1).map((v) => r3(v)).join(" ") : "")).join("");
   const xesc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[ch]));
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -217,11 +228,15 @@
     const p = page, out = [`<?xml version="1.0" encoding="UTF-8"?>`,
       `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${mm(p.w, p.k)}mm" height="${mm(p.h, p.k)}mm" viewBox="0 0 ${p.w} ${p.h}">`,
       `<title>${xesc(p.name || "Page")}</title>`];
+    let nClip = 0;
     p.layers.forEach((L, li) => {
       out.push(`<g id="layer${li + 1}" inkscape:groupmode="layer" inkscape:label="${xesc(L.name)}">`);
       for (const it of L.items) {
-        if (it.svg) { out.push(it.svg); continue; }   // 3.117.0: an appearance stack as SVG of its own (pcappear.js)
-        if (it.svgSkip) continue;   // 3.119.0: the rest of a stack whose SVG came with its first piece
+        const wraps = (it.clip || []).map((c) => { const id = "clip" + (++nClip); out.push(`<clipPath id="${id}"><path d="${svgD(c.segs)}"${c.rule === "evenodd" ? ' clip-rule="evenodd"' : ""}/></clipPath>`); return `<g clip-path="url(#${id})">`; });   // 3.602.0: the frames it lies in
+        if (it.bm) wraps.unshift(`<g style="mix-blend-mode:${it.bm}">`);
+        out.push(...wraps); const done = () => { if (wraps.length) out.push("</g>".repeat(wraps.length)); };
+        if (it.svg) { out.push(it.svg); done(); continue; }   // 3.117.0: an appearance stack as SVG of its own (pcappear.js)
+        if (it.svgSkip) { done(); continue; }   // 3.119.0: the rest of a stack whose SVG came with its first piece
         if (it.t === "vec") {
           for (const v of it.items) {
             const op = v.alpha < 1 ? (v.t === "fill" ? ` fill-opacity="${r3(v.alpha)}"` : ` stroke-opacity="${r3(v.alpha)}"`) : "";
@@ -236,6 +251,7 @@
           const attrs = `font-family="${xesc(fam)}" font-size="${r3(it.size)}" font-weight="${it.weight || 400}"${it.italic ? ' font-style="italic"' : ""} fill="${it.color || "#000000"}"${it.alpha != null && it.alpha < 1 ? ` fill-opacity="${r3(it.alpha)}"` : ""}${it.tracking ? ` letter-spacing="${r3((it.tracking / 1000) * it.size)}"` : ""} text-anchor="${anchor}" xml:space="preserve"`;
           for (const ln of it.lines) out.push(`<text x="${r3(ln.x)}" y="${r3(ln.y)}" ${attrs}>${xesc(ln.s)}</text>`);
         }
+        done();
       }
       out.push(`</g>`);
     });
@@ -327,6 +343,12 @@
           page.pushOperators(op("BDC", [N("OC"), N(tag)]));
         }
         for (const it of L.items) {
+          const held = !!((it.clip && it.clip.length) || PDF_BM[it.bm]);   // 3.602.0: clipped to its frames, its own blend mode
+          if (held) {
+            page.pushOperators(op("q"));
+            for (const q of clipOps(bPx && it.clip ? it.clip.map((c) => Object.assign({}, c, { segs: bleedSegs(c.segs, p.w, p.h, bPx) })) : it.clip, k, H)) page.pushOperators(op(q[0], q.slice(1)));
+            if (PDF_BM[it.bm]) { page.pushOperators(op("gs", [gsBM(PDF_BM[it.bm])])); if (!page.node.get(N("Group"))) page.node.set(N("Group"), pdf.context.obj({ Type: "Group", S: "Transparency", CS: cmykOf ? "DeviceCMYK" : "DeviceRGB" })); }
+          }
           if (it.t === "vec") {
             for (const v of it.items) {
               page.pushOperators(op("q"));
@@ -392,6 +414,7 @@
             }
             notes.text++;
           }
+          if (held) page.pushOperators(op("Q"));
         }
         if (layered) page.pushOperators(op("EMC"));
         notes.layers++;
@@ -437,7 +460,9 @@
     for (const o of outs) {
       const dx = out.w, dy = 0;
       const mv = (it) => {
-        if (it.t === "vec") return { t: "vec", items: it.items.map((v) => Object.assign({}, v, { segs: v.segs.map((sg) => sg.map((n, j) => (j === 0 ? n : (j % 2 === 1 ? n + dx : n + dy)))) })) };
+        const mvS = (segs) => segs.map((sg) => sg.map((n, j) => (j === 0 ? n : (j % 2 === 1 ? n + dx : n + dy))));
+        if (it.clip) it = Object.assign({}, it, { clip: it.clip.map((c) => Object.assign({}, c, { segs: mvS(c.segs) })) });   // 3.602.0
+        if (it.t === "vec") return Object.assign({}, it, { items: it.items.map((v) => Object.assign({}, v, { segs: mvS(v.segs) })) });
         if (it.t === "img") return Object.assign({}, it, { x: it.x + dx, y: it.y + dy });
         if (it.t === "text") return Object.assign({}, it, { lines: it.lines.map((l) => Object.assign({}, l, { x: l.x + dx, y: l.y + dy })) });
         return it;
@@ -487,11 +512,15 @@
       && !(root.PCText && root.PCText.wants(L.text)) && (!(root.PCType && root.PCType.owns && root.PCType.owns(L.text)) || plainPara(L.text)) && !(root.PCRuns && root.PCRuns.owns && root.PCRuns.owns(L.text))
       && !(root.PCVFont && root.PCVFont.varied && root.PCVFont.varied(L.text));         // 3.66.0: a variable font off its default - a picture
     const simplePath = (p) => ((p && p.subs) || []).every((s, i) => s.op === "add" || (i === 0 && s.op !== "subtract" && s.op !== "intersect"));
-    /** a shape layer as paths, or null (then a picture) */
-    function vectorOf(L, w, h) {
+    /** 3.602.0: what a layer draws besides its own shape / text - mirrored copies, Live Paint, a warp grid, a vanishing plane: a picture then */
+    const extraLook = (L) => !!((L.sym && L.sym.on !== false) || L.lpaint || (L.vp && L.vp.on !== false) || (root.PCLiveWarp && root.PCLiveWarp.on(L)));
+    /** a shape layer as paths, or null (then a picture); exact = only when the paths are the whole look (the document's export; the
+     *  laser wants the outline of a gradient shape as well) */
+    function vectorOf(L, w, h, exact) {
       if (L.type !== "shape" || !L.shape || !plainLayer(L)) return null;
       const s = L.shape;
       if (s.tfill && s.tfill.on) return null;
+      if (exact && (extraLook(L) || ((s.fillGrad || s.meshFill) && s.fillOn !== false))) return null;
       const R = recorder(w, h);
       try {
         if (s.appear && root.PCAppear && root.PCAppear.extra(s)) { if (!root.PCAppear.vectorOK(s) || (s.kind === "path" && (s.line || !root.PCPath || !simplePath(s.path)))) return null; D.drawShape(R.ctx, s); } else   // 3.116.0: an appearance stack - its items as vectors (effects = a picture)
@@ -502,6 +531,7 @@
           const sw = s.strokeOn ? s.strokeW || 0 : 0;
           if (sw > 0) { g.lineWidth = sw; g.strokeStyle = s.stroke || "#000"; g.lineJoin = "round"; g.lineCap = "round"; if (s.dash) g.setLineDash([sw * 3, sw * 2]); g.stroke(); }
         } else D.drawShape(R.ctx, s);
+        if (exact && L.vblend && root.PCBlend) root.PCBlend.draw(R.ctx, L);   // 3.602.0: a blend's steps
       } catch (e) { return null; }
       if (R.bad || !R.items.length) return null;
       const a = L.opacity == null ? 1 : L.opacity;
@@ -529,21 +559,54 @@
     /** the open page (S) as an export page: its layers as paths / text / pictures */
     async function pageOut(name, k, pageIdx) {
       const W = S.w, H = S.h, layers = S.layers;
-      const leaves = layers.filter((L) => L.type !== "group" && L.visible !== false && D.shown(layers, L));
-      const info = leaves.map((L) => {
-        let kind = "raster";
-        if (L.master != null && E.pages && E.pages.masterOut) kind = "master";   // 2.800.0: its master's own layers
+      /* 3.602.0 (Tim, 2 Jan 2027, the A1 poster: "keep it in layers and give me the pdf"): in the order they are DRAWN (the tree), a FRAME's contents clipped to
+         it (before: loose over the page, the pictures in them missing), a group / frame with an effect of its own as one picture */
+      const leaves = [], isF = (n) => !!(root.PCFrames && root.PCFrames.holds && root.PCFrames.holds(n)), blendOf = (L) => L.blend || (L.type === "group" ? "pass-through" : "normal");
+      const mixes = (n) => n.L.visible !== false && (n.L.type === "adjust" || !!n.L.clip || !["normal", "pass-through"].includes(blendOf(n.L)) || n.kids.some(mixes));
+      const plainG = (L) => (L.opacity == null || L.opacity >= 1) && ["normal", "pass-through"].includes(blendOf(L)) && !L.mask && !L.vmask && !L.fmask && !D.hasStyles(L) && !L.clip && !L.artboard;
+      const areaSegs = (q) => {   // a closed shape's outline, null = not a plain one
+        const R = recorder(W, H), g = R.ctx;
+        try { if (q.kind === "path") { if (!root.PCPath || !simplePath(q.path)) return null; root.PCPath.traceAll(g, { subs: q.path.subs.filter((z) => z.closed) }); } else { if (q.kind === "line") return null; D.shapePath(g, q); } g.fillStyle = "#000"; g.fill(); } catch (e) { return null; }
+        return R.bad || R.items.length !== 1 ? null : { segs: R.items[0].segs, rule: R.items[0].rule };
+      };
+      const walk = (nodes, clip, path) => {
+        for (const n of nodes) {
+          const L = n.L; if (L.visible === false) continue;
+          const nm = path.concat([L.name || "Layer"]).join(" / "), up = path.concat([L.name || "Layer"]);
+          if (L.type === "group") {
+            if (!n.kids.length) continue;
+            if (plainG(L) && !(clip.length && n.kids.some(mixes))) walk(n.kids, clip, up); else leaves.push({ L, name: nm, whole: true, clip });
+          } else if (isF(n)) {
+            const c = plainG(L) && !n.kids.some(mixes) ? areaSegs(L.shape) : null;
+            if (!c) { leaves.push({ L, name: nm, whole: true, clip }); continue; }
+            leaves.push({ L, name: nm, part: "fill", clip });
+            walk(n.kids, clip.concat([Object.assign(c, { frame: L.id })]), up);
+            if (L.shape.strokeOn && L.shape.strokeW > 0) leaves.push({ L, name: nm + " / outline", part: "line", clip });
+          } else leaves.push({ L, name: nm, clip });
+        }
+      };
+      walk(D.toTree(layers), [], []);
+      const partOf = (F) => (F.part ? Object.assign({}, F.L, { shape: Object.assign({}, F.L.shape, F.part === "fill" ? { strokeOn: false } : { fillOn: false }) }) : F.L);   // a frame: its area under the contents, its line over them
+      const gradOf = (L) => L.type === "shape" && L.shape && (L.shape.fillGrad || L.shape.meshFill) && L.shape.fillOn !== false && plainLayer(L) && !extraLook(L) && !L.vblend && !(L.shape.tfill && L.shape.tfill.on) && !L.shape.line
+        && !(L.shape.appear && root.PCAppear && root.PCAppear.extra(L.shape)) && D.gradStyle ? areaSegs(L.shape) : null;
+      const info = leaves.map((F, i) => {
+        const L = partOf(F);
+        let kind = "raster", bm = null;
+        if (F.whole) kind = "raster";
+        else if (L.master != null && E.pages && E.pages.masterOut) kind = "master";   // 2.800.0: its master's own layers
         else if (L.type === "text" && L.text && root.PCAppear && root.PCAppear.textExtra && root.PCAppear.textExtra(L.text)) kind = isText(L) && root.PCType && root.PCType.outlinesOf ? "appear" : "raster";   // 3.117.0: type with an appearance stack (3.119.0: its letters' outlines as vectors - a picture when they can't be read)
-        else if (L.type === "text" && isText(L) && (o.anyText || !PP().winAnsi || PP().winAnsi(L.text.str))) kind = "text";
+        else if (L.type === "text" && !extraLook(L) && isText(L) && (o.anyText || !PP().winAnsi || PP().winAnsi(L.text.str))) kind = "text";
         else if (L.type === "shape" && L.shape && root.PCAppear && root.PCAppear.extra && root.PCAppear.extra(L.shape) && !root.PCAppear.vectorOK(L.shape) && plainLayer(L) && !(L.shape.tfill && L.shape.tfill.on)) kind = "appear";   // 3.119.0: a stack with effects - vectors where it can (pcappear.pdfPieces)
-        else if (vectorOf(L, W, H)) kind = "vector";
-        const path = []; let p = L.parent; for (let g = 0; p != null && g < 50; g++) { const G = layers.find((x) => x.id === p); if (!G) break; path.unshift(G.name); p = G.parent; }
-        return { id: L.id, name: path.concat([L.name || "Layer"]).join(" / "), kind, needsBelow: L.type === "adjust" || (L.blend || "normal") !== "normal" || !!L.clip };
+        else if (gradOf(L)) kind = "grad";   // 3.602.0: a gradient / mesh fill - its colours as a picture, cut by the real path (before: one flat colour)
+        else if (vectorOf(L, W, H, true)) kind = "vector";
+        const b = blendOf(L), own = !["normal", "pass-through"].includes(b);
+        if (own && PDF_BM[b] && o.ownBlend && !L.clip) bm = b;
+        return { id: i, name: F.name, kind, needsBelow: L.type === "adjust" || (own && !bm) || !!L.clip, bm };
       });
       const out = { w: W, h: H, k, name, layers: [] };
       /** 3.119.0: a layer with an appearance stack - its pieces in order (vectors; a blurred item = a picture of it alone); type = its letters' outlines. false = draw it as a picture */
       async function appearOut(g, items) {
-        const AL = layers.find((x) => x.id === g.ids[0]), A = root.PCAppear; if (!AL || !A || !A.pdfPieces) return false;
+        const AL = partOf(leaves[g.ids[0]]), A = root.PCAppear; if (!AL || !A || !A.pdfPieces) return false;
         let sh = AL.shape;
         if (AL.type === "text") { let r = null; try { r = await root.PCType.outlinesOf(AL.text, ctx(newCanvas(4, 4))); } catch (e) { r = null; } sh = r && !r.err && r.path && r.path.subs && r.path.subs.length ? A.textAsShape(AL.text, r.path) : null; }
         if (!sh) return false;
@@ -566,27 +629,43 @@
         return items.length > 0;
       }
       for (const g of plan(info)) {
-        const items = [];
+        const items = [], F0 = leaves[g.ids[0]], one = g.ids.length === 1, held = one ? { clip: F0.clip.length ? F0.clip.map((c) => ({ segs: c.segs, rule: c.rule })) : undefined, bm: info[g.ids[0]].bm || undefined } : {};
+        const put = () => { if (held.clip || held.bm) items.forEach((x) => Object.assign(x, held)); out.layers.push({ name: g.name, items }); };   // 3.602.0: each item knows its frames and its blend mode
         if (g.kind === "master") {
-          const ML = layers.find((x) => x.id === g.ids[0]);
+          const ML = F0.L;
           const mo = await E.pages.masterOut(ML.master, pageIdx == null ? 0 : pageIdx, () => pageOut("Master", k, -1));
           if (mo) for (const ml of mo.layers) out.layers.push({ name: "Master / " + ml.name, items: ml.items });
           continue;
         }
-        if (g.kind === "appear" && (await appearOut(g, items))) { out.layers.push({ name: g.name, items }); continue; }   // 3.119.0
+        if (g.kind === "appear" && (await appearOut(g, items))) { put(); continue; }   // 3.119.0
         if (g.kind === "vector") {
-          const VL = layers.find((x) => x.id === g.ids[0]), vi = { t: "vec", items: vectorOf(VL, W, H) };
+          const VL = partOf(F0), vi = { t: "vec", items: vectorOf(VL, W, H, true) };
           if (VL.shape && VL.shape.spot && VL.shape.spot.name) vi.spot = Object.assign({}, VL.shape.spot);   // 3.103.0: a spot ink (pcspotink.js)
           if (VL.shape && VL.shape.overprint) vi.op = true;
           if (VL.shape && VL.shape.spotStroke && VL.shape.spotStroke.name) vi.spotStroke = Object.assign({}, VL.shape.spotStroke);   // 3.111.0
           items.push(vi);
         }
-        else if (g.kind === "text") { const TL = layers.find((x) => x.id === g.ids[0]), ti = textOf(TL); if (TL.text && TL.text.spot && TL.text.spot.name) ti.spot = Object.assign({}, TL.text.spot); items.push(ti); }   // 3.111.0: + its spot ink
+        else if (g.kind === "text") { const TL = F0.L, ti = textOf(TL); if (TL.text && TL.text.spot && TL.text.spot.name) ti.spot = Object.assign({}, TL.text.spot); items.push(ti); }   // 3.111.0: + its spot ink
+        else if (g.kind === "grad") {   // 3.602.0
+          const GL = partOf(F0), q = GL.shape, c = gradOf(GL), ns = c.segs.flatMap((z) => z.slice(1)), xs = ns.filter((v, i) => i % 2 === 0), ys = ns.filter((v, i) => i % 2 === 1);
+          const x0 = Math.floor(Math.min(...xs)) - 2, y0 = Math.floor(Math.min(...ys)) - 2, gw = Math.ceil(Math.max(...xs)) + 2 - x0, gh = Math.ceil(Math.max(...ys)) + 2 - y0, cv = newCanvas(gw, gh), cg = ctx(cv);
+          const bb = q.kind === "path" && root.PCPath && root.PCPath.bbox ? root.PCPath.bbox(q.path) : { x: Math.min(q.x, q.x + q.w), y: Math.min(q.y, q.y + q.h), w: Math.abs(q.w), h: Math.abs(q.h) };
+          cg.globalAlpha = GL.opacity == null ? 1 : GL.opacity; cg.translate(-x0, -y0); cg.fillStyle = D.gradStyle(cg, q, bb); cg.fillRect(x0, y0, gw, gh);
+          const img = { t: "img", png: await pngOf(cv), x: x0, y: y0, w: gw, h: gh, clip: (held.clip || []).concat([c]) };
+          if (o.cmyk) Object.assign(img, { rgba: cg.getImageData(0, 0, gw, gh).data, iw: gw, ih: gh });
+          items.push(img);
+          const ln = q.strokeOn && q.strokeW > 0 ? vectorOf(Object.assign({}, GL, { shape: Object.assign({}, q, { fillOn: false, fillGrad: null, meshFill: null }) }), W, H, true) : null;
+          if (ln) items.push({ t: "vec", items: ln, clip: held.clip });
+          if (held.bm) items.forEach((x) => { x.bm = held.bm; });
+          out.layers.push({ name: g.name, items }); continue;
+        }
         else {
-          const keep = new Set(g.ids), was = leaves.map((L) => [L, L.visible]);
-          leaves.forEach((L) => { if (!keep.has(L.id)) L.visible = false; });
+          const keep = new Set(g.ids.map((i) => leaves[i].L.id)), was = leaves.map((F) => [F.L, F.L.visible]), frames = new Set(one ? F0.clip.map((c) => c.frame) : []);
+          leaves.forEach((F) => { if (!keep.has(F.L.id)) F.L.visible = false; });
+          // one layer inside frames: drawn whole (the PDF / SVG clips it) - its frames stand in as plain groups meanwhile
+          const part = one && F0.part ? partOf(F0) : null, list = frames.size || part ? layers.map((x) => (frames.has(x.id) ? Object.assign({}, x, { type: "group", frame: null, shape: null, blend: "pass-through", visible: true }) : part && x.id === part.id ? Object.assign({}, part, { visible: true }) : x)) : layers;
           let pic = null;
-          try { pic = D.render({ w: W, h: H, layers }, E.docEnv({ srcFor: (x) => x.canvas, maskSrc: null, skipControl: true })); } finally { was.forEach(([L, v]) => { L.visible = v; }); }
+          try { pic = D.render({ w: W, h: H, layers: list }, E.docEnv({ srcFor: (x) => x.canvas, maskSrc: null, skipControl: true })); } finally { was.forEach(([L, v]) => { L.visible = v; }); }
           if (!pic) continue;
           const data = ctx(pic).getImageData(0, 0, W, H).data, b = alphaBox(data, W, H);
           if (!b) continue;
@@ -602,9 +681,9 @@
           const img = { t: "img", png: await pngOf(cut), x: b.x - ex.l, y: b.y - ex.t, w: cw, h: chh };
           if (o.cmyk) Object.assign(img, { rgba: cg.getImageData(0, 0, cw, chh).data, iw: cw, ih: chh });   // for a CMYK picture
           items.push(img);
-          if (g.ids.length === 1 && root.PCAppear && root.PCAppear.svgFor) { const AL = layers.find((x) => x.id === g.ids[0]); if (AL && !AL.mask && !AL.vmask && !AL.styles && !AL.transp && (AL.blend || "normal") === "normal") { const sv = root.PCAppear.svgFor(AL); if (sv) img.svg = sv; } }   // 3.117.0: a stack with effects - vector in the SVG (the PDF keeps the picture)
+          if (g.ids.length === 1 && root.PCAppear && root.PCAppear.svgFor) { const AL = F0.L; if (AL && !F0.whole && !AL.mask && !AL.vmask && !AL.styles && !AL.transp && (AL.blend || "normal") === "normal") { const sv = root.PCAppear.svgFor(AL); if (sv) img.svg = sv; } }   // 3.117.0: a stack with effects - vector in the SVG (the PDF keeps the picture)
         }
-        out.layers.push({ name: g.name, items });
+        put();
       }
       return out;
     }
@@ -655,7 +734,7 @@
       const X = root.PCPdfX, std = pr && pr.std && X && X.STANDARDS[pr.std] ? pr.std : null;
       if (std) pr.cmyk = true;                               // 3.101.0: PDF/X = CMYK, fonts embedded
       const embed = !!op2.embed || !!pr;                     // print-ready: the fonts go inside
-      const pages = await pagesOut({ anyText: embed, spreads: !!op2.spreads, bleedMm: pr ? Math.max(0, +pr.bleedMm || 0) : 0, cmyk: !!(pr && pr.cmyk) });
+      const pages = await pagesOut({ anyText: embed, spreads: !!op2.spreads, bleedMm: pr ? Math.max(0, +pr.bleedMm || 0) : 0, cmyk: !!(pr && pr.cmyk), ownBlend: !pr });   // 3.602.0: blend modes stay live in a PDF / SVG for the screen (a print PDF has them worked in)
       const title = safeStem(S.bgiName || S.name);
       let pdf = null, notes = { pages: pages.length };
       let cmyk = null, lut = null;
@@ -801,7 +880,7 @@
     E.dtpOut = { build, exportDoc, dialog, pagesOut, vectorOf, isText, fontsOk };
   }
 
-  const pure = { cmykSimple, bleedSegs, marksOps, printBoxes, MARK, joinSpread, recorder, ellipseCurves, parseColor, plan, alphaBox, toPdfOps, buildPdf, buildSvg, b64, extOf, safeStem, FORMATS };
+  const pure = { clipOps, PDF_BM, cmykSimple, bleedSegs, marksOps, printBoxes, MARK, joinSpread, recorder, ellipseCurves, parseColor, plan, alphaBox, toPdfOps, buildPdf, buildSvg, b64, extOf, safeStem, FORMATS };
   const api = Object.assign({ install }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PCDtpOut = api;

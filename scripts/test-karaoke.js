@@ -168,7 +168,7 @@ print(json.dumps({"words": len(sing), "rows": len(rows), "overlap": overlap, "ba
         CH = read("routes", "characters.js"), DOCK = read("ext", "videodock", "dock.html"), H = read("static", "index.html");
   check("core: the karaoke worker, no VRAM hand-over for it, the song's lyrics saved as lyrics/<sound asset>.txt",
     /karaoke: "karaoke_worker\.py"/.test(CORE) && /\["export", "karaoke"\]\.includes/.test(CORE)
-    && /require\("\.\/karaoke"\)\.saveLyrics\(projDir\(currentProject\), soundName \|\| audio, job\.params\.prompt/.test(CORE));
+    && /require\("\.\/karaoke"\)\.saveLyrics\(projDir\(job\.project \|\| currentProject\), soundName \|\| audio, job\.params\.prompt/.test(CORE));
   check("karaoke_worker.py: a transparent canvas, the ASS with alpha, VP9 yuva420p + alpha_mode, @@OUT",
     /color=c=black@0\.0/.test(KW) && /:alpha=1/.test(KW) && /yuva420p/.test(KW) && /alpha_mode=1/.test(KW) && /@@OUT/.test(KW));
   check("worker.py: an alpha webm overlay is read through libvpx; a silent overlay adds no audio",

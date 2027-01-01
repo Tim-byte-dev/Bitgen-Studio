@@ -50,8 +50,9 @@ srv.listen(0, "127.0.0.1", async () => {
   const match = new Function(mm + "; return match;")();
   const M = [{ id: "google/gemma-4-31b-it:free", name: "Gemma 4 31B (free)", free: true }, { id: "qwen/qwen3-vl-8b", name: "Qwen3 VL 8B", vision: true }, { id: "openai/gpt-x", name: "GPT X" }];
   check("search: every word in its id / name; 'free' and 'vision' match those", M.filter((m) => match(m, "gemma free")).length === 1 && M.filter((m) => match(m, "vision")).map((m) => m.id).join() === "qwen/qwen3-vl-8b" && M.filter((m) => match(m, "")).length === 3);
-  check("Settings ▸ OpenRouter: the search box + Reasoning; Basic Settings ▸ GPU: a searchable OpenRouter model list when the LLM / Vision LLM is on OpenRouter", /id="rgOrQ"/.test(src) && /id="rgOrReason"/.test(src) && /function picker\(host, kind\)/.test(src)
-    && /H3OpenRouter\.picker\(op, k\)/.test(fs.readFileSync(path.join(ROOT, "static", "remoteprep.js"), "utf8")));
+  const ORM = fs.readFileSync(path.join(ROOT, "static", "ormine.js"), "utf8").replace(/\/\*[\s\S]*?\*\//, "");
+  check("Settings ▸ OpenRouter: the search box + Reasoning; Basic Settings ▸ GPU: a searchable OpenRouter model list (since 2.786.0 your own models, in the LLM / Vision lists too - static/ormine.js)", /id="rgOrQ"/.test(src) && /id="rgOrReason"/.test(src) && /function picker\(host, kind\)/.test(src)
+    && /#?llmSel/.test(ORM) && /#?visionSel/.test(ORM) && /\/static\/ormine\.js/.test(fs.readFileSync(path.join(ROOT, "static", "index.html"), "utf8")));
   console.log(`\n${pass} passed, ${fail} failed`);
   console.log(fail ? "RESULT: FAIL" : "RESULT: PASS");
   process.exit(fail ? 1 : 0);

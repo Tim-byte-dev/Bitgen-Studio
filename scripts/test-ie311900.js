@@ -46,7 +46,7 @@ check("mapToLibrary: your spot inks too ([name, colour])", RC.mapToLibrary([{ he
 // the wiring
 const out = fs.readFileSync(path.join(__dirname, "../ext/imageeditdock/pcdtpout.js"), "utf8"), rc = fs.readFileSync(path.join(__dirname, "../ext/imageeditdock/pcrecolor.js"), "utf8");
 check("pcdtpout: kind \"appear\" for a stack with effects / type with a stack; appearOut writes the pieces (type = PCType.outlinesOf); /BM ExtGState; SVG keeps the whole stack once",
-  /kind = "appear";   \/\/ 3\.119\.0/.test(out) && /kind = isText\(L\) && root\.PCType && root\.PCType\.outlinesOf \? "appear" : "raster";/.test(out) && /async function appearOut\(g, items\)/.test(out) && /await root\.PCType\.outlinesOf\(AL\.text/.test(out) && /BM: N\(b\)/.test(out) && /if \(v\.bm\) page\.pushOperators\(op\("gs", \[gsBM\(v\.bm\)\]\)\);/.test(out) && /if \(it\.svgSkip\) continue;/.test(out));
+  /kind = "appear";   \/\/ 3\.119\.0/.test(out) && /kind = isText\(L\) && root\.PCType && root\.PCType\.outlinesOf \? "appear" : "raster";/.test(out) && /async function appearOut\(g, items\)/.test(out) && /await root\.PCType\.outlinesOf\(AL\.text/.test(out) && /BM: N\(b\)/.test(out) && /if \(v\.bm\) page\.pushOperators\(op\("gs", \[gsBM\(v\.bm\)\]\)\);/.test(out) && /if \(it\.svgSkip\) (continue;|\{ done\(\); continue; \})/.test(out));
 check("Recolor: a library select (your swatches, your spot inks, the built-in libraries) + Map to library", /<option value="spot">Your spot inks<\/option>/.test(rc) && /id="rcSw" title="Each colour to the nearest colour of the library">Map to library/.test(rc));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

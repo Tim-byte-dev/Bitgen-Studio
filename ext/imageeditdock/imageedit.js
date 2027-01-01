@@ -1206,7 +1206,7 @@
     }, extra || {});
     function renderLayers() {
       const g = ctx(cv); if (!g || !S.w) return;
-      if (D) D.render({ w: S.w, h: S.h, layers: S.layers }, docEnv({ into: cv, screen: true }));
+      if (D) D.render({ w: S.w, h: S.h, layers: S.layers }, docEnv({ into: cv, screen: true, live: (S.stroke || S.float) && layer() ? { key: S.stroke || S.float, id: layer().id } : null }));   // 3.602.0: the other layers are kept while one is painted / moved
       if (E.viewFinish) E.viewFinish(cv, true);                                  // 2.487.0: the document's mode, proof colours, gamut warning (pcmode.js)
       if (S.preview) { g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.drawImage(S.preview, 0, 0); }
       if (E.afterRender) try { E.afterRender(); } catch (e) { /* a listener's trouble is not the canvas's */ }   // 3.358.0: the 📦 box preview follows the canvas (pcboxview.js)

@@ -462,10 +462,26 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     for (const rr of rings) { const n = Math.max(8, Math.min(48, Math.round(rr * 4))); for (let k = 0; k < n; k++) { const a = k * 2 * Math.PI / n; g.drawImage(sil, Math.cos(a) * rr, Math.sin(a) * rr); } }
     return c;
   }
-  /** the layer's look: its content at FILL opacity with the overlays, and the styles around / inside it */
+  /** 3.602.0: A LAYER'S STYLES ARE KEPT while its pixels and its settings stay the same (on the screen only). A soft glow or shadow on a big page is a
+   *  blur of the whole page: four of them took 1.5 s for EVERY redraw. The pixels are compared by a hash of all of them, so nothing old is ever shown.
+   *  Kept: the styles below (the others read more than the layer: puzzle, mirror, patterns, contour); never text (its stroke gets sharper later). */
+  const KEEP_ST = new Set(["outerGlow", "innerGlow", "innerShadow", "shadow", "shadows", "stroke", "bevel", "satin", "colorOverlay", "gradientOverlay"]), KEEP_MAX = 384 * 1048576;
+  let keptSt = new Map();   // layer -> {key, c}, the oldest use first
+  const pixelHash = (c, W, H) => { const d = new Uint32Array(c.getContext("2d").getImageData(0, 0, W, H).data.buffer); let a = 2166136261, b = 5381; for (let i = 0; i < d.length; i++) { a = Math.imul(a ^ d[i], 16777619); b = Math.imul(b, 33) ^ d[i]; } return (a >>> 0).toString(36) + "." + (b >>> 0).toString(36); };
+  const keepable = (env, L, W, H) => !!(env.screen && W * H > 2e6 && L.type !== "text" && !(env.live && env.live.id === L.id) && L.styles && Object.keys(L.styles).every((k) => { const v = L.styles[k]; return KEEP_ST.has(k) || !v || (Array.isArray(v) ? !v.length : !v.on); }));
   function styled(env, L, content, W, H) {
     const fo = L.fillOpacity == null ? 1 : L.fillOpacity;
     if (!hasStyles(L) && fo >= 1) return content;
+    if (!keepable(env, L, W, H)) return styledNow(env, L, content, W, H);
+    let key; try { key = [W, H, fo, JSON.stringify(L.styles), pixelHash(content, W, H)].join("|"); } catch (e) { return styledNow(env, L, content, W, H); }
+    let k = keptSt.get(L);
+    if (!k || k.key !== key) k = { key, c: styledNow(env, L, content, W, H) };
+    keptSt.delete(L); keptSt.set(L, k);
+    while (keptSt.size > 1 && keptSt.size * W * H * 4 > KEEP_MAX) keptSt.delete(keptSt.keys().next().value);
+    return k.c;
+  }
+  function styledNow(env, L, content, W, H) {
+    const fo = L.fillOpacity == null ? 1 : L.fillOpacity;
     const st = L.styles || {}, out = env.newCanvas(W, H), g = out.getContext("2d");
     const PZ = root.PCPuzzle, pz = st.puzzle;                                 // 3.329.0: 🧩 puzzle pieces (pcpuzzle.js) - the removed ones cut out FIRST: a clean hole the drop shadow falls into
     const pzSrc = content;                                                    // 3.331.0: 🪟 the uncut layer - stained glass keeps its lead round a pane taken out
@@ -649,8 +665,35 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   function render(doc, env) {
     const W = doc.w, H = doc.h, acc = env.into || env.newCanvas(W, H);
     if (env.into) { const g = acc.getContext("2d"); g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.clearRect(0, 0, W, H); }
-    renderList(env, toTree(doc.layers), acc, W, H);
+    const tree = toTree(doc.layers);
+    if (env.screen && keptSt.size) for (const L of [...keptSt.keys()]) if (!doc.layers.includes(L)) keptSt.delete(L);   // a closed document's are let go
+    if (!liveRender(env, tree, acc, W, H)) renderList(env, tree, acc, W, H);
     return acc;
+  }
+  /** 3.602.0: WHILE ONE LAYER IS PAINTED OR MOVED nothing else changes - what is under it and what is over it are drawn once and kept
+   *  for as long as the stroke / the move lasts (a poster with 120 layers drew all of them again for every move of the brush).
+   *  env.live = {key: the stroke or the floating piece (an object), id: the layer}. What is over it is kept only when it is all plain
+   *  (normal blend, no adjustment): then drawn as one picture it looks exactly the same. -> true when it drew the picture */
+  const liveKept = typeof WeakMap === "function" ? new WeakMap() : null;
+  const plainUnit = (n) => n.L.visible === false || (n.L.type !== "adjust" && !(n.L.shape && n.L.shape.overprint)
+    && (!n.L.blend || n.L.blend === "normal" ? n.L.type !== "group" || !!n.L.blend || n.kids.every(plainUnit) : n.L.type === "group" && n.L.blend === "pass-through" && n.kids.every(plainUnit)));
+  const holdsId = (n, id) => n.L.id === id || n.kids.some((k) => holdsId(k, id));
+  function liveRender(env, tree, acc, W, H) {
+    const v = env.live; if (!v || !v.key || !liveKept || tree.length < 3 || tree.some((n) => allLight(env, n.L))) return false;
+    let a = tree.findIndex((n) => holdsId(n, v.id)); if (a < 0) return false;
+    let b = a + 1; while (a > 0 && tree[a].L.clip) a--; while (b < tree.length && tree[b].L.clip) b++;
+    const sig = [W, H, a, b].concat(tree.map((n) => [n.L.id, n.L.visible !== false, n.L.opacity, n.L.blend].join(":"))).join("|");
+    let k = liveKept.get(v.key);
+    if (!k || k.sig !== sig) {
+      k = { sig, under: null, over: null }; liveKept.set(v.key, k);
+      if (a > 0) { k.under = env.newCanvas(W, H); renderList(env, tree.slice(0, a), k.under, W, H); }
+      if (b < tree.length && tree.slice(b).every(plainUnit)) { k.over = env.newCanvas(W, H); renderList(env, tree.slice(b), k.over, W, H); }
+    }
+    const g = acc.getContext("2d");
+    if (k.under) g.drawImage(k.under, 0, 0);
+    renderList(env, tree.slice(a, b), acc, W, H);
+    if (k.over) g.drawImage(k.over, 0, 0); else if (b < tree.length) renderList(env, tree.slice(b), acc, W, H);
+    return true;
   }
   /** one layer as it looks (mask + styles + fill), alone - Merge Down / Rasterize / the thumbnail */
   function renderLayer(doc, env, L) {
