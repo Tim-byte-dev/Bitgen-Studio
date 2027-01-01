@@ -59,6 +59,7 @@
       S.chk = c; $("upCheck").disabled = false;
       var m = c.error && !c.latest ? "✗ " + c.error
         : c.back ? '<span class="new">↩ ' + esc(c.note || "go back to the verified version") + "</span>"            // 3.185.0
+        : c.newer && c.latest && c.latest === c.current && !c.back ? "You have " + esc(c.current) + ", the newest version. Small changes to it are on GitHub (the texts, say) - ⤓ Update now fetches them"
         : c.newer ? '<span class="new">⬆ ' + esc(c.latest || "a newer version") + " is on GitHub</span> (you have " + esc(c.current) + (c.more ? ", new commits waiting" : c.behind ? ", " + c.behind + " new commit(s)" : "") + ")"
         : "✓ You have the newest version (" + esc(c.current) + ")";
       $("upMsg").innerHTML = m;

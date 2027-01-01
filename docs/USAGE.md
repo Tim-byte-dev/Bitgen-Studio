@@ -17746,6 +17746,8 @@ the test.
 VH-BGP is the Australian way to write bravo golf papa. A registration can belong to a real aircraft: that does not matter in a simulator, but it does on a real one. The inside
 of the cabin has no paint yet. An aircraft you drew before keeps its plain colours until you switch *Painted* on.
 
+**The Tobago's logo (3.600.0).** The ready-made Tobago has bitGen's butterfly on both sides of its tail. A Tobago you saved before keeps its own paint: under **Your picture** choose a logo, or start from the Tobago again. With a logo on the fin the two strokes there are left out. A saved Tobago is a file of under 2 KB: it holds the numbers the aircraft is made of, and bitGen draws it from them.
+
 ## ✈ The blue lever and the oleo struts (3.550.0)
 
 **The constant speed unit.** An aircraft with a piston engine and *Engine ▸ Propeller blades: Constant speed* (the Tobago, the aerobatic one, the bush plane, the canard) has
