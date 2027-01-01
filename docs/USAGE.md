@@ -17069,6 +17069,14 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 - **To choose one in bitGen (3.587.0)**: the menu **🎥 Camera** under the picture (it takes you to the pilot's screen), with Day / IR / Thermal beside it; or **swipe** left or right over the camera's picture; or click the buttons under it once, without dragging. Dragging beside a camera's picture looks round, the mouse wheel looks closer. In the simulator: click the buttons.
 - In bitGen, 👁 From the pilot's seat shows them over a small landscape made for it, with a second helicopter that has its engine running.
 
+**The map (3.595.0)** - the pilot's map screen, and every other one named like it.
+
+- In the simulator the real land lies under it, as a photograph from above, turned with your heading. The line behind you is the way you came, the dashed one where the nose points.
+- Your **flight plan** from the simulator's tablet is drawn with its waypoints: the leg you are on is bright, the destination yellow, with the distance along the route and the time at your speed.
+- The buttons below: **VOR** (stations with name and frequency), **APT** (airports), **TFC** (other aircraft, with how many hundred feet above or below you), **ROUTE** (zooms so that all of it is seen). At the right edge: **+** and **−**, **HDG UP / N UP**, and **VOR ▸**, which takes the nearest station and then the next: a line to it, its heading and distance. From 100 miles outwards north is always up.
+- **CAMERA** turns the same screen into the outside camera; the buttons then belong to the camera.
+- If the simulator gives no land, the drawn map stays. In bitGen's own ▶ Fly there are no stations and there is no flight plan; the map shows the way you flew, the pads and the stands.
+
 **A fighter's markings, seek, lock and IFF (3.589.0)** - for playing in the simulator. Nothing is aimed and nothing is fired.
 
 - **On the front camera and on the HUD**: speed left, height and radar height right, heading on top with how fast it yaws, the horizon and a pitch ladder that lie on the real horizon, bank and slip below, load (G), and where it is really going (in a hover: which way it drifts).
@@ -17136,7 +17144,7 @@ On a slow graphics card bitGen paints the dials less often and leaves the sun's 
 ## ✈ The tests before the first flight (3.576.0)
 
 📏 Sketcher ▸ **✈ Aerospace** ▸ **Tests** ▸ **▶ Run the tests**. It takes a few seconds and changes nothing of the aircraft: no ↶ step, the numbers and the drawing
-stay as they are. It works for every aircraft, the drawn A310 included (🎁 Examples ▸ *The A310 airliner* ▸ ✈ Aerospace ▸ *A310 airliner*).
+stay as they are. It works for every aircraft, the drawn A310 included (🎁 Free models ▸ *The A310 airliner* ▸ ✈ Aerospace ▸ *A310 airliner*).
 
 At the top stands the answer in one sentence. Under it every test has a line: ✓ passed, ⚠ look at it, ✖ not passed, the figure that came out, and what was asked for.
 **Click a line** to see it on the aircraft: the air's pressure for the tests in the air, the stress for the tests of the strength, with the weakest place marked.
@@ -17203,14 +17211,14 @@ named - and a toilet that is named gets painted somewhere, even into the garage.
 
 **✂ Section** cuts houses as it cuts solids: see *✂ Section* further on in this guide.
 
-**The A310's cabin**: 🎁 Examples ▸ The A310 airliner has 206 seats now - 24 in business (2 + 2 + 2), 182 in economy (2 + 4 + 2, and 2 + 3 + 2 in the last two rows, where the hull gets
+**The A310's cabin**: 🎁 Free models ▸ The A310 airliner has 206 seats now - 24 in business (2 + 2 + 2), 182 in economy (2 + 4 + 2, and 2 + 3 + 2 in the last two rows, where the hull gets
 narrow) - with overhead bins, lights, service units, side panels with window shades, galleys, lavatories, curtains and partitions. bitGen's butterfly is on every seat and bin.
 
 - Walk through it: 🚶 Walk from the cockpit door down either aisle to the last galley.
 - A row of seats is drawn once; the others are ⧉ instances. Change the first one (🗂 Outline ▸ 🧩 Components ▸ Cabin ▸ *Economy seats, two* …), its colour for example, and all of them change.
   ◇ makes one of them real, 🗑 takes it away.
 - 🗂 Outline ▸ *Cabin* ▸ 👁 hides all of it, which makes the drawing quicker on an old computer. ▶ Fly, the simulator and a 3D printer are not given it: it is behind the cockpit door.
-- An A310 saved before 3.570.0 keeps its empty cabin: take a new one from 🎁 Examples.
+- An A310 saved before 3.570.0 keeps its empty cabin: take a new one from 🎁 Free models.
 
 ## 🚶 Walk round your model, and 🕊 Steady hands in ▶ Fly (3.569.0)
 
@@ -17231,7 +17239,7 @@ stand on its floor, from far away you stand on the ground in front of it.
 - **Your height** is in metres. Beside something small it starts small: 0.1 m looks at a model aeroplane as a mouse would.
 - **🌤 Sky and ground** off shows the Sketcher's own background and grid. **📌 Stay here** leaves the walk but keeps the view, for a picture. A gamepad works too.
 - Rooms are named at the bottom left. Corners and ledges get soft shadows when the computer has a graphics card.
-- 🎁 Examples ▸ the A310: walk up to it, Ctrl + ↑ to its door height, through the wall with X, and along the cabin into the cockpit.
+- 🎁 Free models ▸ the A310: walk up to it, Ctrl + ↑ to its door height, through the wall with X, and along the cabin into the cockpit.
 
 **🕊 Steady** in ▶ Fly is on from the start. The keys ask for a turn that suits the size of the aircraft, softly; let go, and the nose and the wings stay as they are, in
 bumps and with flaps, wheels and power changing. It keeps the ball in the middle, does not bank further than suits the size and speed (33° for an airliner), and does not let
@@ -17240,11 +17248,11 @@ may be pressed straight after take-off.
 
 **The A310's control wheels** (3.571.0): thick round horns, a hub with a chart plate, roller and clip knob, a switch block with the trim rockers and the red disconnect button on the outer horn, a broad
 column with a boot at the floor. They turn and pull in ▶ Fly, and take hold of the mouse. The buttons are for show. They are closed bodies, so a 3D printer can make them (the cockpit by itself:
-🎁 Examples ▸ The A310 cockpit). An A310 saved before keeps its old ones.
+🎁 Free models ▸ The A310 cockpit). An A310 saved before keeps its old ones.
 
 **The A310's cockpit** has its trims: ceiling and wall linings with their seams, window surrounds, a padded glareshield, side panels with pockets and air outlets, sills,
 footwells with pedals, a shroud round the overhead panel, sun visors, a standby compass. They are solids in the drawing (named *Trim: …* in the Outline), so you see them in the
-Sketcher, in ▶ Fly and in the simulator. An A310 saved before 3.569.0 keeps its old cockpit: take a new one from 🎁 Examples.
+Sketcher, in ▶ Fly and in the simulator. An A310 saved before 3.569.0 keeps its old cockpit: take a new one from 🎁 Free models.
 They are surfaces to look at: what is made for a 3D printer (.stl, .3mf, 🖨) leaves them out.
 
 ## 🚁 Fly your helicopter in bitGen, and the new picture (3.592.0)
@@ -17300,13 +17308,15 @@ What the parts of a drawing become goes by where they lie and what they are call
 
 Pictures for bitumen, grass or steel: make them in the image editor (Noise, Blur, Gradient Map), then put them on the solids with ◈ Material; their size is metres a repeat. Buildings and trees are solid since 3.592.0: one can land on a roof, and hit a wall.
 
-**The test airfield** (☰ File ▸ Examples): runway 18/36, 3200 x 45 m, a parallel taxiway, aprons, two hangars an A310 fits in, four small ones, a tower, a fire station, three helipads, 723 trees. Open it and change it.
+**Where the models are (3.595.0)**: the A310, its cockpit and seat and the test airfield are no longer part of bitGen, which makes it 20 MB smaller. The first time you open one from ☰ File ▸ 🎁 Free models, or fly at the airfield, it is fetched from the internet and kept. All of them, with the Tobago TB10, are also on tigerart.com.au ▸ Models as .bgs files.
+
+**The test airfield** (☰ File ▸ 🎁 Free models): runway 18/36, 3200 x 45 m, a parallel taxiway, aprons, two hangars an A310 fits in, four small ones, a tower, a fire station, three helipads, 723 trees. Open it and change it.
 
 **Into Flight Simulator 2024:** ⤓ Export ▸ **🌍 An airfield to fly at...** Give it a code, a place and the height of the ground there, then ✈ Push, or 💾 the project. The simulator lays its own runway, taxiways and lights in the same places, and your buildings, trees and parked aircraft stand round it. 👁 shows what the simulator gets, read back from its files. There are no taxi routes for the tower and no ILS. It has not been built in the simulator yet.
 
 ## 🛫 The A310 flies, and ✈ Push to Flight Simulator 2024 (3.568.0)
 
-📏 Sketcher ▸ ☰ File ▸ 🎁 Examples ▸ the A310, then ✈ Aerospace ▸ **A310 airliner - This drawing**.
+📏 Sketcher ▸ ☰ File ▸ 🎁 Free models ▸ the A310, then ✈ Aerospace ▸ **A310 airliner - This drawing**.
 
 - **▶ Fly** flies the drawing itself: its flaps, slats, ailerons, spoilers, elevators and rudder are cut out of the drawn wings and tail, the wheels and their doors
   go by its own landing-gear slider, the fans turn, the livery is on it, and you sit in the drawn cockpit with live screens. Lift off at about 150 knots with the first
@@ -17451,17 +17461,17 @@ Paint a little more and put it on again: the same coat is replaced. For the othe
 - It is thrown on straight from the side. Surfaces that run away from the view (the top of the hull) get it stretched: for something to read there, paint another coat from *Top*.
 - The paint belongs to the model by its name: rename the model, and an open painting no longer finds it. Start a new one.
 
-**The A310 comes painted** (*☰ File ▸ 🎁 Examples*): bitGen Studio's colours, the butterfly on the fin and the engines, registration VH-BGA. Its four pictures are copied into your project's images.
+**The A310 comes painted** (*☰ File ▸ 🎁 Free models*): bitGen Studio's colours, the butterfly on the fin and the engines, registration VH-BGA. Its four pictures are copied into your project's images.
 
 ## 🎚 Landing gear, cockpit seats, and instances (3.560.0)
 
 **An ✈ Aerospace aircraft:** the *Wheels* page has a ☑ *Fixed gear* tick and, when it is off, a *Landing gear* slider from *Down and locked* to *Up and locked*. The wheels follow while you drag; the drag of the aircraft changes with them.
 
-**The A310 folds its wheels.** *☰ File ▸ 🎁 Examples ▸ ✈ The A310 airliner* opens with a *🎚 Landing gear* box. The bay doors open, the legs fold, the doors close. ▶ *Gear up* and ▶ *Gear down* play it, ☑ *Fixed gear* holds it down. The same slider is in the *✈ Aerospace* panel, under *This drawing*. The doors are cut from the hull's own skin. Where the legs are hinged, how far they turn and how the doors are divided is our own working-out, so that everything fits inside; it is not from a maker's drawing.
+**The A310 folds its wheels.** *☰ File ▸ 🎁 Free models ▸ ✈ The A310 airliner* opens with a *🎚 Landing gear* box. The bay doors open, the legs fold, the doors close. ▶ *Gear up* and ▶ *Gear down* play it, ☑ *Fixed gear* holds it down. The same slider is in the *✈ Aerospace* panel, under *This drawing*. The doors are cut from the hull's own skin. Where the legs are hinged, how far they turn and how the doors are divided is our own working-out, so that everything fits inside; it is not from a maker's drawing.
 
 **A slider for your own drawing** (a landing gear, a gate, a robot arm): make 🧩 components, join them with ⚙ joints, set each joint's limits (↔), then *🗂 Outline ▸ ⚙ Joints ▸ 🎚*. One slider now moves them all, each from its lowest to its highest limit. A click on its row opens it. While you drag, only the picture moves; letting go moves the model, one *↶* step. With many sliders the box stays inside the picture: scroll in it (3.580.0).
 
-**The cockpit seat** is a model of its own: *🎁 Examples ▸ 💺 The A310 cockpit seat*. It is drawn after photos: 37 solids with all their steps. It is in the A310's cockpit and in the airliner. To put it into your own model: *☰ File ▸ Bring in ▸ 🧩 Another Sketcher model…*
+**The cockpit seat** is a model of its own: *🎁 Free models ▸ 💺 The A310 cockpit seat*. It is drawn after photos: 37 solids with all their steps. It is in the A310's cockpit and in the airliner. To put it into your own model: *☰ File ▸ Bring in ▸ 🧩 Another Sketcher model…*
 
 **⧉ Instances: the same component, shown again.** Hover its row under *🗂 Outline ▸ 🧩 Components*, press ⧉ and type how far away, and how many: `0.9, 0, 0 x 5`. An instance adds no triangles, so a cabin full of seats stays light, and a change to the original changes all of them.
 
@@ -17474,7 +17484,7 @@ Paint a little more and put it on again: the same coat is replaced. For the othe
 
 ## ✈ The A310 with its inside, and one model put into another (3.559.0)
 
-*☰ File ▸ 🎁 Examples* opens the ready-made models from one flyout: the A310 airliner, its cockpit, and the Tobago TB10.
+*☰ File ▸ 🎁 Free models* opens the ready-made models from one flyout: the A310 airliner, its cockpit, and the Tobago TB10.
 
 **The A310 airliner now has an inside:** 175 solids in eight 🧩 components (*🗂 Outline ▸ Components*; the 👁 hides one).
 
@@ -17514,7 +17524,7 @@ Measure your real switches, encoders and screens first and give their rows those
 
 ## 🛫 The A310's cockpit, drawn by hand (3.557.0)
 
-*File ▸ 🎁 Examples ▸ ✈ The A310 cockpit* puts a copy of it into your project: overhead panel, main panel, glareshield, flight computers, pedestal, control columns, seats and
+*File ▸ 🎁 Free models ▸ ✈ The A310 cockpit* puts a copy of it into your project: overhead panel, main panel, glareshield, flight computers, pedestal, control columns, seats and
 window frames, in real size, 123 solids. Like the airliner, it was drawn with the Sketcher's own tools only. It is for show: the switches do not work and the readings are painted on.
 
 **How a panel is made, if you want to try one:**
@@ -17537,7 +17547,7 @@ window frames, in real size, 123 solids. Like the airliner, it was drawn with th
 - *✏ Draw on it* and *◇ Pick* work where a solid is now, after a Move or a Rotate.
 - Typing a size while the preview is being worked out no longer loses keys.
 - A big model stays quick: only what changed is drawn again (15 times faster here), and the undo steps take a tenth of the memory, so you can go back further.
-- *File ▸ 🎁 Examples ▸ 🏝 The Tobago TB10* opens a new model with the Tobago in it and the *✈ Aerospace* panel beside it. It is one of that panel's aircraft, so it can be changed and flown with *▶ Fly*. In a model of your own: *✈ Aerospace* ▸ *🏝 Tobago TB10*.
+- *File ▸ 🎁 Free models ▸ 🏝 The Tobago TB10* opens a new model with the Tobago in it and the *✈ Aerospace* panel beside it. It is one of that panel's aircraft, so it can be changed and flown with *▶ Fly*. In a model of your own: *✈ Aerospace* ▸ *🏝 Tobago TB10*.
 - The same picture put on a canvas again no longer leaves another copy of it in *Assets*.
 - Lettering and thin markings have no black outline any more, and thin things no longer show through each other in the parallel view.
 
@@ -17545,7 +17555,7 @@ window frames, in real size, 123 solids. Like the airliner, it was drawn with th
 
 ## ✈ An airliner drawn by hand in the Sketcher (3.556.0)
 
-*File ▸ 🎁 Examples ▸ ✈ The A310 airliner* puts a copy of it into your project. It was drawn with the Sketcher's own tools only, with clicks, drags and typed numbers, in the
+*File ▸ 🎁 Free models ▸ ✈ The A310 airliner* puts a copy of it into your project. It was drawn with the Sketcher's own tools only, with clicks, drags and typed numbers, in the
 maximized docker. Every part is a 🧊 solid with its steps, so you can change it.
 
 **How it was made, if you want to try one:**

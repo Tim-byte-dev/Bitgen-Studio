@@ -18,7 +18,7 @@ permissions:
 jobs:
   units:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40   # 3.595.0: 20 was only just enough
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -33,4 +33,5 @@ jobs:
       # Chinese / Japanese text); the runner has none, so every push since 3.316.0 failed on that one check
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-ipafont-gothic fonts-noto-cjk
       - run: bash scripts/check-gitignore.sh
+      - run: node scripts/get-models.js   # 3.595.0: the ready-made models lie in the branch "models"
       - run: bash scripts/ci-units.sh

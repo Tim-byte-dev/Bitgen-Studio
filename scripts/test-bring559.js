@@ -59,6 +59,6 @@ const model = (names, o) => { const M = G.newModel(); M.solids = []; names.forEa
   check("windows and windscreen are glass; no maker's name in it", so("Windows").pm === "glass" && so("Cockpit glass").pm === "glass" && !/airbus|boeing/i.test(JSON.stringify(M.solids.map((s) => s.name))));
 }
 const fr = read("ppframe.js"), dk = read("ppdock.js");
-check("File ▸ 🎁 Examples is a flyout with the three in it; 🧩 Another Sketcher model under Bring in", /label: "🎁 Examples"[^\n]*sub: \[/.test(fr) && ["The A310 airliner", "The A310 cockpit", "The Tobago TB10"].every((t) => fr.includes(t)) && !/An example:/.test(fr) && /PPBring\.menu\(at\)/.test(fr) && /ppfly/.test(dk));
+check("File ▸ 🎁 Free models is a flyout with the three in it; 🧩 Another Sketcher model under Bring in", /label: "🎁 Free models"[^\n]*sub: \[/.test(fr) && ["The A310 airliner", "The A310 cockpit", "The Tobago TB10"].every((t) => fr.includes(t)) && !/An example:/.test(fr) && /PPBring\.menu\(at\)/.test(fr) && /ppfly/.test(dk));
 const PP = require("../lib/pushPull.js"), BB = require("../routes/bigBodies.js"); check("a model may be 96 MB (the airliner with its cockpit is 34)", PP.MAX === 96 * 1048576 && BB.OWN.some(([p, l]) => p === "/api/pushpull" && l === "97mb"));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

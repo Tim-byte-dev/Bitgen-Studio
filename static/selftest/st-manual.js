@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.595.0", "heli-map", "test-helimap595 (where things fall, what it asks the simulator, on a stand-in) - the simulator itself runs only on your computer");
+  M("3.595.0", "free-models", "test-models595 (fetched once, checked, kept) - the download itself needs your internet");
   M("3.594.0", "heli-hud", "test-helihud594 (the HUD's angles, the wheels' value, the lift's buttons, in the files) - the simulator itself runs only on your computer");
   M("3.593.0", "heli-loads", "test-heliload593 + -ui (weights, balance, the test flight, the simulator's file) - your own numbers are yours to put in");
   M("3.592.2", "site-features", "the website's own tests (scripts/test-site.js there) - which features work is yours to say");

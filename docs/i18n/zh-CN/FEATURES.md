@@ -1931,7 +1931,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🖨 比例模型与可制作的面板** — 输入比例，模型就按你的 3D 打印机切成带销孔的零件；一块板可变成激光切割图。 *Where:* 📏 Sketcher ▸ Scale 1 : n、🖨；⤓ Export ▸ ✂ A panel. *Since:* 3.558.0
 - **✈ 驾驶你设计的飞机** — 由你排布仪表的驾驶舱、夜间与灯光、支持摇杆 - 还能导出供 Microsoft Flight Simulator 2024 构建的项目。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.547.0
 - **✈ 像真的一样的仪表、旋钮和开关** — 有深度的表盘，磨损的外壳、螺丝、玻璃和立体指针，带棱的旋钮，金属开关，驾驶舱里的阳光与阴影；可以凑近看。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly ▸ Cockpit. *Since:* 3.577.0
-- **可以走进去的客机客舱** — A310 示例有 206 个座位、行李架、灯光和厨房；座椅只画一次，改一个，全部跟着变。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Examples. *Since:* 3.570.0
+- **可以走进去的客机客舱** — A310 示例有 206 个座位、行李架、灯光和厨房；座椅只画一次，改一个，全部跟着变。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Free models. *Since:* 3.570.0
 - **🕊 平稳操纵** — 用键盘也能柔和地飞行：松开按键，飞机就保持原来的姿态。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly. *Since:* 3.569.0
 - **✈ 送入 Flight Simulator 2024** — 用模拟器自带的工具包构建 Sketcher 里的飞机（包括连驾驶舱和涂装都画好的 A310），并放进本机的模拟器。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.568.0
 - **✈ 设计飞机** — 翼型、机翼、尾翼、操纵面和起落架，带风洞、升力与阻力、重心、翼梁强度、发动机、油箱和装载。 *Where:* 📏 Sketcher ▸ ✈ Aerospace. *Since:* 3.544.0
@@ -1950,6 +1950,8 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🚁 在 bitGen 里驾驶你画的直升机，光线追踪的世界** — 用它自己的旋翼、重量和功率：悬停、起落航线、降落、关车；✅ 一秒完成的试飞，🎬 自动飞一圈。飞机和直升机的画面也更新了：真实的天空和云、光线算出的阴影和墙面反光、玻璃和湿地面的倒影、随风弯曲的草、从白天到夜晚。建筑、灯杆和树木现在是实心的：可以降落在屋顶上，撞墙时会告诉你撞了哪面墙。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ ▶ Fly this helicopter; ▶ Fly ▸ 🌍 ▸ The picture. *Since:* 3.592.0
 - **⚖ 直升机的载荷与平衡** — 给每架无人机、每个吊舱、货箱或任何部件填上重量，也可以按大小估算；bitGen 把空重、人员、燃油和载荷加在一起，从上方显示满油和空油时重心在哪里，太重或偏向一侧时会提醒。▶ 飞行、✅ 测试和 Flight Simulator 2024 都用同样的重量。*Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter ▸ Its loads. *Since:* 3.593.0
 - **🟢 像汽车挡风玻璃那样投在座舱盖上的 HUD** — 前面没有玻璃也没有边框：把座舱盖下面的一块板命名为“HUD projection”，速度、高度、地平线和航向就显示在座舱盖上，与真实的地平线重合。其他飞机会标在它们真实的位置。新的 LIFT + 和 LIFT − 按钮，以及可用鼠标滚轮操作的拉杆，用来控制总距。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter. *Since:* 3.594.0
+- **🗺 直升机驾驶舱里的模拟器真实地图** — 真实的地面在脚下转动，飞行计划、到目的地的距离和时间、飞过的路线、VOR 台、机场和其他飞机，各有一个按钮。点 VOR ▸ 就会画出到最近台站的线。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter; ▶ Fly. *Since:* 3.595.0
+- **🎁 免费模型，网站上也有** — A310 客机、它的驾驶舱和座椅、测试机场和 Tobago TB10：点一下就能打开，也可以从 tigerart.com.au ▸ Models 下载。只在第一次获取，所以 bitGen 本身小了 20 MB。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Free models. *Since:* 3.595.0
 
 ### 激光切割和雕刻
 

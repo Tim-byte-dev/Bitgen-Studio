@@ -105,8 +105,10 @@
   }
   function close() { if (maxed()) toggleMaxed(false); if (typeof root.toggleDockGone === "function") root.toggleDockGone("pushpulldock", "tX_pushpulldock"); }
   async function example(id) {
-    const go = async () => { const r = await fetch("/api/ppexamples/" + id, { method: "POST" }), j = await r.json(); if (!r.ok) throw new Error(j.error || "not opened"); await H().open(j.name); };
-    await (root.PPBusy ? root.PPBusy.during("Opening the example", go) : go()); if (root.PPSlide && root.PPSlide.list(H().state.M).length) root.PPSlide.open();   // 3.560.0: the A310's 🎚 Landing gear
+    // 3.595.0: the models are not part of bitGen any more: the first time one is fetched, and it says how far it is
+    const watch = root.PPBusy && setInterval(async () => { try { const j = await (await fetch("/api/ppexamples")).json(); if (j.now) root.PPBusy.step("fetching it once: " + (j.now.got / 1048576).toFixed(1) + " of " + (j.now.size / 1048576).toFixed(1) + " MB"); } catch (e) { /* the next time */ } }, 500);
+    const go = async () => { let r, j; try { r = await fetch("/api/ppexamples/" + id, { method: "POST" }); j = await r.json(); } finally { clearInterval(watch); } if (!r.ok) throw new Error(j.error || "not opened"); await H().open(j.name); };
+    await (root.PPBusy ? root.PPBusy.during("Opening the model", go) : go()); if (root.PPSlide && root.PPSlide.list(H().state.M).length) root.PPSlide.open();   // 3.560.0: the A310's 🎚 Landing gear
   }
   /** 3.557.0: the Tobago is an ✈ Aerospace aircraft (calculated, it flies), not a drawing - a new model with it in, the Aerospace panel open */
   async function tobago() {
@@ -126,12 +128,13 @@
       { label: "📂 Open…   (Ctrl+O)", title: "A Sketcher model from your computer (.bgs)", run: () => root.PPSketchFile.open() },
       { label: "🗂 The project's models…", title: "What this project keeps by itself, newest first", run: () => h.openMenu(at) },
       // 3.559.0 (Tim, 27 Dec: "add new menu item in file->examples and move examples to that menu flyout")
-      { label: "🎁 Examples", title: "Ready-made models to look into: each opens as a copy in your project", sub: [
-        { label: "✈ The A310 airliner", title: "46.66 m long, drawn with the Sketcher's own tools: cockpit, fuel tanks, wheel bays and lights in it", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
-        { label: "✈ The A310 cockpit", title: "The cockpit by itself, in real size", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
-        { label: "💺 The A310 cockpit seat", title: "A pilot's seat by itself: 📥 Bring in a model puts it into yours, ⧉ on its row shows it again somewhere else", run: g("Example", () => example("a310seat")) },   // 3.560.0
-        { label: "🌍 The test airfield", title: "A 3200 m runway, hangars, tower, three helipads and trees: fly there with ▶ Fly ▸ 🌍, or change it into your own", run: g("Example", () => example("airfield")) },   // 3.591.0
+      { label: "🎁 Free models", title: "Ready-made models to look into: each opens as a copy in your project. They are fetched from the internet the first time", sub: [
+        { label: "✈ The A310 airliner   (12 MB, once)", title: "46.66 m long, drawn with the Sketcher's own tools: cockpit, fuel tanks, wheel bays and lights in it", run: g("Example", () => example("a310")) },   // 3.556.0 (lib/ppExamples.js): a copy in the project
+        { label: "✈ The A310 cockpit   (3 MB, once)", title: "The cockpit by itself, in real size", run: g("Example", () => example("a310cockpit")) },   // 3.557.0
+        { label: "💺 The A310 cockpit seat   (1 MB, once)", title: "A pilot's seat by itself: 📥 Bring in a model puts it into yours, ⧉ on its row shows it again somewhere else", run: g("Example", () => example("a310seat")) },   // 3.560.0
+        { label: "🌍 The test airfield   (3 MB, once)", title: "A 3200 m runway, hangars, tower, three helipads and trees: fly there with ▶ Fly ▸ 🌍, or change it into your own", run: g("Example", () => example("airfield")) },   // 3.591.0
         { label: "🏝 The Tobago TB10 (✈ Aerospace - it flies)", title: "Calculated, with sliders: ▶ Fly flies it", run: g("Example", tobago) },   // Tim (27 Dec): "i can't find the tb10"
+        { label: "🌐 All models on tigerart.com.au…", title: "The Models page on the website: download one as a .bgs file, then File ▸ 📂 Open", run: () => root.open("https://tigerart.com.au/models.php", "_blank", "noopener") },
       ] },
       { label: "💾 Save   (Ctrl+S)", title: root.PPSketchFile.fileOf() || "Into a .bgs file - the first time it asks where", run: () => root.PPSketchFile.save() },
       { label: "💾 Save as…", title: "Another .bgs file: a copy, worked on from now on", run: () => root.PPSketchFile.saveAs() },

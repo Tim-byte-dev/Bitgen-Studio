@@ -46,7 +46,7 @@
     });
     var all = 0; for (y = 0; y < h; y++) { var L = [], on = 0; for (x = 0; x <= w; x++) { var v = x < w ? n[y * w + x] : 0; if (v !== on) { L.push(x); on = v; } if (v) all++; } row.push(L); } return { w: w, h: h, fov: fv, share: all / w / h, rows: row };
   }
-  function strip(kind, n, w, h) { var L = kind === "view" ? ["look0", "look1", "look2", "seek", "drop", "drill", "eyes"] : ["mapcam", "look", "seek", "drop", "drill"], s = Math.max(0.12, Math.min(0.24, 0.036 * w / h + 0.08)), i, at = [], c = n > 1 ? 0.25 : 0, sides = []; for (i = 0; i < L.length; i++) at.push({ act: L[i], x: i / L.length, y: 1 - s, w: 1 / L.length, h: s }); for (i = 0; i < n - 1; i++) sides.push({ x: 1 - c, y: i * (1 - s) / (n - 1), w: c, h: (1 - s) / (n - 1) }); return { top: 1 - s, cells: at, main: { x: 0, y: 0, w: 1 - c, h: 1 - s }, sides: sides }; }
+  function strip(kind, n, w, h) { var L = kind === "view" ? ["look0", "look1", "look2", "seek", "drop", "drill", "eyes"] : ["mapcam", "lookm", "seekm", "dropm", "drillm"], s = Math.max(0.12, Math.min(0.24, 0.036 * w / h + 0.08)), i, at = [], c = n > 1 ? 0.25 : 0, sides = []; for (i = 0; i < L.length; i++) at.push({ act: L[i], x: i / L.length, y: 1 - s, w: 1 / L.length, h: s }); for (i = 0; i < n - 1; i++) sides.push({ x: 1 - c, y: i * (1 - s) / (n - 1), w: c, h: (1 - s) / (n - 1) }); return { top: 1 - s, cells: at, main: { x: 0, y: 0, w: 1 - c, h: 1 - s }, sides: sides }; }
   /** which camera stands in place j of the column: all but the main one, in their order */
   function beside(j, now) { return j >= now ? j + 1 : j; }
   var IRON = [[0, 4, 2, 16], [0.18, 38, 10, 92], [0.38, 128, 16, 128], [0.56, 208, 56, 62], [0.72, 244, 126, 20], [0.86, 252, 206, 60], [1, 255, 252, 226]];
