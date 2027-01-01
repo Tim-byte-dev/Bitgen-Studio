@@ -17050,6 +17050,12 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 **In the cockpit: click, hear, darken the glass (3.585.0)**
 
 - **Lift** (3.594.0): LIFT + and LIFT - on the state screen move the collective. A lever in the cockpit that is drawn to move with it answers to the mouse wheel, a click (more) and a right click (less). On the keyboard, Settings ▸ Controls ▸ "collective". With a joystick: throttle slider = Collective Axis, stick = Cyclic, twist = Rudder.
+- **The flight computer: flying with a keyboard (3.597.0).** A keyboard has no collective and no pedals. Stand on the ground with the rotor at 100 % and press **PILOT** on the state screen. For four seconds it moves each control a little and reads back which way it went (*CHECKS*), then it says *COMPUTER*. Now your keys are wishes: **LIFT +** once and it hovers 3 m up, each further click takes it higher, **LIFT -** lower until it stands. The keys for the nose fly it ahead or back, the keys for the bank sideways, or into a turn when it is fast; the rudder keys turn it. Let go and it stops and holds its place, height and heading.
+  - The line above the buttons says what it found, like *ROLL CYC+ NOSE CYC- TAIL RUD+ LIFT COL+*. *NO ANSWER: NOSE* means that control could not be moved this way: it stays by hand. A picture of that line helps to put it right.
+  - A big movement of a real joystick takes over at once (*YOUR STICK*), and so does pressing PILOT again. Above 60 degrees of bank or nose it lets go (*TOO STEEP*).
+  - Set the simulator's **glass cockpit refresh rate to High** (Options ▸ Graphics): the computer runs in the screens, and on Low it reacts late.
+  - It hovers with engines on. It does not land without them.
+  - In ▶ Fly the same button is 🕊 Steady.
 - **The state screen has touch buttons**: wheels, wings, glass, engines, lights, landing light, parking brake, canopy; only those your helicopter has. Engines stop and the canopy opens on the ground only.
 - A tap on the **map** zooms, on the **flight screen** sets the altimeter to the pressure outside, on the **radio** takes the next frequency.
 - **Wings that move by themselves** still do; the button says *out* or *tucked* instead until you press it on to *auto* again.

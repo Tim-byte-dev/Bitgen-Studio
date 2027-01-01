@@ -1952,6 +1952,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **⚖ 直升機的載荷與平衡** — 給每架無人機、每個吊艙、貨箱或任何部件填上重量，也可以按大小估算；bitGen 把空重、人員、燃油和載荷加在一起，從上方顯示滿油和空油時重心在哪裡，太重或偏向一側時會提醒。▶ 飛行、✅ 測試和 Flight Simulator 2024 都用同樣的重量。*Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter ▸ Its loads. *Since:* 3.593.0
 - **🟢 像汽車擋風玻璃那樣投在座艙蓋上的 HUD** — 前面沒有玻璃也沒有邊框：把座艙蓋下面的一塊板命名為「HUD projection」，速度、高度、地平線和航向就顯示在座艙蓋上，與真實的地平線重合。其他飛機會標在它們真實的位置。新的 LIFT + 和 LIFT − 按鈕，以及可用滑鼠滾輪操作的拉桿，用來控制總距。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter. *Since:* 3.594.0
 - **🗺 直升機駕駛艙裡的模擬器真實地圖** — 真實的地面在腳下轉動，飛行計畫、到目的地的距離和時間、飛過的路線、VOR 台、機場和其他飛機，各有一個按鈕。點 VOR ▸ 就會畫出到最近台站的線。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter; ▶ Fly. *Since:* 3.595.0
+- **🕹 Flight Simulator 中你的直升機的飛行電腦** — 沒有總距桿和腳踏，只有鍵盤也行：按 PILOT，再按 LIFT + 就會懸停。用按鍵向前、側向飛行和轉向；鬆手就停下並保持位置。它會自己弄清每個操縱的方向，真實搖桿一動就立即接管。 *Where:* 駕駛艙的狀態螢幕. *Since:* 3.597.0
 - **🎁 免費模型，網站上也有** — A310 客機、它的駕駛艙和座椅、測試機場和 Tobago TB10：點一下就能打開，也可以從 tigerart.com.au ▸ Models 下載。只在第一次取得，所以 bitGen 本身小了 20 MB。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Free models. *Since:* 3.595.0
 
 ### 雷射切割和雕刻

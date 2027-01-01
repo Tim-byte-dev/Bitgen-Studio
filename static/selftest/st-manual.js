@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.597.0", "heli-pilot", "test-helipilot597 (on bitGen's own rotor physics and a stand-in for the simulator) - the simulator itself runs only on your computer");
   M("3.596.0", "memory-test", "test-mindtest596 + -ui (the questions, the marks, a whole run with a stand-in model) - a real LLM runs only on your computer");
   M("3.596.0", "memory-day", "test-mindtest596 (which days a question is about, what is found) - a real LLM runs only on your computer");
   M("3.595.0", "heli-map", "test-helimap595 (where things fall, what it asks the simulator, on a stand-in) - the simulator itself runs only on your computer");

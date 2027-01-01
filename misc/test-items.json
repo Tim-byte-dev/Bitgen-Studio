@@ -1,6 +1,7 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.597.0": [{"id": "heli-pilot", "text": "Build your helicopter again. In the simulator, standing, rotor at 100 %: press PILOT on the state screen, wait for COMPUTER, then LIFT + once. Does it hover at 3 m and stay? Then the keys for nose, bank and rudder. If it says NO ANSWER, or tips: a picture of that screen please.", "where": "Flight Simulator"}],
     "3.596.0": [{"id": "memory-test", "text": "Sam ▸ ✏ ▸ 🧪 Memory test ▸ ▶ Start the test. How many of 20 does she know with her memory, and how many without? Open the questions she got wrong: is the mark fair? Then the same with another LLM.", "where": "Character editor"}, {"id": "memory-day", "text": "In the morning tell Sam something you have to do today, in your own words. In the afternoon, in a new chat: “do I still have something to do today?” And: “what did we talk about yesterday?”", "where": "Prompt chat"}],
     "3.595.0": [
       {"id": "heli-map", "text": "In Flight Simulator 2024, in your helicopter, with a flight plan made on the world map: does the map screen show the real land, turning with you? The route and the destination? Press VOR, APT, TFC, + and -, VOR ▸. What does not work?", "where": "Flight Simulator"},
