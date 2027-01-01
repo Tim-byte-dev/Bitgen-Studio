@@ -91,7 +91,7 @@
     } g.restore();
   }
   /** the whole HUD on a clear page */
-  function hud(g, w, h, d, B, q) { var on = q && q.on, map = glass(B, w, h, q), half = on ? q.hh : HH / 2, k = h / 2 / Math.tan(half * D), A = on ? { f: [0, 1, 2].map(function (i) { return B.f[i] + B.u[i] * Math.tan(q.el * D); }), r: B.r, u: B.u } : B, col = "#5dff9b"; g.clearRect(0, 0, w, h); if (!on) { h *= 0.92; k *= 0.92; map = glass(B, w, h); } symbols(g, map, w, h, d, { col: col, A: A, B: B, fv: half * 2, az: d.hdgt == null ? d.hdg : d.hdgt }); targets(g, map, w, h, d, { col: col, A: B, k: k, mono: true }); }
+  function hud(g, w, h, d, B, q) { var on = q && q.on, map = glass(B, w, h, q), half = on ? q.hh : HH / 2, k = h / 2 / Math.tan(half * D), A = on ? { f: [0, 1, 2].map(function (i) { return B.f[i] + B.u[i] * Math.tan(q.el * D); }), r: B.r, u: B.u } : B, col = "#5dff9b"; g.clearRect(0, 0, w, h); g.globalAlpha = d.cover ? 1 : 1 - 0.85 * (1 - (1 - 0.1 * (d.dim || 0)) * (d.night ? 0.55 : 1)); if (!on) { h *= 0.92; k *= 0.92; map = glass(B, w, h); } symbols(g, map, w, h, d, { col: col, A: A, B: B, fv: half * 2, az: d.hdgt == null ? d.hdg : d.hdgt }); targets(g, map, w, h, d, { col: col, A: B, k: k, mono: true }); }
   var api = { HW: HW, HH: HH, FAR: FAR, ST: ST, dir: dir, drill: drill, IFF: IFF, lens: lens, glass: glass, symbols: symbols, targets: targets, tracker: tracker, hud: hud };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.PPHeliHud = api;
 })(typeof window !== "undefined" ? window : globalThis);

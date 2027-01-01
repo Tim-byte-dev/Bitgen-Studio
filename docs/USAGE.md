@@ -17050,6 +17050,8 @@ RunPod Flux styles), your style stays and the model manager says why - **✚ New
 **In the cockpit: click, hear, darken the glass (3.585.0)**
 
 - **Lift** (3.594.0): LIFT + and LIFT - on the state screen move the collective. A lever in the cockpit that is drawn to move with it answers to the mouse wheel, a click (more) and a right click (less). On the keyboard, Settings ▸ Controls ▸ "collective". With a joystick: throttle slider = Collective Axis, stick = Cyclic, twist = Rudder.
+- **Starting the engines (3.598.0).** Press **ENGINES** on the state screen (or Ctrl + E). The screens now help the simulator's own start: battery, fuel valves, pumps, levers and ignition are set where they do not stand right, one engine after the other, then the throttles open. While it goes on, the engine screen lists what is right (green) and what is missing (red). Wait for the rotor to reach 100. ENGINES again, on the ground, stops them.
+- **Brightness and night (3.598.0).** **SCREENS** on the state screen changes between day and night colours. The brightness is the button **BRIGHT**, or a knob: draw one, or take one from 🔩 Components, and call it *Brightness knob*; the mouse wheel turns it. A switch called *Night switch*, *Landing light switch*, *Gear switch* … does what its name says, and its lever shows how things stand. The same in ▶ Fly.
 - **The flight computer: flying with a keyboard (3.597.0).** A keyboard has no collective and no pedals. Stand on the ground with the rotor at 100 % and press **PILOT** on the state screen. For four seconds it moves each control a little and reads back which way it went (*CHECKS*), then it says *COMPUTER*. Now your keys are wishes: **LIFT +** once and it hovers 3 m up, each further click takes it higher, **LIFT -** lower until it stands. The keys for the nose fly it ahead or back, the keys for the bank sideways, or into a turn when it is fast; the rudder keys turn it. Let go and it stops and holds its place, height and heading.
   - The line above the buttons says what it found, like *ROLL CYC+ NOSE CYC- TAIL RUD+ LIFT COL+*. *NO ANSWER: NOSE* means that control could not be moved this way: it stays by hand. A picture of that line helps to put it right.
   - A big movement of a real joystick takes over at once (*YOUR STICK*), and so does pressing PILOT again. Above 60 degrees of bank or nose it lets go (*TOO STEEP*).
@@ -17354,6 +17356,23 @@ model as the project keeps it) beside `.bgs`, and both can be dropped onto the v
 
 1. **🛠 Build it inside the simulator** (in the same window): bitGen writes the project and names the file. Start the simulator as always, Options ▸ General ▸ Developers ▸ Developer Mode on, open the Project Editor from the menu at the top, open that file, press **Build All**. Back in bitGen press **✓ It is built: put it into the simulator**, then start the simulator again.
 2. Update the launcher: Microsoft Store ▸ Library ▸ Get updates (above all Gaming Services), restart the PC, push again.
+
+## 🔩 The Sketcher's component library: knobs, encoders, switches, and your own parts (3.598.0)
+
+📏 Sketcher ▸ **🔩 Components** on the bar opens the library beside the view. Its parts are drawn in real size, in millimetres:
+
+| Folder | Parts |
+|---|---|
+| Electronics › Rotary encoders | Knob ribbed 20 mm, Knob pointer with skirt, Knob fluted 16 mm, Rotary encoder module, Capacitive encoder 40 mm |
+| Electronics › Switches | Toggle switch 12 mm, Toggle switch 16 mm with light ring |
+
+- **Put one in:** click its picture, move over the model, click. It sits on the surface under the mouse, whatever way that looks. **R** turns it 15° (Shift + R back), **Shift + click** puts it down and takes the next one, **Esc** lets it go. ↶ takes it out again.
+- **Cut its hole into what it is put on:** ticked, the part cuts the round hole it needs (12.2 mm for the 12 mm toggle) into the solid. The hole is a step of that solid, so it can be changed or taken out. Knobs need none.
+- **It moves:** every part is a 🧩 component with its joints. Its 🎚 slider in 🗂 Outline ▸ Joints flips the lever, turns the knob or pulls the capacitive encoder apart.
+- **Save your own:** pick the solids (nothing picked: the whole model), **＋**, a name and a folder such as *electronics/switches*. The lowest middle of picked solids will sit on the panel; of a whole model it is its 0, 0, 0. Type the hole it needs, or leave that empty.
+- **The files** are in *sketcher/components* in bitGen's folder: one .bgs for each part, which 📂 Open takes like any other. Copy .bgs files in there and they are in the library. Your own stay on your computer; 🗑 puts them into the recycle bin.
+- In a helicopter's cockpit, call a part *Brightness knob*, *Night switch* or *Landing light switch* and it does that.
+- The sizes are those of ordinary parts, not of one maker's. Before you drill a real panel, measure the part you have.
 
 ## 💾 The Sketcher's own file: .bgs (3.567.0)
 

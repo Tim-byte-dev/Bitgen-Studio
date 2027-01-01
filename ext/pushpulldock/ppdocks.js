@@ -32,6 +32,7 @@
     { id: "props", el: "ppProps", title: "⚙ Properties", shown: () => true, def: 1 },
     { id: "walltypes", el: "ppWT", title: "🧱 Wall types", shown: offCls, def: "home" },
     { id: "layers", el: "ppLY", title: "🏗 Build layers", shown: offCls, def: "home" },   // 3.566.0
+    { id: "parts", el: "ppPT", title: "🔩 Components", shown: offCls, def: "home" },   // 3.598.0
     { id: "dzlib", el: "dzLib", title: "📚 DAZ Library", shown: dzOn, def: "home", grip: "dzLibHead" },
     { id: "dzexp", el: "dzExp", title: "🧭 DAZ Explorer", shown: dzOn, def: "home" },
     { id: "dzpar", el: "dzPar", title: "🎚 DAZ Parameters", shown: dzOn, def: "home" },

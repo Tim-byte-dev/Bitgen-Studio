@@ -125,17 +125,17 @@
   const doc = root.document;
   let ENV = null;
   /** a soft studio environment for reflections: a drawn gradient (bright top, a horizon band, a dim floor) through PMREM */
-  function envMap(T, renderer) {
-    if (ENV || !T || !renderer || !doc) return ENV;
+  function envMap(T, renderer, own) {   // 3.598.0: own = for another renderer than the view's (a texture belongs to the one that made it)
+    if ((ENV && !own) || !T || !renderer || !doc) return ENV; let E = null;
     try {
       const c = doc.createElement("canvas"); c.width = 512; c.height = 256; const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
       gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.42, "#d8dde4"); gr.addColorStop(0.5, "#8d9299"); gr.addColorStop(0.56, "#5b5e63"); gr.addColorStop(1, "#2b2c2e");
       g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
       g.fillStyle = "rgba(255,255,255,0.9)"; [[90, 60], [300, 45], [430, 80]].forEach(([x, y]) => { g.fillRect(x, y, 60, 18); });   // softboxes
       const tex = new T.CanvasTexture(c); tex.mapping = T.EquirectangularReflectionMapping; if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
-      const pm = new T.PMREMGenerator(renderer); ENV = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose();
-    } catch (e) { ENV = null; }
-    return ENV;
+      const pm = new T.PMREMGenerator(renderer); E = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose();
+    } catch (e) { E = null; }
+    if (!own) ENV = E; return E;
   }
   /** the solid panel's ◈ Material row: a grouped dropdown; with ◇ faces of this solid picked it sets THOSE faces' material */
   function panelRow(box, so, o) {

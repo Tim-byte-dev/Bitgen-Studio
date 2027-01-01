@@ -230,6 +230,8 @@ mail/
 
 # 3.261.0: the ESP32 / Arduino sketches made in the Code docker (when no 🧰 folder is picked)
 /sketches/
+# 3.598.0: the parts a user saves in the Sketcher's component library stay his (bitGen's own are added with git add -f, sketcher/components/_shipped.json names them)
+/sketcher/components/
 # 3.266.1: 🎱 Keno's daily CSV files (ext/kenodock/kenoserver.js) - this machine's games
 /keno/
 

@@ -36,8 +36,8 @@
       const c0 = (M.comps || []).reduce((a, c) => Math.max(a, c.id), 0), top = c0 + 1, cid = (i) => i + top, sub = S.comps || [], inSub = new Set(sub.flatMap((c) => c.solids));
       M.comps = (M.comps || []).concat([{ id: top, name: String(name || "Model").slice(0, 60), solids: solids.map((s) => s.id).filter((i) => !inSub.has(i - off)) }],
         sub.map((c) => Object.assign({}, c, { id: cid(c.id), solids: c.solids.map(id), parent: c.parent ? cid(c.parent) : top }, c.link ? { link: cid(c.link) } : {})));
-      if (S.joints && S.joints.length) { const j0 = (M.joints || []).reduce((a, j) => Math.max(a, j.id), 0); M.joints = (M.joints || []).concat(S.joints.map((j) => Object.assign(j, { id: j.id + j0, a: cid(j.a), b: j.b == null ? null : cid(j.b) }))); }
-      if (S.slides && S.slides.length) { const j0 = (M.joints || []).reduce((a, j) => Math.max(a, j.id), 0) - (S.joints || []).reduce((a, j) => Math.max(a, j.id), 0), s0 = (M.slides || []).reduce((a, s) => Math.max(a, s.id), 0); M.slides = (M.slides || []).concat(S.slides.map((s) => Object.assign(s, { id: s.id + s0, joints: s.joints.map((q) => Object.assign(q, { j: q.j + j0 })) }))); }   // 3.560.0: its 🎚 sliders
+      const j0 = (M.joints || []).reduce((a, j) => Math.max(a, j.id), 0); if (S.joints && S.joints.length) { M.joints = (M.joints || []).concat(S.joints.map((j) => Object.assign(j, { id: j.id + j0, a: cid(j.a), b: j.b == null ? null : cid(j.b) }))); }
+      if (S.slides && S.slides.length) { const s0 = (M.slides || []).reduce((a, s) => Math.max(a, s.id), 0); M.slides = (M.slides || []).concat(S.slides.map((s) => Object.assign(s, { id: s.id + s0, joints: s.joints.map((q) => Object.assign(q, { j: q.j + j0 })) }))); }   // 3.560.0: its 🎚 sliders; 3.598.0: they move its own joints, also when this model has joints already
       if (S.inst && S.inst.length) { const i0 = (M.inst || []).reduce((a, x) => Math.max(a, x.id), 0); M.inst = (M.inst || []).concat(S.inst.map((x) => Object.assign(x, { id: x.id + i0, of: cid(x.of), ref: id(x.ref), in: x.in ? cid(x.in) : top }))); }   // ... and ⧉ instances
       C.clean(M); comp = (M.comps || []).find((c) => c.id === top) || null;
     }

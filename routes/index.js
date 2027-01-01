@@ -344,6 +344,7 @@ function mount(app) {
   require("./flightSim").mount(app);   // 3.568.0: ✈ Aerospace into Microsoft Flight Simulator 2024 on this computer (lib/flightSim.js)
   require("./ppWorlds").mount(app);  // 3.591.0: airfields to fly at in ▶ Fly (lib/ppWorlds.js)
   require("./ppExamples").mount(app);  // 3.556.0: the 📏 Sketcher's ready-made models (lib/ppExamples.js)
+  require("./sketchParts").mount(app);  // 3.598.0: its component library (lib/sketchParts.js)
   require("./sketchFile").mount(app);  // 3.567.0: its models as .bgs files (lib/sketchFile.js)
   require("./pushPull").mount(app);    // 2.619.0: the 📏 PushPull docker's models (lib/pushPull.js)
   require("./ppProfiles").mount(app);  // 2.640.0: the Sketcher's own profiles - skirting, cornice, frames, sills (lib/ppProfiles.js)
