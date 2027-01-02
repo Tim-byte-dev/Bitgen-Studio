@@ -74,9 +74,10 @@
       $("agAskNo").focus();
       return;
     }
-    $("agAskTitle").textContent = isCmd ? "🧰 The LLM wants to run a command" : a.isNew ? "🧰 The LLM wants to make a new file" : "🧰 The LLM wants to change a file";
-    $("agAskInfo").textContent = isCmd ? `in ${a.folder} - stopped after ${a.timeout} s if it is still running` : `${a.path} in ${a.folder} - +${a.added} / −${a.removed} lines${a.isNew ? "" : " · the old file is backed up first"}`;
-    $("agAskBody").innerHTML = isCmd ? esc(a.command) : diffHtml(a.rows, a.more);
+    const who = a.from || "The LLM";   // 3.605.0: two jobs can ask at the same time - whose question this is
+    $("agAskTitle").textContent = "🧰 " + who + (isCmd ? " wants to run a command" : a.isNew ? " wants to make a new file" : " wants to change a file");
+    $("agAskInfo").textContent = isCmd ? `in ${a.folder} - stopped after ${a.timeout} s if it is still running. ${a.box ? "It runs in a box: it can write in this folder only." : "It can do everything you can do on this computer."}` : `${a.path} in ${a.folder} - +${a.added} / −${a.removed} lines${a.isNew ? "" : " · the old file is backed up first"}`;
+    $("agAskBody").innerHTML = isCmd ? esc(a.command) + (a.risks || []).map((r) => `<span data-risk="${esc(r.id)}" style="display:block;color:#ffb74d;margin-top:6px">⚠ it ${esc(r.text)}</span>`).join("") : diffHtml(a.rows, a.more);
     $("agAskAll").style.display = isCmd ? "none" : "";
     $("agAskYes").textContent = isCmd ? "▶ Yes, run it" : "✔ Yes";
     const done = async (ok, all) => { d.onclose = null; if (d.open) d.close(); shown = null; try { await api("/api/agent/answer", { id: a.id, ok, all: !!all }); } catch (e) { /* it timed out already */ } };

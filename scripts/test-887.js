@@ -102,7 +102,7 @@ const err = (f) => { try { f(); return ""; } catch (e) { return e.message; } };
   // wiring
   check("wiring: routes/agent.js mounted; /api/chat runs the loop with context.files (3000 tokens) and returns changes + commands; the turn's asks cancelled at its end",
     /require\("\.\/agent"\)\.mount\(app\)/.test(src("routes/index.js")) && /const filesOn = !arena/.test(src("routes/index.js")) && /max_tokens: filesOn( \|\| codeOn)? \? 3000 : /.test(src("routes/index.js")) && /changes: out\.changes/.test(src("routes/index.js"))
-    && /cancelAll\("the answer ended"\)/.test(src("routes/webSearch.js")) && /\/api\/agent\/answer/.test(src("routes/agent.js")) && /\/api\/agent\/restore/.test(src("routes/agent.js")));
+    && /cancelFor\(owner\.id, "the answer ended"\)/.test(src("routes/webSearch.js")) && /\/api\/agent\/answer/.test(src("routes/agent.js")) && /\/api\/agent\/restore/.test(src("routes/agent.js")));
   check("wiring: the prompt docker's 🧰 (#ptFiles, ptagent.js in ext.json), chatPost sends context.files, Settings ▸ General ▸ 🧰 (#s_agent + agentset.js)",
     /id="ptFiles"/.test(src("ext/promptdock/dock.html")) && /"ptagent\.js"/.test(src("ext/promptdock/ext.json")) && /chatCtx\.files = true/.test(src("static/index.html")) && /<div id="s_agent"><\/div>/.test(src("static/index.html")) && /\/static\/agentset\.js/.test(src("static/index.html"))
     && /agAskYes/.test(src("ext/promptdock/ptagent.js")) && /\$\("agAskNo"\)\.focus\(\)/.test(src("ext/promptdock/ptagent.js")));
