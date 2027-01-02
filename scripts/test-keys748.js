@@ -14,6 +14,7 @@ const fs = require("fs"), path = require("path"), os = require("os"), { execFile
 const ROOT = path.join(__dirname, "..");
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 700))); } };
+process.env.BITGEN_KEY_DIR = path.join(os.tmpdir(), "keys748-home-" + process.pid);
 const SEC = require("../lib/secrets.js"), ST = require("../lib/settings.js");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "keys748-"));
 const WIN = process.platform === "win32";
@@ -35,8 +36,8 @@ fs.mkdirSync(A);
 const s1 = SEC.store(A, { log: () => {} });
 s1.update(SEC.PATHS, { "hf.token": "hf_ABC", "rgpu.runpod.key": "rpa_KEY" });
 const kj = fs.readFileSync(path.join(A, "settings", "keys.json"), "utf8");
-check("settings/keys.json: each key encrypted, no key in plain text; keys.master beside it", /"hf\.token": "v1:/.test(kj) && !/hf_ABC|rpa_KEY/.test(kj) && /^[0-9a-f]{64}\n$/.test(fs.readFileSync(path.join(A, "settings", "keys.master"), "utf8")));
-if (!WIN) check("…readable by this account only: the files 0600, the folder 0700", mode(path.join(A, "settings", "keys.json")) === 0o600 && mode(path.join(A, "settings", "keys.master")) === 0o600 && mode(path.join(A, "settings")) === 0o700);
+check("settings/keys.json: each key encrypted, no key in plain text; 3.605.0: the key that opens them is not in the folder", /"hf\.token": "v1:/.test(kj) && !/hf_ABC|rpa_KEY/.test(kj) && !fs.existsSync(path.join(A, "settings", "keys.master")) && /"kid"/.test(fs.readFileSync(path.join(A, "settings", "keys.lock"), "utf8")));
+if (!WIN) check("…readable by this account only: the files 0600, the folder 0700", mode(path.join(A, "settings", "keys.json")) === 0o600 && mode(path.join(A, "settings", "keys.lock")) === 0o600 && mode(path.join(A, "settings")) === 0o700);
 check("one store per folder (the settings and the Community sign-in share it)", SEC.store(A) === s1);
 s1.update(["hf.token"], {});
 check("update: a key cleared is removed, the others stay", JSON.stringify(s1.read()) === JSON.stringify({ "rgpu.runpod.key": "rpa_KEY" }));

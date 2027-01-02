@@ -1,0 +1,31 @@
+# bitGen Studio — where the key to the API keys is kept (3.605.0, lib/keyGuard.js): tried on a real Windows (locked to the sign-in) and a
+# real Mac (the Keychain) whenever that code changes. No secrets, nothing is published.
+name: keys
+
+on:
+  push:
+    paths: ["lib/keyGuard.js", "lib/secrets.js", "scripts/test-keylock605.js", ".github/workflows/keys.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  keys:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, how: windows }
+          - { os: macos-latest, how: mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node scripts/test-keylock605.js
+        env:
+          EXPECT_HOW: ${{ matrix.how }}
+      - run: node scripts/test-keys748.js
