@@ -4,6 +4,7 @@
 //   POST /api/update/check           {current, latest, newer, behind, ahead, commits[], error}
 //   POST /api/update/start           -> {ok} | 409 {error}   (one at a time)
 //   GET  /api/update/job?from=N      {job: {state, from, to, restart, error}, lines[], next}
+//   POST /api/update/answer          {yes} - 3.605.0: to job.ask (a version nobody signed yet, with its fingerprint)
 //   GET/POST /api/update/settings    {auto_check} - 2.573.0: the check on startup (bitGen Studio + ComfyUI), on by default;
 //                                    3.427.0: + {hide_app_files, can_hide} - 🙈 the app's own folders / files hidden (lib/rootHide.js)
 //   2.925.0 (Tim: "is there a way to make the phone app update from github? instead of contantly copying and pasting?" ->
@@ -59,11 +60,12 @@ function mount(app) {
     if (r.error) return res.status(409).json(r);
     res.json(r);
   });
+  app.post("/api/update/answer", (req, res) => { const r = U.answer((req.body || {}).yes === true); res.status(r.error ? 409 : 200).json(r); });
   app.get("/api/update/job", (req, res) => {
     const j = U.job();
     if (!j) return res.json({ job: null, lines: [], next: 0 });
     const from = Math.max(0, Math.min(j.lines.length, parseInt(req.query.from, 10) || 0));
-    res.json({ job: { state: j.state, from: j.from, to: j.to, mode: j.mode, restart: j.restart, error: j.error }, lines: j.lines.slice(from), next: j.lines.length });
+    res.json({ job: { state: j.state, from: j.from, to: j.to, mode: j.mode, restart: j.restart, error: j.error, ask: j.ask || null }, lines: j.lines.slice(from), next: j.lines.length });
   });
 }
 module.exports = { mount };

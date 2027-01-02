@@ -62,6 +62,8 @@
         : c.newer && c.latest && c.latest === c.current && !c.back ? "You have " + esc(c.current) + ", the newest version. Small changes to it are on GitHub (the texts, say) - ⤓ Update now fetches them"
         : c.newer ? '<span class="new">⬆ ' + esc(c.latest || "a newer version") + " is on GitHub</span> (you have " + esc(c.current) + (c.more ? ", new commits waiting" : c.behind ? ", " + c.behind + " new commit(s)" : "") + ")"
         : "✓ You have the newest version (" + esc(c.current) + ")";
+      if (c.newer && c.signed === true) m += " · ✍ signed";                                                            // 3.605.0
+      else if (c.newer && c.signed === false) m += S.info && S.info.channel === "verified" ? ' <span class="new">It is not signed, so it will not be put in place.</span>' : " · not signed yet: you will be asked about its fingerprint";
       $("upMsg").innerHTML = m;
       $("upGo").disabled = !c.newer;
       var ol = $("upCommits"); ol.hidden = !(c.commits && c.commits.length);
@@ -97,7 +99,15 @@
       else { $("upCheck").disabled = false; if (window.H3StartCheck && r.job.state === "done") window.H3StartCheck.clear("bitgen"); fetch("/api/update/info").then(j).then(function (i) { S.info = i; paintInfo(); }); }
     }).catch(function () { S.timer = setTimeout(follow, 3000); });
   }
+  /** 3.605.0: a tester's update that nobody has signed yet - the files' fingerprint, then your word */
+  var asking = false;
+  function question(q) {
+    if (asking || !window.H3Ask) return; asking = true;
+    window.H3Ask.ok((q.version || "This version") + " is not signed yet: " + q.why + ".\n\nThe fingerprint of its files:\n\n" + q.fingerprint + "\n\nIs it the one you were given with this version? If you were given none, or another, press Cancel: nothing has been changed yet.", "Is this version really ours?")
+      .then(function (yes) { return fetch("/api/update/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yes: yes }) }); }).catch(function () {}).then(function () { asking = false; follow(); });
+  }
   function paintJob() {
+    if (S.job && S.job.ask) question(S.job.ask);
     var J = $("upJob"); if (!J || !S.job) return;
     var k = S.job, head = k.state === "running" ? "⏳ Updating…" : k.state === "done" ? (k.restart ? "✓ Updated " + esc(k.from) + " → " + esc(k.to) + " - restart bitGen Studio to finish" : "✓ Already the newest") : "✗ " + esc(k.error || "the update failed");
     J.innerHTML = '<div class="kv" id="upHead"><b>' + head + '</b></div><div id="upLog">' + (window.H3Prog ? H3Prog.fold(S.lines) : S.lines).map(function (l) { return l.charAt(0) === "!" ? '<span class="e">' + esc(l.slice(2)) + "</span>" : esc(l); }).join("\n") + "</div>";

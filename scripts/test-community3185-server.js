@@ -91,6 +91,11 @@ async function start(env) {
   check("the admin takes Ann off the testers", ok(r) && r.j.tester === false && (await call("me", {}, ann)).j.tester === false && err(await call("release_verdict", { version: "3.188.0", works: true }, ann), 403));
   check("Bob (never asked) stays a member", (await call("me", {}, bob)).j.tester === false);
 
+  // ---- 3.605.0: signatures - an admin hands one in, anybody may read it, and it is the same one
+  { const g = async (v) => { const x = await fetch(BASE + "/api.php?a=signature&v=" + v); return { s: x.status, j: await x.json() }; }, sig = { v: 1, version: "3.186.0", commit: "a".repeat(40), root: "b".repeat(64), at: 1798857538822, key: "0A1B2C3D", sig: "A".repeat(85) + "Q==" };
+    check("a version nobody signed: 404", (await g("3.186.0")).s === 404); check("a member cannot hand a signature in", err(await call("admin_signature", { signature: sig }, bob), 403)); r = await call("admin_signature", { signature: sig }, boss); const back = await g("3.186.0"); check("the admin's is kept and given to anybody, letter for letter, line for line", ok(r) && back.s === 200 && JSON.stringify(back.j.signature) === JSON.stringify(sig), back);
+    check("something else is refused (a wrong root, a time in words, a line end behind the version)", err(await call("admin_signature", { signature: Object.assign({}, sig, { root: "x" }) }, boss), 400) && err(await call("admin_signature", { signature: Object.assign({}, sig, { at: "now" }) }, boss), 400) && err(await call("admin_signature", { signature: Object.assign({}, sig, { version: "3.186.0\n" }) }, boss), 400) && (await g("../x")).s === 400); await call("admin_signature", { signature: Object.assign({}, sig, { at: sig.at + 5 }) }, boss); check("signed again: the newest counts", (await g("3.186.0")).j.signature.at === sig.at + 5); r = await call("admin_testers", {}, boss); check("the admin's list says which are signed", r.j.releases.find((v) => v.version === "3.186.0").signed === true); }
+
   // ---- an older database gains the columns + tables
   php.kill(); await sleep(300);
   const { DatabaseSync } = (() => { try { return require("node:sqlite"); } catch (e) { return {}; } })();

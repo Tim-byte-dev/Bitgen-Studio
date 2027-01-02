@@ -381,6 +381,7 @@ function mount(app) {
   require("./modelMgr").mount(app);     // 2.518.0: the 🧩 Model manager's cards + ✚ New style (lib/modelCards.js)
   require("./extraPaths").mount(app);   // 2.580.0: the Model manager's 📁 Model paths tab (extra_model_paths.yaml groups) + ⟳ Restart ComfyUI
   require("./civitai").mount(app);      // 2.518.0: Civitai search / download into ComfyUI's folders (lib/civitai.js)
+  require("./updateSign").mount(app);   // 3.605.0: the key that signs updates, and the saved API keys carried to another computer
   require("./updater").mount(app);      // 2.540.5: ⟳ Update bitGen Studio from GitHub (lib/updater.js)
   require("./comfyUpdate").mount(app);  // 2.573.0: ⤓ Update ComfyUI (lib/comfyUpdate.js)
   require("./mediaMeta").mount(app);    // 2.575.0: a file's prompt / seed / cfg / steps (lib/mediaMeta.js)

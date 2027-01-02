@@ -61,6 +61,8 @@ const BGC_ACTIONS = [
     'admin_testers' => ['act_admin_testers', true, true, false],
     'admin_tester' => ['act_admin_tester', true, true, false],
     'admin_release' => ['act_admin_release', true, true, false],
+    'signature' => ['act_signature', false, false, true],                            // 3.605.0: signed updates
+    'admin_signature' => ['act_admin_signature', true, true, false],
     // 3.365.0: an admin's confirmed self-test per feature; the website reads them (act_features.php)
     'feature_report' => ['act_feature_report', true, true, false],
     'features_reported' => ['act_features_reported', false, false, true],

@@ -11,7 +11,8 @@ if (!defined('BGC')) { http_response_code(404); exit; }
 // 6: a member suspended for some days (bgc_users.suspended_until) - 2.723.0
 // 7: testers (bgc_users.tester, tester_asked), their verdicts on versions (bgc_verdicts), admin promote / hold (bgc_releases) - 3.185.0
 // 8: a confirmed self-test per feature (bgc_feature_reports) - 3.365.0
-const BGC_SCHEMA = '8';
+// 9: the signature of a version (bgc_signatures) - 3.605.0
+const BGC_SCHEMA = '9';
 
 function db(): PDO
 {
@@ -184,6 +185,8 @@ function db_tables(): array
         'bgc_verdicts' => ['id {PK}, version VARCHAR(20) NOT NULL, user_id BIGINT NOT NULL, ok SMALLINT NOT NULL, note VARCHAR(600) NOT NULL, at BIGINT NOT NULL',
             ['bgc_verdicts_version' => 'version, user_id']],
         'bgc_releases' => ['version VARCHAR(20) NOT NULL PRIMARY KEY, state VARCHAR(10) NOT NULL, by_id BIGINT NULL, at BIGINT NOT NULL', []],
+        // 3.605.0: a version's signature, made on Tim's computer (lib/updateSign.js) - this server only hands it on
+        'bgc_signatures' => ['version VARCHAR(20) NOT NULL PRIMARY KEY, statement VARCHAR(600) NOT NULL, by_id BIGINT NULL, at BIGINT NOT NULL', []],
         // 3.365.0: an admin confirmed (or not) bitGen's self-test of a feature - the newest one per feature (act_features.php)
         'bgc_feature_reports' => ['id {PK}, feature VARCHAR(120) NOT NULL, version VARCHAR(20) NOT NULL, ok SMALLINT NOT NULL, item VARCHAR(80) NOT NULL, '
             . 'note VARCHAR(600) NOT NULL, by_id BIGINT NULL, at BIGINT NOT NULL', ['bgc_feature_reports_feature' => 'feature']],

@@ -82,7 +82,7 @@ const wait = async (f, ms) => { for (let i = 0; i < (ms || 20000) / 50 && !f(); 
     const urls = [];
     const download = async (url, dest) => { urls.push(url); fs.writeFileSync(dest, zipBuf); return { ok: true }; };
     U._reset();
-    U.start({ base: zi, download, run: async () => 0 });
+    U.start({ base: zi, download, run: async () => 0, noGate: true, getJson: async () => ({ status: 404 }) });   // no stable branch on this "GitHub" - not the real one asked
     await wait(() => U.job().state !== "running");
     const ZJ = U.job();
     check("update (zip): GitHub's zip of the branch (codeload) over the app - 2.540.4 -> 2.540.5, the changed files written (package.json, server.js, lib/new.js), the same one skipped",

@@ -105,7 +105,7 @@ const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2
   // the Community
   const D = rd("community/lib/dispatch.php"), AF = rd("community/lib/act_features.php");
   check("the Community: feature_report (sign-in, admins only), features_reported (no sign-in, GET too); schema 8 with bgc_feature_reports; lib/community.js allows them",
-    /'feature_report' => \['act_feature_report', true, true, false\]/.test(D) && /'features_reported' => \['act_features_reported', false, false, true\]/.test(D) && /'features_reported'\], true\)/.test(rd("community/api.php")) && /BGC_SCHEMA = '8'/.test(rd("community/lib/db.php")) && /bgc_feature_reports/.test(rd("community/lib/db.php")) && /act_features\.php/.test(rd("community/lib/boot.php")) && require(path.join(ROOT, "lib", "community.js")).ACTIONS.includes("feature_report") && /DELETE FROM bgc_feature_reports WHERE feature = \?/.test(AF));
+    /'feature_report' => \['act_feature_report', true, true, false\]/.test(D) && /'features_reported' => \['act_features_reported', false, false, true\]/.test(D) && /'features_reported'(, 'signature')?\], true\)/.test(rd("community/api.php")) && /BGC_SCHEMA = '([89]|\d\d)'/.test(rd("community/lib/db.php")) && /bgc_feature_reports/.test(rd("community/lib/db.php")) && /act_features\.php/.test(rd("community/lib/boot.php")) && require(path.join(ROOT, "lib", "community.js")).ACTIONS.includes("feature_report") && /DELETE FROM bgc_feature_reports WHERE feature = \?/.test(AF));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("FAIL: the test ran - " + (e.stack || e)); console.log("\nRESULT: " + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); });

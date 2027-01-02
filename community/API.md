@@ -108,3 +108,5 @@ admin). Schema 7 adds `bgc_users.tester`, `bgc_users.tester_asked`, `bgc_verdict
 | admin_testers | `{}` | `{testers[], admins[], asked[], releases[] (the 12 newest, tallied), verified}` (admins) |
 | admin_tester | `{handle, tester}` | `{handle, tester}` (admins) - make a tester / take them off; answers their request |
 | admin_release | `{version, state}` | `{release, verified}` (admins) - `promote` (release it now), `hold` (keep it back - stable moves back to the newest verified one), `clear` (back to the testers) |
+| signature | `{version}` | `{signature}` - no sign-in, GET too (`?a=signature&v=3.606.0`); 404 = not signed. 3.605.0: every bitGen Studio checks it itself before it changes a file |
+| admin_signature | `{signature: {v, version, commit, root, at, key, sig}}` | `{version, signed}` (admins) - made on the signing computer; the server has no key |

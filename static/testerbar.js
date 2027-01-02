@@ -67,6 +67,9 @@
       const j = await call("release_verdict", { version: S.version, works, note: note.value.trim() });
       if (!j.ok) { $("tbMsg").textContent = "✗ " + (j.error || "not sent"); return; }
       S.release = j.release; S.verified = j.verified; paintBtn(); open();
+      // 3.605.0: a version goes to everybody checked AND signed; on the computer with the key the ✓ goes straight on to the signature
+      const sg = window.H3Secure ? await H3Secure.signInfo() : {};
+      if (works && j.release.verified && sg.on) { let w = ""; const done = sg.has && await H3Secure.sign(S.version, call, (t) => { w = t; }); $("tbMsg").textContent = done ? "✓ thanks - checked and signed, " + S.version + " goes to everyone (within ~30 minutes)" : "✓ thanks - checked. " + (w || "It goes to everyone once it is signed" + (sg.has ? ": 💬 Community ▸ 🧪 ▸ Release now" : "")); return; }
       $("tbMsg").textContent = works ? (j.release.verified ? "✓ thanks - " + S.version + " goes to everyone (within ~30 minutes)" : "✓ thanks - kept") : "✗ thanks - " + S.version + " is held back; 🐞 to say what broke";
     };
     const box = el("div", { id: "tbBox", role: "dialog", "aria-label": "Does this version work?" }, [

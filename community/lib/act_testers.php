@@ -13,7 +13,7 @@
 declare(strict_types=1);
 if (!defined('BGC')) { http_response_code(404); exit; }
 
-const BGC_VERSION_RE = '/^\d{1,4}\.\d{1,4}\.\d{1,4}$/';
+const BGC_VERSION_RE = '/^\d{1,4}\.\d{1,4}\.\d{1,4}$/D';
 
 function is_tester(array $u): bool
 {
@@ -128,7 +128,7 @@ function act_admin_testers(array $b, array $me): array
     ));
     usort($vs, static fn ($a, $c) => version_key($c) <=> version_key($a));
     $rel = [];
-    foreach (array_slice($vs, 0, 12) as $v) { $t = release_tally($v); $rel[] = $t + ['verified' => release_is_verified($t)]; }
+    foreach (array_slice($vs, 0, 12) as $v) { $t = release_tally($v); $rel[] = $t + ['verified' => release_is_verified($t), 'signed' => q_val('SELECT version FROM bgc_signatures WHERE version = ?', [$v]) !== null]; }
     return ['testers' => $testers, 'admins' => array_values($admins), 'asked' => $asked, 'releases' => $rel, 'verified' => verified_now()];
 }
 
@@ -155,4 +155,33 @@ function act_admin_release(array $b, array $me): array
     });
     $t = release_tally($version);
     return ['release' => $t + ['verified' => release_is_verified($t)], 'verified' => verified_now()];
+}
+
+/* ---------------- 3.605.0 (Tim: "can we have digital signing in place so if git gets hacked it doesn't hack everyone"): THE SIGNATURES. This
+ * server only hands them on: it has no key and cannot make one. Each bitGen Studio checks the signature itself (lib/updateSign.js) before it
+ * changes a file - so whoever owned this server too could stop updates, not send false ones. */
+
+/** admins: {signature: {v, version, commit, root, at, key, sig}} - one per version, the newest counts */
+function act_admin_signature(array $b, array $me): array
+{
+    $s = $b['signature'] ?? null;
+    if (!is_array($s) || ($s['v'] ?? null) !== 1) throw new ApiError(400, '"signature" is missing.');
+    $version = v_version($s);
+    $re = ['commit' => '/^[0-9a-f]{40,64}$/', 'root' => '/^[0-9a-f]{64}$/', 'key' => '/^[0-9A-F]{8}$/', 'sig' => '#^[A-Za-z0-9+/]{86}==$#'];
+    foreach ($re as $k => $r) if (!is_string($s[$k] ?? null) || !preg_match($r . 'D', $s[$k])) throw new ApiError(400, 'This is not a signature of an update ("' . $k . '").');
+    if (!is_int($s['at'] ?? null) || $s['at'] <= 0) throw new ApiError(400, 'This is not a signature of an update ("at").');
+    $j = json_encode(['v' => 1, 'version' => $version, 'commit' => $s['commit'], 'root' => $s['root'], 'at' => $s['at'], 'key' => $s['key'], 'sig' => $s['sig']], JSON_UNESCAPED_SLASHES);
+    db_tx(static function () use ($version, $j, $me): void {
+        q('DELETE FROM bgc_signatures WHERE version = ?', [$version]);
+        q('INSERT INTO bgc_signatures (version, statement, by_id, at) VALUES (?, ?, ?, ?)', [$version, $j, (int) $me['id'], now_ms()]);
+    });
+    return ['version' => $version, 'signed' => true];
+}
+
+/** anyone (GET too, ?a=signature&v=3.606.0): a version's signature | 404 */
+function act_signature(array $b, ?array $me): array
+{
+    $j = q_val('SELECT statement FROM bgc_signatures WHERE version = ?', [v_version($b)]);
+    if (!is_string($j) || $j === '') throw new ApiError(404, 'This version is not signed.');
+    return ['signature' => json_decode($j, true)];
 }

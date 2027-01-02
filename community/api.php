@@ -21,12 +21,12 @@ function bgc_main(): void
         $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         // GET only for info, so opening the address in a browser shows the server is alive - and (3.185.0) verified, the
         // newest version the testers passed (the repo's GitHub job reads it)
-        if ($method !== 'POST' && !($method === 'GET' && in_array($action, ['info', 'verified', 'features_reported'], true))) {
+        if ($method !== 'POST' && !($method === 'GET' && in_array($action, ['info', 'verified', 'features_reported', 'signature'], true))) {
             header('Allow: POST');
             throw new ApiError(405, 'Use POST.');
         }
         bgc_require_https();
-        $body = $method === 'POST' ? bgc_read_body(in_array($action, ['bug_report', 'pack_upload'], true) ? BGC_MAX_BUG_BODY : BGC_MAX_BODY) : [];
+        $body = $method === 'POST' ? bgc_read_body(in_array($action, ['bug_report', 'pack_upload'], true) ? BGC_MAX_BUG_BODY : BGC_MAX_BODY) : ($action === 'signature' ? ['version' => $_GET['v'] ?? null] : []);
         bgc_reply(200, ['ok' => true] + bgc_dispatch($action, $body));
     } catch (ApiError $e) {
         bgc_reply($e->status, ['ok' => false, 'error' => $e->getMessage()] + $e->extra);

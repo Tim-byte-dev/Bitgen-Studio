@@ -356,7 +356,14 @@
       const paintTesters = () => call("admin_testers").then((j) => {
         tb.textContent = ""; if (!j || !j.ok) { tb.appendChild(el("div", { class: "hint", text: (j && j.error) || "the server does not know testers yet - put its 3.185.0 files on the website" })); return; }
         const set = async (handle, on) => { const x = await call("admin_tester", { handle, tester: on }); if (x.ok && S.testers) { if (x.tester) S.testers.on.add(handle); else S.testers.on.delete(handle); } say(x.ok ? (on ? "@" + handle + " is a tester" : "@" + handle + " is not a tester") : x.error, !x.ok); paintTesters(); };
-        const rel = async (version, state) => { const x = await call("admin_release", { version, state }); say(x.ok ? version + ": " + state + (x.verified ? " - verified now: " + x.verified.version : "") : x.error, !x.ok); paintTesters(); };
+        const rel = async (version, state) => {
+          // 3.605.0: once updates must be signed, a version goes to everybody with the signature made on this computer (static/secure.js)
+          const sg = window.H3Secure ? await H3Secure.signInfo() : {};
+          if (state === "promote" && sg.on) { if (!sg.has) return say("a version is released on the computer that has the signing key", true); if (!(await H3Secure.sign(version, call, say))) return; }
+          const x = await call("admin_release", { version, state }); say(x.ok ? version + ": " + state + (x.verified ? " - verified now: " + x.verified.version : "") : x.error, !x.ok);
+          if (x.ok && state === "hold" && x.verified && sg.on && sg.has) await H3Secure.sign(x.verified.version, call, say, version + " is held back, so everybody goes back to " + x.verified.version + ". For that it has to be signed again.");
+          paintTesters(); };
+        if (window.H3Secure) tb.append(el("div", { style: "font-weight:600;margin:4px 0", text: "✍ Signing" }), H3Secure.signBox(say));
         tb.appendChild(el("div", { class: "hint", "data-verified": j.verified ? j.verified.version : "", text: j.verified ? "Everyone gets: " + j.verified.version + " (the newest verified)" : "Nothing verified yet - everyone stays on what they have" }));
         for (const a of j.asked || []) tb.appendChild(el("div", { class: "cmm", "data-asked": a.handle }, [el("span", { "data-noi18n": true, text: "@" + a.handle + " (" + a.display + ") asks to be a tester " }),
           el("span", { class: "rowbtns", style: "gap:4px" }, [btn("Make a tester", "They get every new version first", () => set(a.handle, true), ""), btn("No", "Their request goes away", () => set(a.handle, false))])]));
@@ -378,7 +385,7 @@
           btn("Release now", "Everyone gets this version", () => { const v = vIn.value.trim(); if (!/^\d+\.\d+\.\d+$/.test(v)) return say("type a version like 3.247.0", true); rel(v, "promote"); }, ""),
           btn("Hold back", "Nobody else gets this version", () => { const v = vIn.value.trim(); if (!/^\d+\.\d+\.\d+$/.test(v)) return say("type a version like 3.247.0", true); rel(v, "hold"); })]));
         for (const r of j.releases || []) tb.appendChild(el("div", { class: "cmm", "data-release": r.version }, [
-          el("div", { "data-noi18n": true, text: r.version + "  ✓ " + r.ok + "  ✗ " + r.broken + (r.state ? "  · " + r.state : "") + (r.verified ? "  · verified" : "") }),
+          el("div", { "data-noi18n": true, text: r.version + "  ✓ " + r.ok + "  ✗ " + r.broken + (r.state ? "  · " + r.state : "") + (r.verified ? "  · verified" : "") + (r.signed ? "  · ✍ signed" : "") }),
           ...(r.notes || []).filter((n) => n.note).slice(0, 3).map((n) => el("div", { class: "hint", "data-noi18n": true, text: (n.ok ? "✓ " : "✗ ") + "@" + n.handle + ": " + n.note })),
           el("div", { class: "rowbtns", style: "gap:4px;margin-top:4px" }, [btn("Release now", "Everyone gets it (an urgent fix) - without a tester's ✓", () => rel(r.version, "promote")),
             btn("Hold back", "Nobody else gets it - stable goes back to the newest verified one", () => rel(r.version, "hold")), r.state ? btn("Leave to the testers", "Undo Release now / Hold back", () => rel(r.version, "clear")) : null])]));
