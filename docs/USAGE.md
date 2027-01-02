@@ -17430,6 +17430,13 @@ Also new: two round bars of the same thickness that meet at a bend can be joined
 - **Add-ons** can keep the keyboard for themselves while you work in them: a letter pressed there no longer opens a docker of bitGen's. For whoever writes one: put `data-own-keys="1"` on the part that takes the keys.
 - **Solids for add-ons:** `lib/buildNode.js` gives the triangles of every solid, as fine as asked (`run(text, {mesh: {tolerance, angle}})`).
 
+## 🧊 Solids that stay solid, and a stress test that knows its parts (3.607.0)
+
+- **◜ Fillet, ◺ Chamfer, ▢ Shell:** a radius, a bevel or a wall that has no room in the part could give back a body with a hole in it, without a word. Now bitGen looks at the result: it says the most that fits ("a radius of 46 mm has no room here: the most that fits is 39.5 mm"). An older drawing with such an edge is mended by that size the next time the part is built.
+- **💨 Tests ▸ 🏋 Stress** knows its parts by number, not by name. A group and one of its parts often share a name, and the group was always taken. Now the list shows both (⚙ with its number of parts, and the one part), a part you click is that part, and renaming changes nothing. An older drawing whose name can mean two things asks which one is meant before it runs.
+- **Before you run it:** click a part under Carry or Held by to see it lit up in the drawing. What holds it is listed part by part.
+- **The last result stays with the drawing** (also in the .bgs): how much of its limit, held by what, how fine, and whether the drawing has changed since.
+
 ### 🎬 Timeline: a title that slams in (3.567.0)
 
 1. Put the marker where the title starts, press **T** and click the picture. A film that fills the picture is the background: the text goes over it. A smaller thing under the pointer is picked instead.

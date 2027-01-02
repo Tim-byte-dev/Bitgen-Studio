@@ -555,6 +555,22 @@
   /** 3.146.0: the edges picked on the canvas, found again (the nearest edge to each picked middle) -> an EdgeFinder filter */
   /** 3.488.0: a chamfer with two distances - Distance along the face nearest "up" (the side the solid grew toward; ⇄ flip = the other
    *  face), the second distance along the other face of each edge (OpenCascade's two-distance chamfer - each edge measured from one face) */
+  /* ---- 3.607.0: IS IT STILL A SOLID? Found by an independent check of a drawing (Tim, 2 Jan 2027): three tyres had open edges. A radius wider than the part has room for is
+     sometimes not refused by OpenCascade: it hands back a body whose faces cross and do not close (46 mm round a ring 79 mm wide), now and then one that closes and holds MORE than
+     before (70 mm). Only "the volume has changed" was asked, so it was taken. The same with bevels and with walls. */
+  /** closed, no face missing or crossing (OpenCascade's own check); a check that cannot be made says yes */
+  function sound(R, s) { const oc = R.getOC(); let an = null; try { an = new oc.BRepCheck_Analyzer(s.wrapped, true, false); return !!an.IsValid(); } catch (e) { return true; } finally { if (an) an.delete(); } }
+  /** edges rounded or bevelled: make(k) does it at k times the size that was asked. -> {out, k}: k = 1 as asked, less = the most there is room for, null = nothing came of it.
+      A body that was not closed before is not held to it (a STEP file with faults of its own). */
+  function rounded(R, body, make) {
+    const v0 = R.measureVolume(body), was = sound(R, body), one = (k) => { let s = null; try { s = make(k); } catch (e) { return null; } return s && (!was || sound(R, s)) ? s : null; }, grown = (s) => R.measureVolume(s) > v0 * (1 + 1e-6);
+    const out = make(1); if (!out) return { out: null, k: null }; let good = !was || sound(R, out); if (good && was && grown(out)) good = [0.85, 0.7, 0.55].every((k) => one(k));   // more than before is right in an inner corner; where a smaller radius already breaks, it is not
+    if (good) return { out, k: 1 }; let a = 0, b = 1, best = null; for (let i = 0; i < 9; i++) { const k = (a + b) / 2, s = one(k); if (s && !(grown(s) && !one(k * 0.7))) { a = k; best = s; } else b = k; }
+    if (!best) return { out: null, k: null }; return { out: best, k: a };
+  }
+  /** a size in three figures, rounded down: what is said and what is made are the same number */
+  const figure = (v) => { if (!(v > 0)) return 0; const p = Math.pow(10, Math.floor(Math.log10(v)) - 2); return +(Math.floor(v / p + 1e-9) * p).toPrecision(6); };
+  const tooBig = (what, asked, most) => (what === "fillet" ? "a radius of " : "a bevel of ") + asked + " mm has no room here: the most that fits is " + most + " mm";
   function twoDistChamfer(R, body, op, sel) {
     const ef = sel(new R.EdgeFinder()), faces = body.faces;
     const nz = (f) => { try { const n = f.normalAt(); return Array.isArray(n) ? n[2] : n.z; } catch (e) { return 0; } };
@@ -1708,7 +1724,9 @@
         else if (op.op === "fillet" || op.op === "chamfer") {
           // 3.163.0: a round / bevel that changed nothing (no edges of that kind, or OpenCascade gave the solid back) - said so
           const v0 = R.measureVolume(body), sel = op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body, op.up);
-          const out = op.op === "fillet" ? body.fillet(op.radius, sel) : op.dist2 != null ? twoDistChamfer(R, body, op, sel) : body.chamfer(op.dist, sel);   // 3.488.0
+          const make = (k) => (op.op === "fillet" ? body.fillet(op.radius * k, sel) : op.dist2 != null ? twoDistChamfer(R, body, Object.assign({}, op, { dist: op.dist * k, dist2: op.dist2 * k }), sel) : body.chamfer(op.dist * k, sel));   // 3.488.0
+          const ask = op.op === "fillet" ? op.radius : op.dist; let { out, k } = rounded(R, body, make); if (k == null && out === null) { if (make(1)) throw new Error(WHYNOT[op.op]); }
+          if (out && k < 1) { const most = figure(ask * k), s = make(most / ask); if (s && sound(R, s)) out = s; warnings.push({ id: op.id, op: op.op, msg: tooBig(op.op, ask, most) + (op.op === "fillet" ? ", so it is rounded by that" : ", so it is bevelled by that") }); }   // 3.607.0: an older drawing keeps its round edge, and stays a solid
           if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error("no " + (op.edges === "all" ? "" : op.edges + " ") + "edges were " + (op.op === "fillet" ? "rounded" : "bevelled") + " - pick other edges");
           body = out;
         }
@@ -1729,7 +1747,7 @@
           const [z0, z1] = zRange(body), v0 = R.measureVolume(body), U = upOf(op.up, body);
           const out = body.shell(op.thick, (f) => (U ? f.inPlane(U.pl, op.face === "bottom" ? U.lo : U.hi) : f.inPlane("XY", op.face === "bottom" ? z0 : z1)));
           // 3.163.0: OpenCascade can hand the solid back UNCHANGED instead of failing (a chamfer round the open face …) - said so
-          if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-7) throw new Error(WHYNOT.shell);
+          if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-7 || (sound(R, body) && !sound(R, out))) throw new Error(WHYNOT.shell);   // 3.607.0: + still a solid
           body = out;
         }
       } catch (e) { warnings.push({ id: op.id, op: op.op, msg: whyNot(op.op, e) }); }
@@ -1785,7 +1803,7 @@
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { kept: { KEEP, KS, KEPT, forget, stepKeys }, edgeLinesOf, sureJoin, sureBool, unmesh, flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { sound, rounded, figure, tooBig, kept: { KEEP, KS, KEPT, forget, stepKeys }, edgeLinesOf, sureJoin, sureBool, unmesh, flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

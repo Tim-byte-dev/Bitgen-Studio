@@ -5,6 +5,8 @@
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
   M("3.606.0", "pipe-place", "test-pipe606-ui (two pipes built beside other solids, read back)");
+  M("3.607.0", "round-fits", "test-sound607 (rings and plates rounded, bevelled and hollowed past their room: closed, and the most that fits is said)");
+  M("3.607.0", "stress-which", "test-labref607-ui (a group and a part of one name: asked, chosen, shown, run both ways)");
   M("3.605.0", "keys-after-update", "test-keylock605 (here, and on a real Windows and a real Mac at GitHub) and the update tried on a copy - your own keys are only on your computer");
   M("3.605.0", "phone-still", "test-phonemay605 and the older phone tests (every address the app uses) - a real phone is needed for the rest");
   M("3.605.0", "bas-history", "test-bashistory605 (400 made-up businesses) - your own books and lodged figures are only on your computer");
