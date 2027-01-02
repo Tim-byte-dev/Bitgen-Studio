@@ -96,7 +96,7 @@
     const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${speaks(n)} is typing`, go) : await go();
     if (j.speaks) SPEAKS[j.name || n] = j.speaks;
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
-    T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
+    T.push({ role: "user", content: t }, { role: "assistant", content: j.reply }); if (j.away && typeof root.chatAdd === "function") root.setTimeout(() => { const x = root.chatAdd("assistant", j.away), w = x && x.querySelector(".who"); if (w) w.textContent = "🔒"; }, 400);   // 3.605.0: 🔒 her model is not on this computer
     if (T.length > 40) T.splice(0, T.length - 40);
     // 3.438.0 📔 "let's look at your album": its album opens (static/charalbum.js) as its answer comes
     if (j.album && root.H3CharAlbum) root.setTimeout(() => { root.H3CharAlbum.open(j.album.name || n).catch(() => {}); }, 300);

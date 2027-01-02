@@ -7,8 +7,9 @@
 function mount(app, o) {
   const A = () => require("../lib/aboutYou"), core = () => require("../lib/core"), project = (o && o.project) || (() => { return core().getProject() || "default"; });
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req.body || {})); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message || String(e) }); } };
-  app.get("/api/aboutyou", wrap(() => A().state()));
-  app.post("/api/aboutyou/set", wrap((b) => A().set(b)));
+  const PH = () => require("../lib/privateHome"), here = (s) => Object.assign(s, { personal: PH().allowed() });   // 3.605.0: personal = may mail, calendar and texts go to a model that is not on this computer
+  app.get("/api/aboutyou", wrap(() => here(A().state())));
+  app.post("/api/aboutyou/set", wrap((b) => { if (b.personal != null) PH().set(b.personal === true); return here(A().set(b)); }));
   app.post("/api/aboutyou/answer", wrap((b) => A().answer(core(), { id: b.id, a: b.a, skip: !!b.skip, llm: b.llm })));
   app.post("/api/aboutyou/back", wrap(() => A().back()));
   app.post("/api/aboutyou/more", wrap((b) => A().more(core(), { llm: b.llm })));
