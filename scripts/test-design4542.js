@@ -50,7 +50,7 @@ const BRIEF = "An A3 poster (297x420 mm) for print. Brand: Tiger Art. Website: '
     check("the ✨ Assistant's plan runs on the model it is given (else the prompt docker's, as before)", seen[0].llm_file === "qwen3.8-27b.gguf" && !("llm_file" in seen[1]), seen.map((o) => o.llm_file));
     const pa = fs.readFileSync(path.join(ROOT, "ext", "imageeditdock", "pcassist.js"), "utf8"), pg = fs.readFileSync(path.join(ROOT, "ext", "imageeditdock", "pcagent.js"), "utf8"), ga = fs.readFileSync(path.join(ROOT, "lib", "goalAgent.js"), "utf8");
     check("the page passes it through (pcagent -> E.assist.ask(text, {llm_file}) -> the request)", /E\.assist\.ask\(String\(x\.text \|\| ""\), \{ llm_file: x\.llm_file \|\| "" \}\)/.test(pg) && /llmFile \? \{ llm_file: llmFile \} : \{\}/.test(pa));
-    check("a 🎯 goal waits 5 minutes for an app action (was 60 s)", /const APP_WAIT = 5 \* 60000;/.test(ga) && /agentTools"\)\.ask\(d, APP_WAIT\)/.test(ga) && !/ask\(d, 60000\)/.test(ga));
+    check("a 🎯 goal waits 5 minutes for an app action (was 60 s)", /const APP_WAIT = 5 \* 60000;/.test(ga) && /agentTools"\)\.ask\(d, APP_WAIT, o\.owner\)/.test(ga) && !/ask\(d, 60000\)/.test(ga));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   THEMES.put();
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

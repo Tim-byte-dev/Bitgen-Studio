@@ -66,6 +66,11 @@
     return ask({ title: "✍ Sign " + version, text: [why || "With your signature every bitGen Studio can take this version.", "The fingerprint of its " + l.files + " files:"], print: l.fingerprint, after: ["Is it the one you were given with this version? If not, press Cancel: somebody may have changed the files on GitHub."], ok: "It is the same - sign", label: "The signing key's password", go: async (p) => {
       const j = await api("/api/update/sign/do", { version, pass: p, root: l.root }); if (j.error) return j.error; const x = await call("admin_signature", { signature: j.signature }); return x.ok ? "" : /unknown action/i.test(x.error || "") ? "the website does not know signatures yet - press Update on its admin page first" : x.error || "the website did not take it"; } });
   }
+  /* ---------------- your own page in a preview: at its own address, in a box that is not the studio (lib/pageGuard.js) */
+  window.H3Preview = { show: (frame, html) => api("/api/preview-doc", { html }).then((j) => { frame.removeAttribute("srcdoc"); if (j.url) frame.src = j.url; return j; }) };
+  // the ? of a docker: no handler in the markup (the page does not run those)
+  document.addEventListener("click", (e) => { const h = e.target && e.target.closest && e.target.closest("[data-h3help]"); if (h && window.H3Help) { e.stopPropagation(); e.preventDefault(); window.H3Help.open(h.dataset.h3help); } }, true);
+  document.addEventListener("change", (e) => { const n = e.target && e.target.dataset && e.target.dataset.onchange; if (n === "ltxModePaint" && typeof window.ltxModePaint === "function") window.ltxModePaint(); });
   window.H3Secure = { ask, signBox, sign, signInfo };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

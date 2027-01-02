@@ -151,7 +151,7 @@
                    Auto picks it from what the reference dock holds -->
               <select id="ltxModeSel" hidden style="margin-left:4px;max-width:190px"
                 title="LTX 2.5 mode - Auto picks from the reference dock: a video = style transfer; with an audio: 1 picture = lipsync, 2 = first/last lipsync, 3 = first/middle/last, none = audio to video; without: 1 picture = image to video (first frame), 2 = first/last frame, none = text. LTX 2.3: a video = 3D render -> real (3DREAL), 2 pictures = first/last, 1 = image to video, none = text"
-                aria-label="LTX mode" onchange="window.ltxModePaint && ltxModePaint()">
+                aria-label="LTX mode" data-onchange="ltxModePaint">
                 <option value="auto">LTX: Auto (from the references)</option>
                 <option value="t2v">Text to video</option>
                 <option value="i2v">Image to video (picture 1 = first frame)</option>
@@ -170,7 +170,7 @@
               <!-- 2.402.0: LTX 2.3's 3DREAL IC-LoRA variant (fal/LTX-2.3-3DREAL-LoRA) -->
               <select id="ltx3dSel" hidden style="margin-left:4px;max-width:170px"
                 title="fal's 3DREAL LoRA (render -> photoreal): strong-v2 = newest (multi-scene, audio, faces), strong = a harder photoreal push, light = faithful / gentle. Auto = the newest one in ComfyUI's loras"
-                aria-label="3DREAL variant" onchange="window.ltxModePaint && ltxModePaint()">
+                aria-label="3DREAL variant" data-onchange="ltxModePaint">
                 <option value="">3DREAL: Auto</option>
                 <option value="3DREAL-strong-v2.safetensors">3DREAL: strong v2</option>
                 <option value="3DREAL-strong.safetensors">3DREAL: strong</option>

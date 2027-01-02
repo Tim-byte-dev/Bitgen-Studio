@@ -125,7 +125,7 @@
     if (!a || !f) { v.innerHTML = `<div class="cdempty">Code the chat writes shows here - each fenced block is a file. Turn on 💻 in the Prompt docker so the LLM writes apps as files (they run here with ▶ Preview); 🎮 lets it work in Unreal Engine 5.8 and draw Blueprint graphs.</div>`; return; }
     if (mode === "preview" && hasApp) {
       v.innerHTML = ""; const fr = doc.createElement("iframe"); fr.className = "cdframe"; fr.id = "cdFrame"; fr.setAttribute("sandbox", "allow-scripts allow-forms allow-modals");
-      fr.setAttribute("title", "The app, running"); fr.srcdoc = previewDoc(a.files); v.appendChild(fr); return;
+      fr.setAttribute("title", "The app, running"); v.appendChild(fr); root.H3Preview.show(fr, previewDoc(a.files)); return;
     }
     if (mode === "graph" && f.kind === "blueprint" && root.H3Blueprint) {
       const r = root.H3Blueprint.parse(f.text);

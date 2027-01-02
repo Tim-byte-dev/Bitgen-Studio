@@ -50,18 +50,21 @@
     }
     return m;
   }
-  async function inflateRaw(data) {
+  /** 3.605.0 (BG-A07): max = what the entry says it is - it stops there (a few KB can swell to gigabytes) */
+  async function inflateRaw(data, max) {
+    const big = () => new Error("larger than it says it is");
     if (typeof root.DecompressionStream === "function") {
-      const ds = new root.DecompressionStream("deflate-raw"), w = ds.writable.getWriter(); w.write(data); w.close();
-      return new Uint8Array(await new root.Response(ds.readable).arrayBuffer());
+      const ds = new root.DecompressionStream("deflate-raw"), w = ds.writable.getWriter(); w.write(data).catch(() => {}); w.close().catch(() => {});
+      if (max == null) return new Uint8Array(await new root.Response(ds.readable).arrayBuffer());
+      const r = ds.readable.getReader(), out = new Uint8Array(max); let n = 0; for (;;) { const q = await r.read(); if (q.done) break; if (n + q.value.length > max) { r.cancel().catch(() => {}); throw big(); } out.set(q.value, n); n += q.value.length; } return n === max ? out : out.subarray(0, n);
     }
-    if (typeof require === "function") return new Uint8Array(require("zlib").inflateRawSync(Buffer.from(data)));
+    if (typeof require === "function") { try { return new Uint8Array(require("zlib").inflateRawSync(Buffer.from(data), max == null ? {} : { maxOutputLength: Math.max(1, max) })); } catch (e) { throw /maxOutputLength|larger than/i.test(String(e.message)) || e.code === "ERR_BUFFER_TOO_LARGE" ? big() : e; } }
     throw new Error("this browser can not inflate");
   }
   async function unzipAsync(u8) {
-    const m = new Map();
-    for (const e of entries(u8)) {
-      const d = e.method === 0 ? e.data : e.method === 8 ? await inflateRaw(e.data) : null;
+    const m = new Map(), E = entries(u8), all = E.reduce((a, e) => a + (e.method === 8 ? e.size : e.data.length), 0); if (E.length > 20000 || all > 6e9) throw new Error("the file is too large to open here");
+    for (const e of E) {
+      let d; try { d = e.method === 0 ? e.data : e.method === 8 ? await inflateRaw(e.data, e.size) : null; } catch (x) { throw new Error(e.name + ": " + x.message); }
       if (!d) throw new Error(e.name + ": an unknown compression");
       if (crc32(d) !== e.crc) throw new Error(e.name + ": damaged (CRC)");
       m.set(e.name, d);

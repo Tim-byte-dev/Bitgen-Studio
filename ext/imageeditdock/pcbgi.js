@@ -236,6 +236,8 @@
       if (+rootEl.attrs.version > VERSION) throw new Error(`written by a newer bitGen (file version ${rootEl.attrs.version})`);
       const m = X.fromXml(X.child(rootEl, "document") || rootEl);
       if (!m || !(m.w > 0) || !(m.h > 0) || !Array.isArray(m.layers)) throw new Error("the .bgi has no document");
+      // 3.605.0 (BG-A07): colours are colours, no markup that runs, sizes a computer can hold - before one thing of it is used
+      const C = win.BgClean; if (C) { C.data(m); C.size(m.w, m.h); if (m.layers.length > 4000) throw new Error("the .bgi is too large to open here: " + m.layers.length + " layers"); for (const L of m.layers) if (L && L.cw && L.ch) C.size(L.cw, L.ch, "the layer " + (L.name || "")); for (const s of m.smart || []) { C.size(s.w, s.h, "a smart object"); if (s.doc) C.size(s.doc.w, s.doc.h, "a smart object"); } }
       const SM = E.smart || {};
       // liquify fields + smart contents first: the smart layers draw from them
       for (const f of m.fields || []) {

@@ -446,7 +446,9 @@ function mount(app) {
   // or deleting one takes effect on the next reload, no restart.
   app.use("/ext", express.static(path.join(core.BASE, "ext"), NO_CACHE));
   // 2.381.0: the page carries docker_status.json in its head (window.H3_DOCK_STATUS) - the layout is loaded first
-  app.get("/", (_req, res) => res.type("html").send(require("./dockerStatus").page(extensions.pageHtml())));
+  // 3.605.0 (BG-A07): the page runs its own scripts only; a project's .svg / .html opened in a tab is no program of the studio's (lib/pageGuard.js)
+  const PG = require("../lib/pageGuard"); app.use(["/outputs", "/passets", "/projrefs"], PG.files); PG.previews(app);
+  app.get("/", (_req, res) => PG.page(res, require("./dockerStatus").page(extensions.pageHtml())));
   app.get("/api/extensions", (_req, res) => res.json({ extensions:
     extensions.list().map((e) => ({ id: e.id, name: e.name, order: e.order,
       html: !!e.html, scripts: e.scripts })) }));

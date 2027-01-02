@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
     check("alive on an ask that is gone: false", A.alive(id2) === false && A.alive("nope") === false);
     const W = fs.readFileSync(path.join(ROOT, "routes", "webSearch.js"), "utf8"), AG = fs.readFileSync(path.join(ROOT, "routes", "agent.js"), "utf8"), PA = fs.readFileSync(path.join(ROOT, "ext", "promptdock", "ptapp.js"), "utf8");
     check("a chat's app actions: 5 minutes (was 60 s); POST /api/agent/alive; the page beats every 15 s while it works and stops after",
-      /o\.appRun = \(d\) => require\("\.\.\/lib\/agentTools"\)\.ask\(d, 5 \* 60000\)/.test(W) && !/ask\(d, 60000\)/.test(W) && /app\.post\("\/api\/agent\/alive"/.test(AG)
+      /o\.appRun = \(d\) => asker\(d, 5 \* 60000\)/.test(W) && !/ask\(d, 60000\)/.test(W) && /app\.post\("\/api\/agent\/alive"/.test(AG)
       && /setInterval\(\(\) => \{ post\("\/api\/agent\/alive", \{ id: a\.id \}\)/.test(PA) && /finally \{ root\.clearInterval\(beat\); \}/.test(PA));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

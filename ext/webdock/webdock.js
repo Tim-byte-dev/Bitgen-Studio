@@ -205,7 +205,7 @@
   function paintPrev() {
     const f = $("wbPrev"); f.style.width = St.prevW;
     const p = St.path && (isHtml(St.path) || isPic(St.path)) ? St.path : "index.html";
-    if (St.dirty && isHtml(St.path)) { f.removeAttribute("src"); f.srcdoc = withBase(St.text, St.path); $("wbPrevNote").textContent = "showing your unsaved changes - 💾 Save to keep them"; }
+    if (St.dirty && isHtml(St.path)) { root.H3Preview.show(f, withBase(St.text, St.path)); $("wbPrevNote").textContent = "showing your unsaved changes - 💾 Save to keep them"; }
     else { f.removeAttribute("srcdoc"); f.src = "/web-preview/" + p.split("/").map(encodeURIComponent).join("/") + "?v=" + Date.now(); $("wbPrevNote").textContent = p; }
   }
 
