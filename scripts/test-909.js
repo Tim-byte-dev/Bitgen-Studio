@@ -45,13 +45,13 @@ try {
   check("another origin gets no CORS answer", !o.headers["Access-Control-Allow-Origin"], o.headers);
   const pr = R.mintPairing(), red = R.redeem(pr.code, "Pixel (bitGen app)", "192.168.1.50", Date.now(), true);
   check("redeem for the app: a key + when it expires", !!red.cookie && red.expires_at > Date.now(), red);
-  o = run(req("192.168.1.50", { headers: { "x-bitgen-key": red.cookie } }));
+  o = run(req("192.168.1.50", { path: "/api/app/info", headers: { "x-bitgen-key": red.cookie } }));
   check("the X-Bitgen-Key header passes", o.nexted && o.code === 0, o);
   o = run(req("192.168.1.50", { query: { bgk: red.cookie }, path: "/outputs/take.mp4" }));
   check("?bgk= on a GET passes (an <img> / <video> cannot send a header)", o.nexted, o);
   o = run(req("192.168.1.50", { method: "POST", query: { bgk: red.cookie }, path: "/api/generate" }));
   check("?bgk= on a POST does not", o.code === 401, o);
-  o = run(req("192.168.1.50", { headers: { cookie: "bg_remote=" + encodeURIComponent(red.cookie) } }));
+  o = run(req("192.168.1.50", { path: "/api/remote/me", headers: { cookie: "bg_remote=" + encodeURIComponent(red.cookie) } }));
   check("the browser page's cookie still passes", o.nexted);
   check("status says the 📱 app is the device", R.status().app === true && /bitGen app/.test(R.status().device));
   check("the paired device is kept in the settings (a restart keeps the phone paired)", (core.getConfig().remote || {}).active && core.getConfig().remote.active.sid === red.sid);

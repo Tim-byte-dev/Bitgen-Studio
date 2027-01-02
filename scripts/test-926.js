@@ -63,7 +63,7 @@ try {
   o = run(req("192.168.1.50", { method: "POST", path: "/api/app/video", headers: { "x-bitgen-key": red.cookie } }));
   check("…the same phone making a video still passes", o.nexted, o);
   o = run(req("192.168.1.50", { method: "GET", path: "/api/config", headers: { "x-bitgen-key": red.cookie } }));
-  check("…and may read Settings", o.nexted, o);
+  check("…and (3.605.0, BG-A01) may not read Settings either: every API key was in them", o.code === 403 && !o.nexted, o);
 } finally { const c = core.getConfig(); c.remote = keep; core.setConfig(c); R._reset(); }
 
 /* ---- TM-008 */
