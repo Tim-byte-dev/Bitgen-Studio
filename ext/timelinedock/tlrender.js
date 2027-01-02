@@ -14,28 +14,34 @@
   "use strict";
   function $(id) { return document.getElementById(id); }
   function ready() { try { return !!(window.TlCanvas && window.H3TlRender && window.TlDlg && typeof tl === "object" && tl && typeof renderTimeline === "function"); } catch (e) { return false; } }
-  var V = null, busy = null, slow = {}, meter = { late: 0, frames: 0, last: 0 }, cache = { key: "", list: [] };
+  var V = null, busy = null, slow = {}, meter = { late: 0, frames: 0, last: 0 }, cache = { key: "", list: [] }, VER = null, dirty = true;
   function R() { return H3TlRender; }
   function fps() { return typeof TLFPS === "number" ? TLFPS : 24; }
   function say(m) { if (typeof logLine === "function") logLine("[render] " + m); }
   /** every stretch with its level and whether it is rendered (cached until the timeline changes) */
-  function list() {
+  function list(fresh) {
     var now = Date.now();
-    if (cache.t && now - cache.t < 400) return cache.list;          // at most ~2 checks a second (it runs every frame)
+    if (!fresh && cache.t && now - cache.t < 400) return cache.list;          // at most ~2 checks a second (it runs every frame)
     // 3.38.0 (EDITOR-GAP R3.1 - scripts/perf-harness.js): nothing is edited WHILE PLAYING - keep the list as it is; the
     // check below stringifies the whole timeline and hashes every stretch (an hour's edit: ~250 ms each time)
-    if (cache.list.length && window.TlCanvas && TlCanvas.state && TlCanvas.state.playing) return cache.list;
-    cache.t = now;
+    // 3.605.0 (BG-A08): a slider moved while it plays IS an edit - renderTimeline / tlSave say so (dirty); before, the old picture played on
+    if (!fresh && !dirty && cache.list.length && window.TlCanvas && TlCanvas.state && TlCanvas.state.playing) return cache.list;
+    cache.t = now; dirty = false;
     var key;
-    try { key = JSON.stringify([tl.video, tl.vlayers, tl.images, tl.v1, tl.captions, tl.previewRender]); } catch (e) { key = String(Math.random()); }
+    try { key = JSON.stringify([tl, VER], function (k, v) { return k === "playhead" || k.charAt(0) === "_" ? undefined : v; }); } catch (e) { key = String(Math.random()); }
     if (key === cache.key) return cache.list;
-    var st = R().status(R().stretches(tl), tl.previewRender);
+    var st = R().status(R().stretches(tl, { ver: VER }), tl.previewRender);
     st.forEach(markSlow);
     cache = { key: key, list: st, t: now };
     return st;
   }
   function markSlow(s) { if (slow[s.fp] && !s.rendered && s.level !== "red") { s.level = "red"; s.why = s.why.concat(["dropped frames"]); } }
   function on() { return tl.previewUse !== false; }
+  /** 3.605.0: the files' versions asked again (a clip made again under its name): -> true when one is another now */
+  function look() {
+    var names = R().files(tl); if (!names.length) return Promise.resolve(false);
+    return j("/api/tlrender/versions", { names: names }).then(function (r) { var s = JSON.stringify(r.v || {}); if (VER && s === JSON.stringify(VER)) return false; VER = r.v || {}; cache.t = 0; dirty = true; paintBar(); return true; }).catch(function () { return false; });
+  }
   /* ---------------------------------------------------------------- the render bar */
   var CSS = ".tlruler .tlrbar{position:absolute;bottom:0;height:3px;pointer-events:none;z-index:3}"
     + ".tlruler .tlrbar.red{background:#e0453a}.tlruler .tlrbar.yellow{background:#e8c23a}.tlruler .tlrbar.green{background:#3fbf5f}";
@@ -63,12 +69,13 @@
   function render() {
     if (busy) return busy;
     if (!(window.TlHasContent ? TlHasContent(tl) : (tl.video || []).length)) return Promise.reject(new Error("the timeline is empty - add a clip first"));   // 3.126.0: an empty V1 is fine
-    var L = list(), fpsList = L.map(function (s) { return s.fp; });
-    var id = R().hash(fpsList.join(",")) + ("0000000" + (Date.now() >>> 0).toString(16)).slice(-8);
+    var L, fpsList, id;
     var btn = $("tlRenderBtn"); if (btn) btn.classList.add("busy");
-    say("⚡ rendering the preview (" + L.length + " stretch(es))…");
     var flush = TlCanvas.flushText ? TlCanvas.flushText() : Promise.resolve();
-    busy = flush.then(function () { return j("/api/export", TlExportBody(tl, { preview: id })); })
+    // 3.605.0: what is compiled and what is called green are taken from the same moment - after the texts are written, not before
+    busy = flush.then(look).then(function () {
+      L = list(true); fpsList = L.map(function (s) { return s.fp; }); id = R().hash(fpsList.join(",")) + ("0000000" + (Date.now() >>> 0).toString(16)).slice(-8);
+      say("⚡ rendering the preview (" + L.length + " stretch(es))…"); return j("/api/export", TlExportBody(tl, { preview: id })); })
       .then(function (job) {
         var poll = function (n) {
           return j("/api/jobs/" + job.id).then(function (g) {
@@ -173,7 +180,7 @@
     if (!$("tlrCss")) { var st = document.createElement("style"); st.id = "tlrCss"; st.textContent = CSS; document.head.appendChild(st); }
     var orig = window.renderTimeline;
     if (typeof orig === "function" && !orig._tlr) {
-      var wrapped = function () { var r = orig.apply(this, arguments); try { cache.t = 0; paintBar(); } catch (e) { /* never breaks the timeline */ } return r; };
+      var wrapped = function () { var r = orig.apply(this, arguments); try { cache.t = 0; dirty = true; paintBar(); } catch (e) { /* never breaks the timeline */ } return r; };
       wrapped._tlr = true; wrapped._tlmk = orig._tlmk;
       window.renderTimeline = wrapped;
     }
@@ -183,8 +190,12 @@
     });
     if ($("tlCRate")) transport();          // else canvas.js paintTransport adds them with its own ⏩ rate (no late layout shift)
     paintBar();
+    look(); window.addEventListener("focus", function () { look(); });
+    setInterval(function () { if (tl && tl.previewRender && !document.hidden && !busy) look(); }, 8000);
   }
-  window.TlRender = { list: list, render: render, covers: covers, sync: sync, frame: frame, note: note, resetMeter: resetMeter,
+  /** something on the timeline was changed (the clip's settings while it plays) */
+  function touch() { cache.t = 0; dirty = true; }
+  window.TlRender = { look: look, touch: touch, list: list, render: render, covers: covers, sync: sync, frame: frame, note: note, resetMeter: resetMeter,
                       paintBar: paintBar, transport: transport, meter: function () { return { late: meter.late, frames: meter.frames }; }, _slow: slow };
   try { if ($("tlCRate") && typeof tl === "object" && tl) transport(); } catch (e) { /* the canvas adds them (paintTransport) */ }
   boot();

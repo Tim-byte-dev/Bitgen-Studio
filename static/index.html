@@ -11296,7 +11296,7 @@ try {
 } catch {}
 let playheadUnused;
 let playhead = null;   // seconds on the V1 track, session-only
-function tlSave() { store.set("tl", JSON.stringify(tl)); if (window.H3Autosave) H3Autosave.edited(); }   // 3.43.0: + to the disk a moment later (static/autosave.js)
+function tlSave() { store.set("tl", JSON.stringify(tl)); if (window.H3Autosave) H3Autosave.edited(); if (window.TlRender && TlRender.touch) TlRender.touch(); }   // 3.43.0: + to the disk a moment later (static/autosave.js)
 /* NAMED TIMELINES (2.107.0, by instruction): the active timeline lives in
    projects/<name>/timelines/<tlName>.json and is saved with the project;
    the toolbar can switch between several, save, and save as. */
