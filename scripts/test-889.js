@@ -34,7 +34,7 @@ check("lodged + paid: two General Journal entries (settle bas / ato), the paymen
 check("after: 2330 owes nothing, 2210 / 2300 cleared, the unpaid September invoice's GST (50) still in 2200, 500 in 1350", ST.balance(B, "2330") === 0 && ST.balance(B, "2210") === 0 && ST.balance(B, "2300") === 0 && ST.balance(B, "2200") === 5000 && ST.balance(B, "1350") === 50000,
   ["2330", "2210", "2300", "2200", "1350"].map((c) => ST.balance(B, c)));
 const q2 = A.bas(B, "2026-10-01", "2026-12-31", "accrual");
-check("the next quarter's BAS does not count the lodging (dated in it) as a GST adjustment", q2.adjustments["1A"] === 0 && q2.adjustments["1B"] === 0 && q2["1A"] === 0, q2);
+check("the next quarter's BAS does not count the lodging (dated in it) as a GST adjustment", q2.adjustments["1A"] === 0 && q2.adjustments["1B"] === 0 && q2["1A"] === 50, q2);   // 3.605.0 (BG-A02): on going over to accrual the September invoice nobody had paid is in the first accrual BAS - it was in none
 check("never twice; refused: a lodging date inside the period, a payment over what the BAS owes", throws(() => ST.lodge("t", { from: "2026-07-01", to: "2026-09-30" }), /already in the books/)
   && throws(() => ST.lodge("t", { from: "2026-10-01", to: "2026-12-31", date: "2026-11-01" }), /after its period ends|nothing to lodge/));
 check("the bank tab sees the ATO payment (a book item of 870 on the 21st)", BR.bookItems(B, "1100").some((i) => i.date === "2026-10-21" && Math.abs(i.amount) === 87000), BR.bookItems(B, "1100").slice(-3));
@@ -42,13 +42,13 @@ check("the bank tab sees the ATO payment (a book item of 870 on the 21st)", BR.b
 A.saveDoc("t", { kind: "invoice", party: "E", date: "2026-10-05", lines: [{ account: "4200", amount: 2200 }] });
 B = A.load("t");
 const p2 = ST.atoPlan(B, "2026-10-01", "2026-12-31", "accrual");
-check("accrual Q2: 1A 200 + 5A 500 (no pay runs) - the September invoice's 50 is not this quarter's", p2.owed === 70000 && p2.lines.some((l) => l.account === "2200" && l.dr === 20000), p2.lines);
+check("accrual Q2: 1A 200 + 5A 500 (no pay runs) + the September invoice's 50, not reported on cash (3.605.0)", p2.owed === 75000 && p2.lines.some((l) => l.account === "2200" && l.dr === 25000), p2.lines);
 check("refused: paying more than this BAS owes", throws(() => ST.lodge("t", { from: "2026-10-01", to: "2026-12-31", basis: "accrual", date: "2027-01-10", pay: { amount: 800, date: "2027-01-10" } }), /more than this BAS owes/));
 ST.lodge("t", { from: "2026-10-01", to: "2026-12-31", basis: "accrual", date: "2027-01-10" });
 const part = ST.atoPay("t", { date: "2027-01-28", amount: "300" });
 B = A.load("t");
-check("lodged now, paid later in part: 400 still owed to the ATO; more than that refused", ST.balance(B, "2330") === 40000 && part.settle.refund === false && throws(() => ST.atoPay("t", { date: "2027-02-01", amount: 500 }), /more than is owed to the ATO/));
-ST.atoPay("t", { date: "2027-02-20", amount: 400 });
+check("lodged now, paid later in part: 450 still owed to the ATO; more than that refused", ST.balance(B, "2330") === 45000 && part.settle.refund === false && throws(() => ST.atoPay("t", { date: "2027-02-01", amount: 500 }), /more than is owed to the ATO/));
+ST.atoPay("t", { date: "2027-02-20", amount: 450 });
 // a refund period: only purchases
 A.saveDoc("t", { kind: "receipt", party: "Tools", date: "2027-02-10", lines: [{ account: "6250", amount: 2200 }] });
 TX.saveTax("t", { instalments: "none" });
