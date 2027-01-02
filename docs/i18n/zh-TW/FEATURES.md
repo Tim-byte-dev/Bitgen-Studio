@@ -1954,6 +1954,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **🗺 直升機駕駛艙裡的模擬器真實地圖** — 真實的地面在腳下轉動，飛行計畫、到目的地的距離和時間、飛過的路線、VOR 台、機場和其他飛機，各有一個按鈕。點 VOR ▸ 就會畫出到最近台站的線。 *Where:* 📏 Sketcher ▸ ✈ Aerospace ▸ 🚁 This drawing is a helicopter; ▶ Fly. *Since:* 3.595.0
 - **🕹 Flight Simulator 中你的直升機的飛行電腦** — 沒有總距桿和腳踏，只有鍵盤也行：按 PILOT，再按 LIFT + 就會懸停。用按鍵向前、側向飛行和轉向；鬆手就停下並保持位置。它會自己弄清每個操縱的方向，真實搖桿一動就立即接管。 *Where:* 駕駛艙的狀態螢幕. *Since:* 3.597.0
 - **🔩 草圖器的零件庫** — 現成的旋鈕、旋轉編碼器和撥動開關：點一下零件，再點要放的位置，它就貼在那個面上，並自己開好安裝孔。撥桿能扳動，旋鈕能轉動，每一步都能修改。你自己的實體也可以存成零件，放進資料夾。 *Where:* 草圖器 ▸ 🔩 Components. *Since:* 3.598.0
+- **🎛 每個開關都能用的駕駛艙面板** — 畫出直升機的開關，按用途命名（Battery、Engine、Fuel pump、Strobe、Gear、Wings 等），它們就會真正起作用：撥桿顯示目前狀態，光環會亮，發動機開關有保護蓋，還有三段開關。尾部風扇可以自動，也可以手動。*位置：* 📏 Sketcher ▸ 🚁 A helicopter into Flight Simulator，以及 ▶ Fly。*Since:* 3.604.0
 - **🌙 直升機螢幕的亮度旋鈕和夜間配色** — 在旋鈕上捲動滑鼠滾輪，或按 NIGHT：全部變成綠色和琥珀色，地圖和攝影機畫面也一起變暗。零件庫裡的旋鈕或開關，只要按用途命名就能運作。 *Where:* 駕駛艙，▶ Fly 和 Flight Simulator. *Since:* 3.598.0
 - **🎁 免費模型，網站上也有** — A310 客機、它的駕駛艙和座椅、測試機場和 Tobago TB10：點一下就能打開，也可以從 tigerart.com.au ▸ Models 下載。只在第一次取得，所以 bitGen 本身小了 20 MB。 *Where:* 📏 Sketcher ▸ ☰ File ▸ 🎁 Free models. *Since:* 3.595.0
 

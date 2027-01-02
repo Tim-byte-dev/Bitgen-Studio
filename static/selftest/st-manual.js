@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.604.0", "heli-switches", "test-heliswitch604 + -ui (every switch of a drawn panel clicked, in the code for the simulator and with the mouse in the page) - the simulator itself runs only on your computer");
+  M("3.604.0", "heli-tail", "test-heliswitch604 (the tail fan by itself and by hand on bitGen's own rotor physics, with a stand-in for the simulator) - the simulator itself runs only on your computer");
   M("3.603.0", "save-big", "test-bigpng603 (every pixel the same) and an A1 page at 300 dpi with ten layers saved and opened again here - how long it takes on your computer is yours to say");
   M("3.602.0", "pdf-frames", "test-live602 (the clip paths, the blend mode, the order) and an A1 poster exported, drawn again and compared with the picture here - how your own documents come out is yours to say");
   M("3.602.0", "paint-big", "test-live602 (the same picture, only the painted layer drawn again) - how it feels under your hand is yours to say");
