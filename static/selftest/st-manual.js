@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.605.0", "keys-after-update", "test-keylock605 (here, and on a real Windows and a real Mac at GitHub) and the update tried on a copy - your own keys are only on your computer");
+  M("3.605.0", "phone-still", "test-phonemay605 and the older phone tests (every address the app uses) - a real phone is needed for the rest");
+  M("3.605.0", "bas-history", "test-bashistory605 (400 made-up businesses) - your own books and lodged figures are only on your computer");
+  M("3.605.0", "private-home", "test-memscope605 (every request caught on its way out) - with your own mail and your own remote model it is yours to try");
+  M("3.605.0", "tl-red", "test-tlcache605 - your own project is the real test");
   M("3.604.0", "heli-switches", "test-heliswitch604 + -ui (every switch of a drawn panel clicked, in the code for the simulator and with the mouse in the page) - the simulator itself runs only on your computer");
   M("3.604.0", "heli-tail", "test-heliswitch604 (the tail fan by itself and by hand on bitGen's own rotor physics, with a stand-in for the simulator) - the simulator itself runs only on your computer");
   M("3.603.0", "save-big", "test-bigpng603 (every pixel the same) and an A1 page at 300 dpi with ten layers saved and opened again here - how long it takes on your computer is yours to say");

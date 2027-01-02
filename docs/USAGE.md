@@ -9710,18 +9710,15 @@ start or stop: each render is one job, and you pay only while a worker runs it.
   - the RunPod API key (Settings ▸ Remote generation),
   - the remote-access key,
   - your bitGen Community sign-in.
-- **settings/keys.master** holds the key that opens them. It is made the first time a key is saved.
+- **The key that opens them** is locked to your computer (3.605.0): Windows, the macOS Keychain or the Linux keyring keeps it; *settings/keys.lock* says where. Before, it lay beside them in settings/keys.master.
 - **Updates leave them alone.** The settings folder is not part of the app's files, so `git pull`, ⤓ Update now and a new
   zip never touch it. You add a key once.
 - **custom.settings no longer holds any key.** Keys already in it move to settings/ the first time 2.748.0 starts.
   The same happens to custom.settings.bak and to the Community sign-in token in community.json.
 - **Settings ▸ General** shows where the keys file is and which keys are saved (never a key itself).
   ↺ Reset settings to defaults keeps your keys.
-- **Moving to a new folder or computer:** copy the whole settings folder across, keys.json and keys.master together.
-  keys.json alone cannot be opened.
-- **What the encryption does:** the keys are no longer plain text in a settings file, a backup of it or a file you send
-  to someone. The app has to open them without asking you anything, so anyone who can read your files on this computer
-  could open them too, as with any app that remembers a key.
+- **Moving to another computer:** Settings ▸ General ▸ **⤓ Take my keys along** (a file with a password), and **⤒ Bring keys in** there. A copied settings folder alone cannot be opened on another computer. To another folder on the same computer, copying the settings folder is enough.
+- **What the encryption does:** a copy of the folder, a backup of it or a file you send to someone gives no key away. The app opens them without asking you anything, so a program that runs under your own sign-in on this computer could ask for them too, as with any app that remembers a key.
 - Fixed: misc/default.settings now lists every default the app uses (five newer ones were missing from the file; the
   values were already in use).
 
@@ -17386,6 +17383,21 @@ A solid in the Sketcher is a list of steps, and every change builds the list aga
 Measured on our computer: a helicopter of 46 solids took 333 seconds and now 49; one of 452 solids took 484 seconds and now 145. The solids are the same as before. Parts cut out of smooth, rounded shells are still the slow ones: a big hull with its room cut out takes some seconds the first time.
 
 Also new: two round bars of the same thickness that meet at a bend can be joined. That was refused before in some angles.
+
+## 🔐 Safer: updates, keys, files and your private things (3.605.0)
+
+- **Signed updates.** bitGen can check that an update really comes from its maker before it changes a single file. The maker signs each version with a key that is never on GitHub, so somebody who breaks into GitHub cannot send you a program. It starts with the version that carries the maker's public key. From then on an unsigned version is not installed by itself; asked for by hand, bitGen says what is wrong and lets you decide.
+  - For whoever publishes a version: 💬 Community ▸ 🧪 ▸ **✍ Signing**. Make a key with a password, keep a copy on a USB stick, and a spare key somewhere else.
+- **Your API keys are locked to your computer.** The key that opens *settings/keys.json* is kept by Windows, the macOS Keychain or the Linux keyring, no longer in a file beside it. A copy of the folder cannot be opened anywhere else.
+  - **To another computer:** Settings ▸ General ▸ **⤓ Take my keys along** makes a file with a password; there, **⤒ Bring keys in**.
+  - If you ever put an older copy of the bitGen folder in a cloud, on a USB stick or gave it to somebody, replace those keys at the services they belong to.
+- **The phone** reaches only what its app uses. Settings, keys, updates and programs are for the computer.
+- **Mail, calendar, texts and where you are** go only to an AI model on your own computer. With OpenRouter, RunPod or an API picked for the chat, your assistant says that she cannot see them. To allow it: Settings ▸ Security ▸ **About you** ▸ *Your mail, calendar, texts and place*. A day you have your character forget is now gone from its indexes as well.
+- **Files from others** (.bgi, .bgs, .bgp, .svg, character zips) are cleaned as they open and cannot run anything.
+- **Commands the AI asks to run** never see your keys. The question says which job asks, what is risky about it, and whether the command is kept to its folder (Linux with bubblewrap, macOS) or not (Windows). ⏹ stops only the job you are in, and the command with it.
+- **An approved edit** is not written when the file has changed since you were asked.
+- **Accounts and Inventory:** a booking that touches both is done whole or not at all, also when the power goes. A BAS of a past period shows what belonged to that period: a later payment or credit note goes into the period it happened in. After a change between cash and accrual each invoice's GST is reported once. Let your accountant look at the quarter of such a change.
+- **Timeline:** a rendered stretch goes red again whenever its picture may have changed.
 
 ## 🔩 The Sketcher's component library: knobs, encoders, switches, and your own parts (3.598.0)
 
