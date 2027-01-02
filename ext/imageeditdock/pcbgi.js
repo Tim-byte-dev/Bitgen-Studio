@@ -110,7 +110,8 @@
         const s = doc.createElement("script"); s.src = src; s.onload = () => (win[g] ? ok() : no(new Error(src + " did not load"))); s.onerror = () => no(new Error("could not load " + src)); doc.head.appendChild(s);
       })));
     }
-    const pngOf = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? b.arrayBuffer().then((a) => ok(new Uint8Array(a)), no) : no(new Error("a layer could not be made a PNG"))), "image/png"));
+    const pngOf = (c) => (win.PCBigPng && win.PCBigPng.wants(c) ? win.PCBigPng.encode(c) : pngWhole(c));   // 3.603.0: a big layer strip by strip (pcbigpng.js)
+    const pngWhole = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? b.arrayBuffer().then((a) => ok(new Uint8Array(a)), no) : no(new Error("a layer could not be made a PNG"))), "image/png"));
     async function canvasOf(files, name, w, h) {
       const c = newCanvas(w, h), u8 = name && files.get(name);
       if (!u8 || !u8.length) return c;

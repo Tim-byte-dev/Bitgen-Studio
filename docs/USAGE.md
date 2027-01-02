@@ -10893,6 +10893,8 @@ What lies in a **frame** is cut by the frame in the exported file too, with a sh
 
 **Big documents draw faster.** While you paint or move, everything under and over that layer is drawn once and kept; soft glows, shadows and bevels are kept until the layer or the setting changes. On an A1 poster with more than 50 layers a brush move went from 1.7 s to a tenth of a second here, and any other redraw from 1.6 s to 0.4 s. The picture is the same.
 
+**How big can a document be? (3.603.0)** Every layer keeps the whole page in memory: pixels across × pixels down × 4 bytes. An A1 page is 28 MB a layer at 96 dpi, 70 MB at 150 dpi and 280 MB at 300 dpi. Tried on a computer with 8 GB and no graphics card: a poster of 133 layers at A1 / 96 dpi, and an A1 page at 300 dpi (7016 × 9933) with ten layers, each drawn, painted on, saved, exported as a PDF and opened again. At 300 dpi painting was slow there (1.6 s a brush move). For a poster 96 to 150 dpi is usually enough: shapes and text are sharp at any size, only photos and effects have pixels. **Save Project** packs layers over 24 million pixels strip by strip, so it no longer needs a second copy of each.
+
 ### PDF/X and preflight (3.101.0)
 
 - **Standard** (in the Print-ready box): **PDF/X-4** or **PDF/X-1a** - the standards print shops ask for. Either one

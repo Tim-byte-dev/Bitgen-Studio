@@ -63,7 +63,7 @@
     "pcactions.js",
     "pccomps.js",
     "pcactionsx.js",
-    "pcbgi.js",
+    "pcbigpng.js", "pcbgi.js",
     "pcgenfill.js",
     "pcpattern.js",
     "pcpanels.js",
