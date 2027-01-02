@@ -17424,6 +17424,12 @@ Also new: two round bars of the same thickness that meet at a bend can be joined
 - The project still keeps every model by itself, a moment after each change: **🗂 The project's models…**. Opening a file never writes over one of them: when it differs, it opens beside it ("house 2").
 - The ▦ Spreadsheet's workbooks end in `.bgs` too. bitGen looks inside: the Sketcher neither opens a workbook nor saves over one.
 
+## 🧰 Pipes that stay put, and add-ons with keys of their own (3.606.0)
+
+- **📏 Pipes built by words** stay where their points say. When a model already had something in it, a pipe was put beside it.
+- **Add-ons** can keep the keyboard for themselves while you work in them: a letter pressed there no longer opens a docker of bitGen's. For whoever writes one: put `data-own-keys="1"` on the part that takes the keys.
+- **Solids for add-ons:** `lib/buildNode.js` gives the triangles of every solid, as fine as asked (`run(text, {mesh: {tolerance, angle}})`).
+
 ### 🎬 Timeline: a title that slams in (3.567.0)
 
 1. Put the marker where the title starts, press **T** and click the picture. A film that fills the picture is the background: the text goes over it. A smaller thing under the pointer is picked instead.

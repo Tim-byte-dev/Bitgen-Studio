@@ -334,7 +334,7 @@
       // 2.822.0: with the spreadsheet's cells in focus every key is typed (S, L, 1, 2 … are a cell's words)
       if (a && a.closest && a.closest("#sheetdock, #slidesdock, #slShow, #slPresenter")) return;   // 2.831.0: + 🎞 Slides and its show (B, W, N, P, numbers)
       if ((lastOver && lastOver.closest && lastOver.closest("#ppFlyWin, #ppPitWin, #ppSimWin")) || (a && a.closest && a.closest("#ppFlyWin, #ppPitWin, #ppSimWin"))) return;   // 3.547.0: ▶ Fly and the instrument board: every key is theirs
-      if (a && a.closest && a.closest("#chasedock, #lifedock")) return;   // 2.935.0: 🚓 Police Chase with the focus - W A S D drive the car; 2.944.0: 🎓 Life Choices (1-9 answer)
+      if (a && a.closest && a.closest("#chasedock, #lifedock, [data-own-keys]")) return;   // 3.606.0: data-own-keys = an add-on whose keys are its own   // 2.935.0: 🚓 Police Chase with the focus - W A S D drive the car; 2.944.0: 🎓 Life Choices (1-9 answer)
       for (const id of Object.keys(W)) {
         const sp = W[id].spec;
         // 2.419.0: a key no tool there owns (2 = the negative prompt) works over the image editor / timeline canvas too;

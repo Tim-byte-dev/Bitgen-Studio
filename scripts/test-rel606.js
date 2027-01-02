@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+/* bitGen Studio — 3.606.0: 📏 a pipe built by words stays where its points say (it was put beside the model), solids as triangles for add-ons (lib/buildNode.js mesh), and an add-on whose keys are its own ([data-own-keys]). */
+"use strict";
+const fs = require("fs"), path = require("path"), R = path.join(__dirname, ".."), rd = (f) => fs.readFileSync(path.join(R, f), "utf8"); let pass = 0, fail = 0; const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 600))); } };
+(async () => {
+  const B = require("../lib/buildNode.js"); await B.ready(); const o = B.run("a = box w=100 d=60 h=40 at=0,0,0\nb = pipe pts=(1400,0,1760)(6300,0,1760) r=86\nc = cylinder r=10 h=50 at=0,0,40", { mesh: { tolerance: 5, angle: 0.5 } }), span = (n, k) => { const V = o.meshes.find((m) => m.name === n).tris.flat().map((v) => v[k]); return [Math.min(...V), Math.max(...V)].map(Math.round); };
+  check("solids come as triangles, one list for each name, with no report made", o.meshes && o.meshes.length === 3 && !o.report && o.errors.length === 0, [o.names, o.errors]); check("a box is twelve triangles", o.meshes[0].tris.length === 12, o.meshes[0].tris.length); check("a pipe lies where its points are", (String(span("b", 0)) === "1400,6300" && Math.abs(span("b", 2)[0] - 1674) < 3 && Math.abs(span("b", 2)[1] - 1846) < 3), [span("b", 0), span("b", 2)]);
+  const fine = B.run("c = cylinder r=100 h=50", { mesh: { tolerance: 0.2, angle: 0.1 } }).meshes[0].tris.length, coarse = B.run("c = cylinder r=100 h=50", { mesh: { tolerance: 20, angle: 1 } }).meshes[0].tris.length; check("how fine is asked for, is got", fine > coarse * 2, [fine, coarse]); const plain = B.run("a = box w=100 d=60 h=40", {}); check("without it everything is as it was: facts, volumes, a report", plain.report && plain.volumes.a > 239999 && !plain.meshes, Object.keys(plain)); B.free();
+  const ab = rd("ext/pushpulldock/ppaibuild.js"); check("the Sketcher gives a pipe its own place, not one beside the model", /own \|\| s\.shape === "pipe" \? off/.test(ab));
+  for (const [f, w] of [["static/secfloat.js", "#lifedock, [data-own-keys]"], ["ext/promptdock/pfloat.js", "#lifedock, [data-own-keys]"]]) check(f + ": no shortcut of bitGen's while an add-on with its own keys has the focus", rd(f).includes(w));
+  console.log(`\nRESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})();

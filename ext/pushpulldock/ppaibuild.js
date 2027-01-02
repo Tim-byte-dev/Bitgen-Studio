@@ -63,7 +63,7 @@
         if (s.op === "shape") {
           const at = s.args.at ? s.args.at.map((x, k) => x / 1000 + off[k]) : null, old = PR().FIELDS[s.shape] && !(s.shape === "box" && s.args.r > 0); let sp;
           if (old) { const sz = {}; PR().FIELDS[s.shape].forEach(([k]) => { const a = { box: { w: "w", d: "d", h: "h" }, cylinder: { r: "r", h: "h" }, tube: { r: "r", t: "wall", h: "h" }, sphere: { r: "r" }, cone: { r: "r", h: "h", r2: "r2" }, torus: { R: "R", r: "r" } }[s.shape][k]; if (a && s.args[a] != null && Number.isFinite(s.args[a])) sz[k] = s.args[a]; }); sp = PR().specOf(s.shape, sz, at || (own ? off : PR().placeAt(ST().M.v, PR().spanOf(s.shape, sz)))); if (s.args.col) sp.col = s.args.col; }
-          else { sp = LG().specOf(s, at || (own ? off : PR().placeAt(ST().M.v, 0.1))); if (sp.smooth) { const q = sp.sk.path.shapePath3; q.nodes = root.Body3D.smoothPath(q.nodes, false); sp.feat.round = "0"; } }
+          else { sp = LG().specOf(s, at || (own || s.shape === "pipe" ? off : PR().placeAt(ST().M.v, 0.1)))   /* 3.606.0: a pipe's points say where it is - it was put beside the model by mistake */; if (sp.smooth) { const q = sp.sk.path.shapePath3; q.nodes = root.Body3D.smoothPath(q.nodes, false); sp.feat.round = "0"; } }
           sp.name = s.name.replace(/_/g, " "); sp.own = true; const had = map[s.name];
           const sid = await SO().create(sp); await idle();
           if (sid == null) { err("the " + s.shape + " was not made: " + (SO().state.err || "OpenCascade could not do it")); continue; }
