@@ -58,7 +58,7 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), "crash34300_"));
     && (RT.match(/durableFile\.writeJson\(core\.prjPath/g) || []).length === 2, (RT.match(/durableFile\.writeJson\(core\.prjPath/g) || []).length);
   check("the project is read crash-safe (a cut-off .prj = its .bak)", /data = durableFile\.readJson\(core\.prjPath\(core\.getProject\(\)\)\)/.test(RT));
   check("index.html loads autosave.js; tlSave hands every edit to it; a reset cancels it", /<script src="\/static\/autosave\.js"><\/script>/.test(IX)
-    && /function tlSave\(\) \{ store\.set\("tl", JSON\.stringify\(tl\)\); if \(window\.H3Autosave\) H3Autosave\.edited\(\); \}/.test(IX) && /tlSave\(\); if \(window\.H3Autosave\) H3Autosave\.cancel\(\);/.test(IX));
+    && /function tlSave\(\) \{ store\.set\("tl", JSON\.stringify\(tl\)\); if \(window\.H3Autosave\) H3Autosave\.edited\(\);(?: if \(window\.TlRender && TlRender\.touch\) TlRender\.touch\(\);)? \}/.test(IX) && /tlSave\(\); if \(window\.H3Autosave\) H3Autosave\.cancel\(\);/.test(IX));
   check("at start the browser's newer copy is kept (applyProjectState) and saved at once (the boot)", /const keepLocal = !!\(d\.tl && window\.H3Autosave && H3Autosave\.preferLocal\(d\)\);/.test(IX) && /tl = keepLocal \? tl : d\.tl;/.test(IX) && /H3Autosave\.flush\(\);/.test(IX));
   check("autosave: the timeline 1.5 s after the last edit (8 s at most), the project every 30 s, nothing before the boot's project is in",
     /DEBOUNCE = 1500, MAXWAIT = 8000, PROJECT_EVERY = 30000/.test(AS) && /activate: false/.test(AS) && /if \(!ready\(\)\) return;/.test(AS) && /window\.H3_PROJECT_READY/.test(AS));

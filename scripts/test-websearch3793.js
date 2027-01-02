@@ -48,7 +48,7 @@ const msgs = (t) => [{ role: "system", content: "You help." }, { role: "user", c
   out = await A.run(null, { tools: T.t, stopped: () => stop, complete: async () => ({ ok: true, text: said[k++] || "done" }), messages: msgs("find a red sportscar") });
   check("⏹ Stop in the middle of a slow step: the turn ends at once (well under the step's 4 s), says Stopped", out.ok && out.stopped && /⏹ Stopped/.test(out.text) && Date.now() - s0 < 2500, { ms: Date.now() - s0, text: out.text });
   const R = read("routes", "webSearch.js"), PW = read("ext", "promptdock", "ptweb.js");
-  check("the route: POST /api/websearch/stop sets LIVE.stop; chatTurn clears it and passes stopped()", /app\.post\("\/api\/websearch\/stop"/.test(R) && /LIVE\.stop = false;/.test(R) && /stopped: \(\) => LIVE\.stop/.test(R));
+  check("the route: POST /api/websearch/stop stops the chat's turns; every turn has its own stop and passes stopped() (3.605.0)", /app\.post\("\/api\/websearch\/stop"/.test(R) && /const t = \{ stop: false, chat: !opts\.owner \}/.test(R) && /stopped: \(\) => t\.stop/.test(R));
   check("the page: a ⏹ Stop button on the \"…thinking\" line posts it", /ptStop/.test(PW) && /fetch\("\/api\/websearch\/stop", \{ method: "POST" \}\)/.test(PW));
   check("misc/server.js untouched", !/websearch\/stop|AUTO_MEDIA/.test(read("misc", "server.js")));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
