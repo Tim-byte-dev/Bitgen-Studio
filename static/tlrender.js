@@ -52,7 +52,7 @@
     };
   }
   // what does not change the picture: the session's own state, the sound, the export's settings
-  var NOT_TL = { video: 1, vlayers: 1, images: 1, audio: 1, v1: 1, playhead: 1, sel: 1, selLayer: 1, selClip: 1, marks: 1, markers: 1, zoom: 1, scroll: 1, snap: 1, deliver: 1, deliverRange: 1, deliverHw: 1, c2pa: 1, previewRender: 1, previewUse: 1, playRes: 1, glComp: 1, mix: 1, master: 1, tc: 1, name: 1, saved: 1 };
+  var NOT_TL = { video: 1, vlayers: 1, images: 1, audio: 1, v1: 1, playhead: 1, sel: 1, selLayer: 1, selClip: 1, marks: 1, markers: 1, seqMarkers: 1, guides: 1, ranges: 1, zoom: 1, scroll: 1, snap: 1, deliver: 1, deliverRange: 1, deliverHw: 1, c2pa: 1, previewRender: 1, previewUse: 1, playRes: 1, glComp: 1, mix: 1, master: 1, tc: 1, name: 1, saved: 1 };
   var NOT_L = { clips: 1, name: 1, volume: 1, muted: 1, mute: 1, pan: 1, dyn: 1, role: 1, locked: 1, lock: 1, h: 1, height: 1, collapsed: 1, visible: 1, solo: 1, eq: 1, sends: 1 };
   function without(o, not) { var r = {}; Object.keys(o || {}).sort().forEach(function (k) { if (!not[k] && k.charAt(0) !== "_" && o[k] !== undefined) r[k] = o[k]; }); return r; }
   var MEDIA = /^[^\/\\]+\.(mp4|m4v|mov|webm|mkv|avi|png|jpe?g|webp|gif|avif|bmp|tiff?|svg|cube|glb|gltf|json|exr|hdr)$/i;
@@ -113,7 +113,7 @@
     var mattes = []; (T.vlayers || []).concat(T.images || []).forEach(function (L, n) { if (L && (L.visible === false || L.solo === false) && L.matte) mattes.push([n, L]); });   // a hidden layer that cuts another one out
     var glob = JSON.stringify([G, Ls.map(function (x) { return x.lk; }), mattes]), ver = o.ver || null, vOf = function (c) { if (!ver) return 0; return Object.keys(filesOf(c, {}, 0)).sort().map(function (n) { return n + "@" + (ver[n] == null ? "?" : ver[n]); }); };
     // a transition (or a clip held under the next one) shows the neighbour too: it counts for the stretch that touches it
-    var sides = function (Ly, c, a, b) { var out2 = [], tr = Ly.L.transitionIn || Ly.L.transitionOut; Ly.clips.forEach(function (n) { if (n === c) return; var s = num(n.start, 0), e = s + lenOf(n, Ly.kind), tail = Math.max(0, num(n.tail, 0)); if ((tr && ((e <= a + 1e-3 && a - e < 0.05 && Math.abs(a - num(c.start, 0)) < 1e-3) || (s >= b - 1e-3 && s - b < 0.05))) || (tail > 0 && e <= a + 1e-3 && e + tail > a)) out2.push([fpClip(n), vOf(n)]); }); return out2; };
+    var sides = function (Ly, c, a, b) { var out2 = [], tr = [Ly.L.transitionIn, Ly.L.transitionOut].some(function (t) { return t && (typeof t === "string" ? t : t.type || "none") !== "none"; }); Ly.clips.forEach(function (n) { if (n === c) return; var s = num(n.start, 0), e = s + lenOf(n, Ly.kind), tail = Math.max(0, num(n.tail, 0)); if ((tr && ((e <= a + 1e-3 && a - e < 0.05 && Math.abs(a - num(c.start, 0)) < 1e-3) || (s >= b - 1e-3 && s - b < 0.05))) || (tail > 0 && e <= a + 1e-3 && e + tail > a)) out2.push([fpClip(n), vOf(n)]); }); return out2; };
     for (var i = 0; i + 1 < ct.length; i++) {
       var a = ct[i], b = ct[i + 1];
       if (b - a < 1e-4) continue;
